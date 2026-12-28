@@ -32,7 +32,7 @@ export function permissionDenialReason(permission: PendingPermission): string {
         : permission.detail
           ? permission.detail
           : permission.title
-  return `User rejected ${target} in Agent Viewer.`
+  return `User rejected ${target} in Brumby.`
 }
 export function composerDraftStorageKey(session: Session | null): string | null {
   if (!session) return null

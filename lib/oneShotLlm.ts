@@ -1,4 +1,4 @@
-// One-shot structured model calls made by the viewer itself (coach insights,
+// One-shot structured model calls made by Brumby itself (coach insights,
 // goal audits, session recaps) — never inside a user's session. Tool-less,
 // single-turn and not persisted, so a call leaves nothing in any session store.
 

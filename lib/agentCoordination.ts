@@ -218,31 +218,31 @@ const LOCK_HISTORY_WINDOW = 200
 // remain until run deletion so response eviction never permits re-execution.
 const IDEMPOTENCY_WINDOW_PER_PARTICIPANT = Math.max(
   8,
-  Number(process.env.AGENT_VIEWER_COORD_IDEMPOTENCY_WINDOW) || 512,
+  Number(process.env.BRUMBY_COORD_IDEMPOTENCY_WINDOW) || 512,
 )
 const LIVE_NOISE_WINDOW = Math.max(
   8,
-  Number(process.env.AGENT_VIEWER_COORD_LIVE_NOISE_WINDOW) || 512,
+  Number(process.env.BRUMBY_COORD_LIVE_NOISE_WINDOW) || 512,
 )
 const RUN_PRUNE_INTERVAL_MS = Math.max(
   100,
-  Number(process.env.AGENT_VIEWER_COORD_PRUNE_INTERVAL_MS) || 60 * 60_000,
+  Number(process.env.BRUMBY_COORD_PRUNE_INTERVAL_MS) || 60 * 60_000,
 )
 const PUSH_NOTIFICATION_TIMEOUT_MS = Math.max(
   100,
-  Number(process.env.AGENT_VIEWER_COORD_PUSH_TIMEOUT_MS) || 5_000,
+  Number(process.env.BRUMBY_COORD_PUSH_TIMEOUT_MS) || 5_000,
 )
 const GIT_OPERATION_TIMEOUT_MS = Math.max(
   1_000,
-  Number(process.env.AGENT_VIEWER_COORD_GIT_TIMEOUT_MS) || 30_000,
+  Number(process.env.BRUMBY_COORD_GIT_TIMEOUT_MS) || 30_000,
 )
 const DATABASE_BUSY_TIMEOUT_MS = Math.max(
   100,
-  Number(process.env.AGENT_VIEWER_COORD_DB_BUSY_TIMEOUT_MS) || 5_000,
+  Number(process.env.BRUMBY_COORD_DB_BUSY_TIMEOUT_MS) || 5_000,
 )
 const SESSION_INTERRUPT_TIMEOUT_MS = Math.max(
   100,
-  Number(process.env.AGENT_VIEWER_COORD_SESSION_INTERRUPT_TIMEOUT_MS) || 5_000,
+  Number(process.env.BRUMBY_COORD_SESSION_INTERRUPT_TIMEOUT_MS) || 5_000,
 )
 // In-process turns (lead/teammate sessions the TUI/web app hosts directly, as
 // opposed to an external `coord worker` CLI) stream through drainAgentStream
@@ -251,17 +251,17 @@ const SESSION_INTERRUPT_TIMEOUT_MS = Math.max(
 // path had no watchdog: a wedged pool subprocess that stops emitting chunks
 // without closing its stream left turnInFlight set forever, and
 // sweepIdleTeammates treats turnInFlight as "busy," so nothing ever reaped
-// it. Same env vars as bin/agent-viewer-coord-worker.mjs so one setting
+// it. Same env vars as bin/brumby-coord-worker.mjs so one setting
 // governs both spawn paths.
 const AGENT_TURN_TIMEOUT_MS = Math.max(
   100,
-  Number(process.env.AGENT_VIEWER_COORD_PROVIDER_TURN_TIMEOUT_MS) || 30 * 60_000,
+  Number(process.env.BRUMBY_COORD_PROVIDER_TURN_TIMEOUT_MS) || 30 * 60_000,
 )
 const AGENT_TURN_INACTIVITY_TIMEOUT_MS = Math.max(
   100,
-  Number(process.env.AGENT_VIEWER_COORD_PROVIDER_INACTIVITY_TIMEOUT_MS) || 10 * 60_000,
+  Number(process.env.BRUMBY_COORD_PROVIDER_INACTIVITY_TIMEOUT_MS) || 10 * 60_000,
 )
-const EXTERNAL_AGENT_STALE_MS = Math.max(60_000, Number(process.env.AGENT_VIEWER_COORD_STALE_MS) || 5 * 60_000)
+const EXTERNAL_AGENT_STALE_MS = Math.max(60_000, Number(process.env.BRUMBY_COORD_STALE_MS) || 5 * 60_000)
 // Interactive CLI participants (an MCP-bridged chat session, not a `coord
 // worker`) only reach the board between their own turns, so a single long tool
 // call — a full typecheck or test suite — can outlast the worker reap window
@@ -269,7 +269,7 @@ const EXTERNAL_AGENT_STALE_MS = Math.max(60_000, Number(process.env.AGENT_VIEWER
 // releases its claimed task underneath running work; hold them to a longer one.
 const INTERACTIVE_AGENT_STALE_MS = Math.max(
   EXTERNAL_AGENT_STALE_MS,
-  Number(process.env.AGENT_VIEWER_COORD_INTERACTIVE_STALE_MS) || 20 * 60_000,
+  Number(process.env.BRUMBY_COORD_INTERACTIVE_STALE_MS) || 20 * 60_000,
 )
 // Below this age (or an in-flight turn) an agent counts as "fresh" for
 // message delivery hints; above EXTERNAL_AGENT_STALE_MS it's "dead" — same
@@ -281,7 +281,7 @@ const DELIVERY_YIELD_EVERY = 25
 const REPLY_ESCALATION_MS = 3 * 60_000
 const STATUS_BATCH_THRESHOLD = 3
 const STATUS_BATCH_MAX_WAIT_MS = 15_000
-const SUPERVISION_CHECKPOINT_MS = Math.max(30_000, Number(process.env.AGENT_VIEWER_COORD_SUPERVISION_MS) || 90_000)
+const SUPERVISION_CHECKPOINT_MS = Math.max(30_000, Number(process.env.BRUMBY_COORD_SUPERVISION_MS) || 90_000)
 // One automatic re-dispatch when a teammate's turn ends mid-task; after that
 // the teammate is marked blocked and the lead is notified (doc: teammates may
 // stop on errors; the lead/user nudges or replaces them).
@@ -430,11 +430,11 @@ declare global {
   // via two live runs where the lead never resumed after teammates finished
   // even though nothing in the dispatch logic itself was at fault.
   // eslint-disable-next-line no-var
-  var __agentViewerCoordinatorControllers: Map<string, RunController> | undefined
+  var __brumbyCoordinatorControllers: Map<string, RunController> | undefined
 }
 
-const controllers = globalThis.__agentViewerCoordinatorControllers
-  ?? (globalThis.__agentViewerCoordinatorControllers = new Map<string, RunController>())
+const controllers = globalThis.__brumbyCoordinatorControllers
+  ?? (globalThis.__brumbyCoordinatorControllers = new Map<string, RunController>())
 
 // In-process change signal so coord_wait wakes in milliseconds instead of on
 // its fallback poll. All ledger writes flow through this process (web routes,
@@ -1042,7 +1042,7 @@ async function openDatabase(): Promise<SqliteDatabase> {
 // opens; FK cascades clean their events, tasks, agents, tokens, messages,
 // locks, baselines, and idempotency rows, so long-lived daemons and heavy
 // playbook reuse can't grow coordination.sqlite forever.
-const RUN_RETENTION_MS = Math.max(1, Number(process.env.AGENT_VIEWER_COORD_RETENTION_DAYS) || 14) * 86_400_000
+const RUN_RETENTION_MS = Math.max(1, Number(process.env.BRUMBY_COORD_RETENTION_DAYS) || 14) * 86_400_000
 let lastRunPruneAt = 0
 
 function pruneExpiredRunsSync(db: SqliteDatabase): void {
@@ -1395,7 +1395,7 @@ function negotiateExternalClient(
   }
   if (protocolVersion > EXTERNAL_COORD_PROTOCOL_VERSION) {
     throw new Error(
-      `Coordinator client protocol ${protocolVersion} is newer than server protocol ${EXTERNAL_COORD_PROTOCOL_VERSION}; upgrade Agent Viewer`,
+      `Coordinator client protocol ${protocolVersion} is newer than server protocol ${EXTERNAL_COORD_PROTOCOL_VERSION}; upgrade Brumby`,
     )
   }
   const tools = Array.isArray(capabilities?.tools)
@@ -2655,7 +2655,7 @@ export async function listExternalProtocolTasks(identity: ExternalProtocolIdenti
 export async function cancelExternalProtocolTask(identity: ExternalProtocolIdentity, params: { taskId: string; expectedRevision: string; reason: string }) {
   const db = await getDatabase()
   if (requireExternalParticipantSync(db, identity).role !== 'lead') throw new Error('Only the Coordinator lead can cancel a task')
-  if (foreignInteractiveHostSync(db, identity.runId)) throw new Error('This team is running in another local Agent Viewer host. Use that host to cancel work.')
+  if (foreignInteractiveHostSync(db, identity.runId)) throw new Error('This team is running in another local Brumby host. Use that host to cancel work.')
   const inspected = externalTaskInspectionSync(db, identity.runId, params.taskId)
   if (inspected.revision !== params.expectedRevision) throw new Error('Task or dependent work changed since inspection; call coord_read_task before cancelling')
   const cancelled = await cancelInteractiveTask(identity, params.taskId, params.reason, params.expectedRevision)
@@ -3001,11 +3001,11 @@ export async function waitForExternalProtocolChange(
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerCoordinatorExternalIdempotencyInFlight: Map<string, Promise<unknown>> | undefined
+  var __brumbyCoordinatorExternalIdempotencyInFlight: Map<string, Promise<unknown>> | undefined
 }
 
-const externalIdempotencyInFlight = globalThis.__agentViewerCoordinatorExternalIdempotencyInFlight
-  ?? (globalThis.__agentViewerCoordinatorExternalIdempotencyInFlight = new Map<string, Promise<unknown>>())
+const externalIdempotencyInFlight = globalThis.__brumbyCoordinatorExternalIdempotencyInFlight
+  ?? (globalThis.__brumbyCoordinatorExternalIdempotencyInFlight = new Map<string, Promise<unknown>>())
 
 export async function runExternalProtocolIdempotent<T>(
   identity: ExternalProtocolIdentity,
@@ -3158,8 +3158,8 @@ function rememberInteractiveTeammateProviderSync(db: SqliteDatabase, runId: stri
     .run(JSON.stringify([...current, provider]), runId)
 }
 
-declare global { var __agentViewerInteractiveHostId: string | undefined }
-const interactiveHostId = globalThis.__agentViewerInteractiveHostId ??= randomUUID()
+declare global { var __brumbyInteractiveHostId: string | undefined }
+const interactiveHostId = globalThis.__brumbyInteractiveHostId ??= randomUUID()
 
 function foreignInteractiveHostSync(db: SqliteDatabase, runId: string): boolean {
   const row = db.prepare('SELECT * FROM protocol_interactive_hosts WHERE run_id = ?').get(runId) as Row | undefined
@@ -3181,7 +3181,7 @@ function claimInteractiveHostSync(db: SqliteDatabase, runId: string): void {
       WHERE run_id = ? AND owner_id = ?`).run(interactiveHostId, process.pid, hostname(), runId, row.owner_id)
   }
   const owner = db.prepare('SELECT owner_id FROM protocol_interactive_hosts WHERE run_id = ?').get(runId) as Row
-  if (owner.owner_id !== interactiveHostId) throw new Error('This team is running in another local Agent Viewer host. Use that host or connect the TUI to its server to control it.')
+  if (owner.owner_id !== interactiveHostId) throw new Error('This team is running in another local Brumby host. Use that host or connect the TUI to its server to control it.')
 }
 
 /**
@@ -3216,7 +3216,7 @@ const autoResumeAttempts = new Set<string>()
 
 /** The machine-wide switch; each conversation also has its own setting (on by default). */
 export function interactiveAutoResumeEnabled(): boolean {
-  return process.env.AGENT_VIEWER_COORD_AUTO_RESUME?.trim() !== '0'
+  return process.env.BRUMBY_COORD_AUTO_RESUME?.trim() !== '0'
 }
 
 /**
@@ -3410,7 +3410,7 @@ async function serializeAutomaticDelegation<T>(runId: string, operation: () => P
  * the only brake and only when one was set. Finished work is not counted: a
  * long run may complete any number of tasks.
  */
-export const MAX_OPEN_TASKS = Math.max(1, Number(process.env.AGENT_VIEWER_COORD_MAX_OPEN_TASKS) || 120)
+export const MAX_OPEN_TASKS = Math.max(1, Number(process.env.BRUMBY_COORD_MAX_OPEN_TASKS) || 120)
 
 function assertTaskCapacitySync(db: SqliteDatabase, runId: string): void {
   const open = Number((db.prepare("SELECT COUNT(*) AS n FROM protocol_tasks WHERE run_id = ? AND status NOT IN ('completed', 'failed', 'cancelled')").get(runId) as Row).n)
@@ -4254,7 +4254,7 @@ export async function queryExternalProtocolContext(
 }
 
 /**
- * Record a fact into this project's durable memory (.agent-viewer/memory.md)
+ * Record a fact into this project's durable memory (.brumby/memory.md)
  * — unlike coord_publish_finding, this outlives the run: every future
  * coordinator run in this project starts with it in view. Use sparingly for
  * genuinely durable context (architecture decisions, gotchas, established
@@ -4706,7 +4706,7 @@ export async function releaseExternalProtocolTask(
  * owned task — mirrors buzz-acp's owner `!cancel` (cancel only the current
  * turn, task/ownership untouched) rather than `!shutdown`/release, which
  * always relinquish work. Sets `cancel_requested_at`; the target's own
- * worker supervisor (bin/agent-viewer-coord-worker.mjs's runCheckTimer,
+ * worker supervisor (bin/brumby-coord-worker.mjs's runCheckTimer,
  * which already polls `wait` during a tick to detect a terminal run) picks
  * this up, kills the current provider turn, and starts a fresh one — task
  * ownership and status are untouched throughout. The flag is cleared as a
@@ -5380,7 +5380,7 @@ export async function finalizeExternalProtocolRun(
 // ---------------------------------------------------------------------------
 // Cross-run project memory + role templates — unlike protocol_findings
 // (scoped to one run_id, gone once the run ends), these live as files at the
-// repo root under .agent-viewer/ so every future coordinator run in this
+// repo root under .brumby/ so every future coordinator run in this
 // project — and every worktree checkout any participant works from — reads
 // the same durable state. Resolved via findRepoRoot (git-common-dir), not
 // the caller's raw cwd, because teammates run from separate `git worktree`
@@ -5391,7 +5391,7 @@ async function projectRepoRoot(cwd: string): Promise<string> {
 }
 
 function projectMemoryFilePath(repoRoot: string): string {
-  return path.join(repoRoot, '.agent-viewer', 'memory.md')
+  return path.join(repoRoot, '.brumby', 'memory.md')
 }
 
 const PROJECT_MEMORY_HEADER = '# Coordinator project memory\n\nDurable facts, decisions, and gotchas coordinator agents have recorded for this project. Persists across every run — edit freely.\n'
@@ -5410,7 +5410,7 @@ async function readProjectMemoryTail(repoRoot: string): Promise<string | null> {
   const body = content.trim()
   if (!body) return null
   if (body.length <= PROJECT_MEMORY_INJECT_CHARS) return body
-  return `…(truncated; read .agent-viewer/memory.md for the full history)\n${body.slice(-PROJECT_MEMORY_INJECT_CHARS)}`
+  return `…(truncated; read .brumby/memory.md for the full history)\n${body.slice(-PROJECT_MEMORY_INJECT_CHARS)}`
 }
 
 async function appendProjectMemory(repoRoot: string, authorName: string, summary: string, detail?: string): Promise<void> {
@@ -5449,7 +5449,7 @@ function slugifyRoleName(name: string): string {
 }
 
 function rolesDir(repoRoot: string): string {
-  return path.join(repoRoot, '.agent-viewer', 'roles')
+  return path.join(repoRoot, '.brumby', 'roles')
 }
 
 /**
@@ -5537,7 +5537,7 @@ async function listSavedRoles(repoRoot: string): Promise<SavedRoleTemplate[]> {
 // Lifecycle webhooks — observer-only external notification, human-configured
 // (not a coord_* tool: like playbooks/roles, this is infra a lead sets up
 // once, not something an agent calls). A project opts in by creating
-// .agent-viewer/hooks.json:
+// .brumby/hooks.json:
 //   { "webhooks": [ { "url": "https://...", "events"?: [...], "secret"?: "..." } ] }
 // Omitting `events` subscribes to every kind below. Delivery is fire-and-
 // forget with no retry — a broken webhook must never affect coordinator
@@ -5549,7 +5549,7 @@ async function listSavedRoles(repoRoot: string): Promise<SavedRoleTemplate[]> {
 type ProjectWebhookConfig = { url: string; events?: string[]; secret?: string }
 
 function webhooksFilePath(repoRoot: string): string {
-  return path.join(repoRoot, '.agent-viewer', 'hooks.json')
+  return path.join(repoRoot, '.brumby', 'hooks.json')
 }
 
 async function readProjectWebhooks(repoRoot: string): Promise<ProjectWebhookConfig[]> {
@@ -5576,7 +5576,7 @@ async function dispatchProjectWebhook(webhook: ProjectWebhookConfig, payload: Re
   try {
     const headers: Record<string, string> = { 'content-type': 'application/json' }
     if (webhook.secret) {
-      headers['x-agent-viewer-signature'] = createHash('sha256').update(`${webhook.secret}.${JSON.stringify(payload)}`).digest('hex')
+      headers['x-brumby-signature'] = createHash('sha256').update(`${webhook.secret}.${JSON.stringify(payload)}`).digest('hex')
     }
     await fetch(webhook.url, { method: 'POST', headers, body: JSON.stringify(payload), signal: AbortSignal.timeout(5000) })
   } catch {
@@ -5634,11 +5634,11 @@ async function dispatchNewProjectWebhookEvents(): Promise<void> {
 
 // ---------------------------------------------------------------------------
 // Playbook storage — the coordinator analog of .claude/workflows/: reusable
-// run definitions live in the repo at .agent-viewer/playbooks/<name>.json so
+// run definitions live in the repo at .brumby/playbooks/<name>.json so
 // everyone who clones the checkout can run them.
 
 function playbooksDir(cwd: string): string {
-  return path.join(path.resolve(cwd), '.agent-viewer', 'playbooks')
+  return path.join(path.resolve(cwd), '.brumby', 'playbooks')
 }
 
 export async function loadRunPlaybook(cwd: string, name: string): Promise<RunPlaybook> {
@@ -7176,15 +7176,15 @@ async function writeProtocolEvent(event: AgentProtocolEvent, wantSnapshot: boole
 // their cross-process durability remains in SQLite rather than this set.
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerCoordinatorLiveDeliveryInFlight: Set<string> | undefined
+  var __brumbyCoordinatorLiveDeliveryInFlight: Set<string> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerCoordinatorInboxDispatchInFlight: Set<string> | undefined
+  var __brumbyCoordinatorInboxDispatchInFlight: Set<string> | undefined
 }
 
-const liveDeliveryInFlight = globalThis.__agentViewerCoordinatorLiveDeliveryInFlight
-  ?? (globalThis.__agentViewerCoordinatorLiveDeliveryInFlight = new Set<string>())
-const inboxDispatchInFlight = globalThis.__agentViewerCoordinatorInboxDispatchInFlight
-  ?? (globalThis.__agentViewerCoordinatorInboxDispatchInFlight = new Set<string>())
+const liveDeliveryInFlight = globalThis.__brumbyCoordinatorLiveDeliveryInFlight
+  ?? (globalThis.__brumbyCoordinatorLiveDeliveryInFlight = new Set<string>())
+const inboxDispatchInFlight = globalThis.__brumbyCoordinatorInboxDispatchInFlight
+  ?? (globalThis.__brumbyCoordinatorInboxDispatchInFlight = new Set<string>())
 
 async function deliverMessagesLive(runId: string, messageIds: string[]): Promise<void> {
   const db = await getDatabase()
@@ -7519,7 +7519,7 @@ const TEAM_IDLE_PING_COOLDOWN_MS = 2 * 60_000
  * that just reached `ready` reads as "idle with unfinished work" and gets
  * pinged before it has had a realistic chance to claim anything.
  */
-const TEAM_IDLE_GRACE_MS = Math.max(0, Number(process.env.AGENT_VIEWER_COORD_TEAM_IDLE_GRACE_MS) || 20_000)
+const TEAM_IDLE_GRACE_MS = Math.max(0, Number(process.env.BRUMBY_COORD_TEAM_IDLE_GRACE_MS) || 20_000)
 const SUPERVISION_PING_PREFIX = 'Supervision checkpoint:'
 
 /**
@@ -7541,7 +7541,7 @@ function leadAlreadyPinged(db: SqliteDatabase, runId: string, leadId: string, pr
  * a live RunController to dispatch a turn. External CLI participants are
  * pull-based: their worker loop only wakes for a new provider tick when
  * `coord_wait`'s actionable digest shows inbox mail, a claimable task, or a
- * plan to review (`shouldTick` in bin/agent-viewer-coord-worker.mjs). If the
+ * plan to review (`shouldTick` in bin/brumby-coord-worker.mjs). If the
  * whole external team finishes and nobody happens to message the lead about
  * it (nothing in the protocol requires that — it's model discretion), the
  * lead's own digest stays quiet forever and its worker never ticks again,
@@ -7878,7 +7878,7 @@ async function recordCodexStreamSpend(agent: ProtocolAgent, wire: string, sessio
   }
 }
 
-// Mirrors bin/agent-viewer-coord-worker.mjs's classifyProviderFailure: a
+// Mirrors bin/brumby-coord-worker.mjs's classifyProviderFailure: a
 // richer failure taxonomy than a flat 'provider_failure' bucket lets
 // handleProviderTurnFailure decide which failures are worth a same-provider
 // retry (transient_transport, plain provider_failure) versus which never are
@@ -8370,9 +8370,9 @@ export async function readInteractiveCoordinator(sessionId: string) {
 
 declare global {
   // Survive development reloads without mistaking a live stream for a crashed one.
-  var __agentViewerChatDeliveries: Set<string> | undefined
+  var __brumbyChatDeliveries: Set<string> | undefined
 }
-const activeChatDeliveries = globalThis.__agentViewerChatDeliveries ??= new Set<string>()
+const activeChatDeliveries = globalThis.__brumbyChatDeliveries ??= new Set<string>()
 
 /** Explicit reconciliation after the user inspects the lead transcript. No timed replay. */
 export async function reconcileInteractiveDelivery(sessionId: string, batchId: string, received: boolean): Promise<void> {
@@ -8663,8 +8663,8 @@ export async function inspectExternalProtocolRecovery(identity: ExternalProtocol
   const executionElsewhere = foreignInteractiveHostSync(db, identity.runId)
   const recoveries = await readInteractiveRecoveries(identity.runId)
   const { inspectRecoveryAgent } = await import('./coordinatorRecoveryServer')
-  const { listWorkerRecords, processAlive } = await import('../bin/agent-viewer-coord-state.mjs')
-  const { publicWorkerAttempt, workerAttemptUnresolved } = await import('../bin/agent-viewer-coord-attempts.mjs')
+  const { listWorkerRecords, processAlive } = await import('../bin/brumby-coord-state.mjs')
+  const { publicWorkerAttempt, workerAttemptUnresolved } = await import('../bin/brumby-coord-attempts.mjs')
   const workerRecords = await listWorkerRecords(undefined, { readOnly: true, runId: identity.runId })
   const executions = await Promise.all(agents.map(async agent => {
     const reserved = db.prepare('SELECT task_id, created_at FROM protocol_interactive_dispatches WHERE run_id = ? AND agent_id = ?').get(identity.runId, agent.id) as Row | undefined
@@ -8694,7 +8694,7 @@ export async function inspectExternalProtocolRecovery(identity: ExternalProtocol
     }
   }))
   return { runId: identity.runId, executionElsewhere, executions,
-    guidance: executionElsewhere ? 'Use the owning Agent Viewer host; this host cannot acknowledge or resume execution.' : 'Inspect the saved transcript before acknowledgement. Only a completed or relinquished reservation can be retired; unfinished work requires transcript inspection and coord_resume_agent in the owning host.' }
+    guidance: executionElsewhere ? 'Use the owning Brumby host; this host cannot acknowledge or resume execution.' : 'Inspect the saved transcript before acknowledgement. Only a completed or relinquished reservation can be retired; unfinished work requires transcript inspection and coord_resume_agent in the owning host.' }
 }
 
 /** User acknowledgement retires a completed/relinquished execution, never an owned unfinished one. */
@@ -8702,7 +8702,7 @@ export async function reconcileSettledInteractiveExecution(identity: ExternalPro
   await serializeAutomaticDelegation(identity.runId, async () => {
     const db = await getDatabase()
     if (requireExternalParticipantSync(db, identity).role !== 'lead') throw new Error('Only the lead conversation can acknowledge a settled execution')
-    if (foreignInteractiveHostSync(db, identity.runId)) throw new Error('This team is running in another local Agent Viewer host. Use that host to acknowledge execution.')
+    if (foreignInteractiveHostSync(db, identity.runId)) throw new Error('This team is running in another local Brumby host. Use that host to acknowledge execution.')
     const initialSnapshot = readSnapshotSync(db, identity.runId)!
     const initialAgent = initialSnapshot.agents.find(agent => agent.id === agentId)
     const initialReservation = initialAgent && acknowledgeableDispatchSync(db, initialSnapshot, initialAgent)
@@ -8783,7 +8783,7 @@ export async function resumeInteractiveAgent(identity: ExternalProtocolIdentity,
     const db = await getDatabase()
     const lead = requireExternalParticipantSync(db, identity)
     if (lead.role !== 'lead') throw new Error('Only the lead conversation can resume a teammate')
-    if (foreignInteractiveHostSync(db, identity.runId)) throw new Error('This team is running in another local Agent Viewer host. Use that host to resume execution.')
+    if (foreignInteractiveHostSync(db, identity.runId)) throw new Error('This team is running in another local Brumby host. Use that host to resume execution.')
     const before = readSnapshotSync(db, identity.runId)!
     const agent = before.agents.find(agent => agent.id === agentId)
     if (!agent) throw new Error(`No participant ${agentId} in this run; coord_status lists the roster`)
@@ -8887,7 +8887,7 @@ async function sweepInteractiveCoordinator(runId: string): Promise<void> {
   const db = await getDatabase()
   // Only the owning host sweeps, and the sweep never claims. The maintenance
   // timer runs in every process that loads this module — the AHP sidecar
-  // `agent-viewer web` spawns included — and resolving the lead identity here
+  // `brumby web` spawns included — and resolving the lead identity here
   // claims the run. For an unowned run that let whichever process swept first
   // take every chat team on the machine: a sidecar with no UI owned them, so
   // the TUI and the web both showed "Running in another host" with nothing to
@@ -9182,7 +9182,7 @@ async function drainAgentStream(controller: RunController, agent: ProtocolAgent,
   const turnStartedAt = Date.now()
   let lastActivityAt = turnStartedAt
   // External participants heartbeat via their own coord_progress('heartbeat')
-  // calls (bin/agent-viewer-coord-worker.mjs), which recoverStaleExternalParticipantsSync
+  // calls (bin/brumby-coord-worker.mjs), which recoverStaleExternalParticipantsSync
   // reads to distinguish "alive, mid-turn" from "actually dead." An in-process
   // turn had no equivalent — last_seen_at only moved at turn start/end — so a
   // long-running turn looked identical to a dead one to anything reading

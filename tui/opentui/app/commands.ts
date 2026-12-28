@@ -173,7 +173,7 @@ export const COMMANDS: PaletteCommand[] = [
 ]
 type TuiCommandEquivalent = { palette: string}  | { notice: string}
 // Native CLI commands that belong to their terminal UI. Each is answered by the
-// agent-viewer surface that does the same job, or by why there is none, so no
+// brumby surface that does the same job, or by why there is none, so no
 // command a native user types ends in "cannot run".
 const TUI_COMMAND_EQUIVALENTS: Record<string, { providers?: readonly AgentProvider[]; equivalent: TuiCommandEquivalent} > = {
   theme: { equivalent: { palette: 'theme' } },
@@ -184,12 +184,12 @@ const TUI_COMMAND_EQUIVALENTS: Record<string, { providers?: readonly AgentProvid
   multiagents: { providers: ['codex'], equivalent: { palette: 'coord-teammates' } },
   ide: { providers: ['claude'], equivalent: { palette: 'ide-bridge' } },
   vim: { equivalent: { notice: 'The composer has no Vim mode — ⌃O opens a larger composer window, and ⌃K v opens the transcript in $EDITOR' } },
-  statusline: { equivalent: { notice: 'agent-viewer draws its own status line: the composer footer shows model, context, effort and mode' } },
-  title: { providers: ['codex'], equivalent: { notice: 'agent-viewer names the terminal itself; the tab bar shows each conversation' } },
-  pets: { providers: ['codex'], equivalent: { notice: 'agent-viewer has no companion decorations' } },
-  pet: { providers: ['codex'], equivalent: { notice: 'agent-viewer has no companion decorations' } },
-  realtime: { providers: ['codex'], equivalent: { notice: 'Voice sessions are not available in agent-viewer — use the codex CLI for /realtime' } },
-  'terminal-setup': { providers: ['claude'], equivalent: { notice: 'Not needed here: ⇧⏎ inserts a newline in agent-viewer without terminal setup' } },
+  statusline: { equivalent: { notice: 'brumby draws its own status line: the composer footer shows model, context, effort and mode' } },
+  title: { providers: ['codex'], equivalent: { notice: 'brumby names the terminal itself; the tab bar shows each conversation' } },
+  pets: { providers: ['codex'], equivalent: { notice: 'brumby has no companion decorations' } },
+  pet: { providers: ['codex'], equivalent: { notice: 'brumby has no companion decorations' } },
+  realtime: { providers: ['codex'], equivalent: { notice: 'Voice sessions are not available in brumby — use the codex CLI for /realtime' } },
+  'terminal-setup': { providers: ['claude'], equivalent: { notice: 'Not needed here: ⇧⏎ inserts a newline in brumby without terminal setup' } },
   'privacy-settings': { providers: ['claude'], equivalent: { notice: 'Privacy settings live in your claude.ai account settings (Privacy)' } },
   'release-notes': { providers: ['claude'], equivalent: { notice: 'Release notes: github.com/anthropics/claude-code/blob/main/CHANGELOG.md' } },
   'setup-default-sandbox': { providers: ['codex'], equivalent: { notice: 'Sandbox setup is for Codex on Windows — run /setup-default-sandbox in the codex CLI there' } },
@@ -201,15 +201,15 @@ const TUI_COMMAND_EQUIVALENTS: Record<string, { providers?: readonly AgentProvid
   thinking: { providers: ['opencode'], equivalent: { palette: 'thinking' } },
   status: { providers: ['opencode'], equivalent: { palette: 'diagnostics' } },
   agents: { providers: ['opencode'], equivalent: { notice: '⇧Tab switches the OpenCode agent (build, plan, …); the footer shows the current one' } },
-  connect: { providers: ['opencode'], equivalent: { notice: 'Provider sign-in is `opencode auth login` in a terminal; agent-viewer uses the credentials it stores' } },
+  connect: { providers: ['opencode'], equivalent: { notice: 'Provider sign-in is `opencode auth login` in a terminal; brumby uses the credentials it stores' } },
   'scoped-models': { providers: ['pi'], equivalent: { palette: 'model' } },
   changelog: { providers: ['pi'], equivalent: { notice: 'Pi changelog: github.com/badlogic/pi-mono → packages/coding-agent/CHANGELOG.md' } },
   share: { providers: ['pi'], equivalent: { notice: 'Sharing publishes the session to a public gist — run /share in pi itself to do that deliberately' } },
-  approve: { providers: ['codex'], equivalent: { notice: 'Nothing to approve: agent-viewer does not route Codex commands through auto-review, so none are auto-denied' } },
+  approve: { providers: ['codex'], equivalent: { notice: 'Nothing to approve: brumby does not route Codex commands through auto-review, so none are auto-denied' } },
 }
 export function tuiCommandEquivalent(provider: AgentProvider, command: string): TuiCommandEquivalent | null {
   if (provider === 'codex' && command === 'ide') {
-    return { notice: 'Codex has no IDE link in agent-viewer — @ mentions add files to the prompt' }
+    return { notice: 'Codex has no IDE link in brumby — @ mentions add files to the prompt' }
   }
   const entry = TUI_COMMAND_EQUIVALENTS[command]
   if (!entry || (entry.providers && !entry.providers.includes(provider))) return null

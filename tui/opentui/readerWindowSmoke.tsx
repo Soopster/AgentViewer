@@ -21,7 +21,7 @@ import { formatTranscriptCards } from '../format'
 import type { Session, SessionMessage } from '../../lib/types'
 import { testRender, act } from './testRender'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-reader-window-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-reader-window-')))
 const view = process.env.READER_WINDOW_SMOKE_VIEW ?? 'stream'
 const count = 1600
 const session: Session = {

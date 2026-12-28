@@ -14,7 +14,7 @@ function assert(condition: unknown, message: string): asserts condition {
 }
 
 // Hermetic: state files resolve from process.cwd(). Import App AFTER chdir.
-const workspace = realpathSync(mkdtempSync(path.join(tmpdir(), 'agent-viewer-shell-routing-')))
+const workspace = realpathSync(mkdtempSync(path.join(tmpdir(), 'brumby-shell-routing-')))
 process.chdir(workspace)
 process.env.SHELL = '/bin/sh'
 const { default: OpenTuiApp } = await import('./App')

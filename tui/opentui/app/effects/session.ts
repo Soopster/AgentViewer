@@ -29,7 +29,7 @@ import { type TuiSessionDetail } from '../../../../lib/tui/service'
 import { sessionTranscriptUpdatedAt } from '../../sessionRefreshPolicy'
 import { DETAIL_OPEN_CACHED_DELAY_MS } from '../timing'
 import { type WaitingSession } from '../../../../lib/sessionRuntime'
-import { type ViewerAttentionNote } from '../../../../lib/viewerAttention'
+import { type BrumbyAttentionNote } from '../../../../lib/brumbyAttention'
 import { readTuiRuntimeActivity } from '../../../../lib/tui/service'
 import { type AgentProvider, type RunningSessionRef } from '../../../../lib/types'
 import { extractPendingPermissions, type PendingPermission } from '../../../../lib/permissions'
@@ -450,7 +450,7 @@ export type RunningRegistryEffectContext = {
   registryPollInFlightRef: React.RefObject<boolean>
   setRunningRegistryReady: React.Dispatch<React.SetStateAction<boolean>>
   setWaitingSessions: React.Dispatch<React.SetStateAction<WaitingSession[]>>
-  setViewerAttentionNotes: React.Dispatch<React.SetStateAction<ViewerAttentionNote[]>>
+  setBrumbyAttentionNotes: React.Dispatch<React.SetStateAction<BrumbyAttentionNote[]>>
   setLiveSubagents: React.Dispatch<React.SetStateAction<LiveSubagentSession[]>>
   runningRegistryByKeyRef: React.RefObject<Map<string, { sessionId: string; provider: AgentProvider; providerInstanceId?: string; pendingPrompts: Record<string, unknown>[]; pendingPermissions: Record<string, unknown>[]; }>>
   composerAbortRef: React.MutableRefObject<AbortController | null>
@@ -469,7 +469,7 @@ export type RunningRegistryEffectContext = {
 
 export function runRunningRegistryEffect(ctx: RunningRegistryEffectContext) {
   const {
-    registryPollInFlightRef, setRunningRegistryReady, setWaitingSessions, setViewerAttentionNotes, setLiveSubagents,
+    registryPollInFlightRef, setRunningRegistryReady, setWaitingSessions, setBrumbyAttentionNotes, setLiveSubagents,
     runningRegistryByKeyRef, composerAbortRef, ownedTurnKeyRef, ownsComposerStream,
     reattachMarksRef, markSessionRunning, clearSessionRunning, selectedSessionKeyRef,
     recordAttentionTurnDone, setBackgroundPrompts, attentionNotifiedRef, notifyAttention,
@@ -492,7 +492,7 @@ export function runRunningRegistryEffect(ctx: RunningRegistryEffectContext) {
     // root — every ~1.5s for as long as the app is open, whether or not
     // anything changed. They are small; keep the previous array when equal.
     setWaitingSessions((prev) => (sameJson(prev, activity.waiting) ? prev : activity.waiting))
-    setViewerAttentionNotes((prev) => (sameJson(prev, activity.attention) ? prev : activity.attention))
+    setBrumbyAttentionNotes((prev) => (sameJson(prev, activity.attention) ? prev : activity.attention))
     // An attached daemon from before this field sends none.
     const subagents = activity.subagents ?? []
     setLiveSubagents((prev) => (sameJson(prev, subagents) ? prev : subagents))

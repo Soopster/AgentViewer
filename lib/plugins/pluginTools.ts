@@ -1,5 +1,5 @@
 // Tools a plugin or mod gives to AGENTS (not to people): a few named operations, each with a typed argument list, that
-// an agent running in another program (Claude Code, Codex, OpenCode, Copilot, Pi) can call through the agent-viewer MCP
+// an agent running in another program (Claude Code, Codex, OpenCode, Copilot, Pi) can call through the brumby MCP
 // bridge. The grammar is deliberately small — flat string/number/boolean/enum fields — so one definition converts
 // faithfully to every consumer, and an argument the declaration lacks is refused rather than silently dropped
 // (the failure the MCP bridge's coordinator tools were once bitten by). Browser-safe: no I/O.

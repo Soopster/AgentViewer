@@ -29,8 +29,8 @@ if (process.argv[2] !== 'child') {
   const work = path.join(dir, 'work')
   const personalIds = Array.from({ length: 40 }, (_, index) => writeSession(personal, `personal ${index}`))
   const workId = writeSession(work, 'work')
-  mkdirSync(path.join(dir, '.agent-viewer-data'), { recursive: true })
-  writeFileSync(path.join(dir, '.agent-viewer-data', 'provider-instances.json'), JSON.stringify({
+  mkdirSync(path.join(dir, '.brumby-data'), { recursive: true })
+  writeFileSync(path.join(dir, '.brumby-data', 'provider-instances.json'), JSON.stringify({
     version: 1, instances: [{ id: 'work', provider: 'claude', displayName: 'Work', environment: { CLAUDE_CONFIG_DIR: work } }],
   }))
   const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'child', dir, workId, ...personalIds], {

@@ -128,14 +128,14 @@ mock.module('@anthropic-ai/claude-agent-sdk', () => ({
 }))
 const pool = await import('../lib/claudePool')
 const opts = { sessionId: '11111111-1111-4111-8111-111111111111', cwd: process.cwd(), isPendingSession: true }
-delete process.env.AGENT_VIEWER_CLAUDE_NATIVE_PREWARM
+delete process.env.BRUMBY_CLAUDE_NATIVE_PREWARM
 assert.equal(await pool.prepareNativeClaudeSession(opts), false)
-process.env.AGENT_VIEWER_CLAUDE_NATIVE_PREWARM = '1'
+process.env.BRUMBY_CLAUDE_NATIVE_PREWARM = '1'
 assert.equal(await pool.prepareNativeClaudeSession({ ...opts, isPendingSession: false }), false)
 assert.equal(await pool.prepareNativeClaudeSession(opts), true)
 assert.equal(preparedOptions?.sessionId, opts.sessionId)
 assert.equal(preparedOptions?.cwd, undefined, 'park outside the project')
-assert.ok(preparedOptions?.mcpServers?.['agent-viewer-messaging'], 'retain session-bound MCP tools')
+assert.ok(preparedOptions?.mcpServers?.['brumby-messaging'], 'retain session-bound MCP tools')
 pendingClaim = deferred()
 const claim = pool.claimNativeClaudeSession(opts, new AbortController().signal)
 const duplicateClaim = pool.claimNativeClaudeSession(opts, new AbortController().signal)
@@ -233,5 +233,5 @@ assert.equal(pool.peekClaudeSession(opts.sessionId), null, 'bindings must still 
 assert.equal(sent, 1)
 dynamic.clearClaudeDynamicMcpServers(opts.sessionId)
 assert.ok(closed > 0)
-delete process.env.AGENT_VIEWER_CLAUDE_NATIVE_PREWARM
+delete process.env.BRUMBY_CLAUDE_NATIVE_PREWARM
 console.log('Native Claude spare smoke passed: lifecycle, single claim, pending identity, empty-input fallback, permissions, cancellation and pool reuse')

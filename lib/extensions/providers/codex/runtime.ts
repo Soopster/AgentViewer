@@ -221,10 +221,10 @@ export type PendingCodexApproval = {
 };
 declare global {
     // eslint-disable-next-line no-var
-    var __agentViewerPendingCodexApprovals: Map<string, PendingCodexApproval> | undefined;
+    var __brumbyPendingCodexApprovals: Map<string, PendingCodexApproval> | undefined;
 }
-export const pendingCodexApprovals = globalThis.__agentViewerPendingCodexApprovals
-    ?? (globalThis.__agentViewerPendingCodexApprovals = new Map<string, PendingCodexApproval>());
+export const pendingCodexApprovals = globalThis.__brumbyPendingCodexApprovals
+    ?? (globalThis.__brumbyPendingCodexApprovals = new Map<string, PendingCodexApproval>());
 export function pendingCodexApprovalKey(threadId: string, id: string): string {
     return `${threadId}:${id}`;
 }
@@ -938,7 +938,7 @@ export async function createCodexStream(sessionId: string, signal: AbortSignal, 
                     // app-server cannot resume the thread or call turn/start. The
                     // persistent thread queue is specifically addressable while the
                     // thread is not loaded here; the owning client can consume the
-                    // submission without Agent Viewer manufacturing a duplicate turn.
+                    // submission without Brumby manufacturing a duplicate turn.
                     await checkpoint?.catch(() => null);
                     const queued = await client.request('thread/queue/add', {
                         threadId: sessionId,

@@ -1,5 +1,5 @@
-// Server-side performance instrumentation. Opt-in via AGENT_VIEWER_PERF_LOG=1
-// (shares the AGENT_VIEWER_MEM_LOG dump cadence in lib/memoryLogger.ts). When
+// Server-side performance instrumentation. Opt-in via BRUMBY_PERF_LOG=1
+// (shares the BRUMBY_MEM_LOG dump cadence in lib/memoryLogger.ts). When
 // disabled, timeAsync/timeSync call straight through with no measurement, so
 // production runs pay nothing.
 //
@@ -8,10 +8,10 @@
 
 import { PerfStats, type PerfRow } from './perfStats'
 
-const PERF_ENABLED = process.env.AGENT_VIEWER_PERF_LOG === '1'
+const PERF_ENABLED = process.env.BRUMBY_PERF_LOG === '1'
 // Per-call lines for anything slower than this (0 disables per-call logging and
-// relies solely on the periodic rollup). Override with AGENT_VIEWER_PERF_SLOW_MS.
-const SLOW_MS = Number.parseInt(process.env.AGENT_VIEWER_PERF_SLOW_MS ?? '', 10) || 500
+// relies solely on the periodic rollup). Override with BRUMBY_PERF_SLOW_MS.
+const SLOW_MS = Number.parseInt(process.env.BRUMBY_PERF_SLOW_MS ?? '', 10) || 500
 
 // globalThis-backed so the periodic logger (started from instrumentation.ts,
 // which Next.js may load as a SEPARATE module instance) and the route handlers
@@ -19,9 +19,9 @@ const SLOW_MS = Number.parseInt(process.env.AGENT_VIEWER_PERF_SLOW_MS ?? '', 10)
 // empty copy. Same rationale as claudePool's globalThis.__claudePool.
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerPerfStats: PerfStats | undefined
+  var __brumbyPerfStats: PerfStats | undefined
 }
-const stats: PerfStats = globalThis.__agentViewerPerfStats ?? (globalThis.__agentViewerPerfStats = new PerfStats())
+const stats: PerfStats = globalThis.__brumbyPerfStats ?? (globalThis.__brumbyPerfStats = new PerfStats())
 
 export function serverPerfEnabled(): boolean {
   return PERF_ENABLED

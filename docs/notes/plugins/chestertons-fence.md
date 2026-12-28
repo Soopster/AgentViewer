@@ -16,6 +16,6 @@ them and the prompt behind them, from the provenance index. On by default: it ma
 - **Whole-file writes are checked only before the edit**: the call does not say what it replaced, so after the fact
   there is nothing to compare. Codex approvals carry a path→change map, translated by `codexApprovalAsFileChange`.
 - Lines under 8 characters or without an alphanumeric (`}`, `return`) are not reasons. What has been shown is
-  process-local memory (`__agentViewerFenceMemory`, bounded), so a restart may show a reason again.
+  process-local memory (`__brumbyFenceMemory`, bounded), so a restart may show a reason again.
 
 `npm run fence:smoke` (a real index; seven mutations verified to fail it). Not verified live with a real agent.

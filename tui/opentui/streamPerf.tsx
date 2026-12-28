@@ -43,7 +43,7 @@ else (await import('./reactProduction')).installReactProductionBuild()
 const renderCounter = installRenderCounts()
 const { createElement, Profiler } = await import('react')
 
-const cwd = mkdtempSync(path.join(tmpdir(), 'agent-viewer-stream-perf-'))
+const cwd = mkdtempSync(path.join(tmpdir(), 'brumby-stream-perf-'))
 process.chdir(cwd)
 const { createTestRenderer } = await import('@opentui/core/testing')
 const { createRoot } = await import('@opentui/react')

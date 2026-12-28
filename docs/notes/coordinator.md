@@ -99,7 +99,7 @@ which mirror `app/api/sessions/[sessionId]/coordination/route.ts` action for act
   process**: `next dev` hot-reloads route code but the old module's sweep timer keeps running, so a
   live check against a long-running daemon measures the previous build.
 - **Host ownership comes from a user, never from a sweep.** `sweepMailboxes` starts at module load in
-  every process that imports `lib/agentCoordination.ts` — the AHP sidecar `agent-viewer web` spawns
+  every process that imports `lib/agentCoordination.ts` — the AHP sidecar `brumby web` spawns
   included — and resolving a lead identity claims the run. So `sweepInteractiveCoordinator` works only
   runs this process already owns: a team enabled from the TUI, whose TUI then exited, was taken over
   by the always-running sidecar, and the restarted TUI and the web both showed "Running in another
@@ -141,7 +141,7 @@ which mirror `app/api/sessions/[sessionId]/coordination/route.ts` action for act
 
 ## The MCP bridge and the tool contract are two definitions of one tool set
 
-`bin/agent-viewer-mcp.mjs` registers each `coord_*` tool by hand (zod); in-process sessions build
+`bin/brumby-mcp.mjs` registers each `coord_*` tool by hand (zod); in-process sessions build
 theirs from `lib/coordinatorToolContract.mjs`. An argument the contract has and the bridge lacks is
 **stripped without an error**, so the call succeeds and does something else: the skill and the
 Coordinator's own rejection both told agents to call `coord_read_inbox(unresolved=true)`, the
@@ -169,8 +169,8 @@ that was working.
 
 **The skill is in this repository's checkout and nobody else's.** Preambles named
 `<cwd>/.agents/skills/coordinate-agents/SKILL.md` "if it exists" and forbade looking elsewhere, so
-in any other project a coordinated agent ran on the preamble alone. `bin/agent-viewer.mjs` exports
-`AGENT_VIEWER_COORD_SKILL_PATH` (the shipped copy) and `skillGroundingLine` / the worker's
+in any other project a coordinated agent ran on the preamble alone. `bin/brumby.mjs` exports
+`BRUMBY_COORD_SKILL_PATH` (the shipped copy) and `skillGroundingLine` / the worker's
 `tickPrompt` name it as the fallback. Launched outside the bin entrypoint (`npm run dev`) the
 variable is unset and the line is as before.
 
@@ -179,11 +179,11 @@ variable is unset and the line is as before.
 Two of herdr's promises, measured against its 0.9.3 docs: work survives the client, and the whole
 CLI is the API.
 
-- **`agent-viewer --daemon` hosts the work in a background daemon and attaches to it**
-  (`bin/agent-viewer-daemon.mjs`; `daemon status|start|stop`). The daemon is the ordinary
-  `agent-viewer web`, detached, using the production build when one exists (0.5s to answer, against
+- **`brumby --daemon` hosts the work in a background daemon and attaches to it**
+  (`bin/brumby-daemon.mjs`; `daemon status|start|stop`). The daemon is the ordinary
+  `brumby web`, detached, using the production build when one exists (0.5s to answer, against
   the dev server's many seconds). A port is classified before anything is started: only a listener
-  answering `GET /api/version` as `agent-viewer` is attached to, and one that answers as anything
+  answering `GET /api/version` as `brumby` is attached to, and one that answers as anything
   else is refused rather than started over. `stop` kills only a daemon it has a pid record for — one
   started by hand is not its to kill. It is **not the default**: attached reads go over HTTP, and the
   navigation numbers in `tui-performance.md` were all measured in-process.
@@ -197,7 +197,7 @@ CLI is the API.
   with its host from one between frames. Each teammate passes the checks `r` does and is tried once
   per task per process. It is a per-conversation setting (`u` in the panel, a checkbox on the web;
   `auto_resume`, schema v27, on by default) under a machine-wide switch,
-  `AGENT_VIEWER_COORD_AUTO_RESUME=0`, which the two smokes pinning the manual path set.
+  `BRUMBY_COORD_AUTO_RESUME=0`, which the two smokes pinning the manual path set.
   **The tries are counted on the task** (`auto_resume_count`, cap `INTERACTIVE_AUTO_RESUME_CAP` = 2),
   not in memory: a host that dies every time it resumes a task would otherwise replay it on every
   restart. Past the cap the teammate stays in recovery and the panel says why; `r` resets the count,
@@ -206,8 +206,8 @@ CLI is the API.
   hardening forbids replaying that unseen; it waits for `r` and the panel says why
   (`autoResumeUncertain`). The two rules once contradicted each other and auto-resume silently never
   fired. `coordAutoResumeSmoke.ts` runs each case in real processes.
-- **`agent-viewer coord run|join|status|delegate|send|inbox|wait|runs|whoami|tools|call`**
-  (`bin/agent-viewer-coord-cli.mjs`) is the same `/api/agent-protocol/external` endpoint the MCP
+- **`brumby coord run|join|status|delegate|send|inbox|wait|runs|whoami|tools|call`**
+  (`bin/brumby-coord-cli.mjs`) is the same `/api/agent-protocol/external` endpoint the MCP
   bridge uses. `call <tool>` builds its request from `COORD_TOOL_SPECS`, so a tool added to the
   contract is scriptable without touching the CLI. JSON on stdout; exit 1 with a JSON error, 2 for
   usage, 3 for a `wait` that timed out. A run binds the **directory** it was started from, so later
@@ -221,7 +221,7 @@ CLI is the API.
 - **A caller that omits `provider` is identified, not assumed to be Codex.** The bridge reads the
   MCP client's name (measured: Claude Code, `codex-mcp-client`, `copilot-cli`, `pi-mcp-<server>`,
   and OpenCode 2.0.8's bare `cli`); the `coord` CLI reads Claude Code's and Codex's shell markers,
-  which the launcher hands on as `AGENT_VIEWER_CALLER_PROVIDER` before scrubbing them. The CLI binds
+  which the launcher hands on as `BRUMBY_CALLER_PROVIDER` before scrubbing them. The CLI binds
   the directory a command was *typed in*, not `--cwd`, and a `join` never takes a directory bound to
   another participant of the same run.
 - **`npm run coord:agents:live` is the agent-experience check** (`scripts/coordRealAgentsLive.mjs`):
@@ -241,10 +241,10 @@ CLI is the API.
   reaches a shell. Given only a command, the worker joins as provider `acp` (below), so the roster
   shows it as what it is. `acpCustomAgentSmoke.mjs` runs a whole tick against a hand-written agent.
 - **Command hooks are the user's, never the project's** (`lib/coordinatorCommandHooks.ts`,
-  `<coordinator home>/hooks.json`). The webhooks in `.agent-viewer/hooks.json` can only receive
+  `<coordinator home>/hooks.json`). The webhooks in `.brumby/hooks.json` can only receive
   data; a command read from a cloned repository would run its author's code the first time a run
   finished there. `run` is argv, not a shell string, so event text cannot become syntax; the event
-  arrives on stdin and as `AGENT_VIEWER_HOOK_*`, and a hook is killed after 10s.
+  arrives on stdin and as `BRUMBY_HOOK_*`, and a hook is killed after 10s.
 
 ## Coordinated transcripts read as who said what
 
@@ -355,11 +355,11 @@ costs below, and each now has a smoke (`coordEventCostSmoke.ts`, `inboxBoundSmok
   `protocolLedgerVersion`), and at least every 5s then. It read up to 100 whole snapshots twice a second with nobody connected:
   0.75 → 0.04s of CPU per 15s on 41 empty runs. `ahpPollSmoke.ts`.
 - **The AHP sidecar is started by its first connection** (`lib/ahpSidecar.ts`). The web server holds the port and pipes to a sidecar
-  on a free one; most servers never have a client, and an idle sidecar was 23MB. It watches the server (`AGENT_VIEWER_PARENT_PID`).
+  on a free one; most servers never have a client, and an idle sidecar was 23MB. It watches the server (`BRUMBY_PARENT_PID`).
   The launcher then has nothing to supervise, so for `web` and the TUI it *becomes* the program (`become`, `process.execve`; a
   supervised child where that is missing) rather than sitting beside it (15MB). `ahpSidecarSmoke.ts`.
-- **The open-task cap** (`AGENT_VIEWER_COORD_MAX_OPEN_TASKS`, default 120) stops a runaway lead flooding
+- **The open-task cap** (`BRUMBY_COORD_MAX_OPEN_TASKS`, default 120) stops a runaway lead flooding
   the board; finished work is not counted. Known gap: a server-managed (non-chat) run whose process
   restarts is not re-driven — it reads as running with nothing moving. It is not fixed, but it is no longer
-  silent: an unfinished run with no event or agent sign of life for `AGENT_VIEWER_COORD_IDLE_WARN_MINUTES`
+  silent: an unfinished run with no event or agent sign of life for `BRUMBY_COORD_IDLE_WARN_MINUTES`
   (30) gets an idle warning under RUN (and counts for attention), so stop it and start again.

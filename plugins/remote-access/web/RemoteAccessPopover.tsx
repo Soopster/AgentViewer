@@ -243,7 +243,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
               Pair a phone over HTTPS — off by default
             </div>
           </div>
-          <button type="button" className="av-hover-control" onClick={onClose} title="Close" style={iconButtonStyle}>
+          <button type="button" className="brumby-hover-control" onClick={onClose} title="Close" style={iconButtonStyle}>
             <X size={15} />
           </button>
         </div>
@@ -270,7 +270,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                 </div>
                 <button
                   type="button"
-                  className="av-hover-control"
+                  className="brumby-hover-control"
                   role="switch"
                   aria-checked={state.enabled}
                   disabled={busy}
@@ -316,7 +316,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                       <button
                         key={option}
                         type="button"
-                        className="av-hover-control"
+                        className="brumby-hover-control"
                         onClick={() => setScope(option)}
                         style={{
                           ...scopeChipStyle,
@@ -331,7 +331,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                     <div style={{ flex: 1 }} />
                     <button
                       type="button"
-                      className="av-hover-control"
+                      className="brumby-hover-control"
                       disabled={busy}
                       onClick={() => runAction({ action: 'pair', scope })}
                       style={{ ...secondaryButtonStyle, opacity: busy ? 0.6 : 1 }}
@@ -343,7 +343,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
 
                   {endpoints.length === 0 ? (
                     <div style={{ fontFamily: SANS, fontSize: 12, color: 'var(--text-2)' }}>
-                      Enable Tailscale Serve or configure AGENT_VIEWER_REMOTE_ORIGIN for your HTTPS proxy.
+                      Enable Tailscale Serve or configure BRUMBY_REMOTE_ORIGIN for your HTTPS proxy.
                     </div>
                   ) : pairingLive && qrDataUrl ? (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '4px 0' }}>
@@ -354,7 +354,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                             type="button"
                             role="radio"
                             aria-checked={forApp === app}
-                            className="av-hover-control"
+                            className="brumby-hover-control"
                             onClick={() => setForApp(app)}
                             style={{
                               ...scopeChipStyle,
@@ -403,7 +403,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                         {endpoints.length > 1 ? (
                           <button
                             type="button"
-                            className="av-hover-control"
+                            className="brumby-hover-control"
                             onClick={() => setShowAllEndpoints((value) => !value)}
                             style={linkButtonStyle}
                           >
@@ -416,7 +416,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                           <button
                             key={entry.id}
                             type="button"
-                            className="av-hover-control"
+                            className="brumby-hover-control"
                             disabled={busy}
                             onClick={() => {
                               setSelectedId(entry.id)
@@ -463,7 +463,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                       </div>
                       <button
                         type="button"
-                        className="av-hover-control"
+                        className="brumby-hover-control"
                         role="switch"
                         aria-checked={state.tailscale.serveEnabled}
                         disabled={busy || !state.tailscale.running}
@@ -533,7 +533,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                             </div>
                             <button
                               type="button"
-                              className="av-hover-control"
+                              className="brumby-hover-control"
                               disabled={busy}
                               title="Revoke this device"
                               onClick={() => runAction({ action: 'revoke', sessionId: device.id })}
@@ -550,7 +550,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button
                       type="button"
-                      className="av-hover-control"
+                      className="brumby-hover-control"
                       disabled={busy || devices.length === 0}
                       onClick={() => runAction({ action: 'revoke-all' })}
                       style={{ ...secondaryButtonStyle, opacity: busy || devices.length === 0 ? 0.5 : 1, color: 'var(--red)' }}

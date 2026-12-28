@@ -8,7 +8,7 @@ import path from 'node:path'
 // endpoint to post to (play a sound, post to a chat CLI, kick off CI).
 //
 // The config is the USER's, not the project's: <coordinator home>/hooks.json,
-// never .agent-viewer/hooks.json. A webhook in a cloned repository can only
+// never .brumby/hooks.json. A webhook in a cloned repository can only
 // receive data; a command there would run whatever the repository's author
 // wrote the first time a run finished in that checkout.
 //
@@ -16,7 +16,7 @@ import path from 'node:path'
 //                     "events"?: ["task.completed"], "project"?: "/abs/repo" } ] }
 //
 // `run` is argv, never a shell string, so an event's text cannot become syntax.
-// The event arrives as JSON on stdin and as AGENT_VIEWER_HOOK_* variables.
+// The event arrives as JSON on stdin and as BRUMBY_HOOK_* variables.
 
 export type CoordinatorCommandHook = { run: string[]; events?: string[]; project?: string }
 export type CoordinatorHookPayload = {
@@ -32,7 +32,7 @@ export type CoordinatorHookPayload = {
 export const COMMAND_HOOK_TIMEOUT_MS = 10_000
 
 export function commandHooksFilePath(): string {
-  return path.join(path.resolve(/* turbopackIgnore: true */ process.env.AGENT_VIEWER_COORD_HOME || path.join(os.homedir(), '.agent-viewer', 'coordinator')), 'hooks.json')
+  return path.join(path.resolve(/* turbopackIgnore: true */ process.env.BRUMBY_COORD_HOME || path.join(os.homedir(), '.brumby', 'coordinator')), 'hooks.json')
 }
 
 export function parseCommandHooks(value: unknown): CoordinatorCommandHook[] {
@@ -79,11 +79,11 @@ export function runCommandHook(hook: CoordinatorCommandHook, payload: Coordinato
         stdio: ['pipe', 'ignore', 'ignore'],
         env: {
           ...process.env,
-          AGENT_VIEWER_HOOK_EVENT: payload.kind,
-          AGENT_VIEWER_HOOK_RUN_ID: payload.runId,
-          AGENT_VIEWER_HOOK_AGENT_ID: payload.agentId ?? '',
-          AGENT_VIEWER_HOOK_TASK_ID: payload.taskId ?? '',
-          AGENT_VIEWER_HOOK_SUMMARY: payload.summary ?? '',
+          BRUMBY_HOOK_EVENT: payload.kind,
+          BRUMBY_HOOK_RUN_ID: payload.runId,
+          BRUMBY_HOOK_AGENT_ID: payload.agentId ?? '',
+          BRUMBY_HOOK_TASK_ID: payload.taskId ?? '',
+          BRUMBY_HOOK_SUMMARY: payload.summary ?? '',
         },
       })
     } catch {

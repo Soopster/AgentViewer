@@ -5,7 +5,7 @@ import {
 } from './channelBridge'
 
 export const CHANNEL_BRIDGE_OUTBOX_VERSION = 1 as const
-export const CHANNEL_BRIDGE_BROWSER_OUTBOX_KEY = 'agentviewer:channel-bridge-outbox:v1'
+export const CHANNEL_BRIDGE_BROWSER_OUTBOX_KEY = 'brumby:channel-bridge-outbox:v1'
 
 export type ChannelBridgeOutboxEntry = {
   version: typeof CHANNEL_BRIDGE_OUTBOX_VERSION

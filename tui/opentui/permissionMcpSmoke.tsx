@@ -13,7 +13,7 @@ import { mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-permission-mcp-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-permission-mcp-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
 const { mock } = await import(bunTestSpecifier) as {

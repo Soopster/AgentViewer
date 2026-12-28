@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { searchEditorProject } from '../../plugins/editor/tui/editorProjectSearch'
 import { disposeEditorProjectSearchWorker, searchEditorProjectAsync } from '../../plugins/editor/tui/editorProjectSearchWorkerClient'
 
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-project-search-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-project-search-'))
 
 try {
   await writeFile(join(cwd, 'alpha.ts'), 'const caféValue = needle\nconst needle2 = 1\n', 'utf8')

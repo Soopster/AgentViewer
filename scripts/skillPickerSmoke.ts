@@ -14,7 +14,7 @@ const snapshot: SkillsSnapshot = {
     root('claude-user', '/h/.claude/skills', 'user', ['Claude (claude)']),
     root('claude-proj', '/p/.claude/skills', 'project', ['Claude (claude)']),
     root('shared', '/h/.agents/skills', 'user', ['Shared', 'Codex (codex)']),
-    root('library', '/h/.config/agent-viewer/skills', 'user', ['Library (copy source; not loaded by providers)']),
+    root('library', '/h/.config/brumby/skills', 'user', ['Library (copy source; not loaded by providers)']),
   ],
   skills: [
     skill('1', 'claude-user', 'pdf', 'pdf', 'Read and fill PDF forms'),
@@ -75,7 +75,7 @@ assert.equal(nativeSkillText('pi', 'deploy'), '/skill:deploy ')
 assert.equal(nativeSkillText('opencode', 'deploy'), 'Use the "deploy" skill. ')
 const plan = planSkillInsert(byName(forClaude, 'chief-of-staff'), 'claude')
 assert.equal(plan.kind, 'unavailable')
-assert.deepEqual(plan.kind === 'unavailable' && plan.attach, { type: 'file', path: '/h/.config/agent-viewer/skills/chief-of-staff/SKILL.md', displayName: 'skill: chief-of-staff' })
+assert.deepEqual(plan.kind === 'unavailable' && plan.attach, { type: 'file', path: '/h/.config/brumby/skills/chief-of-staff/SKILL.md', displayName: 'skill: chief-of-staff' })
 assert.ok(plan.kind === 'unavailable' && plan.canInstall, 'a skill with a Skills Manager id can be installed')
 const commandOnly = planSkillInsert({ ...byName(forClaude, 'review-pr'), nativeForProvider: false }, 'pi')
 assert.deepEqual(commandOnly, { kind: 'unavailable', attach: null, canInstall: false }, 'a command with no file offers neither')

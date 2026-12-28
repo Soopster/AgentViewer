@@ -45,7 +45,7 @@ export default function ThemeToggle() {
         title={`Theme: ${meta.label}`}
         variant="outline"
         size="sm"
-        className="av-hover-control shadow-none"
+        className="brumby-hover-control shadow-none"
         style={{
           display: 'flex',
           alignItems: 'center',

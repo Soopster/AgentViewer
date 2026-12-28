@@ -590,7 +590,7 @@ const codexClient = getCodexClient()
 const reloadedCodexUrl = new URL(`../lib/codexClient.ts?composer-reload=${Date.now()}`, import.meta.url).href
 const reloadedCodex = await import(reloadedCodexUrl) as typeof import('../lib/codexClient')
 assert.equal(reloadedCodex.getCodexClient(), codexClient)
-globalThis.__agentViewerPiSessionPathCache?.set('composer-reload-path', '/tmp/composer-reload-path.jsonl')
+globalThis.__brumbyPiSessionPathCache?.set('composer-reload-path', '/tmp/composer-reload-path.jsonl')
 const reloadedPiUrl = new URL(`../lib/piClient.ts?composer-reload=${Date.now()}`, import.meta.url).href
 const reloadedPi = await import(reloadedPiUrl) as typeof import('../lib/piClient')
 assert.equal(piSessionPathCacheSize(), 1)

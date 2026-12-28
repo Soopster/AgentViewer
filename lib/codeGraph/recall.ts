@@ -1,7 +1,7 @@
 // The note a turn gets when it looks like a question about code structure: that an index exists, and to use it.
 import { peekCodeGraphSummary } from './index'
 
-export const CODE_GRAPH_TAG = 'agent_viewer_code_graph'
+export const CODE_GRAPH_TAG = 'brumby_code_graph'
 const NAVIGATIONAL = /\b(where|who|what)\b.{0,40}\b(defined|declared|used|calls?|called|implemented|imports?|extends?|references?)\b|\b(callers?|callees?|usages?|call (graph|sites?|chain|path)|definition|dependents?|dependenc(y|ies)|blast radius|impact|affected|refactor|rename|find (the )?(class|function|method|type|interface|file|symbol)|which (files?|classes|functions|methods)|how does .{1,60} work|trace)\b/i
 
 export const looksStructural = (message: string) => NAVIGATIONAL.test(message.slice(0, 4000))

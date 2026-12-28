@@ -12,7 +12,7 @@ import path from 'node:path'
 import type { Session } from '../../lib/types'
 import type { TuiTranscriptCard } from '../format'
 
-const CWD = mkdtempSync(path.join(tmpdir(), 'agent-viewer-windowing-more-'))
+const CWD = mkdtempSync(path.join(tmpdir(), 'brumby-windowing-more-'))
 process.env.SHELL = '/bin/sh'
 process.chdir(CWD)
 execFileSync('git', ['init', '-q'])
@@ -29,7 +29,7 @@ const SESSIONS: Session[] = NAMES.map((name, index) => ({
 }))
 const broadcastSends: Array<{ session: Session; body: Record<string, unknown> }> = []
 const failedWindowSessions = new Set<string>()
-const viewerNotes: Array<{ id: string; sessionId: string; provider: 'claude'; title: string; createdAt: number }> = []
+const brumbyNotes: Array<{ id: string; sessionId: string; provider: 'claude'; title: string; createdAt: number }> = []
 const marker = (session: Session | string) => `${(typeof session === 'string' ? session : session.sessionId).toUpperCase()}-BODY`
 const card = (session: Session): TuiTranscriptCard => ({
   key: `${session.sessionId}-card`, role: 'assistant', provider: 'claude', label: 'Assistant', category: 'conversation', autoFold: false,
@@ -61,7 +61,7 @@ mock.module('../../lib/tui/service', () => ({
   readTuiSessions: async () => SESSIONS.map((session) => ({ ...session })),
   readTuiSessionDetail: async (session: Session) => detailFor(session),
   readTuiSessionMetadata: async () => ({ models: [], currentModel: null, contextUsage: null }),
-  readTuiRuntimeActivity: async () => ({ running: [], waiting: [], attention: [...viewerNotes] }),
+  readTuiRuntimeActivity: async () => ({ running: [], waiting: [], attention: [...brumbyNotes] }),
   listTuiRunningSessions: async () => [],
   prewarmTuiSession: async () => {},
   streamTuiSessionTurn: async (session: Session, body: Record<string, unknown>) => {
@@ -625,10 +625,10 @@ console.log('A grid of six: the reader and two panes on top, three below.')
   await waitFor('attention to focus the affected pane', () => !setup.captureCharFrame().includes('! error') && !setup.captureCharFrame().includes('unread'))
   check(focusedWindow() === targetIndex && all.every((index) => windowName(index) === orderBefore[index]),
     'the attention shortcut replaced a window instead of focusing the visible one')
-  viewerNotes.push({ id: 'window-input', sessionId: 'win-charlie', provider: 'claude', title: 'Needs a decision', createdAt: Date.now() })
+  brumbyNotes.push({ id: 'window-input', sessionId: 'win-charlie', provider: 'claude', title: 'Needs a decision', createdAt: Date.now() })
   await waitFor('the pending-input badge', () => setup.captureCharFrame().includes('? input'))
   check(windowName(targetIndex) === 'charlie', 'a prompt moved the windows')
-  viewerNotes.length = 0
+  brumbyNotes.length = 0
   failedWindowSessions.clear()
   await waitFor('the resolved input badge to disappear', () => !setup.captureCharFrame().includes('? input'))
   await act(async () => { setup.mockInput.pressEscape() })

@@ -9,11 +9,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { TuiTranscriptCard } from '../format'
 
-const CWD = mkdtempSync(path.join(tmpdir(), 'agent-viewer-ide-smoke-'))
+const CWD = mkdtempSync(path.join(tmpdir(), 'brumby-ide-smoke-'))
 process.chdir(CWD)
 import { mkdirSync, writeFileSync } from 'node:fs'
-mkdirSync(path.join(CWD, '.agent-viewer-data'), { recursive: true })
-writeFileSync(path.join(CWD, '.agent-viewer-data', 'tui.json'), JSON.stringify({ ide: 'cursor' }))
+mkdirSync(path.join(CWD, '.brumby-data'), { recursive: true })
+writeFileSync(path.join(CWD, '.brumby-data', 'tui.json'), JSON.stringify({ ide: 'cursor' }))
 
 const bunTestSpecifier = 'bun:test'
 const { mock } = await import(bunTestSpecifier) as {

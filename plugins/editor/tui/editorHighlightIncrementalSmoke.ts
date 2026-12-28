@@ -9,7 +9,7 @@ import { LiveTokenizer } from '@pierre/highlights'
 import { editorHighlightGroup } from './editorHighlightProtocol'
 import { openEditorSyntaxBuffer, type EditorSyntaxLine } from './editorSyntaxBuffer'
 
-const THEME = { name: 'Agent Viewer scopes', appearance: 'dark', cssVariables: true, style: {} } as const
+const THEME = { name: 'Brumby scopes', appearance: 'dark', cssVariables: true, style: {} } as const
 const SNIPPETS = [
   '/*', '*/', '`', '"', "'", '\n', '\n\n', 'const x = 1', '// note\n', 'é😀漢', '\t', 'function f() {}', '}', '{', '`${a}`',
   '\n/* multi\nline */\n', '', 'abc', '#', 'return ',

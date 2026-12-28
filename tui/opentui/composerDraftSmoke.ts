@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-draft-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-draft-smoke-')))
 const {
   COMPOSER_STASH_MAX,
   flushComposerQueueWrites,
@@ -42,7 +42,7 @@ scheduleWriteComposerDraftParts('claude:paste', [pastedPart])
 scheduleWriteComposerDraft('claude:paste', 'see [Pasted ~3 lines] and more')
 assert.deepEqual(readComposerDraftParts('claude:paste'), [pastedPart], 'a text write keeps the parts')
 await new Promise((resolve) => setTimeout(resolve, 400))
-const draftFile = JSON.parse(readFileSync(path.join(process.cwd(), '.agent-viewer-data', 'composer-drafts', 'drafts.json'), 'utf8'))
+const draftFile = JSON.parse(readFileSync(path.join(process.cwd(), '.brumby-data', 'composer-drafts', 'drafts.json'), 'utf8'))
 assert.deepEqual(draftFile['claude:paste'], { text: 'see [Pasted ~3 lines] and more', parts: [pastedPart] }, 'parts reach the file')
 
 await preloadLegacyDrafts()
@@ -58,7 +58,7 @@ const queued = [{
 }]
 scheduleWriteComposerQueue(queued)
 assert.equal(flushComposerQueueWrites(), true)
-const queueFile = path.join(process.cwd(), '.agent-viewer-data', 'composer-drafts', 'queue-v1.json')
+const queueFile = path.join(process.cwd(), '.brumby-data', 'composer-drafts', 'queue-v1.json')
 assert.deepEqual(JSON.parse(readFileSync(queueFile, 'utf8')), { version: 1, entries: queued })
 
 scheduleWriteComposerQueue([])
@@ -81,7 +81,7 @@ const shelved: StashEntry[] = [
 ]
 scheduleWriteComposerStash(shelved)
 assert.equal(flushComposerStashWrites(), true)
-const stashFile = path.join(process.cwd(), '.agent-viewer-data', 'composer-drafts', 'stash-v1.json')
+const stashFile = path.join(process.cwd(), '.brumby-data', 'composer-drafts', 'stash-v1.json')
 assert.deepEqual(JSON.parse(readFileSync(stashFile, 'utf8')), { version: 1, entries: shelved })
 assert.deepEqual(readComposerStash(isStashEntry), shelved,
   'A shelved draft reads back with its attachments, not just its text')
@@ -108,7 +108,7 @@ assert.deepEqual(JSON.parse(readFileSync(queueFile, 'utf8')), { version: 1, entr
 // Each prompt records the session it went to, so the history panel can list
 // one session's prompts or all of them. A file written before that holds bare
 // strings: they must still read, as prompts with no session.
-const historyFile = path.join(process.cwd(), '.agent-viewer-data', 'composer-drafts', 'sent-history.json')
+const historyFile = path.join(process.cwd(), '.brumby-data', 'composer-drafts', 'sent-history.json')
 writeFileSync(historyFile, JSON.stringify({ entries: ['legacy prompt'] }))
 assert.deepEqual(readComposerSentHistory(), [{ text: 'legacy prompt', session: null }], 'legacy entries read with no session')
 assert.equal(readComposerHistoryScope(), 'all', 'history lists every prompt until asked otherwise')

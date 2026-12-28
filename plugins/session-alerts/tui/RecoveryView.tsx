@@ -4,7 +4,7 @@ import { popoverRootProps, type TuiPluginViewProps } from '../../../tui/opentui/
 import { readRemote, useRecovery } from '../domain/recovery'
 
 async function load(id?: string) {
-  const base = process.env.AGENT_VIEWER_ATTACH?.trim().replace(/\/+$/, '')
+  const base = process.env.BRUMBY_ATTACH?.trim().replace(/\/+$/, '')
   return base ? readRemote(base, id) : (await import('../../../lib/turnRecovery')).recoverTurns(id)
 }
 

@@ -45,7 +45,7 @@ if (!mode) {
             headers: { 'content-type': 'text/event-stream; charset=utf-8' },
           })
         }
-        const controller = [...globalThis.__agentViewerCoordinatorControllers!.values()][0]!
+        const controller = [...globalThis.__brumbyCoordinatorControllers!.values()][0]!
         const agentId = mode.startsWith('lead') ? 'lead' : 'agent-1'
         if (mode === 'worker-completed') {
           const coord = await import('../lib/agentCoordination')
@@ -75,7 +75,7 @@ if (!mode) {
       }
       if (starts === 2 && mode === 'lead-planning') {
         const coord = await import('../lib/agentCoordination')
-        const controller = [...globalThis.__agentViewerCoordinatorControllers!.values()][0]!
+        const controller = [...globalThis.__brumbyCoordinatorControllers!.values()][0]!
         assert.ok((await coord.readExternalProtocolStatus(controller.sdkIdentities.get('lead')!)).snapshot.tasks.some(task => task.title === 'Retained plan lane'))
         return new Response('event: turn-accepted\ndata: {"sessionId":"native-1"}\n\ndata: {"type":"codex_message","message":"Plan is ready"}\n\n', {
           headers: { 'content-type': 'text/event-stream; charset=utf-8' },
@@ -96,7 +96,7 @@ if (!mode) {
   let agentId: string
   if (mode.startsWith('lead')) {
     const run = await coord.startProtocolRun({ prompt: 'Retain the whole objective', provider: 'codex', baseCwd: process.cwd(), teammateProviders: ['codex', 'claude'], maxAgents: 2, model: 'pinned-model', effort: 'high', useWorktrees: false })
-    identity = globalThis.__agentViewerCoordinatorControllers!.get(run.snapshot.run.id)!.sdkIdentities.get('lead')!
+    identity = globalThis.__brumbyCoordinatorControllers!.get(run.snapshot.run.id)!.sdkIdentities.get('lead')!
     agentId = 'lead'
   } else {
     await coord.configureInteractiveCoordinator({
@@ -106,9 +106,9 @@ if (!mode) {
     identity = await coord.sessionCoordinatorIdentity('lead-chat', 'codex')
     const assigned = await coord.createExternalProtocolTask(identity, { assignTo: 'auto', title: 'Retain applied work', detail: 'Do not replay', paths: ['lane.ts'] })
     agentId = assigned.delegation!.agentId
-    globalThis.__agentViewerCoordinatorControllers!.get(identity.runId)!.teammateProviders = ['codex', 'claude']
+    globalThis.__brumbyCoordinatorControllers!.get(identity.runId)!.teammateProviders = ['codex', 'claude']
   }
-  const controller = globalThis.__agentViewerCoordinatorControllers!.get(identity.runId)!
+  const controller = globalThis.__brumbyCoordinatorControllers!.get(identity.runId)!
   await until(() => starts === 1 && !controller.turnInFlight.has(agentId))
   const inspection = await coord.inspectExternalProtocolRecovery(identity, agentId)
   const execution = inspection.executions[0]!
@@ -142,13 +142,13 @@ if (!mode) {
   nativeRunning = true
   await assert.rejects(coord.resumeInteractiveAgent(identity, agentId, false, execution.recoveryClaim!), /still running/)
   nativeRunning = false
-  if (mode.startsWith('lead')) globalThis.__agentViewerCoordinatorControllers!.delete(identity.runId)
+  if (mode.startsWith('lead')) globalThis.__brumbyCoordinatorControllers!.delete(identity.runId)
   const pins = execution.recoveryClaim!
   const args = { ...identity, action: 'resume_agent', targetAgentId: agentId, expectedTaskId: pins.taskId, expectedSessionId: pins.sessionId, expectedClaimGeneration: pins.claimGeneration, expectedAttemptId: pins.attemptId, requestId: 'explicit-recovery' }
   if (!pins.taskId) await assert.rejects(execute({ ...args, expectedAttemptId: 'stale-attempt', requestId: 'stale-pin' }), /exact recoveryClaim attemptId/)
   const resumed = await execute(args)
   if (mode.startsWith('lead')) {
-    const restored = globalThis.__agentViewerCoordinatorControllers!.get(identity.runId)!
+    const restored = globalThis.__brumbyCoordinatorControllers!.get(identity.runId)!
     assert.deepEqual(restored.teammateProviders, ['codex', 'claude'], 'recovery preserves the selected provider pool')
     assert.equal(restored.model, 'pinned-model')
     assert.equal(restored.effort, 'high')
@@ -164,7 +164,7 @@ if (!mode) {
     const second = status.snapshot.tasks.find(task => task.title === 'Dependent lane')!
     assert.equal(first.ownerAgentId, worker.id)
     assert.equal(second.status, 'pending')
-    const workerIdentity = globalThis.__agentViewerCoordinatorControllers!.get(identity.runId)!.sdkIdentities.get(worker.id)!
+    const workerIdentity = globalThis.__brumbyCoordinatorControllers!.get(identity.runId)!.sdkIdentities.get(worker.id)!
     assert.equal((await coord.completeExternalProtocolTask(workerIdentity, { taskId: first.id, summary: 'Prerequisite complete' })).accepted, true)
     closeExecution!()
     await until(() => streams.filter(session => session === worker.sessionId).length === 2)
@@ -182,6 +182,6 @@ if (!mode) {
   const after = await coord.inspectExternalProtocolRecovery(identity, agentId)
   assert.equal(after.executions[0]!.attempts.find(attempt => attempt.id === execution.attempts[0]!.id)!.state, 'reconciled')
   assert.equal(creates, 1, 'explicit recovery preserves the native conversation')
-  if (mode.startsWith('lead')) assert.equal(globalThis.__agentViewerCoordinatorControllers!.get(identity.runId)!.interactiveLeadId, undefined, 'restoring a managed lead must retain its execution ownership')
+  if (mode.startsWith('lead')) assert.equal(globalThis.__brumbyCoordinatorControllers!.get(identity.runId)!.interactiveLeadId, undefined, 'restoring a managed lead must retain its execution ownership')
   process.exit(0)
 }

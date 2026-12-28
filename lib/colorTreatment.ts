@@ -6,7 +6,7 @@
 export type ColorTreatment = 'gradient' | 'flat'
 
 export const DEFAULT_COLOR_TREATMENT: ColorTreatment = 'gradient'
-export const COLOR_TREATMENT_STORAGE_KEY = 'agentViewer:colorTreatment'
+export const COLOR_TREATMENT_STORAGE_KEY = 'brumby:colorTreatment'
 export const COLOR_TREATMENTS: readonly ColorTreatment[] = ['gradient', 'flat']
 
 const colorTreatmentListeners = new Set<() => void>()

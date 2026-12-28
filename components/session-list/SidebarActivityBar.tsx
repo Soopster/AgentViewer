@@ -33,7 +33,7 @@ export function SidebarActivityBar({ section, edge, showSpaces, badges, onSelect
         return (
           <button key={id} type="button" title={label} aria-label={label} aria-pressed={section === id}
             aria-description={badge?.count ? `${badge.count} sessions` : undefined} onClick={() => onSelect(id)}
-            className="av-hover-control flex h-7 min-w-0 flex-1 items-center justify-center gap-0.5 rounded text-[var(--text-2)] aria-pressed:bg-[var(--surface-3)] aria-pressed:text-[var(--cyan)]">
+            className="brumby-hover-control flex h-7 min-w-0 flex-1 items-center justify-center gap-0.5 rounded text-[var(--text-2)] aria-pressed:bg-[var(--surface-3)] aria-pressed:text-[var(--cyan)]">
             <Icon size={14} className="shrink-0" aria-hidden="true" />
             {!!badge?.count && <span aria-hidden="true" className={cn(
               'truncate text-[10px] tabular-nums', badge.urgent ? 'text-[var(--amber)]' : 'text-[var(--cyan)]',

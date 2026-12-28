@@ -22,8 +22,8 @@ if (process.argv.includes('--crash')) {
   assert.deepEqual(await recoverTurns(), [])
   process.exit(17)
 }
-const dir = await mkdtemp(join(tmpdir(), 'av-recovery-'))
-process.env.AGENT_VIEWER_RECOVERY_DIR = dir
+const dir = await mkdtemp(join(tmpdir(), 'brumby-recovery-'))
+process.env.BRUMBY_RECOVERY_DIR = dir
 try {
   const child = spawnSync(process.execPath, [...(process.versions.bun ? [] : ['--import', 'tsx']), process.argv[1], '--crash'], { encoding: 'utf8' })
   assert.equal(child.status, 17, child.stderr)

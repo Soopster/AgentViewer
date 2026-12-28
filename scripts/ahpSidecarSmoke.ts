@@ -20,7 +20,7 @@ if (process.argv[2] === 'serve') {
   const scratch = mkdtempSync(path.join(tmpdir(), 'ahp-sidecar-'))
   const server = spawn(process.execPath, [fileURLToPath(import.meta.url), 'serve'], {
     stdio: ['ignore', 'pipe', 'inherit'],
-    env: { ...process.env, AGENT_VIEWER_COORD_HOME: scratch, AGENT_VIEWER_AHP_ON_DEMAND: JSON.stringify({ command: process.execPath, args: ['run', path.resolve('bin/agent-viewer-ahp.ts')], cwd: scratch, port }) },
+    env: { ...process.env, BRUMBY_COORD_HOME: scratch, BRUMBY_AHP_ON_DEMAND: JSON.stringify({ command: process.execPath, args: ['run', path.resolve('bin/brumby-ahp.ts')], cwd: scratch, port }) },
   })
   const children = () => { try { return execFileSync('pgrep', ['-P', String(server.pid)], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).map(Number) } catch { return [] } }
   try {

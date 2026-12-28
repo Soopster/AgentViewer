@@ -13,15 +13,15 @@ function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
 }
 
-// The store and provider state resolve .agent-viewer-data from process.cwd(),
+// The store and provider state resolve .brumby-data from process.cwd(),
 // so pick the directory before the route is imported.
-const cwd = mkdtempSync(path.join(tmpdir(), 'agent-viewer-goal-route-smoke-'))
-mkdirSync(path.join(cwd, '.agent-viewer-data'), { recursive: true })
-writeFileSync(path.join(cwd, '.agent-viewer-data', 'provider.json'), JSON.stringify({ provider: 'claude' }))
+const cwd = mkdtempSync(path.join(tmpdir(), 'brumby-goal-route-smoke-'))
+mkdirSync(path.join(cwd, '.brumby-data'), { recursive: true })
+writeFileSync(path.join(cwd, '.brumby-data', 'provider.json'), JSON.stringify({ provider: 'claude' }))
 process.chdir(cwd)
 
 const route = await import('../app/api/sessions/[sessionId]/goal/route')
-const goalsFile = path.join(cwd, '.agent-viewer-data', 'session-goals.json')
+const goalsFile = path.join(cwd, '.brumby-data', 'session-goals.json')
 
 type Call = (options?: { provider?: string; body?: unknown }) => Promise<{ status: number; json: any }>
 

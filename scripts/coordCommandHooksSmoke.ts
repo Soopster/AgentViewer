@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 const home = await mkdtemp(path.join(os.tmpdir(), 'coord-hooks-'))
-process.env.AGENT_VIEWER_COORD_HOME = home
+process.env.BRUMBY_COORD_HOME = home
 const hooks = await import('../lib/coordinatorCommandHooks')
 
 try {
@@ -33,12 +33,12 @@ try {
   await writeFile(script, `import { writeFileSync } from 'node:fs'
 let input = ''
 process.stdin.on('data', (chunk) => { input += chunk })
-process.stdin.on('end', () => writeFileSync(process.argv[2], JSON.stringify({ stdin: JSON.parse(input), event: process.env.AGENT_VIEWER_HOOK_EVENT, task: process.env.AGENT_VIEWER_HOOK_TASK_ID, cwd: process.cwd() })))
+process.stdin.on('end', () => writeFileSync(process.argv[2], JSON.stringify({ stdin: JSON.parse(input), event: process.env.BRUMBY_HOOK_EVENT, task: process.env.BRUMBY_HOOK_TASK_ID, cwd: process.cwd() })))
 `)
   await writeFile(path.join(home, 'hooks.json'), JSON.stringify({ commands: [
     { run: [process.execPath, script, out], events: ['task.completed'] },
     { run: [process.execPath, script, path.join(home, 'filtered.json')], events: ['run.failed'] },
-    { run: ['agent-viewer-no-such-binary'] },
+    { run: ['brumby-no-such-binary'] },
   ] }))
   await hooks.dispatchCommandHooks(payload, home)
   const seen = JSON.parse(await readFile(out, 'utf8'))

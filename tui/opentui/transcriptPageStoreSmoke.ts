@@ -5,7 +5,7 @@ import { readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { TranscriptPageStore } from './transcriptPageStore'
 
-const folders = () => readdirSync(tmpdir()).filter(name => name.startsWith('agent-viewer-pages-')).length
+const folders = () => readdirSync(tmpdir()).filter(name => name.startsWith('brumby-pages-')).length
 const before = folders()
 const store = TranscriptPageStore.open()
 if (process.platform !== 'win32') assert.equal(folders(), before, 'the file kept a name')

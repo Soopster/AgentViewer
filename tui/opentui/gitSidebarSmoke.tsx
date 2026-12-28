@@ -19,7 +19,7 @@ try {
   await git(cwd, ['init', '-q', '-b', 'main']); await git(cwd, ['config', 'user.name', 'Sidebar Fixture']); await git(cwd, ['config', 'user.email', 'sidebar@example.invalid'])
   await writeFile(join(cwd, 'file.txt'), 'baseline\n'); await git(cwd, ['add', '.']); await git(cwd, ['-c', 'commit.gpgsign=false', 'commit', '-qm', 'Sidebar baseline'])
   const head = (await git(cwd, ['rev-parse', 'HEAD'])).trim()
-  await git(cwd, ['update-ref', '--stdin'], Array.from({ length: 70 }, (_, i) => `create refs/heads/agent-viewer/coord/branch-${i} ${head}\n`).join(''))
+  await git(cwd, ['update-ref', '--stdin'], Array.from({ length: 70 }, (_, i) => `create refs/heads/brumby/coord/branch-${i} ${head}\n`).join(''))
   await git(cwd, ['remote', 'add', 'origin', cwd]); await git(cwd, ['update-ref', 'refs/remotes/origin/main', head]); await git(cwd, ['tag', 'v1.0'])
   await writeFile(join(cwd, 'file.txt'), 'stash contents\n'); await git(cwd, ['stash', 'push', '-qm', 'Sidebar stash'])
   await git(cwd, ['update-index', '--add', '--cacheinfo', `160000,${head},module`])
@@ -31,7 +31,7 @@ try {
   try {
     await wait('Submodules (1)'); await wait('Stashes (1)')
     for (const text of ['Local Changes (1)', 'All Commits', '/ Filter', '▶ Worktrees', '▶ Branches (71)', '▶ Remotes (1)', '▶ Tags (1)', '▶ Stashes (1)', '▶ Submodules (1)']) await wait(text)
-    assert(!setup.captureCharFrame().includes('agent-viewer/coord/bran'), 'Branches start collapsed')
+    assert(!setup.captureCharFrame().includes('brumby/coord/bran'), 'Branches start collapsed')
     const collapse = setup.renderer.root.findDescendantById('git-sidebar-collapse')!
     await act(async () => { await setup.mockMouse.click(collapse.x, collapse.y) }); await settle()
     assert(!setup.renderer.root.findDescendantById('git-navigation'), 'collapsed sidebar releases its width')
@@ -40,7 +40,7 @@ try {
     await act(async () => { await setup.mockMouse.click(restore.x + 1, restore.y) }); await settle()
     assert.equal(setup.renderer.root.findDescendantById('git-navigation')?.width, 26, 'restoring sidebar retains its width')
     await wait('▶ Branches (71)')
-    await click('▶ Branches'); await wait('agent-viewer/coord/')
+    await click('▶ Branches'); await wait('brumby/coord/')
     await press('end'); assert(setup.captureCharFrame().includes('Local Changes (1)'), 'Pinned navigation stays visible while groups scroll')
     const filter = setup.renderer.root.findDescendantById('git-sidebar-filter')!
     await act(async () => { await setup.mockMouse.click(filter.x + 1, filter.y) }); await settle()

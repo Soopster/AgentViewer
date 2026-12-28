@@ -19,7 +19,7 @@ for (const name of ['code', 'cursor', 'zed', 'idea', 'subl']) {
   chmodSync(script, 0o755)
 }
 process.env.PATH = `${bin}:/usr/bin:/bin`
-process.env.AGENT_VIEWER_TEST = '1'
+process.env.BRUMBY_TEST = '1'
 process.chdir(root)
 
 let failures = 0

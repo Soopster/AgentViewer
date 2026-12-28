@@ -19,7 +19,7 @@ import type { SessionGoal } from '../../lib/sessionGoals'
 import type { ThreadedMessage } from '../../lib/threading'
 import type { RunPlaybook, StartProtocolRunParams, StartProtocolRunResult } from '../../lib/agentProtocol'
 
-const CWD = mkdtempSync(path.join(tmpdir(), 'agent-viewer-plugin-host-'))
+const CWD = mkdtempSync(path.join(tmpdir(), 'brumby-plugin-host-'))
 process.env.SHELL = '/bin/sh'
 process.chdir(CWD)
 execFileSync('git', ['init', '-q'])
@@ -88,7 +88,7 @@ mock.module('../../lib/tui/service', () => ({
   },
   listTuiRunPlaybooks: async () => {
     playbookLists += 1
-    return { playbooks: [{ name: fixturePlaybook.name, path: path.join(CWD, '.agent-viewer/playbooks/fixture-workflow.json'), phaseCount: 1, taskCount: 1, expectsArgs: false }], invalid: [] }
+    return { playbooks: [{ name: fixturePlaybook.name, path: path.join(CWD, '.brumby/playbooks/fixture-workflow.json'), phaseCount: 1, taskCount: 1, expectsArgs: false }], invalid: [] }
   },
   readTuiRunPlaybook: async (cwd: string, name: string) => {
     playbookReads.push({ cwd, name })
@@ -599,8 +599,8 @@ console.log('Messaging, tasks, the bridge panels and diagnostics load on first o
 const { getProcesses, resetProcessesForTest } = await import('./processStore')
 const { getShells, resetShellsForTest } = await import('./shellStore')
 const { mkdirSync } = await import('node:fs')
-mkdirSync(path.join(CWD, '.agent-viewer'), { recursive: true })
-writeFileSync(path.join(CWD, '.agent-viewer', 'processes.json'), JSON.stringify({ processes: [{ name: 'sleeper', command: 'sleep 30' }] }))
+mkdirSync(path.join(CWD, '.brumby'), { recursive: true })
+writeFileSync(path.join(CWD, '.brumby', 'processes.json'), JSON.stringify({ processes: [{ name: 'sleeper', command: 'sleep 30' }] }))
 const alive = (pid: number | null | undefined) => { if (!pid) return false; try { process.kill(pid, 0); return true } catch { return false } }
 const sleeper = () => getProcesses().find((entry) => entry.name === 'sleeper')
 const sleeperRunning = () => sleeper()?.status === 'running' && alive(sleeper()?.pid)
@@ -845,16 +845,16 @@ applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
 console.log('Coordination opens as a lazy plugin (⌃K a, ⌃⇧A, ⌃K t); turning it off closes its views, refuses openers with a notice, and leaves the team untouched.')
 
 await portable('b')
-await waitFor('the desk', () => screen().includes('AGENT VIEWER ▸ DESK'))
+await waitFor('the desk', () => screen().includes('BRUMBY ▸ DESK'))
 check(tuiPluginViews.isLoaded('desk'), 'the desk opened without its plugin module')
-await checkWindowRoundTrip('desk', 'AGENT VIEWER ▸ DESK')
+await checkWindowRoundTrip('desk', 'BRUMBY ▸ DESK')
 await key('escape')
-await waitFor('the desk closed', () => !screen().includes('AGENT VIEWER ▸ DESK'))
+await waitFor('the desk closed', () => !screen().includes('BRUMBY ▸ DESK'))
 applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'desk', false))
 await settle(100)
 await portable('b')
 await settle(300)
-check(!screen().includes('AGENT VIEWER ▸ DESK') && screen().includes('Bloomberg-style desk is off'), 'a disabled desk still opened, or said nothing')
+check(!screen().includes('BRUMBY ▸ DESK') && screen().includes('Bloomberg-style desk is off'), 'a disabled desk still opened, or said nothing')
 applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
 console.log('The desk opens as a lazy plugin from ⌃K b and refuses with a notice when turned off.')
 

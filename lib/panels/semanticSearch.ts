@@ -25,8 +25,8 @@ const vectorDirectory = () => panelPath('vectors')
 const vectorFile = (key: string) => path.join(vectorDirectory(), `${createHash('sha1').update(key).digest('hex')}.json`)
 
 export async function embeddingConfig(): Promise<EmbeddingConfig | null> {
-  const url = process.env.AGENT_VIEWER_EMBEDDINGS_URL
-  const model = process.env.AGENT_VIEWER_EMBEDDINGS_MODEL
+  const url = process.env.BRUMBY_EMBEDDINGS_URL
+  const model = process.env.BRUMBY_EMBEDDINGS_MODEL
   if (url && model) return { url, model }
   return readJson<EmbeddingConfig | null>(configFile(), null)
 }
@@ -50,7 +50,7 @@ const decode = (text: string) => {
 }
 
 async function embed(config: EmbeddingConfig, input: string[]): Promise<number[][]> {
-  const key = process.env.AGENT_VIEWER_EMBEDDINGS_API_KEY
+  const key = process.env.BRUMBY_EMBEDDINGS_API_KEY
   const response = await fetch(`${config.url}/embeddings`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
@@ -225,7 +225,7 @@ export async function searchSessions(input: string, options: { mode?: SearchMode
   const configured = !!await embeddingConfig()
   const saved = await searchSettings(configured)
   const mode = options.mode ?? saved.mode
-  if (mode !== 'words' && !configured) throw new Error('Meaning and hybrid search need an embeddings endpoint: agent-viewer semantic configure <url> <model>.')
+  if (mode !== 'words' && !configured) throw new Error('Meaning and hybrid search need an embeddings endpoint: brumby semantic configure <url> <model>.')
   return search(input, { mode, sort: options.sort ?? saved.sort })
 }
 

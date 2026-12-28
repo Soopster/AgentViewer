@@ -16,7 +16,7 @@ async function database(cwd: string): Promise<Database> {
   let pending = databases.get(canonical)
   if (!pending) {
     pending = (async () => {
-      const directory = process.env.AGENT_VIEWER_REVIEW_DIR || path.join(homedir(), '.agent-viewer', 'reviews')
+      const directory = process.env.BRUMBY_REVIEW_DIR || path.join(homedir(), '.brumby', 'reviews')
       await mkdir(directory, { recursive: true, mode: 0o700 })
       const file = path.join(directory, `${reviewDigest(canonical)}.sqlite`)
       // Same bundler-safe runtime selection as sessionPersistence.ts.

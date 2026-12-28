@@ -78,7 +78,7 @@ function assert(condition: unknown, message: string): asserts condition {
 }
 
 // ── Against a real index and repository ────────────────────────────────────
-const workspace = await realpath(await mkdtemp(join(tmpdir(), 'agent-viewer-daily-summary-')))
+const workspace = await realpath(await mkdtemp(join(tmpdir(), 'brumby-daily-summary-')))
 const previousCwd = process.cwd()
 try {
   const repo = join(workspace, 'app')

@@ -41,7 +41,7 @@ try {
   const assigned = await coord.createExternalProtocolTask(lead, { assignTo: 'auto', title: 'Inspect fixture', detail: 'Read-only review' })
   const agentId = assigned.delegation!.agentId
   assert.equal(agentId, standby.agentId, 'the first assignment reuses the standby session')
-  const controller = globalThis.__agentViewerCoordinatorControllers!.get(lead.runId)!
+  const controller = globalThis.__brumbyCoordinatorControllers!.get(lead.runId)!
   const worker = controller.sdkIdentities.get(agentId)!
   await until(() => starts === 1 && !!finish)
   // Wait for provider acceptance bookkeeping to settle while the turn is open.
@@ -85,7 +85,7 @@ try {
   controller.interactiveLeadId = undefined
   controller.forcedInterventionsUsed = 99
   const { Database } = await (0, eval)('import("bun:sqlite")')
-  const fixtureDb = new Database('.agent-viewer-data/agent-coordination/coordination.sqlite')
+  const fixtureDb = new Database('.brumby-data/agent-coordination/coordination.sqlite')
   try {
     fixtureDb.query("UPDATE protocol_runs SET status = 'blocked' WHERE id = ?").run(lead.runId)
     assert.equal((await coord.readExternalProtocolStatus(lead)).snapshot.run.status, 'blocked')

@@ -5,7 +5,7 @@ Source: local `~/Documents/src/t3code`, revision `b1ec4b3687`, reviewed October
 The V2 overview describes a target architecture, so findings below also refer
 to implemented services, tool declarations, or tests.
 
-| Pattern | t3code evidence | Agent Viewer gap and response |
+| Pattern | t3code evidence | Brumby gap and response |
 | --- | --- | --- |
 | Per-task provider/model selection | `apps/server/src/mcp/OrchestratorMcpService.ts`, `resolveTarget`, and `docs/orchestration-v2/orchestrator-mcp-server.md`, `delegate_task` | Our ledger and dispatcher already support requested provider/model/effort. Ordinary delegation did not expose all three. Added them to SDK and stdio `coord_delegate`, the chat route, and TUI service. Web **Task model and effort** and TUI **n** configure task settings. Changing the selected provider clears previous overrides. |
 | One delegation contract across transports | MCP toolkit delegates to a shared application service | Our SDK tools had teammate names and bounded waits, while the stdio bridge omitted them. Added those stdio fields and mapped them to the same server action. |

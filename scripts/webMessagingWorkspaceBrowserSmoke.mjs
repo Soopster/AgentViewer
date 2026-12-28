@@ -36,7 +36,7 @@ try {
   const answer = async (index, body, status = 200) => page.evaluate(({ index, body, status }) => window.__requests[index].resolve(body, status), { index, body, status })
   const alpha = { sessionId: 'a', provider: 'claude', name: 'alpha-name', title: 'Alpha destination', running: true }
   const beta = { sessionId: 'b', provider: 'codex', name: 'beta-name', title: 'Beta destination', running: false }
-  const destination = title => page.locator('.av-messaging-session').filter({ hasText: title })
+  const destination = title => page.locator('.brumby-messaging-session').filter({ hasText: title })
   const message = page.getByRole('textbox', { name: 'Message', exact: true })
   const submit = page.getByRole('button', { name: 'Send Message', exact: true })
   await waitRequests(2)
@@ -50,7 +50,7 @@ try {
   assert.equal(await page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))), true)
   await submit.click()
   await waitRequests(3)
-  assert.deepEqual(JSON.parse((await requests())[2].body), { to: 'a', text: 'Message for Alpha', fromName: 'Agent Viewer' })
+  assert.deepEqual(JSON.parse((await requests())[2].body), { to: 'a', text: 'Message for Alpha', fromName: 'Brumby' })
   await destination('Beta destination').click()
   assert.equal(new URL(page.url()).searchParams.get('to'), 'b')
   await destination('Alpha destination').click()

@@ -3,7 +3,7 @@ import { readViewRuntimeActivity } from '@/lib/sessionActivity'
 import { sessionActivityStream } from '@/lib/sessionActivityStream'
 import { isAgentProvider } from '@/lib/provider'
 import { jsonWithEtag } from '@/lib/web/etagJson'
-import { dismissViewerAttention, postViewerAttention } from '@/lib/viewerAttention'
+import { dismissBrumbyAttention, postBrumbyAttention } from '@/lib/brumbyAttention'
 
 // Every session with a turn running in THIS server process, including any
 // provider-native approvals/questions the turn is blocked on. Process-local,
@@ -19,7 +19,7 @@ export async function DELETE(request: Request) {
   if (typeof body.attentionId !== 'string' || !body.attentionId) {
     return NextResponse.json({ error: 'attentionId is required' }, { status: 400 })
   }
-  return NextResponse.json({ dismissed: dismissViewerAttention(body.attentionId) })
+  return NextResponse.json({ dismissed: dismissBrumbyAttention(body.attentionId) })
 }
 
 export async function POST(request: Request) {
@@ -32,6 +32,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'sessionId and title are required' }, { status: 400 })
   }
   return NextResponse.json({
-    attention: postViewerAttention({ sessionId, provider, title, detail }),
+    attention: postBrumbyAttention({ sessionId, provider, title, detail }),
   })
 }

@@ -12,12 +12,12 @@ import { TUI_ALLOCATOR_ENV } from './tuiAllocatorEnv.mjs'
 export const worksInOwnProcess = () => process.env.NEXT_RUNTIME === 'nodejs'
 
 /**
- * Runs `agent-viewer report <args>` and hands over each JSON line it prints. True once it has run;
+ * Runs `brumby report <args>` and hands over each JSON line it prints. True once it has run;
  * false where it could not, and the caller does the work itself.
  */
 export function runReportProcess(args: string[], onLine: (value: Record<string, unknown>) => void): Promise<boolean> {
   // `npm run dev` starts Next itself, in the checkout.
-  const entry = process.env.AGENT_VIEWER_BIN || join(/* turbopackIgnore: true */ process.cwd(), 'bin', 'agent-viewer.mjs')
+  const entry = process.env.BRUMBY_BIN || join(/* turbopackIgnore: true */ process.cwd(), 'bin', 'brumby.mjs')
   if (!existsSync(/* turbopackIgnore: true */ entry)) return Promise.resolve(false)
   return new Promise((resolve) => {
     const env: NodeJS.ProcessEnv = { ...process.env, ...TUI_ALLOCATOR_ENV }

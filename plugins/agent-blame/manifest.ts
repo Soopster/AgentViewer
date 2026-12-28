@@ -1,9 +1,9 @@
 import { PLUGIN_API_VERSION, type PluginManifest } from '../../lib/plugins/types'
 
-// Agent blame in your editor: `agent-viewer lsp` serves which agent session
+// Agent blame in your editor: `brumby lsp` serves which agent session
 // wrote a line, the prompt behind it and the file's cost as hovers and code
 // lenses in any LSP editor, read from the running daemon. The server is
-// bin/agent-viewer-lsp.mjs; this plugin is the setup guide for each editor.
+// bin/brumby-lsp.mjs; this plugin is the setup guide for each editor.
 export const manifest = {
   apiVersion: PLUGIN_API_VERSION,
   id: 'agent-blame',

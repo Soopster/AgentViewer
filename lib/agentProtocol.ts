@@ -1,4 +1,4 @@
-// A2A Protocol 1.0 wire format for coordinated multi-agent runs. Agent Viewer
+// A2A Protocol 1.0 wire format for coordinated multi-agent runs. Brumby
 // uses the standard A2A Task, Message, TaskStatusUpdateEvent, and Artifact
 // shapes plus a documented extension payload for coordination-only operations
 // such as path locks and plan approval.
@@ -15,10 +15,12 @@ import { isCoordinatorProvider } from './extensions/providers/catalog'
 import type { AgentProvider } from './types'
 
 export const AGENT_PROTOCOL_VERSION = '1.0' as const
-export const A2A_COORDINATION_EXTENSION_URI = 'https://agent-viewer.dev/extensions/coordination/v1' as const
-// Earlier AVP events remain readable for persisted transcripts and runs. New
-// blocks are always emitted as A2A 1.0 StreamResponse objects.
-export const SUPPORTED_PROTOCOL_VERSIONS = ['AVP/1', 'AVP/2', AGENT_PROTOCOL_VERSION] as const
+export const A2A_COORDINATION_EXTENSION_URI = 'https://github.com/Soopster/brumby/extensions/coordination/v1' as const
+// New blocks are always A2A 1.0 StreamResponse objects. Saved transcripts and runs also hold the
+// app's own earlier events, versioned `<three letters>/1` or `/2`, and the extension under any repository name.
+const EARLIER_PROTOCOL_VERSION = /^[A-Z]{3}\/[12]$/
+export const EARLIER_EVENT = /"[A-Z]{3}\/[12]"/
+export const COORDINATION_EXTENSION = /github\.com\/Soopster\/[\w.-]+\/extensions\/coordination\/v1/
 export const EXTERNAL_COORD_PROTOCOL_VERSION = 2 as const
 export const MIN_EXTERNAL_COORD_PROTOCOL_VERSION = 1 as const
 
@@ -169,7 +171,7 @@ export type A2ASecurityRequirement = {
   schemes: Record<string, { list: string[] }>
 }
 
-/** A JWS signature over an `AgentCard` (RFC 7515). agentViewer never signs its own card today. */
+/** A JWS signature over an `AgentCard` (RFC 7515). brumby never signs its own card today. */
 export type A2AAgentCardSignature = {
   protected: string
   signature: string
@@ -1343,7 +1345,7 @@ export function isProtocolEventType(value: unknown): value is ProtocolEventType 
 }
 
 export function isSupportedProtocolVersion(value: unknown): boolean {
-  return typeof value === 'string' && (SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(value)
+  return typeof value === 'string' && (value === AGENT_PROTOCOL_VERSION || EARLIER_PROTOCOL_VERSION.test(value))
 }
 
 function cleanString(value: unknown): string | undefined {
@@ -1380,7 +1382,8 @@ function splitSummaryDetail(text: string | undefined): { summary?: string; detai
 
 function extensionFromMetadata(value: unknown): Record<string, unknown> | undefined {
   const metadata = cleanRecord(value)
-  return cleanRecord(metadata?.[A2A_EXTENSION_KEY])
+  if (!metadata) return undefined
+  return cleanRecord(metadata[A2A_EXTENSION_KEY] ?? metadata[Object.keys(metadata).find(key => COORDINATION_EXTENSION.test(key)) ?? ''])
 }
 
 function hasOwn(record: Record<string, unknown>, key: string): boolean {
@@ -1487,7 +1490,7 @@ function sanitizeA2AStreamResponse(value: unknown): AgentProtocolEvent | null {
   }
 }
 
-/** Normalize A2A 1.0 wire objects and legacy AVP events into the ledger shape. */
+/** Normalize A2A 1.0 wire objects and the app's earlier events into the ledger shape. */
 export function sanitizeProtocolEvent(value: unknown): AgentProtocolEvent | null {
   if (!value || typeof value !== 'object') return null
   const record = value as Record<string, unknown>
@@ -1827,7 +1830,7 @@ export function formatInbox(messages: ProtocolMessage[], agentsById: Map<string,
  * Points a spawned agent at the coordinate-agents skill for the depth this
  * inline preamble doesn't cover (playbooks, project memory/reusable roles,
  * shared-checkout guardrails, cooperative participants, the multi-agent
- * startup invariant). Mirrors bin/agent-viewer-coord-worker.mjs's tickPrompt,
+ * startup invariant). Mirrors bin/brumby-coord-worker.mjs's tickPrompt,
  * which grounds its unattended workers the same way — TUI/web-launched runs
  * previously skipped this because they never go through that script. No
  * `node:path` here (this module is Node-API-free so it loads everywhere);
@@ -1838,13 +1841,13 @@ function skillGroundingLine(cwd: string): string {
   const skillPath = `${cwd.replace(/\/+$/, '')}/.agents/skills/coordinate-agents/SKILL.md`
   // Only this repository has the skill in its checkout. Anywhere else the
   // agent used to be pointed at a file that is not there and told not to look
-  // further, so it ran on the preamble alone. bin/agent-viewer.mjs exports
+  // further, so it ran on the preamble alone. bin/brumby.mjs exports
   // where the shipped copy is; `process` is absent when this loads in a browser.
-  const shipped = typeof process !== 'undefined' ? process.env.AGENT_VIEWER_COORD_SKILL_PATH?.trim() : ''
+  const shipped = typeof process !== 'undefined' ? process.env.BRUMBY_COORD_SKILL_PATH?.trim() : ''
   const fallback = shipped && shipped !== skillPath
-    ? ` If that file is absent, read the copy shipped with Agent Viewer at ${shipped} (read-only; its references/ folder sits beside it). Do not search anywhere else for the skill.`
+    ? ` If that file is absent, read the copy shipped with Brumby at ${shipped} (read-only; its references/ folder sits beside it). Do not search anywhere else for the skill.`
     : ' Do not search outside this checkout for the skill.'
-  return `Read and follow the coordinate-agents skill at ${skillPath} if it is not already loaded in this session; reload after context loss or a skill update.${fallback} Use the agent-viewer coord_* MCP tools now. These instructions are sufficient if no copy can be read.`
+  return `Read and follow the coordinate-agents skill at ${skillPath} if it is not already loaded in this session; reload after context loss or a skill update.${fallback} Use the brumby coord_* MCP tools now. These instructions are sufficient if no copy can be read.`
 }
 
 function protocolGrammar(runId: string, agentId: string): string {
@@ -1857,11 +1860,11 @@ function protocolGrammar(runId: string, agentId: string): string {
     summary: 'Send a message to the lead.',
   })
   return [
-    `This is an internal Agent Viewer run bound to A2A Protocol ${AGENT_PROTOCOL_VERSION}.`,
+    `This is an internal Brumby run bound to A2A Protocol ${AGENT_PROTOCOL_VERSION}.`,
     'Do not call `coord_*` MCP tools, invoke an external Coordinator workflow, or try to create, join, resume, or inspect the run through the MCP bridge. The fenced events you emit here are the authoritative control channel.',
     '',
     'Speak the protocol by emitting A2A StreamResponse JSON objects fenced with the `a2a` language (each on its own lines). Emit exactly one of `task`, `message`, `statusUpdate`, or `artifactUpdate` in each block.',
-    `Use contextId ${runId}. Put Agent Viewer coordination fields in metadata["${A2A_COORDINATION_EXTENSION_URI}"] and declare that same URI in the extensions array on Messages and Artifacts.`,
+    `Use contextId ${runId}. Put Brumby coordination fields in metadata["${A2A_COORDINATION_EXTENSION_URI}"] and declare that same URI in the extensions array on Messages and Artifacts.`,
     'Illustrative A2A message only — do not echo this example as an event:',
     JSON.stringify(example, null, 2),
     '',
@@ -2149,7 +2152,7 @@ export function buildLeadSynthesisPreamble(params: {
 /**
  * Turn prompt for an agent dispatched with real coord_* tool calls
  * (lib/agentCoordinationSdkTools.ts) instead of the fenced ```a2a text
- * protocol. Mirrors bin/agent-viewer-coord-worker.mjs's tickPrompt() — short
+ * protocol. Mirrors bin/brumby-coord-worker.mjs's tickPrompt() — short
  * and role-generic. An assigned teammate may receive a compact assignment
  * at submission. Other turns pull their own view with coord_status.
  */

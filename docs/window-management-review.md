@@ -66,8 +66,8 @@ resolves a window by key, not by kind) but is not separately driven.
 
 ## Scripting
 
-`agent-viewer terminal windows` lists the TUI's windows (number, key, title,
-focus) and `agent-viewer terminal window <n|key> <action>` runs a window-menu
+`brumby terminal windows` lists the TUI's windows (number, key, title,
+focus) and `brumby terminal window <n|key> <action>` runs a window-menu
 action on one (`focus zoom fullscreen float tab detach split-columns split-rows
 close close-others equalize undo`); `window layout <arrangement>` applies a layout
 (`two main-stack grid grid-six fill fullscreen`). The App registers a bridge

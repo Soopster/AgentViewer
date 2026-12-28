@@ -45,13 +45,13 @@ async function run(name, { widgets, card }) {
       const shown = [...document.querySelectorAll('[data-plugin-widget-slot="corner"] [data-plugin-widget]')].filter(node => node.offsetHeight)
       const covered = shown.flatMap(node => {
         const a = node.getBoundingClientRect()
-        const roots = document.querySelectorAll('.av-web-composer-shell :is(button, textarea, select), [title="Expand composer"]')
+        const roots = document.querySelectorAll('.brumby-web-composer-shell :is(button, textarea, select), [title="Expand composer"]')
         return [...roots].filter(control => {
           const b = control.getBoundingClientRect()
           return !node.contains(control) && b.width && b.left < a.right - 1 && b.right > a.left + 1 && b.top < a.bottom - 1 && b.bottom > a.top + 1
         }).map(control => `${node.dataset.pluginWidget} over ${control.getAttribute('aria-label') || control.textContent}`)
       })
-      const slot = document.querySelector('.av-corner-slot').getBoundingClientRect()
+      const slot = document.querySelector('.brumby-corner-slot').getBoundingClientRect()
       return { shown: shown.map(node => node.dataset.pluginWidget), covered, slotHeight: slot.height,
         inView: shown.every(node => { const r = node.getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }) }
     })

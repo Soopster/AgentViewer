@@ -54,7 +54,7 @@ assert.deepEqual((await readPresence()).map(entry => entry.clientId).sort(), ['a
 await bo.heartbeat(KEY, true)
 await early.heartbeat(KEY, true)
 assert.deepEqual((await readPresence()).map(entry => entry.clientId), ['ada-1'], 'leaving did not remove the client')
-await writeFile(path.join('.agent-viewer-data', 'multiplayer', 'presence.json'), JSON.stringify([{ clientId: 'ghost', name: 'Ghost', kind: 'web', device: null, sessionKey: KEY, at: Date.now() - PRESENCE_TTL_MS - 1 }]))
+await writeFile(path.join('.brumby-data', 'multiplayer', 'presence.json'), JSON.stringify([{ clientId: 'ghost', name: 'Ghost', kind: 'web', device: null, sessionKey: KEY, at: Date.now() - PRESENCE_TTL_MS - 1 }]))
 assert.deepEqual(await readPresence(), [], 'a quiet client was still present')
 await watch.stop()
 

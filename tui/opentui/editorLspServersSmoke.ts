@@ -70,7 +70,7 @@ console.log('Editor LSP cross-platform command resolution smoke passed')
 
 // --- Project configuration and workspace roots ------------------------------
 
-const workspace = await mkdtemp(join(tmpdir(), 'agent-viewer-lsp-servers-'))
+const workspace = await mkdtemp(join(tmpdir(), 'brumby-lsp-servers-'))
 try {
   // Put the registry outside the application's node_modules ancestry so only
   // the separate workspace resolver can discover this fixture's native server.
@@ -83,7 +83,7 @@ try {
   await writeFile(join(packageDirectory, 'package.json'), JSON.stringify({ name: platformPackage, version: '1.0.0' }))
   const isolated = await import(pathToFileURL(isolatedRegistry).href) as typeof import('../../plugins/editor/tui/editorLspServers')
   const discovered = isolated.getEditorLspServerSpecs('typescript', project)
-  const expected = process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN ?? join(await realpath(packageDirectory), 'lib', process.platform === 'win32' ? 'tsc.exe' : 'tsc')
+  const expected = process.env.BRUMBY_TYPESCRIPT_LSP_BIN ?? join(await realpath(packageDirectory), 'lib', process.platform === 'win32' ? 'tsc.exe' : 'tsc')
   assert(discovered[0]?.command === expected,
     `The native resolver must find the separate workspace's TypeScript server: ${JSON.stringify(discovered)}`)
 
@@ -98,8 +98,8 @@ try {
     'Languages the filetype detector knows must have servers configured')
   assert(getEditorLspServerSpecs('not-a-language').length === 0, 'An unknown filetype must yield no servers')
 
-  await mkdir(join(workspace, '.agent-viewer'), { recursive: true })
-  await writeFile(join(workspace, '.agent-viewer', 'lsp.json'), `{
+  await mkdir(join(workspace, '.brumby'), { recursive: true })
+  await writeFile(join(workspace, '.brumby', 'lsp.json'), `{
   // A project may name its own servers; comments and trailing commas are what
   // people actually write, so both are accepted.
   "servers": {

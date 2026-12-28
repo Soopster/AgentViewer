@@ -2,7 +2,7 @@
 // surfaces were in it, so a working set of windows comes back in one action.
 //
 // A small JSON file written whole through temp-and-rename, as the other
-// `.agent-viewer-data` state is: a torn write would read as "no layouts".
+// `.brumby-data` state is: a torn write would read as "no layouts".
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -47,7 +47,7 @@ type StoreFile = { version: 1; projects: Record<string, SavedWindowLayout[]> }
 const MAX_PER_PROJECT = 8
 
 function storePath(): string {
-  return path.join(process.cwd(), '.agent-viewer-data', 'window-layouts.json')
+  return path.join(process.cwd(), '.brumby-data', 'window-layouts.json')
 }
 
 const object = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object' && !Array.isArray(value))

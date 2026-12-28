@@ -12,24 +12,24 @@ SpeechAnalyzer / SpeechTranscriber with finalized transcription results.
 No Whisper installation or Whisper model is required.
 
 Apple must have a speech model installed for your language. To allow Apple's
-system model download when missing, start Agent Viewer with:
+system model download when missing, start Brumby with:
 
 ```sh
-export AGENT_VIEWER_APPLE_DOWNLOAD_MODELS=1
+export BRUMBY_APPLE_DOWNLOAD_MODELS=1
 # Optional; defaults to your Mac's current locale:
-export AGENT_VIEWER_VOICE_LANGUAGE=en-AU
+export BRUMBY_VOICE_LANGUAGE=en-AU
 ```
 
 Only model installation needs a download; audio processing stays on-device.
 Without that setting, missing models produce an actionable setup error.
 Unsupported hardware, language, older macOS, or missing developer tools can use
-local Whisper if `AGENT_VIEWER_WHISPER_MODEL` is configured. Auto mode tries Apple
+local Whisper if `BRUMBY_WHISPER_MODEL` is configured. Auto mode tries Apple
 first and then that configured fallback. To choose an engine explicitly:
 
 ```sh
-export AGENT_VIEWER_VOICE_ENGINE=apple   # Require Apple; no Whisper fallback
+export BRUMBY_VOICE_ENGINE=apple   # Require Apple; no Whisper fallback
 # or
-export AGENT_VIEWER_VOICE_ENGINE=whisper # Always use local Whisper
+export BRUMBY_VOICE_ENGINE=whisper # Always use local Whisper
 ```
 
 The default is `auto`. Apple mode requires macOS 26+ and an SDK with SpeechAnalyzer
@@ -39,7 +39,7 @@ cached between recordings. Apple transcription stops after 60 seconds if it stal
 
 ## Whisper setup (other platforms or optional Mac fallback)
 
-Install `ffmpeg` and `whisper-cli` (whisper.cpp) on the machine running Agent Viewer.
+Install `ffmpeg` and `whisper-cli` (whisper.cpp) on the machine running Brumby.
 On macOS, `brew install ffmpeg whisper-cpp` supplies both. Download a whisper.cpp
 GGML model using the upstream model downloader, for example `base.en` for English
 or `base` for multilingual dictation:
@@ -48,11 +48,11 @@ https://github.com/ggml-org/whisper.cpp#quick-start
 Set these before starting either app:
 
 ```sh
-export AGENT_VIEWER_WHISPER_MODEL=/absolute/path/to/ggml-base.en.bin
+export BRUMBY_WHISPER_MODEL=/absolute/path/to/ggml-base.en.bin
 # Optional:
-export AGENT_VIEWER_WHISPER_BIN=whisper-cli
-export AGENT_VIEWER_FFMPEG=ffmpeg
-export AGENT_VIEWER_VOICE_LANGUAGE=en
+export BRUMBY_WHISPER_BIN=whisper-cli
+export BRUMBY_FFMPEG=ffmpeg
+export BRUMBY_VOICE_LANGUAGE=en
 ```
 
 Whisper defaults to auto language detection. Whisper models must already exist
@@ -66,7 +66,7 @@ Recording stops after two minutes. The transcript is appended to the current dra
 During transcription, click the stop button to cancel. Switching sessions cancels
 delivery of the old recording.
 
-Audio is sent to the Agent Viewer host for local processing. If you access Web
+Audio is sent to the Brumby host for local processing. If you access Web
 from a phone or remote browser, transcription runs on that host, not the phone.
 Temporary recordings and transcript files are removed after processing.
 
@@ -79,7 +79,7 @@ Terminals must distinguish Ctrl+Shift+V from their paste shortcut; configure the
 terminal shortcut if necessary.
 
 Microphone capture uses ffmpeg's avfoundation backend on macOS, PulseAudio on Linux,
-and DirectShow on Windows. Override the input with `AGENT_VIEWER_VOICE_DEVICE`:
+and DirectShow on Windows. Override the input with `BRUMBY_VOICE_DEVICE`:
 macOS defaults to `:0`, Linux to `default`. On Windows set the actual device name,
 for example `audio=Microphone (USB Audio Device)`. Grant the terminal microphone
 permission in OS settings. Use ffmpeg's device listing to select another microphone.

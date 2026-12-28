@@ -8,15 +8,15 @@ import { useCrossSessionMessaging, type MessagingOptions } from './useCrossSessi
 
 export default function StandaloneMessaging({ initialRecipient, onRecipientChange, useState, service }: MessagingOptions) {
   const messaging = useCrossSessionMessaging({ initialRecipient, onRecipientChange, useState, service })
-  return <main className="av-messaging-page">
+  return <main className="brumby-messaging-page">
     <a href="#messaging-workspace" className="sr-only focus:not-sr-only">Skip to Messaging Workspace</a>
-    <nav className="av-messaging-nav" aria-label="Cross-session messaging navigation">
-      <Button asChild variant="ghost" size="sm" className="av-messaging-back">
+    <nav className="brumby-messaging-nav" aria-label="Cross-session messaging navigation">
+      <Button asChild variant="ghost" size="sm" className="brumby-messaging-back">
         <Link href="/"><ArrowLeft data-icon="inline-start" />Back to Sessions</Link>
       </Button>
-      <div className="av-messaging-nav-meta">
+      <div className="brumby-messaging-nav-meta">
         <span><Radio aria-hidden="true" /> Local Transport</span>
-        <Button variant="outline" size="sm" className="av-hover-control" onClick={() => { void messaging.refresh() }} disabled={messaging.loading}>
+        <Button variant="outline" size="sm" className="brumby-hover-control" onClick={() => { void messaging.refresh() }} disabled={messaging.loading}>
           <RefreshCw data-icon="inline-start" aria-hidden="true" />{messaging.loading ? 'Refreshing…' : 'Refresh'}
         </Button>
       </div>

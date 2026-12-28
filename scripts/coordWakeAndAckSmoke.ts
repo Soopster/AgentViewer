@@ -11,7 +11,7 @@ import path from 'node:path'
 const cwd = mkdtempSync(path.join(tmpdir(), 'coord-wake-ack-'))
 process.chdir(cwd)
 execFileSync('git', ['init', '-q'])
-writeFileSync('.gitignore', '.agent-viewer-data/\n')
+writeFileSync('.gitignore', '.brumby-data/\n')
 execFileSync('git', ['add', '.'])
 execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '-qm', 'baseline'])
 const coord = await import('../lib/agentCoordination')

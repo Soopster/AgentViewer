@@ -270,7 +270,7 @@ function ProjectsSurface({ services, theme, width, height, placement, zIndex, fo
       }
       case 'icon': return setAsk({ label: 'Icon: a character or emoji', initial: project.icon ?? '', submit: icon => patch({ icon }) })
       case 'running': return setAsk({ label: `Threads that may work at once, 1 to ${RUNNING_MAX}`, initial: String(project.maxRunning), submit: text => patch({ maxRunning: Number(text) }) })
-      case 'setup': return setAsk({ label: 'Setup command, run in each new worktree ($AGENT_VIEWER_REPOSITORY is your checkout; empty for none)', initial: project.setupCommand ?? '', long: true, submit: setupCommand => patch({ setupCommand }) })
+      case 'setup': return setAsk({ label: 'Setup command, run in each new worktree ($BRUMBY_REPOSITORY is your checkout; empty for none)', initial: project.setupCommand ?? '', long: true, submit: setupCommand => patch({ setupCommand }) })
       case 'alerts': return void patch({ alerts: ALERTS[(ALERTS.findIndex(([value]) => value === project.alerts) + 1) % ALERTS.length]![0] })
       case 'explore': return void run({ type: 'explore', project: id })
       case 'restart': return twice('restart', () => { void run({ type: 'restart-coordinator', project: id }) })

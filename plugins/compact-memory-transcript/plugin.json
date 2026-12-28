@@ -5,7 +5,7 @@
   "blocks": [
     {
       "kind": "memory-preview",
-      "pattern": "[\\r\\n \\t]{0,4}<agent_viewer_project_memory>\\r?\\n[^\\r\\n]{1,200}\\r?\\n[\\r\\n \\t]{0,8}(?:### |- )([^\\r\\n]{1,250})[\\s\\S]{0,30000}?</agent_viewer_project_memory>",
+      "pattern": "[\\r\\n \\t]{0,4}<[a-z_]{4,14}_project_memory>\\r?\\n[^\\r\\n]{1,200}\\r?\\n[\\r\\n \\t]{0,8}(?:### |- )([^\\r\\n]{1,250})[\\s\\S]{0,30000}?</[a-z_]{4,14}_project_memory>",
       "title": "Project memory",
       "lines": [
         "{1}"
@@ -13,12 +13,12 @@
     },
     {
       "kind": "memory",
-      "pattern": "[\\r\\n \\t]{0,4}<agent_viewer_project_memory>[\\s\\S]{0,30000}?</agent_viewer_project_memory>",
+      "pattern": "[\\r\\n \\t]{0,4}<[a-z_]{4,14}_project_memory>[\\s\\S]{0,30000}?</[a-z_]{4,14}_project_memory>",
       "title": "Project memory"
     },
     {
       "kind": "correction-preview",
-      "pattern": "[\\r\\n \\t]{0,4}<agent_viewer_corrections>\\r?\\n[^\\r\\n]{1,200}\\r?\\n[\\r\\n \\t]{0,8}- ([^\\r\\n]{1,250})[\\s\\S]{0,4000}?</agent_viewer_corrections>",
+      "pattern": "[\\r\\n \\t]{0,4}<[a-z_]{4,14}_corrections>\\r?\\n[^\\r\\n]{1,200}\\r?\\n[\\r\\n \\t]{0,8}- ([^\\r\\n]{1,250})[\\s\\S]{0,4000}?</[a-z_]{4,14}_corrections>",
       "title": "Learned corrections",
       "lines": [
         "{1}"
@@ -26,7 +26,7 @@
     },
     {
       "kind": "corrections",
-      "pattern": "[\\r\\n \\t]{0,4}<agent_viewer_corrections>[\\s\\S]{0,4000}?</agent_viewer_corrections>",
+      "pattern": "[\\r\\n \\t]{0,4}<[a-z_]{4,14}_corrections>[\\s\\S]{0,4000}?</[a-z_]{4,14}_corrections>",
       "title": "Learned corrections"
     }
   ],

@@ -9,9 +9,9 @@ import path from 'node:path'
 const lead = (process.argv[2] ?? 'claude') as 'claude' | 'codex'
 const base = realpathSync(mkdtempSync(path.join(tmpdir(), 'projects-live-')))
 // Under the home directory, where the real one is: a Codex sandbox may write to a temporary directory.
-const projects = process.env.AGENT_VIEWER_PROJECTS_DIR = path.join(homedir(), '.agent-viewer', `projects-live-${process.pid}`)
+const projects = process.env.BRUMBY_PROJECTS_DIR = path.join(homedir(), '.brumby', `projects-live-${process.pid}`)
 process.once('exit', () => rmSync(projects, { recursive: true, force: true }))
-process.env.AGENT_VIEWER_BIN ??= path.resolve('bin/agent-viewer.mjs')
+process.env.BRUMBY_BIN ??= path.resolve('bin/brumby.mjs')
 const repo = path.join(base, 'repo')
 mkdirSync(repo)
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()

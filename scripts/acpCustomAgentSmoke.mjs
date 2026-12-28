@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { parseAcpCommand, runAcpProviderTick } from '../bin/agent-viewer-acp-client.mjs'
+import { parseAcpCommand, runAcpProviderTick } from '../bin/brumby-acp-client.mjs'
 
 assert.deepEqual(parseAcpCommand('gemini --experimental-acp'), ['gemini', '--experimental-acp'])
 assert.deepEqual(parseAcpCommand(`"/opt/my agents/goose" acp --name 'a b' ""`), ['/opt/my agents/goose', 'acp', '--name', 'a b', ''])
@@ -41,7 +41,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     args: argv.slice(1),
     cwd: dir,
     prompt: 'Start with coord_status.',
-    mcpServer: { name: 'agent-viewer', command: 'node', args: ['bridge.mjs'] },
+    mcpServer: { name: 'brumby', command: 'node', args: ['bridge.mjs'] },
     signal: AbortSignal.timeout(15_000),
     onSpawn: pid => { assert.ok(Number.isInteger(pid) && pid > 0); spawnedPid = pid },
     onClose: outcome => { observedClosure = outcome },
@@ -52,7 +52,7 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   const recorded = JSON.parse(await readFile(seen, 'utf8'))
   assert.deepEqual(recorded.argv, ['--flag'], 'the command\'s own arguments did not reach the agent')
   assert.deepEqual(recorded.methods.slice(0, 2), ['initialize', 'session/new'])
-  assert.deepEqual(recorded.session.mcpServers.map((server) => [server.name, server.command, server.args]), [['agent-viewer', 'node', ['bridge.mjs']]], 'the agent was not handed the Coordinator tools')
+  assert.deepEqual(recorded.session.mcpServers.map((server) => [server.name, server.command, server.args]), [['brumby', 'node', ['bridge.mjs']]], 'the agent was not handed the Coordinator tools')
   assert.match(JSON.stringify(recorded.prompt), /coord_status/)
   await assert.rejects(() => runAcpProviderTick({ providerId: 'opencode', cwd: dir, prompt: 'x', mcpServer: { name: 'a', command: 'b', args: [] } }), /No ACP agent adapter known/, 'a provider with no adapter and no custom command must fail loudly')
   console.log('Custom ACP agent smoke passed (argv parsing without a shell, full tick against a hand-written ACP agent, MCP server handoff)')

@@ -14,8 +14,8 @@ import type { SelectionAskInput } from '../../lib/selectionAsk'
 import { applyDiffContext, expandDiffContext, readDiffBaseLines } from './gitDiffContext'
 
 const cwd = await mkdtemp(join(tmpdir(), 'git-diff-context-'))
-const previousReviewDirectory = process.env.AGENT_VIEWER_REVIEW_DIR
-process.env.AGENT_VIEWER_REVIEW_DIR = join(cwd, '.git', 'review-store')
+const previousReviewDirectory = process.env.BRUMBY_REVIEW_DIR
+process.env.BRUMBY_REVIEW_DIR = join(cwd, '.git', 'review-store')
 const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' })
 const original = Array.from({ length: 200 }, (_, index) => `original-line-${index + 1}`)
 // Deliberately retain blank lines and trailing spaces in the source blob.
@@ -115,7 +115,7 @@ try {
   } finally { act(() => setup.renderer.destroy()) }
   console.log('Git context smoke passed: pinned blobs, before/between/after ranges, line numbers, mouse/keyboard expansion, collapse, split notes')
 } finally {
-  if (previousReviewDirectory === undefined) delete process.env.AGENT_VIEWER_REVIEW_DIR
-  else process.env.AGENT_VIEWER_REVIEW_DIR = previousReviewDirectory
+  if (previousReviewDirectory === undefined) delete process.env.BRUMBY_REVIEW_DIR
+  else process.env.BRUMBY_REVIEW_DIR = previousReviewDirectory
   await rm(cwd, { recursive: true, force: true })
 }

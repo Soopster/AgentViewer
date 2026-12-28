@@ -10,11 +10,11 @@ import { DARK_THEME } from '../theme'
 import { EditorPopover, type EditorKeyEvent } from '../../plugins/editor/tui/EditorPopover'
 import { registerExtraTreeSitterParsers } from './treeSitterParsers'
 
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-editor-'))
 const filePath = join(cwd, 'main.ts')
 const secondFilePath = join(cwd, 'second.ts')
 const fakeLspPath = join(cwd, 'tsc')
-const originalTypeScriptLspBin = process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
+const originalTypeScriptLspBin = process.env.BRUMBY_TYPESCRIPT_LSP_BIN
 let handleKey: ((key: EditorKeyEvent) => boolean) | null = null
 let closeCount = 0
 let clipboardText = ''
@@ -180,7 +180,7 @@ process.stdin.on('data', (chunk) => {
 })
 `, 'utf8')
   await chmod(fakeLspPath, 0o755)
-  process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = fakeLspPath
+  process.env.BRUMBY_TYPESCRIPT_LSP_BIN = fakeLspPath
   const longLine = `const wrappedText = '${'word '.repeat(36).trim()}'`
   const overflowLines = Array.from({ length: 36 }, (_, index) => `const filler${index} = ${index}`).join('\n')
   await writeFile(filePath, `const answer = 41\nconst otherAnswer = answer + 1\n  const nested = true\n${longLine}\n${overflowLines}\n`, 'utf8')
@@ -1163,8 +1163,8 @@ process.stdin.on('data', (chunk) => {
     act(() => setup.renderer.destroy())
   }
 } finally {
-  if (originalTypeScriptLspBin == null) delete process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
-  else process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = originalTypeScriptLspBin
+  if (originalTypeScriptLspBin == null) delete process.env.BRUMBY_TYPESCRIPT_LSP_BIN
+  else process.env.BRUMBY_TYPESCRIPT_LSP_BIN = originalTypeScriptLspBin
   syntaxStyle.destroy()
   await rm(cwd, { recursive: true, force: true })
 }

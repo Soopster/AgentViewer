@@ -22,7 +22,7 @@ const steps = Number(process.env.WORKFLOW_STEPS ?? 24)
 const now = () => performance.now()
 // Failed guards must stop the App's timers rather than leave a hung benchmark.
 process.on('unhandledRejection', (error) => { console.error(error); process.exit(1) })
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-session-workflow-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-session-workflow-')))
 const sessions: Session[] = Array.from({ length: sessionCount }, (_, index) => ({
   sessionId: `workflow-session-${index}`, provider: 'codex', cwd: process.cwd(),
   summary: `Workflow session ${index}`, lastModified: 1700000000000 - index,

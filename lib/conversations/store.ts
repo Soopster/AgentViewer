@@ -20,7 +20,7 @@ export type Conversation = {
   needsHistory: boolean
 }
 export type Part = { thread: Conversation; index: number }
-const root = () => process.env.AGENT_VIEWER_CONVERSATIONS_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'conversations')
+const root = () => process.env.BRUMBY_CONVERSATIONS_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'conversations')
 const file = () => path.join(root(), 'index.json')
 const cache = new Map<string, Segment>()
 let saved: { stamp: string; threads: Conversation[]; targets: Map<string, Part> } | undefined

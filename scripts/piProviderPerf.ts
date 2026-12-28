@@ -28,9 +28,9 @@ const coalesced = await timed(() => Promise.all(
 ))
 assert.ok(coalesced.value.every((sessions) => sessions === coalesced.value[0]))
 
-const sessionRoot = await mkdtemp(join(tmpdir(), 'agent-viewer-pi-perf-'))
+const sessionRoot = await mkdtemp(join(tmpdir(), 'brumby-pi-perf-'))
 const previousSessionDir = process.env.PI_SESSION_DIR
-const previousDisableSessionIndex = process.env.AGENT_VIEWER_DISABLE_SESSION_INDEX
+const previousDisableSessionIndex = process.env.BRUMBY_DISABLE_SESSION_INDEX
 const sessionId = randomUUID()
 
 try {
@@ -58,7 +58,7 @@ try {
   assert.equal(coldTranscript.value.length, 5_000)
   assert.strictEqual(cachedTranscript.value[0], coldTranscript.value[0])
 
-  process.env.AGENT_VIEWER_DISABLE_SESSION_INDEX = '1'
+  process.env.BRUMBY_DISABLE_SESSION_INDEX = '1'
   const { listViewSessionMessageWindow } = await import('../lib/sessionBackend')
   const mappedWindow = await timed(() => listViewSessionMessageWindow(
     transcriptId,
@@ -105,7 +105,7 @@ try {
   await evictPiAgentSession(sessionId)
   if (previousSessionDir === undefined) delete process.env.PI_SESSION_DIR
   else process.env.PI_SESSION_DIR = previousSessionDir
-  if (previousDisableSessionIndex === undefined) delete process.env.AGENT_VIEWER_DISABLE_SESSION_INDEX
-  else process.env.AGENT_VIEWER_DISABLE_SESSION_INDEX = previousDisableSessionIndex
+  if (previousDisableSessionIndex === undefined) delete process.env.BRUMBY_DISABLE_SESSION_INDEX
+  else process.env.BRUMBY_DISABLE_SESSION_INDEX = previousDisableSessionIndex
   await rm(sessionRoot, { recursive: true, force: true })
 }

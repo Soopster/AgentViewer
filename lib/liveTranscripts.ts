@@ -46,10 +46,10 @@ export const COPILOT_LIVE_TRANSCRIPT_TTL_MS = 5 * 60 * 1000
 export const LIVE_TRANSCRIPT_MAX_ENTRIES = 32
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerCopilotLiveTranscripts: Map<string, CopilotLiveTranscriptEntry> | undefined
+  var __brumbyCopilotLiveTranscripts: Map<string, CopilotLiveTranscriptEntry> | undefined
 }
-export const copilotLiveTranscripts = globalThis.__agentViewerCopilotLiveTranscripts
-  ?? (globalThis.__agentViewerCopilotLiveTranscripts = new Map<string, CopilotLiveTranscriptEntry>())
+export const copilotLiveTranscripts = globalThis.__brumbyCopilotLiveTranscripts
+  ?? (globalThis.__brumbyCopilotLiveTranscripts = new Map<string, CopilotLiveTranscriptEntry>())
 
 export function getCopilotLiveTranscriptEntry(sessionId: string): CopilotLiveTranscriptEntry {
   let entry = copilotLiveTranscripts.get(sessionId)
@@ -109,7 +109,7 @@ export function makeCopilotLiveAssistantMessageEvent(draft: CopilotLiveDraft): C
       turnId: draft.turnId,
     },
     ephemeral: true,
-    id: `agent-viewer-live:${draft.messageId}`,
+    id: `brumby-live:${draft.messageId}`,
     parentId: draft.parentId,
     timestamp: draft.timestamp,
     type: 'assistant.message',
@@ -233,10 +233,10 @@ export type PiLiveTranscriptEntry = {
 export const PI_LIVE_TRANSCRIPT_TTL_MS = 5 * 60 * 1000
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerPiLiveTranscripts: Map<string, PiLiveTranscriptEntry> | undefined
+  var __brumbyPiLiveTranscripts: Map<string, PiLiveTranscriptEntry> | undefined
 }
-export const piLiveTranscripts = globalThis.__agentViewerPiLiveTranscripts
-  ?? (globalThis.__agentViewerPiLiveTranscripts = new Map<string, PiLiveTranscriptEntry>())
+export const piLiveTranscripts = globalThis.__brumbyPiLiveTranscripts
+  ?? (globalThis.__brumbyPiLiveTranscripts = new Map<string, PiLiveTranscriptEntry>())
 
 export function getPiLiveTranscriptEntry(sessionId: string): PiLiveTranscriptEntry {
   let entry = piLiveTranscripts.get(sessionId)

@@ -6,7 +6,7 @@ import type { PendingPermission, PendingQuestion, PendingQuestionAnswers } from 
 export function isTabbedQuestionnaire(permission: PendingPermission | null | undefined): boolean {
   return !!permission
     && ((permission.provider === 'codex' && permission.toolName === 'item/tool/requestUserInput')
-      || (permission.provider === 'pi' && permission.toolName === 'agent_viewer_interview'))
+      || (permission.provider === 'pi' && permission.toolName === 'brumby_interview'))
     && permission.asyncQuestion !== true
     && (permission.questions?.length ?? 0) > 0
 }

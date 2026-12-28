@@ -1,13 +1,13 @@
-// Pins `agent-viewer session <verb>` against a fake daemon: state classification,
+// Pins `brumby session <verb>` against a fake daemon: state classification,
 // the wait loop and its exit code, prompt's wire shape, and the launcher's verb list.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 
-const { runSessionCli, SESSION_CLI_VERBS, classifySessionState, parseSessionCliArgs } = await import('../bin/agent-viewer-session-cli.mjs')
+const { runSessionCli, SESSION_CLI_VERBS, classifySessionState, parseSessionCliArgs } = await import('../bin/brumby-session-cli.mjs')
 
 // Launcher mirrors the verb list.
-const launcher = readFileSync(new URL('../bin/agent-viewer.mjs', import.meta.url), 'utf8')
+const launcher = readFileSync(new URL('../bin/brumby.mjs', import.meta.url), 'utf8')
 const mirrored = /const SESSION_CLI_VERBS = (\[[^\]]*\])/.exec(launcher)?.[1]
 assert.deepEqual(JSON.parse(mirrored.replaceAll("'", '"')), SESSION_CLI_VERBS, 'launcher verb list drifted')
 
@@ -65,7 +65,7 @@ try {
   assert.equal((await run('interrupt', 's1')).out.ok, true); assert.ok(interrupted)
   await assert.rejects(run('wait', 's1', '--until', 'bogus'), /--until must be/)
   await assert.rejects(run('prompt', 's1'), /needs the text/)
-  await assert.rejects(run('get', 'current'), /AGENT_VIEWER_SESSION_ID/)
+  await assert.rejects(run('get', 'current'), /BRUMBY_SESSION_ID/)
   await assert.rejects(run('nope'), /Unknown session verb/)
   // report: wire shape and refusals.
   await run('report', '--state', 'blocked', '--source', 'cursor-1', '--session', 's1', '--seq', '4', '--ttl', '5000')

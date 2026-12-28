@@ -15,7 +15,7 @@ export class CliUnavailableError extends Error {}
 type Run = { command: string; args: string[]; env?: NodeJS.ProcessEnv }
 
 async function runInScratch(run: Run, prompt: string, signal: AbortSignal, cleanup?: (scratch: string) => Promise<void>): Promise<string> {
-  const scratch = await realpath(await mkdtemp(path.join(tmpdir(), 'agent-viewer-advisor-')))
+  const scratch = await realpath(await mkdtemp(path.join(tmpdir(), 'brumby-advisor-')))
   try {
     return await new Promise<string>((resolve, reject) => {
       const child = spawn(run.command, run.args, { cwd: scratch, env: { ...process.env, ...run.env }, stdio: ['pipe', 'pipe', 'pipe'], detached: true })

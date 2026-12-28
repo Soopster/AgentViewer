@@ -152,7 +152,7 @@ function normalizeSystemMessage(value: unknown, fallbackSubtype: string): System
   }
 
   // A refusal with no fallback model configured ends the turn outright — the
-  // sibling of model_refusal_fallback, which agent-viewer already renders. Left
+  // sibling of model_refusal_fallback, which brumby already renders. Left
   // unenriched it arrives as a bare untyped system row and the turn reads as
   // having gone quiet for no reason.
   if (subtype === 'model_refusal_no_fallback' && !payload.content) {

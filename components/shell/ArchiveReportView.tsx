@@ -315,7 +315,7 @@ const shade = (value: number, max: number): React.CSSProperties => value > 0 && 
   ? { background: '#2fa36b', opacity: 0.25 + 0.75 * (value / max) }
   : { background: 'var(--surface-3)' }
 
-const SAFE_COLORS_KEY = 'agentViewer:colorBlindSafe'
+const SAFE_COLORS_KEY = 'brumby:colorBlindSafe'
 
 export function ArchiveReportView({ report, services, placement, close, header }: WebPluginViewProps & { report: ArchiveReportId; header?: React.ReactNode }) {
   const service = services.archive

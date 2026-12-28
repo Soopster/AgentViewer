@@ -1,14 +1,15 @@
-# Agent Viewer
+# Brumby
 
-Agent Viewer is a local workbench for coding agents. It reads the sessions every agent CLI on your machine has already recorded — Claude Code, Codex, OpenCode, GitHub Copilot, Pi, any Agent Client Protocol agent and LM Studio — and lets you browse, search, continue, review and coordinate them from one place.
+Brumby is a local workbench for coding agents. It reads the sessions every agent CLI on your machine has already recorded — Claude Code, Codex, OpenCode, GitHub Copilot, Pi, any Agent Client Protocol agent and LM Studio — and lets you browse, search, continue, review and coordinate them from one place.
 
 It runs as:
 
-- a **terminal app** (OpenTUI, the default `agent-viewer` command)
-- a **web app** (Next.js, `agent-viewer web`), usable from a paired phone or second browser
+- a **terminal app** (OpenTUI, the default `brumby` command)
+- a **web app** (Next.js, `brumby web`), usable from a paired phone or second browser
 - an optional **desktop shell** (Tauri, `npm run desktop:dev`) around the web app
+- a native **phone app** (Nitro UI, [`mobile/`](mobile/README.md)) paired with your computer; new, and built from source for now
 
-All three sit on the same backend. Sessions are always read and driven through each provider's own SDK, CLI or protocol; Agent Viewer never parses provider transcripts itself, and keeps its own state (tags, titles, inbox, search index, layouts) under `.agent-viewer-data/`. It is built for one developer's machine, not hosted multi-user use.
+They all share the same backend. Sessions are always read and driven through each provider's own SDK, CLI or protocol; Brumby never parses provider transcripts itself, and keeps its own state (tags, titles, inbox, search index, layouts) under `.brumby-data/`. It is built for one developer's machine, not hosted multi-user use.
 
 ## Quick start
 
@@ -18,17 +19,17 @@ npm run tui        # terminal app (needs Bun on PATH)
 npm run dev        # web app on http://localhost:3000
 ```
 
-From a published package the same entry points are `npx @soopster/agent-viewer` (terminal), `npx @soopster/agent-viewer web` (web daemon) and `npx @soopster/agent-viewer --legacy` (the older Ink terminal UI).
+The commands below use `brumby`. Run `npm link` in a checkout to put it on your `PATH`. From a published package the same entry points are `npx @soopster/brumby` (terminal), `npx @soopster/brumby web` (web daemon) and `npx @soopster/brumby --legacy` (the older Ink terminal UI).
 
 To keep agent turns running after the terminal closes, host them in a background daemon and attach to it:
 
 ```bash
-agent-viewer --daemon              # start (or reuse) a daemon and attach the TUI to it
-agent-viewer daemon status|start|stop
-agent-viewer --attach 3000         # attach to an `agent-viewer web` already running
+brumby --daemon              # start (or reuse) a daemon and attach the TUI to it
+brumby daemon status|start|stop
+brumby --attach 3000         # attach to a `brumby web` already running
 ```
 
-Choose the startup provider with `AGENT_VIEWER_PROVIDER` (`claude`, `codex`, `opencode`, `copilot`, `pi`, `claude-acp`, `codex-acp`, `acp`, `lmstudio` or `all`). The in-app picker remembers the choice in `.agent-viewer-data/provider.json`.
+Choose the startup provider with `BRUMBY_PROVIDER` (`claude`, `codex`, `opencode`, `copilot`, `pi`, `claude-acp`, `codex-acp`, `acp`, `lmstudio` or `all`). The in-app picker remembers the choice in `.brumby-data/provider.json`.
 
 ## Features
 
@@ -47,13 +48,13 @@ Open **Multi-model runs — compare models** from the command palette in the mai
 
 Review the answers, elapsed times, estimated costs when available, changed-file counts and diffs. Open a session for tool output or approvals. After all turns settle, review the winning diff and confirm **Stage this result**. The original checkout must be clean and still on the starting branch and commit. Large or binary patches require manual Git review. Staging leaves the final commit to you and retains every worktree. No automatic test runner or model judge picks a winner.
 
-In OpenTUI, press **p** for the prompt, **Esc** to finish editing, ↑/↓ to select a row, ←/→ to change account, **l** to load then cycle models, **m** for a model ID and **r** to run. Use **[** and **]** for history, ←/→ to compare, **o** to open, **d** to review and **s** twice to stage. Closing the view leaves turns running in the host. Run records including prompts and answer excerpts persist in `.agent-viewer-data/model-runs/`. The picker shows the latest 20 comparisons for the checkout. Restarting the host does not replay prompts.
+In OpenTUI, press **p** for the prompt, **Esc** to finish editing, ↑/↓ to select a row, ←/→ to change account, **l** to load then cycle models, **m** for a model ID and **r** to run. Use **[** and **]** for history, ←/→ to compare, **o** to open, **d** to review and **s** twice to stage. Closing the view leaves turns running in the host. Run records including prompts and answer excerpts persist in `.brumby-data/model-runs/`. The picker shows the latest 20 comparisons for the checkout. Restarting the host does not replay prompts.
 
 ### Continuing a conversation across providers
 
 In Web or OpenTUI, enter `/switch-provider` or choose **Switch provider in this conversation** from a session. Choose an enabled account and review the context (press **p** in OpenTUI) before continuing. The new provider opens in the same workspace. Your next message sends the original task and recent conversation text with tool status, with a 32,000-character budget for the records. Review sensitive text before switching accounts. Attachments, raw tool results and private reasoning stay behind.
 
-Each provider keeps its native session. Agent Viewer stores linked text snapshots under `.agent-viewer-data/conversations/` across restarts. Opening the switcher from an earlier session offers to return to the latest one. Use `/handoff` for a copyable brief.
+Each provider keeps its native session. Brumby stores linked text snapshots under `.brumby-data/conversations/` across restarts. Opening the switcher from an earlier session offers to return to the latest one. Use `/handoff` for a copyable brief.
 
 ### Composer
 
@@ -92,13 +93,13 @@ Each provider keeps its native session. Agent Viewer stores linked text snapshot
 
 Open **Recover interrupted turns** from the command palette in Web or OpenTUI (Session alerts plugin). Use **Open session** to check what the provider already completed. Reopen recovery with that same account and session selected to insert the prompt into your draft. Review it and reattach any files before sending. Dismiss the record once resolved. An interrupted command may already have run.
 
-The shared send path stores a local receipt under `.agent-viewer-data/turns` before dispatch, keyed by provider, instance, original session and request ID. Set `AGENT_VIEWER_RECOVERY_DIR` to use a different private directory. The journal stores up to 32,000 characters of prompt text, which may be sensitive. It does not save attachment bytes or replay tool calls. A normal stream close or dismissal clears the prompt. Daily cleanup on use removes concluded receipts after one day and unresolved records after seven days. Requests with the same identity are blocked while a receipt exists. Separate sends of identical text with fresh IDs remain independent.
+The shared send path stores a local receipt under `.brumby-data/turns` before dispatch, keyed by provider, instance, original session and request ID. Set `BRUMBY_RECOVERY_DIR` to use a different private directory. The journal stores up to 32,000 characters of prompt text, which may be sensitive. It does not save attachment bytes or replay tool calls. A normal stream close or dismissal clears the prompt. Daily cleanup on use removes concluded receipts after one day and unresolved records after seven days. Requests with the same identity are blocked while a receipt exists. Separate sends of identical text with fresh IDs remain independent.
 
 ### Multiple agents
 
 - **Coordinator**: turn any chat into the lead of a team of teammates on any provider, with a shared task board, typed mailbox, path locks, isolated git worktrees, plan approval, completion gates, budgets, merge previews and durable recovery.
-- Unattended workers (`agent-viewer coord worker`) that supervise a CLI session through a run and survive crashes and restarts.
-- Cross-session messaging, and teams on other machines listed beside your own (`agent-viewer machines`).
+- Unattended workers (`brumby coord worker`) that supervise a CLI session through a run and survive crashes and restarts.
+- Cross-session messaging, and teams on other machines listed beside your own (`brumby machines`).
 
 ### Insight
 
@@ -107,8 +108,8 @@ The shared send path stores a local receipt under `.agent-viewer-data/turns` bef
 
 ### Access from elsewhere
 
-- Pair a phone or second browser with a QR code (`agent-viewer pair`), with per-device revocation and `full` or `read-only` scopes; Tailscale addresses are offered when available.
-- Script everything: `agent-viewer session …`, `coord …`, `terminal …` and `review …` (see [Command line](#command-line)).
+- Pair a phone or second browser with a QR code (`brumby pair`, or `brumby pair --app` for the phone app), with per-device revocation and `full` or `read-only` scopes; Tailscale addresses are offered when available.
+- Script everything: `brumby session …`, `coord …`, `terminal …` and `review …` (see [Command line](#command-line)).
 
 ## Supported providers
 
@@ -148,23 +149,23 @@ The UI is capability-driven: an operation a provider cannot do is hidden or disa
 - **Providers are extensions** under `lib/extensions/providers/<id>/`: a manifest (capabilities, composer), an adapter for reads (list, transcript, models, diagnostics…) and a runtime for sends (turns, fork, rewind, interrupt). Every provider produces the same `SessionMessage` shape, and `lib/adapters/registry.ts` checks at load time that declared capabilities and implemented methods agree. Scaffold a new one with `npm run providers:scaffold -- <id> "<Name>"` ([docs/provider-extensions.md](docs/provider-extensions.md)).
 - **The read path never loads the send path.** Browsing sessions does not start provider runtimes, and provider SDKs load only when that provider is used. This keeps the terminal app's memory and startup cost low.
 - **Session identity is provider + provider instance + session id**, because native ids overlap across runtimes and accounts.
-- **Features are plugins** under `plugins/<id>/`: a metadata-only manifest plus a web view and/or a terminal view that reach the host only through the shell SDK. Plugins contribute surfaces (panel, window, overlay), commands, composer accessories and before-turn hooks; the host owns layout, focus and session identity. Start with the [plugin authoring skill](.agents/skills/agent-viewer-plugins/SKILL.md); [docs/plugin-shell-audit.md](docs/plugin-shell-audit.md) records what has migrated.
+- **Features are plugins** under `plugins/<id>/`: a metadata-only manifest plus a web view and/or a terminal view that reach the host only through the shell SDK. Plugins contribute surfaces (panel, window, overlay), commands, composer accessories and before-turn hooks; the host owns layout, focus and session identity. Start with the [plugin authoring skill](.agents/skills/brumby-plugins/SKILL.md); [docs/plugin-shell-audit.md](docs/plugin-shell-audit.md) records what has migrated.
 - **The terminal app** (`tui/opentui/`) runs under Bun, keeps heavy work (threading, formatting, metadata) in a worker isolate, and renders a bounded window of transcript cards so cost does not grow with conversation length. `tui/` still holds the legacy Ink UI.
-- **Protocols**: an MCP server for Claude/Codex/other CLIs (`agent-viewer mcp`), the Microsoft Agent Host Protocol for Coordinator runs (`agent-viewer ahp`), an optional A2A 1.0 facade, and an ACP agent endpoint so editors such as Zed can drive any provider through Agent Viewer (`agent-viewer acp`).
+- **Protocols**: an MCP server for Claude/Codex/other CLIs (`brumby mcp`), the Microsoft Agent Host Protocol for Coordinator runs (`brumby ahp`), an optional A2A 1.0 facade, and an ACP agent endpoint so editors such as Zed can drive any provider through Brumby (`brumby acp`).
 
 ### Local mods
 
 Local mods can read live app context and navigate sessions, files and plugin surfaces in Web and OpenTUI. Declare `appServices: ["data", "navigation"]` in the mod manifest. See [mod app services and inspection](docs/mod-app-services.md) and the [live sessions example](docs/examples/mods/live-sessions).
 
 ```sh
-agent-viewer mods create my-mod --path ./my-mod
-agent-viewer mods test ./my-mod
-agent-viewer mods configure my-mod
-agent-viewer mods reload
-agent-viewer mods check /path/to/mod --json
-agent-viewer mods check /path/to/trusted-mod --render --json
-agent-viewer mods status --json
-agent-viewer app status --json
+brumby mods create my-mod --path ./my-mod
+brumby mods test ./my-mod
+brumby mods configure my-mod
+brumby mods reload
+brumby mods check /path/to/mod --json
+brumby mods check /path/to/trusted-mod --render --json
+brumby mods status --json
+brumby app status --json
 ```
 
 `--render` executes trusted mod code in bounded child processes. Status reports distinguish each Web tab and OpenTUI instance; `--instance <id>` selects one.
@@ -215,9 +216,10 @@ observe [runtime events](docs/mod-runtime-events.md), compose [permission polici
 | `lib/` | Provider clients and mappers, adapters, backend facades, persistence, Coordinator, remote access |
 | `lib/extensions/providers/` | One extension per provider |
 | `plugins/` | Bundled feature plugins |
-| `bin/` | `agent-viewer` CLI, MCP/AHP/ACP entry points, Coordinator and session CLIs |
+| `bin/` | `brumby` CLI, MCP/AHP/ACP entry points, Coordinator and session CLIs |
 | `channels/` | Claude Code channel and IDE bridge servers |
 | `src-tauri/` | Desktop shell |
+| `mobile/` | Phone app, with its own dependencies |
 | `scripts/` | Smoke tests, live checks and benchmarks |
 | `docs/` | Design notes, audits and protocol mappings |
 | `lib/codex-schema/` | Generated Codex protocol types (do not edit by hand) |
@@ -226,7 +228,7 @@ observe [runtime events](docs/mod-runtime-events.md), compose [permission polici
 
 ### Provider instances
 
-Several Claude or Codex accounts, and any number of ACP agents, can be configured in `.agent-viewer-data/provider-instances.json` (local and gitignored):
+Several Claude or Codex accounts, and any number of ACP agents, can be configured in `.brumby-data/provider-instances.json` (local and gitignored):
 
 ```json
 {
@@ -239,14 +241,14 @@ Several Claude or Codex accounts, and any number of ACP agents, can be configure
 }
 ```
 
-A session is always read and prompted through the instance that listed it. Inbox state lives in `.agent-viewer-data/session-inbox.json`, so identical native ids stay distinct across instances.
+A session is always read and prompted through the instance that listed it. Inbox state lives in `.brumby-data/session-inbox.json`, so identical native ids stay distinct across instances.
 
 ### Claude
 
 Supports listing, reading, sending, renaming, tagging, deleting, forking, resuming from a message, file rewind, diagnostics, models, context usage and subagent transcripts. Diagnostics can add or remove session MCP servers, reload plugins and skills, and search a redacted hook timeline.
 
-- **SQLite session store** (optional): `AGENT_VIEWER_CLAUDE_SESSION_STORE=sqlite` mirrors transcripts into `.agent-viewer-data/claude-session-store/index.sqlite` (or `AGENT_VIEWER_CLAUDE_SESSION_STORE_PATH`). Store-backed sessions keep durable resume but not file rewind.
-- **Remote workers over SSH**: set `AGENT_VIEWER_CLAUDE_SSH_HOST` and `AGENT_VIEWER_CLAUDE_SSH_COMMAND` (optionally `_USER`, `_PORT`, `_IDENTITY_FILE`, `_KNOWN_HOSTS_FILE`, `_LOCAL_ROOT`, `_REMOTE_ROOT`). Strict host-key checking is used, and Claude secrets are not forwarded unless `AGENT_VIEWER_CLAUDE_SSH_FORWARD_SECRETS=1`. Custom transports can register a spawner with `registerClaudeProcessSpawner` (`lib/claudeProcessSpawner.ts`).
+- **SQLite session store** (optional): `BRUMBY_CLAUDE_SESSION_STORE=sqlite` mirrors transcripts into `.brumby-data/claude-session-store/index.sqlite` (or `BRUMBY_CLAUDE_SESSION_STORE_PATH`). Store-backed sessions keep durable resume but not file rewind.
+- **Remote workers over SSH**: set `BRUMBY_CLAUDE_SSH_HOST` and `BRUMBY_CLAUDE_SSH_COMMAND` (optionally `_USER`, `_PORT`, `_IDENTITY_FILE`, `_KNOWN_HOSTS_FILE`, `_LOCAL_ROOT`, `_REMOTE_ROOT`). Strict host-key checking is used, and Claude secrets are not forwarded unless `BRUMBY_CLAUDE_SSH_FORWARD_SECRETS=1`. Custom transports can register a spawner with `registerClaudeProcessSpawner` (`lib/claudeProcessSpawner.ts`).
 
 #### Channel bridge to a running Claude Code CLI
 
@@ -254,12 +256,12 @@ Route the composer into a Claude Code session open in another terminal. Start th
 
 ```bash
 cd channels
-AGENTVIEWER_CHANNEL_SESSION_ID=<claude-session-id> \
+BRUMBY_CHANNEL_SESSION_ID=<claude-session-id> \
   claude --resume <claude-session-id> \
-  --dangerously-load-development-channels server:agentviewer
+  --dangerously-load-development-channels server:brumby
 ```
 
-Then enable **Route composer through bridge** in the Channel Bridge panel. Delivery is at-least-once with duplicate suppression: unsent messages are persisted and replayed in order, and each shows queued, accepted or processed (Claude confirms processing by calling `ack_delivery`). The bridge defaults to `http://127.0.0.1:8790`; `AGENTVIEWER_CHANNEL_PORT` / `AGENTVIEWER_CHANNEL_URL` run several, `AGENTVIEWER_CHANNEL_TOKEN` enables loopback auth, and `AGENTVIEWER_CHANNEL_STATE_DIR` relocates its state.
+Then enable **Route composer through bridge** in the Channel Bridge panel. Delivery is at-least-once with duplicate suppression: unsent messages are persisted and replayed in order, and each shows queued, accepted or processed (Claude confirms processing by calling `ack_delivery`). The bridge defaults to `http://127.0.0.1:8790`; `BRUMBY_CHANNEL_PORT` / `BRUMBY_CHANNEL_URL` run several, `BRUMBY_CHANNEL_TOKEN` enables loopback auth, and `BRUMBY_CHANNEL_STATE_DIR` relocates its state.
 
 ### Codex
 
@@ -279,7 +281,7 @@ Uses Pi's session manager; set `PI_SESSION_DIR` if sessions live outside the def
 
 ### ACP agents
 
-`claude-acp` and `codex-acp` drive `claude-agent-acp` / `codex-acp` (install separately, or point `CLAUDE_AGENT_ACP_PATH` / `CODEX_ACP_PATH` at them). The generic `acp` provider runs any ACP agent: set `AGENT_VIEWER_ACP_COMMAND` for the default instance, or add `provider: "acp"` instances. Listing, history and models are used where the agent advertises and actually supports them; operations ACP lacks (rewind, rollback) are unavailable.
+`claude-acp` and `codex-acp` drive `claude-agent-acp` / `codex-acp` (install separately, or point `CLAUDE_AGENT_ACP_PATH` / `CODEX_ACP_PATH` at them). The generic `acp` provider runs any ACP agent: set `BRUMBY_ACP_COMMAND` for the default instance, or add `provider: "acp"` instances. Listing, history and models are used where the agent advertises and actually supports them; operations ACP lacks (rewind, rollback) are unavailable.
 
 ### LM Studio
 
@@ -294,9 +296,9 @@ The Coordinator runs teams of agents across providers on one SQLite-backed ledge
 **From other CLIs** over MCP. Start the daemon, then register the bridge:
 
 ```bash
-npx @soopster/agent-viewer web --port 3000
-claude mcp add agent-viewer -- npx -y @soopster/agent-viewer mcp --attach 3000
-codex mcp add agent-viewer --env AGENT_VIEWER_ATTACH=http://127.0.0.1:3000 -- npx -y @soopster/agent-viewer mcp
+npx @soopster/brumby web --port 3000
+claude mcp add brumby -- npx -y @soopster/brumby mcp --attach 3000
+codex mcp add brumby --env BRUMBY_ATTACH=http://127.0.0.1:3000 -- npx -y @soopster/brumby mcp
 ```
 
 The CLI then gets session tools (`search_sessions`, `list_sessions`, `message_session`, `get_session_transcript`, `set_bookmark`, `post_attention`), review tools (`review_read`, `review_apply`, `review_reload`) and the `coord_*` tool set. One client calls `coord_create_run`, others `coord_join_run`; identities are kept in mode-0600 files and never shown to the model. Leads assign work with `coord_delegate`. The bridge speaks MCP `2026-07-28` (and older initialize-based clients) and supports MCP Apps (a run dashboard), Skills over MCP, resource subscriptions for push updates, progress, and experimental Tasks for long waits.
@@ -304,39 +306,39 @@ The CLI then gets session tools (`search_sessions`, `list_sessions`, `message_se
 **Unattended workers** supervise a provider session through a run, heartbeat, retry with backoff and hand work back when they fail:
 
 ```bash
-agent-viewer coord worker --start "Implement the release" --playbook release --name lead --provider codex --max-agents 4 --attach 3000
-agent-viewer coord worker --join <run-id> --name reviewer --provider claude --attach 3000 --detach
-agent-viewer coord worker --join latest --name gemini --acp-command "gemini --experimental-acp"
-agent-viewer coord workers | logs <name> -f | restart <name> | doctor
+brumby coord worker --start "Implement the release" --playbook release --name lead --provider codex --max-agents 4 --attach 3000
+brumby coord worker --join <run-id> --name reviewer --provider claude --attach 3000 --detach
+brumby coord worker --join latest --name gemini --acp-command "gemini --experimental-acp"
+brumby coord workers | logs <name> -f | restart <name> | doctor
 ```
 
-**Scripting** a run from a shell: `agent-viewer coord run|join|status|delegate|send|inbox|wait|runs|whoami|tools|call <tool>` prints JSON, binds to the directory it was started in, and exits 3 when a `wait` times out.
+**Scripting** a run from a shell: `brumby coord run|join|status|delegate|send|inbox|wait|runs|whoami|tools|call <tool>` prints JSON, binds to the directory it was started in, and exits 3 when a `wait` times out.
 
-**Other transports**: Coordinator traffic uses a persistent AHP WebSocket on the web port plus one (`--ahp-port`, `AGENT_VIEWER_AHP_PORT`, `--no-ahp`); `agent-viewer ahp [--listen|--ws host:port]` serves the Agent Host Protocol standalone ([docs/ahp-coordinator.md](docs/ahp-coordinator.md)). An A2A 1.0 facade is off by default:
+**Other transports**: Coordinator traffic uses a persistent AHP WebSocket on the web port plus one (`--ahp-port`, `BRUMBY_AHP_PORT`, `--no-ahp`); `brumby ahp [--listen|--ws host:port]` serves the Agent Host Protocol standalone ([docs/ahp-coordinator.md](docs/ahp-coordinator.md)). An A2A 1.0 facade is off by default:
 
 ```bash
-AGENT_VIEWER_A2A_ENABLED=1 AGENT_VIEWER_A2A_TOKEN='long-random-token' npm run dev
+BRUMBY_A2A_ENABLED=1 BRUMBY_A2A_TOKEN='long-random-token' npm run dev
 ```
 
 It advertises `/.well-known/agent-card.json`, serves JSON-RPC at `/api/a2a` (bearer auth, `A2A-Version: 1.0`), and works on existing runs only — it never creates runs or launches processes.
 
-Workflow guidance for agents lives in the bundled skill, [`.agents/skills/coordinate-agents/SKILL.md`](.agents/skills/coordinate-agents/SKILL.md). User-level command hooks for run events go in `<coordinator home>/hooks.json` (default `~/.agent-viewer/coordinator/`, or `AGENT_VIEWER_COORD_HOME`).
+Workflow guidance for agents lives in the bundled skill, [`.agents/skills/coordinate-agents/SKILL.md`](.agents/skills/coordinate-agents/SKILL.md). User-level command hooks for run events go in `<coordinator home>/hooks.json` (default `~/.brumby/coordinator/`, or `BRUMBY_COORD_HOME`).
 
 ## Command line
 
 | Command | Purpose |
 |---|---|
-| `agent-viewer` | Terminal app (`--attach <port>`, `--daemon`, `--no-mouse`, `--full-repaint`, `--legacy`) |
-| `agent-viewer web` | Web app and daemon (`--port`, `--host`, `--production`, `--ahp-port`, `--no-ahp`) |
-| `agent-viewer daemon status\|start\|stop` | Manage a background daemon |
-| `agent-viewer pair [--scope read-only] [--app]` | Pair a phone or browser via QR code; `--app` opens the [phone app](mobile/README.md) |
-| `agent-viewer machines list\|add\|remove` | Show other machines' Coordinator teams in the rail |
-| `agent-viewer session list\|get\|read\|prompt\|wait\|interrupt\|report\|explain` | Script ordinary chats |
-| `agent-viewer terminal list\|read\|send\|keys\|run\|wait` | Drive the shells a running terminal app holds |
-| `agent-viewer review read\|reload\|apply` | Agent controls for an open Git or PR review |
-| `agent-viewer coord …` | Coordinator runs, workers and scripting (see above) |
-| `agent-viewer mcp` | MCP bridge for other CLIs |
-| `agent-viewer ahp` / `agent-viewer acp` | Agent Host Protocol host / ACP agent endpoint for editors |
+| `brumby` | Terminal app (`--attach <port>`, `--daemon`, `--no-mouse`, `--full-repaint`, `--legacy`) |
+| `brumby web` | Web app and daemon (`--port`, `--host`, `--production`, `--ahp-port`, `--no-ahp`) |
+| `brumby daemon status\|start\|stop` | Manage a background daemon |
+| `brumby pair [--scope read-only] [--app]` | Pair a phone or browser via QR code; `--app` opens the [phone app](mobile/README.md) |
+| `brumby machines list\|add\|remove` | Show other machines' Coordinator teams in the rail |
+| `brumby session list\|get\|read\|prompt\|wait\|interrupt\|report\|explain` | Script ordinary chats |
+| `brumby terminal list\|read\|send\|keys\|run\|wait` | Drive the shells a running terminal app holds |
+| `brumby review read\|reload\|apply` | Agent controls for an open Git or PR review |
+| `brumby coord …` | Coordinator runs, workers and scripting (see above) |
+| `brumby mcp` | MCP bridge for other CLIs |
+| `brumby ahp` / `brumby acp` | Agent Host Protocol host / ACP agent endpoint for editors |
 
 ## Terminal app essentials
 
@@ -353,7 +355,7 @@ Workflow guidance for agents lives in the bundled skill, [`.agents/skills/coordi
 | `⇧D` | Diagnostics; `⇧U` checkpoints |
 | `⌃⇧N` / `⌃⇧A` | Launch a team / Agent Operations board |
 
-Hesitating after `⌃B` or `⌃K` shows the available keys. `⌃K` chords and custom commands can be rebound in `~/.config/agent-viewer/keys.json` (or `$AGENT_VIEWER_KEYS_FILE`).
+Hesitating after `⌃B` or `⌃K` shows the available keys. `⌃K` chords and custom commands can be rebound in `~/.config/brumby/keys.json` (or `$BRUMBY_KEYS_FILE`).
 
 Choose **Nerd Font**, **Powerline**, **Diamond**, **Slanted**, **Pixelated** or **Flame** from the `v` menu, or use **View Studio → Icons** to set the default for your current view. The toolbar, session tabs, session rail, transcript, composer, shared window and popup controls, and workspace switcher can each inherit that default or use their own icon set. Select a Nerd Font Mono face in your terminal, such as MesloLGM Nerd Font Mono, and check the Studio sample before saving. Choose **Standard** if icons appear as boxes or misalign. [Font installation and terminal setup](https://ohmyposh.dev/docs/installation/fonts)
 
@@ -369,21 +371,21 @@ The web View Studio draws the strip too, along with the composer frame, transcri
 
 The segmented sets follow the separator families of [Oh My Posh themes](https://ohmyposh.dev/docs/themes): Powerline arrows (agnoster, paradox), Diamond caps (atomic, bubbles), Slanted (blue-owl), Pixelated (slimfat) and Flame (nu4a). Chosen as the toolbar's icon set, each joins the Omni Bar's segments with its separator. Under **Tabs → Tab style**, **Powerline**, **Bubbles**, **Slanted**, **Pixelated** and **Flame** draw the same shapes on the session tabs. **Tabs → Workspace switcher** can follow that choice or use its own style. **Composer icons** covers the prompt and the footer’s model, effort, folder, and Git labels.
 
-Rendering knobs: `AGENT_VIEWER_TUI_MAX_FPS` (10–240; default 120, 60 on Windows), `--full-repaint` for terminals that leave stale fragments, `--no-mouse` to hand selection back to the terminal (useful in tmux and over SSH), `AGENT_VIEWER_DISABLE_TERMINAL_BROWSER=1` to open URLs in the desktop browser instead of a `terminal-browser` split. Inside tmux, `⌃B` belongs to tmux — use the command palette or send the prefix through.
+Rendering knobs: `BRUMBY_TUI_MAX_FPS` (10–240; default 120, 60 on Windows), `--full-repaint` for terminals that leave stale fragments, `--no-mouse` to hand selection back to the terminal (useful in tmux and over SSH), `BRUMBY_DISABLE_TERMINAL_BROWSER=1` to open URLs in the desktop browser instead of a `terminal-browser` split. Inside tmux, `⌃B` belongs to tmux — use the command palette or send the prefix through.
 
 ## Remote access
 
 Remote access starts disabled. The CLI and packaged desktop server listen on loopback by default, including after you enable pairing. Local clients can still use HTTP on localhost, 127.0.0.1 or [::1].
 
-For other devices, enable **Tailscale Serve** in Remote Access, or set `AGENT_VIEWER_REMOTE_ORIGIN=https://viewer.example.org` before starting the server. This variable advertises an existing HTTPS origin. You must configure the TLS proxy separately on the same machine, forward to the loopback listener, preserve the original host, overwrite `X-Forwarded-Proto` with `https` for TLS requests and set `X-Forwarded-For` to the client address. Keep the backend port private. Never pass client-supplied forwarding headers through unchanged.
+For other devices, enable **Tailscale Serve** in Remote Access, or set `BRUMBY_REMOTE_ORIGIN=https://brumby.example.org` before starting the server. This variable advertises an existing HTTPS origin. You must configure the TLS proxy separately on the same machine, forward to the loopback listener, preserve the original host, overwrite `X-Forwarded-Proto` with `https` for TLS requests and set `X-Forwarded-For` to the client address. Keep the backend port private. Never pass client-supplied forwarding headers through unchanged.
 
-Use `agent-viewer pair --scope read-only` or the Remote Access panel to generate a single-use QR code. Each device gets a separate revocable credential. The server stores its hash. Full access permits session controls and read-only access follows `lib/routeScopes.ts`. Revoke old HTTP pairings and pair again over HTTPS. Remove and re-add stored machines that still point to LAN HTTP addresses.
+Use `brumby pair --scope read-only` or the Remote Access panel to generate a single-use QR code. Choose **Phone app** in the panel, or add `--app`, for a code the phone app opens. Each device gets a separate revocable credential. The server stores its hash. Full access permits session controls and read-only access follows `lib/routeScopes.ts`. Revoke old HTTP pairings and pair again over HTTPS. Remove and re-add stored machines that still point to LAN HTTP addresses.
 
 ## Local data
 
-`.agent-viewer-data/` (gitignored) holds the selected provider, provider instances, local titles and tags, the session inbox, saved layouts, remote-access state and the search index at `.agent-viewer-data/session-index/index.sqlite`. Deleting it resets Agent Viewer; provider-owned sessions are untouched. Terminal-app preferences live in `tui.json` alongside.
+`.brumby-data/` (gitignored) holds the selected provider, provider instances, local titles and tags, the session inbox, saved layouts, remote-access state and the search index at `.brumby-data/session-index/index.sqlite`. Deleting it resets Brumby; provider-owned sessions are untouched. Terminal-app preferences live in `tui.json` alongside.
 
-The index refreshes as sessions are read. Disable it with `AGENT_VIEWER_DISABLE_SESSION_INDEX=1`, or use the API:
+The index refreshes as sessions are read. Disable it with `BRUMBY_DISABLE_SESSION_INDEX=1`, or use the API:
 
 ```text
 GET  /api/session-index/search?q=term&provider=all
@@ -414,6 +416,7 @@ npm run composer:smoke      # fast, no network
 npm run security:smoke      # pairing, remote scopes, plugin permissions and native guards
 npm run routes:smoke        # remote-access scope table covers every route
 npm run adapters:smoke      # every provider's read path against your local sessions
+npm run mobile:smoke        # phone app's network code
 npm run plugins:smoke       # plugin boundaries
 npm run mods:sdk:smoke      # mod SDK, configuration, scaffolding and author fixtures
 npm run mods:sdk:tui:smoke  # portable controls and settings with native input
@@ -439,4 +442,4 @@ Distribute only freshly built artifacts. Running a server or desktop app can cre
 - **Pi sessions missing**: set `PI_SESSION_DIR`.
 - **ACP agent missing**: check the binary resolves on `PATH`, or set its path variable / command.
 - **Search looks stale**: rebuild the index from the command palette or `POST /api/session-index/rebuild`.
-- **Attached TUI reports a version mismatch**: restart the daemon (`agent-viewer daemon stop && agent-viewer daemon start`).
+- **Attached TUI reports a version mismatch**: restart the daemon (`brumby daemon stop && brumby daemon start`).

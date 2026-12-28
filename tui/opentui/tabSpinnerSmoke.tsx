@@ -14,10 +14,10 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { setRunningSession, clearRunningSession } from '../../lib/sessionRuntime'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-tab-spinner-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-tab-spinner-smoke-')))
 // An attached TUI would observe the daemon's registry instead of the one this
 // smoke injects into.
-delete process.env.AGENT_VIEWER_ATTACH
+delete process.env.BRUMBY_ATTACH
 
 const bunTestSpecifier = 'bun:test'
 const { mock } = await import(bunTestSpecifier) as {

@@ -11,7 +11,7 @@ import { disposeAllLspSessions } from '../../plugins/editor/tui/editorLspSession
 // has to bring it back by itself, and it has to stop trying for a server that
 // cannot start at all.
 
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-lsp-restart-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-lsp-restart-'))
 const serverPath = join(cwd, 'crashy-lsp.mjs')
 const sourcePath = join(cwd, 'main.ts')
 const runsPath = join(cwd, 'runs.txt')

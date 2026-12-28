@@ -60,14 +60,14 @@ export function PluginWidgetHost({ slot }: { slot: Exclude<PluginWidgetSlot, 'to
   ))
   const dockedCorner = slot === 'corner' && dock !== null
   const content = (
-    <div data-plugin-widget-slot={slot} className={dockedCorner ? 'av-corner-widgets' : undefined} style={dockedCorner ? undefined : dock && !composerWidget ? { display: 'flex', alignItems: 'center', gap: 6 } : SLOT_STYLE[slot]}>
+    <div data-plugin-widget-slot={slot} className={dockedCorner ? 'brumby-corner-widgets' : undefined} style={dockedCorner ? undefined : dock && !composerWidget ? { display: 'flex', alignItems: 'center', gap: 6 } : SLOT_STYLE[slot]}>
       {widgets.map(({ pluginId, id, view }) => { const Widget = steady(view); return (
         <div key={`${pluginId}:${id}`} data-plugin-widget={`${pluginId}:${id}`} style={{ pointerEvents: 'auto', ...(composerWidget ? { minWidth: 0, maxWidth: '100%' } : {}) }}>
           <WidgetBoundary id={`${pluginId}:${id}`}><Widget slot={slot} services={{ notifications: webNotifications.service, 'plan-review': webPlanReview, proof: webProof, schedules: webSchedules, 'focus-mode': webFocus, repository }} /></WidgetBoundary>
         </div>
       ) })}
       {/* A mod's card can be tall: it floats above the composer rather than squeezing the transcript. */}
-      {dockedCorner && cards.length > 0 ? <div className="av-corner-cards">{cards}</div> : cards}
+      {dockedCorner && cards.length > 0 ? <div className="brumby-corner-cards">{cards}</div> : cards}
     </div>
   )
   return dock ? createPortal(content, dock) : content

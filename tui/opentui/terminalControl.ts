@@ -37,9 +37,9 @@ export type ControlRequest = {
 export type ControlReply = { ok: true; [key: string]: unknown } | { ok: false; error: string }
 
 export function terminalControlDir(env: Record<string, string | undefined> = process.env): string {
-  if (env.AGENT_VIEWER_CONTROL_DIR) return env.AGENT_VIEWER_CONTROL_DIR
+  if (env.BRUMBY_CONTROL_DIR) return env.BRUMBY_CONTROL_DIR
   const uid = typeof process.getuid === 'function' ? process.getuid() : 'user'
-  return path.join(env.XDG_RUNTIME_DIR || os.tmpdir(), `agent-viewer-${uid}`)
+  return path.join(env.XDG_RUNTIME_DIR || os.tmpdir(), `brumby-${uid}`)
 }
 
 const NAMED_KEYS: Record<string, string> = {
@@ -92,9 +92,9 @@ async function handleWindows(request: ControlRequest): Promise<ControlReply> {
     return { ok: true, layout: arrangement }
   }
   if (!(SCRIPTABLE_WINDOW_ACTIONS as readonly string[]).includes(action)) return { ok: false, error: `Unknown window action "${action}". Use ${SCRIPTABLE_WINDOW_ACTIONS.join(', ')}, or layout:<${SCRIPTABLE_ARRANGEMENTS.join('|')}>.` }
-  if (!request.target) return { ok: false, error: 'target is required: a window number or key (`agent-viewer terminal windows` lists them)' }
+  if (!request.target) return { ok: false, error: 'target is required: a window number or key (`brumby terminal windows` lists them)' }
   const window = resolveScriptedWindow(bridge.list(), request.target)
-  if (!window) return { ok: false, error: `No window "${request.target}". \`agent-viewer terminal windows\` shows the open ones.` }
+  if (!window) return { ok: false, error: `No window "${request.target}". \`brumby terminal windows\` shows the open ones.` }
   if (!bridge.act(window.key, action as (typeof SCRIPTABLE_WINDOW_ACTIONS)[number])) return { ok: false, error: `Window ${window.number} went away before ${action}.` }
   return { ok: true, window: window.number, key: window.key, action }
 }
@@ -132,7 +132,7 @@ async function handle(request: ControlRequest): Promise<ControlReply> {
     return { ok: true, id: process_.id, kind: 'process', lines }
   }
   const shell = findShell(request.id)
-  if (!shell) return { ok: false, error: `No terminal "${request.id}". \`agent-viewer terminal list\` shows the open ones.` }
+  if (!shell) return { ok: false, error: `No terminal "${request.id}". \`brumby terminal list\` shows the open ones.` }
   if (request.op === 'state') return { ok: true, ...shellView(shell) }
 
   const term = shells.shellTerminal(shell.id)
@@ -181,7 +181,7 @@ const MAX_REQUEST_BYTES = 1_000_000
  */
 export function controlEndpoint(dir: string, pid: number, platform: NodeJS.Platform = process.platform): { listenPath: string; registryFile: string } {
   return platform === 'win32'
-    ? { listenPath: `\\\\.\\pipe\\agent-viewer-terminal-${pid}`, registryFile: path.join(dir, `terminal-${pid}.json`) }
+    ? { listenPath: `\\\\.\\pipe\\brumby-terminal-${pid}`, registryFile: path.join(dir, `terminal-${pid}.json`) }
     : { listenPath: path.join(dir, `terminal-${pid}.sock`), registryFile: path.join(dir, `terminal-${pid}.sock`) }
 }
 

@@ -35,7 +35,7 @@ import { normalizeProjectPath } from './projectPaths'
 import type { AgentProvider, Session, SessionMessage } from './types'
 import { createSerialQueue } from './serialQueue'
 
-const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data')
 const INDEX_DIR = path.join(DATA_DIR, 'session-index')
 const MESSAGE_DIR = path.join(INDEX_DIR, 'messages')
 const SESSIONS_FILE = path.join(INDEX_DIR, 'sessions.json')
@@ -81,7 +81,7 @@ function rememberSignature(sessionKey: string, signature: string): void {
 }
 
 function persistenceDisabled(): boolean {
-  return process.env.AGENT_VIEWER_DISABLE_SESSION_INDEX === '1'
+  return process.env.BRUMBY_DISABLE_SESSION_INDEX === '1'
 }
 
 async function ensureIndexDirs(): Promise<void> {
@@ -99,7 +99,7 @@ async function openDatabase(): Promise<SqliteDatabase> {
   await ensureIndexDirs()
   // The primary OpenTUI runs under Bun, whose SQLite API intentionally mirrors
   // node:sqlite's synchronous prepare/all/get/run surface. Selecting the native
-  // module here keeps the persistent index (and the in-process viewer MCP
+  // module here keeps the persistent index (and the in-process Brumby MCP
   // search tool) available in both runtimes without a sidecar server.
   const db = runningInBun
     ? new (await (0, eval)('import("bun:sqlite")')).Database(DB_FILE, { create: true })

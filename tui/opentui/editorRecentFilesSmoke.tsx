@@ -17,7 +17,7 @@ function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
 }
 
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-recent-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-recent-'))
 let keyHandler: ((key: EditorKeyEvent) => boolean) | null = null
 const syntaxStyleDefinitions = { default: { fg: RGBA.fromHex(DARK_THEME.text) } }
 let syntaxStyle!: SyntaxStyle

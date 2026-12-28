@@ -44,7 +44,7 @@ export function selectedSkillPreview(skill: ComposerSkill | undefined, previews:
   return previews[skill.key] ?? (skill.skillId ? ['loading…'] : [skill.description])
 }
 
-export const SKILL_USAGE_KEY = 'agentViewer:skillUsage'
+export const SKILL_USAGE_KEY = 'brumby:skillUsage'
 
 /** Frecency: how often, discounted by age in days (the file pickers' rule). */
 export function usageScore(entry: { n: number; last: number } | undefined, now = Date.now()): number {

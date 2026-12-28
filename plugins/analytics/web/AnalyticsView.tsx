@@ -141,7 +141,7 @@ export default function AnalyticsPopover({ open, onClose, input, pane: controlle
             <button
               key={p}
               type="button"
-              className="av-hover-control"
+              className="brumby-hover-control"
               onClick={() => setPane(p)}
               onMouseEnter={() => setHoveredPane(p)}
               onMouseLeave={() => setHoveredPane(null)}
@@ -167,7 +167,7 @@ export default function AnalyticsPopover({ open, onClose, input, pane: controlle
           </span>
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={onClose}
             onMouseEnter={(e) => {
               e.currentTarget.style.background = 'var(--surface-3)'
@@ -1118,7 +1118,7 @@ function AICoachSection({ input }: { input: AnalyticsInput | null }) {
         <span style={{ flex: 1 }} />
         <button
           type="button"
-          className="av-hover-control"
+          className="brumby-hover-control"
           onClick={generate}
           disabled={!sessionId || state === 'loading'}
           style={{

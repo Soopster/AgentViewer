@@ -9,7 +9,7 @@ import { mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-live-tool-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-live-tool-smoke-')))
 
 // `bun:test` isn't in @types/node (no bun-types dependency here), so the module
 // mocker is resolved at runtime and typed locally.
@@ -291,7 +291,7 @@ try {
   }
   act(() => { setup.mockInput.pressEscape() })
   await settle(100)
-  if (!railRow('Unrelated idle tab')) await clickRail('▸ AGENT-VIEWER-LIVE')
+  if (!railRow('Unrelated idle tab')) await clickRail('▸ BRUMBY-LIVE')
   await clickRail('Unrelated idle tab')
 
   const unrelatedFrame = setup.captureCharFrame()
@@ -441,7 +441,7 @@ try {
 
   // Finishing in the background must not pull navigation back to the origin
   // or move its short-lived persisted-sync spinner onto the selected tab.
-  if (!railRow('Unrelated idle tab')) await clickRail('▸ AGENT-VIEWER-LIVE')
+  if (!railRow('Unrelated idle tab')) await clickRail('▸ BRUMBY-LIVE')
   await clickRail('Unrelated idle tab')
   await act(async () => {
     closeStream()

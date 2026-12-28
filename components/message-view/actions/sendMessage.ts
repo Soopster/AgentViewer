@@ -223,7 +223,7 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
   }
   // Global IDE Bridge binding: like the channel bridge above, but pushes the
   // composer line as an @file mention into the `claude` session connected to
-  // agentViewer's IDE host instead of sending a chat turn. Fire-and-forget —
+  // brumby's IDE host instead of sending a chat turn. Fire-and-forget —
   // tool calls / diffs surface in the IDE panel.
   const ide = ideBridgeRef.current
   if (!retryOverride && canUseIdeBridge && ide.routeComposer) {

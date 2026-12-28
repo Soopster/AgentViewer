@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { TuiTranscriptCard } from '../format'
 
-const CWD = mkdtempSync(path.join(tmpdir(), 'agent-viewer-link-smoke-'))
+const CWD = mkdtempSync(path.join(tmpdir(), 'brumby-link-smoke-'))
 process.chdir(CWD)
 
 const bunTestSpecifier = 'bun:test'

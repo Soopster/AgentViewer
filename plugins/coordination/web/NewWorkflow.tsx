@@ -197,9 +197,9 @@ type WorkflowController = ReturnType<typeof useWorkflowController>
 function WorkflowTextField({ id, label, value, onChange, placeholder, rows }: {
   id: string; label: string; value: string; onChange: (value: string) => void; placeholder: string; rows: number
 }) {
-  return <div className="av-coord-field">
+  return <div className="brumby-coord-field">
     <Label htmlFor={id}>{label} <em>one per line</em></Label>
-    <Textarea id={id} className="av-coord-textarea av-coord-contract-textarea" value={value}
+    <Textarea id={id} className="brumby-coord-textarea brumby-coord-contract-textarea" value={value}
       onChange={event => onChange(event.target.value)} placeholder={placeholder} rows={rows} />
   </div>
 }
@@ -207,12 +207,12 @@ function WorkflowTextField({ id, label, value, onChange, placeholder, rows }: {
 function WorkflowBrief({ controller }: { controller: WorkflowController }) {
   const { id, promptDraft, setPromptDraft, acceptanceCriteria, setAcceptanceCriteria, nonGoals, setNonGoals, manualQa, setManualQa, escalationTriggers, setEscalationTriggers, selectedPlaybook } = controller
   return (
-    <Card className="av-coord-start-card av-coord-start-brief">
+    <Card className="brumby-coord-start-card brumby-coord-start-brief">
       <CardHeader>
-        <div className="av-coord-start-card-heading"><span>01</span><div><CardTitle>Workflow brief</CardTitle><CardDescription>{selectedPlaybook ? 'Add run-specific context, or rely on the selected playbook and its arguments.' : 'Give the lead enough context to build and assign a useful task board.'}</CardDescription></div></div>
+        <div className="brumby-coord-start-card-heading"><span>01</span><div><CardTitle>Workflow brief</CardTitle><CardDescription>{selectedPlaybook ? 'Add run-specific context, or rely on the selected playbook and its arguments.' : 'Give the lead enough context to build and assign a useful task board.'}</CardDescription></div></div>
       </CardHeader>
-      <CardContent className="av-coord-contract-fields">
-        <div className="av-coord-field">
+      <CardContent className="brumby-coord-contract-fields">
+        <div className="brumby-coord-field">
           <Label htmlFor={`${id}-coord-run-prompt`}>Outcome and acceptance criteria</Label>
           <Textarea
             id={`${id}-coord-run-prompt`}
@@ -223,7 +223,7 @@ function WorkflowBrief({ controller }: { controller: WorkflowController }) {
             value={promptDraft}
             onChange={(event) => setPromptDraft(event.target.value)}
             placeholder="Example: Audit the session handoff flow. Fix correctness issues, add regression coverage, and finish only when web and TUI type-checks pass."
-            className="av-coord-textarea"
+            className="brumby-coord-textarea"
             rows={5}
           />
         </div>
@@ -236,7 +236,7 @@ function WorkflowBrief({ controller }: { controller: WorkflowController }) {
         <WorkflowTextField id={`${id}-coord-run-escalation`} label="Escalation triggers" value={escalationTriggers} onChange={setEscalationTriggers}
           placeholder="Security, data loss, or public API compatibility risk" rows={2} />
       </CardContent>
-      <CardFooter className="av-coord-start-card-meta">
+      <CardFooter className="brumby-coord-start-card-meta">
         <span>Include constraints, paths in scope, and a concrete definition of done.</span>
         <b>{promptDraft.length} characters</b>
       </CardFooter>
@@ -247,31 +247,31 @@ function WorkflowBrief({ controller }: { controller: WorkflowController }) {
 function WorkflowRuntime({ controller }: { controller: WorkflowController }) {
   const { id, playbooks, playbookName, playbookArgs, setPlaybookArgs, setPlaybookManagerOpen, maxAgents, setMaxAgents, setRunProviderOverride, setTeammateProviderOverride, gateCommand, setGateCommand, requirePlanApproval, setRequirePlanApproval, autonomy, setAutonomy, requireReview, setRequireReview, maxTokens, setMaxTokens, maxDurationMinutes, setMaxDurationMinutes, useWorktrees, setUseWorktrees, targetProvider, teammateProviders, selectedPlaybook, playbookArgsPlaceholder, selectPlaybook } = controller
   return (
-    <Card className="av-coord-start-card">
+    <Card className="brumby-coord-start-card">
       <CardHeader>
-        <div className="av-coord-start-card-heading"><span>02</span><div><CardTitle>Team and execution</CardTitle><CardDescription>Choose who runs the work and how completion is verified.</CardDescription></div></div>
+        <div className="brumby-coord-start-card-heading"><span>02</span><div><CardTitle>Team and execution</CardTitle><CardDescription>Choose who runs the work and how completion is verified.</CardDescription></div></div>
       </CardHeader>
-      <CardContent className="av-coord-runtime-grid">
-        <div className="av-coord-field av-coord-wide">
+      <CardContent className="brumby-coord-runtime-grid">
+        <div className="brumby-coord-field brumby-coord-wide">
           <Label htmlFor={`${id}-coord-run-playbook`}>Playbook</Label>
-          <div className="av-coord-playbook-picker">
+          <div className="brumby-coord-playbook-picker">
             <NativeSelect
               id={`${id}-coord-run-playbook`}
               name="run-playbook"
               value={playbookName}
               onChange={(event) => selectPlaybook(event.target.value)}
-              className="av-coord-start-select"
+              className="brumby-coord-start-select"
             >
               <NativeSelectOption value="">No playbook — lead plans the board</NativeSelectOption>
               {playbooks.map((entry) => <NativeSelectOption key={entry.name} value={entry.name}>{entry.name} · {entry.phaseCount} phases · {entry.taskCount} tasks</NativeSelectOption>)}
             </NativeSelect>
-            <Button type="button" variant="outline" className="av-coord-playbook-manage" onClick={() => setPlaybookManagerOpen(true)}><BookOpen data-icon="inline-start" aria-hidden="true" /> Manage playbooks</Button>
+            <Button type="button" variant="outline" className="brumby-coord-playbook-manage" onClick={() => setPlaybookManagerOpen(true)}><BookOpen data-icon="inline-start" aria-hidden="true" /> Manage playbooks</Button>
           </div>
           <small>{selectedPlaybook?.description ?? 'Choose a reusable task graph or let the lead create one from the workflow brief.'}</small>
         </div>
 
         {selectedPlaybook ? (
-          <div className="av-coord-field av-coord-wide" data-invalid={selectedPlaybook.expectsArgs && !playbookArgs.trim() ? '' : undefined}>
+          <div className="brumby-coord-field brumby-coord-wide" data-invalid={selectedPlaybook.expectsArgs && !playbookArgs.trim() ? '' : undefined}>
             <Label htmlFor={`${id}-coord-run-playbook-args`}>Playbook arguments {selectedPlaybook.expectsArgs ? <em>required</em> : <em>optional</em>}</Label>
             <Input
               id={`${id}-coord-run-playbook-args`}
@@ -281,29 +281,29 @@ function WorkflowRuntime({ controller }: { controller: WorkflowController }) {
               aria-invalid={selectedPlaybook.expectsArgs && !playbookArgs.trim()}
               onChange={(event) => setPlaybookArgs(event.target.value)}
               placeholder={playbookArgsPlaceholder}
-              className="av-coord-input"
+              className="brumby-coord-input"
             />
             <small>Arguments are added to every task. Plain text fills {'{{args}}'}; JSON objects also support named placeholders such as {'{{args.path}}'}.</small>
           </div>
         ) : null}
 
-        <div className="av-coord-field">
+        <div className="brumby-coord-field">
           <Label htmlFor={`${id}-coord-run-provider`}>Lead provider</Label>
           <NativeSelect
             id={`${id}-coord-run-provider`}
             name="run-provider"
             value={targetProvider}
             onChange={(event) => setRunProviderOverride(event.target.value as AgentProvider)}
-            className="av-coord-start-select"
+            className="brumby-coord-start-select"
           >
             {PROVIDER_ORDER.map((providerName) => <NativeSelectOption key={providerName} value={providerName}>{getAssistantDisplayName(providerName)}</NativeSelectOption>)}
           </NativeSelect>
           <small>The lead session coordinates every task and teammate.</small>
         </div>
 
-        <div className="av-coord-field">
+        <div className="brumby-coord-field">
           <Label htmlFor={`${id}-coord-run-agents`}>Agent limit</Label>
-          <div className="av-coord-agent-stepper" role="group" aria-label="Maximum agents including the lead">
+          <div className="brumby-coord-agent-stepper" role="group" aria-label="Maximum agents including the lead">
             <Button type="button" variant="outline" size="icon" onClick={() => setMaxAgents((current) => Math.max(2, current - 1))} disabled={maxAgents <= 2} aria-label="Remove one agent"><Minus aria-hidden="true" /></Button>
             <Input
               id={`${id}-coord-run-agents`}
@@ -314,17 +314,17 @@ function WorkflowRuntime({ controller }: { controller: WorkflowController }) {
               max={6}
               value={maxAgents}
               onChange={(event) => setMaxAgents(Math.max(2, Math.min(6, Number(event.target.value) || 2)))}
-              className="av-coord-input"
+              className="brumby-coord-input"
             />
             <Button type="button" variant="outline" size="icon" onClick={() => setMaxAgents((current) => Math.min(6, current + 1))} disabled={maxAgents >= 6} aria-label="Add one agent"><Plus aria-hidden="true" /></Button>
           </div>
           <small>Includes the lead; increase for independent parallel lanes.</small>
         </div>
 
-        <div className="av-coord-policy-grid av-coord-wide">
-          <div className="av-coord-field">
+        <div className="brumby-coord-policy-grid brumby-coord-wide">
+          <div className="brumby-coord-field">
             <Label htmlFor={`${id}-coord-run-autonomy`}>Autonomy</Label>
-            <NativeSelect id={`${id}-coord-run-autonomy`} value={autonomy} onChange={(event) => setAutonomy(event.target.value as ProtocolAutonomy)} className="av-coord-start-select">
+            <NativeSelect id={`${id}-coord-run-autonomy`} value={autonomy} onChange={(event) => setAutonomy(event.target.value as ProtocolAutonomy)} className="brumby-coord-start-select">
               <NativeSelectOption value="low">Low · approve every phase</NativeSelectOption>
               <NativeSelectOption value="medium">Medium · gated phases</NativeSelectOption>
               <NativeSelectOption value="high">High · escalation only</NativeSelectOption>
@@ -332,24 +332,24 @@ function WorkflowRuntime({ controller }: { controller: WorkflowController }) {
             <small>Model drift and budget exhaustion always surface.</small>
           </div>
 
-          <div className="av-coord-field">
+          <div className="brumby-coord-field">
             <Label htmlFor={`${id}-coord-run-token-budget`}>Token budget <em>optional</em></Label>
-            <Input id={`${id}-coord-run-token-budget`} className="av-coord-input" type="number" min={1} value={maxTokens} onChange={(event) => setMaxTokens(event.target.value)} placeholder="250000" />
+            <Input id={`${id}-coord-run-token-budget`} className="brumby-coord-input" type="number" min={1} value={maxTokens} onChange={(event) => setMaxTokens(event.target.value)} placeholder="250000" />
           </div>
 
-          <div className="av-coord-field">
+          <div className="brumby-coord-field">
             <Label htmlFor={`${id}-coord-run-time-budget`}>Duration budget <em>minutes</em></Label>
-            <Input id={`${id}-coord-run-time-budget`} className="av-coord-input" type="number" min={1} value={maxDurationMinutes} onChange={(event) => setMaxDurationMinutes(event.target.value)} placeholder="240" />
+            <Input id={`${id}-coord-run-time-budget`} className="brumby-coord-input" type="number" min={1} value={maxDurationMinutes} onChange={(event) => setMaxDurationMinutes(event.target.value)} placeholder="240" />
           </div>
         </div>
 
-        <div className="av-coord-field av-coord-wide">
+        <div className="brumby-coord-field brumby-coord-wide">
           <Label>Teammate provider pool</Label>
           <ToggleGroupPrimitive.Root
             type="multiple"
             value={teammateProviders}
             onValueChange={(next) => setTeammateProviderOverride(next.length > 0 ? next as AgentProvider[] : [targetProvider])}
-            id={`${id}-coord-pool`} tabIndex={-1} className="av-coord-provider-pool"
+            id={`${id}-coord-pool`} tabIndex={-1} className="brumby-coord-provider-pool"
             aria-label="Providers available for teammate agents"
           >
             {PROVIDER_ORDER.map((providerName) => {
@@ -358,7 +358,7 @@ function WorkflowRuntime({ controller }: { controller: WorkflowController }) {
                 <ToggleGroupPrimitive.Item
                   key={providerName}
                   value={providerName}
-                  className={cn(`av-provider-${providerName}`, selected && 'av-selected')}
+                  className={cn(`brumby-provider-${providerName}`, selected && 'brumby-selected')}
                   aria-label={`${selected ? 'Remove' : 'Add'} ${providerName} from teammate provider pool`}
                 >
                   <span aria-hidden="true">{selected ? '✓' : '+'}</span>{getAssistantDisplayName(providerName)}
@@ -369,14 +369,14 @@ function WorkflowRuntime({ controller }: { controller: WorkflowController }) {
           <small>Selected providers are assigned round-robin to teammate sessions. The lead provider can differ from the worker pool.</small>
         </div>
 
-        <div className="av-coord-role-guide av-coord-wide">
+        <div className="brumby-coord-role-guide brumby-coord-wide">
           <div><b>Lead</b><span>Plans the board, delegates work, resolves blockers, and synthesizes the final result.</span></div>
           <div><b>Teammates</b><span>Claim independent worker or verification lanes, publish findings, and message the lead or peers.</span></div>
         </div>
 
-        <div className="av-coord-field av-coord-wide">
+        <div className="brumby-coord-field brumby-coord-wide">
           <Label htmlFor={`${id}-coord-run-gate`}>Completion gate <em>optional</em></Label>
-          <div className="av-coord-command-input">
+          <div className="brumby-coord-command-input">
             <Terminal aria-hidden="true" />
             <Input
               id={`${id}-coord-run-gate`}
@@ -385,26 +385,26 @@ function WorkflowRuntime({ controller }: { controller: WorkflowController }) {
               autoComplete="off"
               onChange={(event) => setGateCommand(event.target.value)}
               placeholder="Example: npx tsc --noEmit"
-              className="av-coord-input"
+              className="brumby-coord-input"
             />
           </div>
-          <div className="av-coord-gate-presets" aria-label="Suggested completion gates">
-            {['npx tsc --noEmit', 'npm run tui:check', 'npm run build'].map((command) => <button key={command} type="button" className="av-hover-control" onClick={() => setGateCommand(command)}>{command}</button>)}
+          <div className="brumby-coord-gate-presets" aria-label="Suggested completion gates">
+            {['npx tsc --noEmit', 'npm run tui:check', 'npm run build'].map((command) => <button key={command} type="button" className="brumby-hover-control" onClick={() => setGateCommand(command)}>{command}</button>)}
           </div>
         </div>
 
-        <div className="av-coord-plan-control av-coord-wide">
-          <Checkbox id={`${id}-coord-plan-approval`} className="av-coord-checkbox" checked={requirePlanApproval} onCheckedChange={(checked) => setRequirePlanApproval(checked === true)} />
+        <div className="brumby-coord-plan-control brumby-coord-wide">
+          <Checkbox id={`${id}-coord-plan-approval`} className="brumby-coord-checkbox" checked={requirePlanApproval} onCheckedChange={(checked) => setRequirePlanApproval(checked === true)} />
           <div><Label htmlFor={`${id}-coord-plan-approval`}>Review the lead plan before implementation</Label><small>The team pauses after planning until you approve or reject the proposed task board.</small></div>
         </div>
 
-        <div className="av-coord-plan-control av-coord-wide">
-          <Checkbox id={`${id}-coord-judgment-review`} className="av-coord-checkbox" checked={requireReview} onCheckedChange={(checked) => setRequireReview(checked === true)} />
+        <div className="brumby-coord-plan-control brumby-coord-wide">
+          <Checkbox id={`${id}-coord-judgment-review`} className="brumby-coord-checkbox" checked={requireReview} onCheckedChange={(checked) => setRequireReview(checked === true)} />
           <div><Label htmlFor={`${id}-coord-judgment-review`}>Require judgment review after validation</Label><small>The run cannot synthesize until receipts pass and the reviewer approves intent, scope, and risk.</small></div>
         </div>
 
-        <div className="av-coord-plan-control av-coord-wide">
-          <Checkbox id={`${id}-coord-use-worktrees`} className="av-coord-checkbox" checked={useWorktrees} onCheckedChange={(checked) => setUseWorktrees(checked === true)} />
+        <div className="brumby-coord-plan-control brumby-coord-wide">
+          <Checkbox id={`${id}-coord-use-worktrees`} className="brumby-coord-checkbox" checked={useWorktrees} onCheckedChange={(checked) => setUseWorktrees(checked === true)} />
           <div><Label htmlFor={`${id}-coord-use-worktrees`}>Use separate teammate checkouts</Label><small>Recommended for parallel edits. Turn this off when every agent should deliberately share the current checkout.</small></div>
         </div>
       </CardContent>
@@ -417,9 +417,9 @@ function workflowSummaryEntries(controller: WorkflowController): WorkflowSummary
   const { baseCwd, captured, targetProvider, teammateProviders, selectedPlaybook, maxAgents, autonomy, useWorktrees,
     requirePlanApproval, requireReview, maxTokens, maxDurationMinutes, gateCommand } = controller
   const rows: WorkflowSummaryEntry[] = [
-    { label: 'Workspace', value: baseCwd.split('/').at(-1) || 'agentViewer', title: baseCwd },
+    { label: 'Workspace', value: baseCwd.split('/').at(-1) || 'brumby', title: baseCwd },
     { label: 'Playbook', field: 'run-playbook', value: selectedPlaybook?.name ?? 'Lead-planned board' },
-    { label: 'Lead provider', field: 'run-provider', value: getAssistantDisplayName(targetProvider), className: `av-provider-${targetProvider}` },
+    { label: 'Lead provider', field: 'run-provider', value: getAssistantDisplayName(targetProvider), className: `brumby-provider-${targetProvider}` },
   ]
   if (captured.providerInstanceId && captured.provider === targetProvider) rows.push({ label: 'Lead account', field: 'run-provider', value: captured.providerInstanceId })
   return [...rows,
@@ -438,11 +438,11 @@ function WorkflowSummary({ controller }: { controller: WorkflowController }) {
   const { promptDraft, selectedPlaybook, id, acceptanceCriteria, nonGoals, manualQa, escalationTriggers } = controller
   const entries = workflowSummaryEntries(controller)
   return (
-    <Card className="av-coord-start-card av-coord-launch-card">
+    <Card className="brumby-coord-start-card brumby-coord-launch-card">
       <CardHeader>
-        <div className="av-coord-start-card-heading"><span>03</span><div><CardTitle>Launch summary</CardTitle><CardDescription>Select a setting to edit it.</CardDescription></div></div>
+        <div className="brumby-coord-start-card-heading"><span>03</span><div><CardTitle>Launch summary</CardTitle><CardDescription>Select a setting to edit it.</CardDescription></div></div>
       </CardHeader>
-      <CardContent className="av-coord-launch-summary">
+      <CardContent className="brumby-coord-launch-summary">
         {entries.map(entry => entry.field ? (
           <button type="button" key={entry.label} onClick={() => document.getElementById(`${id}-coord-${entry.field}`)?.focus()}>
             <span>{entry.label}</span><strong title={entry.title || entry.value} className={entry.className}>{entry.value}</strong>
@@ -450,7 +450,7 @@ function WorkflowSummary({ controller }: { controller: WorkflowController }) {
         ) : <div key={entry.label}><span>{entry.label}</span><strong title={entry.title}>{entry.value}</strong></div>)}
         <div><span>Checks · boundaries</span><strong>{nonEmptyLines(acceptanceCriteria).length} checks · {nonEmptyLines(nonGoals).length} exclusions</strong></div>
         <div><span>Manual QA · escalation</span><strong>{nonEmptyLines(manualQa).length} steps · {nonEmptyLines(escalationTriggers).length} triggers</strong></div>
-        <div className="av-coord-launch-preview">
+        <div className="brumby-coord-launch-preview">
           <span>Brief preview</span>
           <p>{promptDraft.trim() ? firstLine(promptDraft) : selectedPlaybook ? `Run ${selectedPlaybook.name}` : 'Your workflow outcome will appear here.'}</p>
         </div>
@@ -467,7 +467,7 @@ export default function NewWorkflow(props: Props) {
     {(error || loadError) && <p role="alert">{error ?? loadError}</p>}
     {notice && <p role="status">{notice}</p>}
     {props.launchService.notice && <p className="px-4 py-2 text-sm">{props.launchService.notice}</p>}
-              <section className="av-coord-start">
+              <section className="brumby-coord-start">
                 {playbookManagerOpen ? (
                   <PlaybookManager
                     cwd={baseCwd}
@@ -480,7 +480,7 @@ export default function NewWorkflow(props: Props) {
                   />
                 ) : (
                 <form
-                  className="av-coord-start-form"
+                  className="brumby-coord-start-form"
                   action={startRun}
                   onKeyDown={(event) => {
                     if (!(event.metaKey || event.ctrlKey) || event.key !== 'Enter' || !launchReady || busy) return
@@ -488,21 +488,21 @@ export default function NewWorkflow(props: Props) {
                     event.currentTarget.requestSubmit()
                   }}
                 >
-                  <header className="av-coord-start-hero">
-                    <div className="av-coord-start-mark"><Sparkles aria-hidden="true" /></div>
+                  <header className="brumby-coord-start-hero">
+                    <div className="brumby-coord-start-mark"><Sparkles aria-hidden="true" /></div>
                     <div>
                       <h3>Launch a workflow</h3>
                       <p>Start with an outcome or a playbook. Review the team and safeguards before launching.</p>
                     </div>
                     {onBack ? (
-                      <Button type="button" variant="ghost" size="sm" onClick={onBack} className="av-coord-start-back">
+                      <Button type="button" variant="ghost" size="sm" onClick={onBack} className="brumby-coord-start-back">
                         <ArrowLeft data-icon="inline-start" aria-hidden="true" /> Back to workflow
                       </Button>
                     ) : null}
                   </header>
 
-                  <div className="av-coord-start-layout">
-                    <div className="av-coord-start-primary">
+                  <div className="brumby-coord-start-layout">
+                    <div className="brumby-coord-start-primary">
                       <WorkflowBrief controller={controller} />
 
                       <WorkflowRuntime controller={controller} />
@@ -510,8 +510,8 @@ export default function NewWorkflow(props: Props) {
 
                     <WorkflowSummary controller={controller} />
                   </div>
-                  <div className="av-coord-launch-actions">
-                    <Button type="submit" size="lg" disabled={!launchReady || busy} className="av-coord-btn av-coord-primary">
+                  <div className="brumby-coord-launch-actions">
+                    <Button type="submit" size="lg" disabled={!launchReady || busy} className="brumby-coord-btn brumby-coord-primary">
                       {busy ? <RefreshCw data-icon="inline-start" aria-hidden="true" /> : <Play data-icon="inline-start" aria-hidden="true" />} {busy ? 'Launching workflow…' : 'Launch workflow'}
                     </Button>
                     <small>{launchReady ? <>Ready · <kbd>⌘ / Ctrl</kbd><kbd>Enter</kbd> to launch</> : selectedPlaybook?.expectsArgs && !playbookArgsReady ? 'Add playbook arguments to continue' : !controller.promptDraft.trim() && !selectedPlaybook ? 'Add a workflow brief or select a playbook' : 'Use positive whole numbers for budgets'}</small>

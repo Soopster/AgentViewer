@@ -6,8 +6,8 @@ import { spawnSync } from 'node:child_process'
 import { inspectModPackage, installModPackage, listModPackages, removeModPackage, rollbackModPackage } from '../lib/plugins/modPackages'
 import { parseModPackageMetadata } from '../lib/plugins/modPackageMetadata'
 const temp = mkdtempSync(path.join(tmpdir(), 'mod-packages-')), plugins = path.join(temp, 'plugins')
-const previous = process.env.AGENT_VIEWER_PLUGINS_DIR
-process.env.AGENT_VIEWER_PLUGINS_DIR = plugins
+const previous = process.env.BRUMBY_PLUGINS_DIR
+process.env.BRUMBY_PLUGINS_DIR = plugins
 const source = path.join(temp, 'source'); mkdirSync(source)
 const marker = path.join(temp, 'executed')
 const put = (version: string, extra: Record<string, unknown> = {}) => {
@@ -64,7 +64,7 @@ try {
   put('3.0.0', { hostApi: { min: 999 } }); assert.throws(() => inspectModPackage(source), /requires host API/)
   put('3.0.0'); writeFileSync(path.join(source, 'server.mjs'), 'export const = broken'); assert.throws(() => inspectModPackage(source))
   put('3.0.0'); symlinkSync('/tmp', path.join(source, 'linked')); assert.throws(() => inspectModPackage(source), /symlinks/); rmSync(path.join(source, 'linked'))
-  const cli = spawnSync(process.execPath, ['run', 'bin/agent-viewer-mod-packages.ts', 'list'], { encoding: 'utf8' })
+  const cli = spawnSync(process.execPath, ['run', 'bin/brumby-mod-packages.ts', 'list'], { encoding: 'utf8' })
   assert.equal(cli.status, 0, cli.stderr); assert.equal(JSON.parse(cli.stdout).ok, true)
   console.log('Mod packages: PASS (static inspection, digest pins, compatibility, atomic symlink activation, updates/history, dirty/unmanaged refusal, removal/config preservation, rollback, journal recovery and CLI)')
-} finally { if (previous === undefined) delete process.env.AGENT_VIEWER_PLUGINS_DIR; else process.env.AGENT_VIEWER_PLUGINS_DIR = previous; rmSync(temp, { recursive: true, force: true }) }
+} finally { if (previous === undefined) delete process.env.BRUMBY_PLUGINS_DIR; else process.env.BRUMBY_PLUGINS_DIR = previous; rmSync(temp, { recursive: true, force: true }) }

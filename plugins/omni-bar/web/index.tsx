@@ -83,7 +83,7 @@ function OmniBar({ services }: WebPluginWidgetProps) {
             aria-label={segment.action === 'back' ? 'Back to the previous session' : segment.action === 'forward' ? 'Forward to the next session' : segment.action === 'spaces' ? 'Switch Space' : segment.action === 'waiting' ? 'List sessions that need you' : segment.action === 'omni-bar-git' ? 'Git actions' : segment.action === 'stop' ? (stopArm.armed ? 'Click again to stop' : 'Stop the running turn') : undefined}
             onClick={() => { if (segment.action === 'stop') stopArm.press(() => runOmniAction(overview, 'stop')); else runOmniAction(overview, segment.action) }}
             title={segment.action === 'spaces' ? [overview.snapshot.spaces?.name, overview.snapshot.spaces?.workspace].filter(Boolean).join(' / ') || 'Spaces and workspaces' : context ? segment.text : segment.title}
-            className="av-hover-control"
+            className="brumby-hover-control"
             style={{ flex: context ? '1 1 0' : '0 0 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'left', border: 'none', background: 'transparent', color: tone, padding: '3px 8px', borderRadius: 4, opacity: segment.disabled ? 0.4 : 1, fontSize: 12 }}>
             {segment.text}
           </button>
@@ -232,7 +232,7 @@ function OmniPin({ services, close }: WebPluginViewProps) {
           style={{ width: '100%', padding: '8px 12px', border: 'none', borderBottom: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 13, outline: 'none' }} />
         <div style={{ maxHeight: '50vh', overflowY: 'auto' }}>
           {rows.length === 0 ? <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--text-2)' }}>No commands match</div> : rows.map(row => (
-            <label key={row.id} data-omni-pin={row.id} className="av-hover-control" style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '5px 12px', fontSize: 13, cursor: 'pointer' }}>
+            <label key={row.id} data-omni-pin={row.id} className="brumby-hover-control" style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '5px 12px', fontSize: 13, cursor: 'pointer' }}>
               <input type="checkbox" checked={isPinned(layout, row.id)} onChange={() => omniLayoutStore.set(togglePin(layout, row.id), scope)} />
               {row.label}
             </label>
@@ -296,7 +296,7 @@ function OmniSettings({ services, close }: WebPluginViewProps) {
         )}
         <div style={{ maxHeight: '60vh', overflowY: 'auto' }}>
         {layout.map((item, index) => (
-          <div key={item.id} data-omni-item={item.id} className="av-hover-control" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 12px', opacity: item.enabled ? 1 : 0.55 }}>
+          <div key={item.id} data-omni-item={item.id} className="brumby-hover-control" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 12px', opacity: item.enabled ? 1 : 0.55 }}>
             <label style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
               <input type="checkbox" checked={item.enabled} onChange={() => save(toggleLayoutItem(layout, index))} />
               {isPinnedId(item.id) ? omniGlyph('omni-bar-pin') : glyphOf(item.id)} {omniItemLabel(item.id, offered, commands)}

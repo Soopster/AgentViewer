@@ -7,13 +7,13 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const repoRoot = process.cwd()
-const testCwd = mkdtempSync(path.join(tmpdir(), 'agent-viewer-ahp-'))
+const testCwd = mkdtempSync(path.join(tmpdir(), 'brumby-ahp-'))
 process.chdir(testCwd)
 execFileSync('git', ['init', '-q'], { cwd: testCwd })
 execFileSync('git', ['config', 'user.email', 'ahp-smoke@example.test'], { cwd: testCwd })
 execFileSync('git', ['config', 'user.name', 'AHP Smoke'], { cwd: testCwd })
 writeFileSync(path.join(testCwd, 'README.md'), 'AHP smoke\n')
-writeFileSync(path.join(testCwd, '.gitignore'), '.agent-viewer-data/\n')
+writeFileSync(path.join(testCwd, '.gitignore'), '.brumby-data/\n')
 execFileSync('git', ['add', 'README.md', '.gitignore'], { cwd: testCwd })
 execFileSync('git', ['commit', '-qm', 'baseline'], { cwd: testCwd })
 
@@ -319,7 +319,7 @@ assert.equal(subscribed.result.snapshot.state.chats.length, 1)
 assert.equal(subscribed.result.snapshot.state.activeClients[0].clientId, 'smoke-client')
 assert.deepEqual(subscribed.result.snapshot.state.workingDirectories, [sessionWorkingDirectoryUri])
 assert.equal(subscribed.result.snapshot.state.workingDirectory, undefined)
-assert.ok(subscribed.result.snapshot.state._meta['dev.agent-viewer.coordinator'])
+assert.ok(subscribed.result.snapshot.state._meta['com.soopster.brumby.coordinator'])
 const chatChannel = subscribed.result.snapshot.state.defaultChat
 
 // The SDK negotiates only its released baselines; an older client is refused with them listed.
@@ -470,7 +470,7 @@ assert.equal(reconnected?.result.actions[0].origin.clientSeq, 7)
 
 const persistedClients = path.join(
   testCwd,
-  '.agent-viewer-data',
+  '.brumby-data',
   'agent-coordination',
   'ahp-clients.json',
 )
@@ -555,7 +555,7 @@ await referenceClient.shutdown()
 referenceConnection.close()
 await referenceServerLoop
 
-const framed = spawn(process.execPath, ['run', path.join(repoRoot, 'bin/agent-viewer-ahp.ts')], {
+const framed = spawn(process.execPath, ['run', path.join(repoRoot, 'bin/brumby-ahp.ts')], {
   cwd: testCwd,
   stdio: ['pipe', 'pipe', 'pipe'],
 })
@@ -591,7 +591,7 @@ assert.equal(framedResponse?.result.protocolVersion, '0.9.0')
 assert.ok(framedResponses.find((frame) => frame.id === 10)?.result.items.length >= 1)
 
 // Exercise the transport shipped by Microsoft's TypeScript client against
-// Agent Viewer's standalone WebSocket endpoint.
+// Brumby's standalone WebSocket endpoint.
 const portProbe = createServer()
 await new Promise<void>((resolve, reject) => {
   portProbe.once('error', reject)
@@ -603,7 +603,7 @@ const websocketPort = probeAddress.port
 await new Promise<void>((resolve, reject) => portProbe.close((error) => error ? reject(error) : resolve()))
 const websocketHost = spawn(process.execPath, [
   'run',
-  path.join(repoRoot, 'bin/agent-viewer-ahp.ts'),
+  path.join(repoRoot, 'bin/brumby-ahp.ts'),
   '--ws',
   `127.0.0.1:${websocketPort}`,
 ], {
@@ -641,7 +641,7 @@ await websocketClient.shutdown()
 // The MCP bridge and autonomous worker use this persistent AHP extension by
 // default for Coordinator commands. Exercise their shared client against the
 // real WebSocket host, including participant capability binding.
-const { CoordinatorAhpClient } = await import('../bin/agent-viewer-ahp-client.mjs')
+const { CoordinatorAhpClient } = await import('../bin/brumby-ahp-client.mjs')
 const sequenceClient = new CoordinatorAhpClient({
   attachUrl: 'http://127.0.0.1:1',
   clientId: 'sequence-smoke',

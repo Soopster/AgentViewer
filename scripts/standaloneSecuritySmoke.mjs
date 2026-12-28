@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-const root = mkdtempSync(join(tmpdir(), 'av-package-'))
+const root = mkdtempSync(join(tmpdir(), 'brumby-package-'))
 try {
   const script = join(root, 'scripts/finishStandaloneBuild.mjs')
   const bundle = join(root, '.next/standalone')
@@ -19,8 +19,8 @@ try {
   copyFileSync(new URL('./finishStandaloneBuild.mjs', import.meta.url), script)
   copyFileSync(new URL('./packageSafety.mjs', import.meta.url), join(root, 'scripts/packageSafety.mjs'))
   const excluded = ['.git/config', '.claude/settings.json', '.env.local', 'src-tauri/target/debug/app',
-    'tui/opentui/.agent-viewer-data/remote-access.json', 'channels/.claude/settings.local.json',
-    'lib/.npmrc', 'lib/.codex/config.toml', 'lib/.unknown/secret', 'app/.agent-viewer/memory.md',
+    'tui/opentui/.brumby-data/remote-access.json', 'channels/.claude/settings.local.json',
+    'lib/.npmrc', 'lib/.codex/config.toml', 'lib/.unknown/secret', 'app/.brumby/memory.md',
     'public/.env', 'public/.ssh/id_rsa', 'lib/linked', 'public/linked', 'unrelated/notes.md']
   for (const name of excluded.filter(name => !name.endsWith("/linked"))) fixture(join(bundle, name))
   fixture(join(root, 'public/.env'))
@@ -39,7 +39,7 @@ try {
   assert.ok(existsSync(join(root, 'outside/.git/config')))
   const { checkTree, copyTree } = await import(new URL('./packageSafety.mjs', pathToFileURL(script)))
   const desktop = join(root, 'desktop')
-  fixture(join(bundle, 'lib/.agent-viewer-data/machines.json'))
+  fixture(join(bundle, 'lib/.brumby-data/machines.json'))
   fixture(join(bundle, 'node_modules/sdk/.claude/settings.json'))
   fixture(join(bundle, 'node_modules/sdk/.private/secret'))
   assert.throws(() => checkTree(bundle, { aliases: true }), /Unsafe package path/)
@@ -48,12 +48,12 @@ try {
   assert.ok(existsSync(join(desktop, '.next/node_modules/sdk-hash/index.js')))
   assert.ok(!existsSync(join(desktop, '.next/node_modules/sdk-hash/.claude')))
   assert.ok(!existsSync(join(desktop, '.next/node_modules/sdk-hash/.private')))
-  assert.ok(!existsSync(join(desktop, 'lib/.agent-viewer-data')))
+  assert.ok(!existsSync(join(desktop, 'lib/.brumby-data')))
   // Pin npm's glob ordering against real nested files. The intended hidden
   // metadata must survive the general exclusions.
   copyFileSync(new URL('../package.json', import.meta.url), join(root, 'package.json'))
   const required = ['channels/.mcp.json', 'app/.well-known/agent-card.json/route.ts',
-    '.agents/skills/coordinate-agents/SKILL.md', 'bin/agent-viewer.mjs']
+    '.agents/skills/coordinate-agents/SKILL.md', 'bin/brumby.mjs']
   for (const name of [...excluded, ...required]) {
     if (!name.endsWith('/linked')) fixture(join(root, name))
   }

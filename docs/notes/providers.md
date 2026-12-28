@@ -8,7 +8,7 @@ Each provider follows the same pattern in `lib/`:
 
 - `<provider>Client.ts` — SDK wiring, server-singleton client, session listing/resume
 - `<provider>Mapper.ts` — translates provider-native events into the shared `SessionMessage` shape
-- `<provider>Tags.ts` / `<provider>Metadata.ts` — local-only tag/title overrides for providers that can't mutate their own metadata (stored under `.agent-viewer-data/`)
+- `<provider>Tags.ts` / `<provider>Metadata.ts` — local-only tag/title overrides for providers that can't mutate their own metadata (stored under `.brumby-data/`)
 
 `lib/sessionBackend.ts` is the unified facade: it reads the active provider from `lib/providerState.ts` and routes to that provider's implementation. `lib/provider.ts` declares per-provider `SessionCapabilities` (which controls reflect in the UI: fork, rewind, rollback, delete, share, summarize, etc.).
 

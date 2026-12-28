@@ -16,7 +16,7 @@ export interface AdvertisedEndpoint {
   label: string
 }
 
-const ENDPOINTS_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'remote-endpoints.json')
+const ENDPOINTS_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'remote-endpoints.json')
 
 /** Preference when the user hasn't chosen: the address a phone on the same
  *  Wi-Fi actually reaches, then a tunnel, then anything else, then loopback
@@ -79,12 +79,12 @@ export async function listAdvertisedEndpoints(
 ): Promise<EndpointListing> {
   const { defaultKind } = await readPreferences()
   const seen = new Set<string>()
-  const configured = process.env.AGENT_VIEWER_REMOTE_ORIGIN?.trim()
+  const configured = process.env.BRUMBY_REMOTE_ORIGIN?.trim()
   const endpoints = [...extra]
   if (configured) {
     const url = new URL(configured)
     if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
-      throw new Error('AGENT_VIEWER_REMOTE_ORIGIN must be an HTTPS origin')
+      throw new Error('BRUMBY_REMOTE_ORIGIN must be an HTTPS origin')
     }
     endpoints.unshift({ id: url.origin, host: url.host, https: true, kind: 'tunnel', source: 'proxy', label: 'HTTPS proxy' })
   }

@@ -104,7 +104,7 @@ export async function actWorkspace(cwd: string, requestId: string, action: Works
 }
 async function withIndexTransaction(root: string, revision: string, execute: (env: Record<string, string>) => Promise<string>, worktreeMayChange = false): Promise<WorkspaceResult> {
   const indexPath = resolve(root, (await git(root, ['rev-parse', '--git-path', 'index'])).trimEnd())
-  const lockPath = `${indexPath}.lock`, temporary = `${indexPath}.agent-viewer-${randomUUID()}`
+  const lockPath = `${indexPath}.lock`, temporary = `${indexPath}.brumby-${randomUUID()}`
   const lock = await open(lockPath, 'wx').catch(() => { throw new Error('Git index is locked by another operation. Wait and refresh.') })
   let ownsLock = true
   try {
@@ -138,7 +138,7 @@ async function mutate(root: string, action: WorkspaceAction): Promise<WorkspaceR
     if (!state.files.some(file => file.x !== ' ' && file.x !== '?') && !action.amend) throw new Error('Stage changes before committing.')
     if (action.amend && !state.head) throw new Error('There is no commit to amend.')
     const indexPath = resolve(root, (await git(root, ['rev-parse', '--git-path', 'index'])).trimEnd())
-    const lockPath = `${indexPath}.lock`, temporary = `${indexPath}.agent-viewer-${randomUUID()}`
+    const lockPath = `${indexPath}.lock`, temporary = `${indexPath}.brumby-${randomUUID()}`
     const hooksDirectory = `${temporary}.hooks`
     const originalHooks = resolve(root, (await git(root, ['rev-parse', '--git-path', 'hooks'])).trimEnd())
     const lock = await open(lockPath, 'wx').catch(() => { throw new Error('Git index is locked by another operation. Wait and refresh.') })

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-const COLLAPSED_PANE_KEY = 'agentViewer:messagePaneCollapsed'
+const COLLAPSED_PANE_KEY = 'brumby:messagePaneCollapsed'
 
 /** Browser presentation state stays independent of sessions and transcript data. */
 export function useReaderPresentation(canMaximize: boolean) {

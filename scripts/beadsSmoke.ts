@@ -7,9 +7,9 @@ import os from 'node:os'
 import path from 'node:path'
 
 const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'beads-')))
-process.env.AGENT_VIEWER_BEADS_DIR = path.join(dir, 'home')
+process.env.BRUMBY_BEADS_DIR = path.join(dir, 'home')
 // The user's own plugin switches (beads may be disabled there) must not change what this tests.
-process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(dir, 'plugins.json')
+process.env.BRUMBY_PLUGIN_SETTINGS = path.join(dir, 'plugins.json')
 const repo = path.join(dir, 'repo')
 execFileSync('git', ['init', '-q', repo])
 
@@ -126,12 +126,12 @@ const id = /Created (bd-[a-f0-9]+)/.exec(String(made))![1]!
 assert.match(String(await behavior.tools!.ready!({ limit: 1 }, { signal, cwd: repo })), new RegExp(id))
 const turn = (message: string) => behavior.beforeTurn!({ target: { provider: 'claude', sessionId: 's1' } as never, body: { message, cwd: repo }, signal })
 const first = await turn('hello') as unknown as { body: { message: string } }
-assert(first.body.message.startsWith('hello') && first.body.message.includes('<agent_viewer_beads>') && first.body.message.includes('--session claude:s1'))
+assert(first.body.message.startsWith('hello') && first.body.message.includes('<brumby_beads>') && first.body.message.includes('--session claude:s1'))
 assert.equal(await turn('again'), undefined, 'a session is briefed once')
 assert.equal(await turn('/compact'), undefined)
 
 // The CLI.
-const cli = (...args: string[]) => execFileSync(process.execPath, ['run', path.resolve('bin/agent-viewer-beads.ts'), ...args, '--cwd', repo], { encoding: 'utf8', env: process.env })
+const cli = (...args: string[]) => execFileSync(process.execPath, ['run', path.resolve('bin/brumby-beads.ts'), ...args, '--cwd', repo], { encoding: 'utf8', env: process.env })
 cli('claim', id, '--as', 'agent')
 assert.equal(JSON.parse(cli('show', id, '--json')).state, 'active')
 assert.match(cli('close', id, '--reason', 'ok'), /Closed/)
@@ -140,12 +140,12 @@ assert.match(cli('import', path.join(dir, 'dump.jsonl')), /Imported 0/)
 assert.throws(() => cli('nonsense'))
 // The transcript reads a board call however the launcher is spelled, and nothing else.
 const { detectBeadActivities } = await import('../lib/beads/activity')
-assert.deepEqual(detectBeadActivities('Bash', { command: 'node /x/bin/agent-viewer.mjs beads claim bd-a1b2 --as claude' }, 'Claimed bd-a1b2').map(item => [item.verb, item.id]), [['Claimed', 'bd-a1b2']])
-assert.equal(detectBeadActivities('Bash', { command: 'agent-viewer beads create "Fix it" --priority 1' }, 'Created bd-9f9f: Fix it')[0]!.id, 'bd-9f9f')
-assert.equal(detectBeadActivities('mcp__agent-viewer__beads_close', { id: 'bd-a1b2' }, 'Closed', true)[0]!.verb, 'Could not close')
-for (const command of ['echo "agent-viewer beads claim bd-a1b2"', 'grep beads claim src', 'git commit -m "beads close"']) assert.deepEqual(detectBeadActivities('Bash', { command }, ''), [], command)
+assert.deepEqual(detectBeadActivities('Bash', { command: 'node /x/bin/brumby.mjs beads claim bd-a1b2 --as claude' }, 'Claimed bd-a1b2').map(item => [item.verb, item.id]), [['Claimed', 'bd-a1b2']])
+assert.equal(detectBeadActivities('Bash', { command: 'brumby beads create "Fix it" --priority 1' }, 'Created bd-9f9f: Fix it')[0]!.id, 'bd-9f9f')
+assert.equal(detectBeadActivities('mcp__brumby__beads_close', { id: 'bd-a1b2' }, 'Closed', true)[0]!.verb, 'Could not close')
+for (const command of ['echo "brumby beads claim bd-a1b2"', 'grep beads claim src', 'git commit -m "beads close"']) assert.deepEqual(detectBeadActivities('Bash', { command }, ''), [], command)
 const { formatBeadsTool } = await import('../tui/format/beads')
-assert.match(formatBeadsTool({ toolUse: { name: 'Bash' }, result: { is_error: false } } as never, false, { command: 'agent-viewer beads close bd-a1b2' }, 'Closed bd-a1b2')![0]!.text, /◈ Closed bd-a1b2/)
+assert.match(formatBeadsTool({ toolUse: { name: 'Bash' }, result: { is_error: false } } as never, false, { command: 'brumby beads close bd-a1b2' }, 'Closed bd-a1b2')![0]!.text, /◈ Closed bd-a1b2/)
 
 // `/beads <title>` and "issue from the last reply" reach the panel as a draft.
 const { commands } = await import('../plugins/beads/commands')
@@ -198,7 +198,7 @@ assert(!compactedSince([say('assistant', 'We discussed Context compaction today'
 // In-app Claude sessions are offered the tools, through the plugin host.
 const { createClaudePluginMcpServers } = await import('../lib/claudePluginTools')
 const servers = createClaudePluginMcpServers({ getSessionId: () => 'c2', getCwd: () => repo })
-const instance = (servers['agent-viewer-beads'] as unknown as { instance: any }).instance
+const instance = (servers['brumby-beads'] as unknown as { instance: any }).instance
 const { Client } = await import('@modelcontextprotocol/sdk/client/index.js')
 const { InMemoryTransport } = await import('@modelcontextprotocol/sdk/inMemory.js')
 const [near, far] = InMemoryTransport.createLinkedPair()

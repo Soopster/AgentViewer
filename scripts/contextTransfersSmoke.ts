@@ -16,7 +16,7 @@ assert.deepEqual(sessionLineage('a'), [], 'an origin has no ancestors')
 assert.equal(listContextTransfers('x').length, 0, 'an edge with no session id is not recorded')
 
 // A torn final write costs that line, never the history.
-appendFileSync(path.join(process.cwd(), '.agent-viewer-data', 'context-transfers.jsonl'), '{"id":"torn","type":"for')
+appendFileSync(path.join(process.cwd(), '.brumby-data', 'context-transfers.jsonl'), '{"id":"torn","type":"for')
 assert.equal(listContextTransfers('b').length, 2)
 assert.equal(parseContextTransfers('not json\n').length, 0)
 

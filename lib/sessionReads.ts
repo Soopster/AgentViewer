@@ -55,6 +55,7 @@ import {
   type ProviderInstance,
 } from './providerInstances'
 import { readSessionInboxStates } from './sessionInbox'
+import { promptAsWritten } from './sessionDisplayTitle'
 import { isSessionRecapFresh, sessionRecapKey } from './sessionRecap'
 import { readSessionRecaps, readSessionRecapsEnabled } from './sessionRecapStore'
 import {
@@ -163,7 +164,7 @@ async function syncSessionsBestEffort(sessions: Session[]): Promise<void> {
     prunePersistedSessionListSignatures()
     persistedSessionListSignatures.set(listKey, { signature, ts: Date.now() })
   } catch {
-    // The viewer should keep working if the local analytics index is unreadable.
+    // Brumby should keep working if the local analytics index is unreadable.
   }
 }
 
@@ -343,6 +344,13 @@ export function dropAcpDuplicates(sessions: Session[]): Session[] {
 
 // ── Read routers ─────────────────────────────────────────────────────────────
 
+/** Listings show the opening prompt, which ends with whatever context was added to it. */
+function withPromptsAsWritten(session: Session): Session {
+  const summary = session.summary && promptAsWritten(session.summary)
+  const firstPrompt = session.firstPrompt && promptAsWritten(session.firstPrompt)
+  return summary === session.summary && firstPrompt === session.firstPrompt ? session : { ...session, summary, firstPrompt }
+}
+
 export function listViewSessions(params: ListParams): Promise<Session[]> {
   return timeAsync('listViewSessions', () => listViewSessionsImpl(params))
 }
@@ -355,7 +363,7 @@ async function listViewSessionsImpl(params: ListParams): Promise<Session[]> {
   // instead of in each adapter.
   const folded = await foldedSessionCount()
   const finish = async (sessions: Session[], instances?: Set<string>): Promise<Session[]> => {
-    const visible = await conversationList(sessions, { ...params, provider, instances, offset: instances || folded ? params.offset : 0,
+    const visible = await conversationList(sessions.map(withPromptsAsWritten), { ...params, provider, instances, offset: instances || folded ? params.offset : 0,
       instance: instances ? undefined : params.providerInstanceId ?? currentProviderInstanceId(provider as AgentProvider) })
     const decorated = await applyRecaps(await applyInboxStates(visible))
     await syncSessionsBestEffort(decorated)

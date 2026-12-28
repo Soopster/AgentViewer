@@ -140,8 +140,8 @@ async function notifyFailure(schedule: Schedule, sessionId: string | undefined, 
   try {
     const sessionTarget = sessionId ?? (schedule.action.kind === 'prompt-session' ? schedule.action.sessionId : undefined)
     if (!sessionTarget) return
-    const { postViewerAttention } = await import('../viewerAttention')
-    postViewerAttention({ sessionId: sessionTarget, title: `Schedule "${schedule.name}" failed`, detail: error })
+    const { postBrumbyAttention } = await import('../brumbyAttention')
+    postBrumbyAttention({ sessionId: sessionTarget, title: `Schedule "${schedule.name}" failed`, detail: error })
   } catch {
     // a failed notification must not fail the engine
   }
@@ -168,7 +168,7 @@ async function fire(schedule: Schedule, now: () => number): Promise<void> {
 
 /** One pass: advance what is due, fire what should fire. Returns the ids fired or skipped. */
 export async function runScheduleTick(nowMs: number = Date.now(), clock: () => number = Date.now): Promise<string[]> {
-  if (process.env.AGENT_VIEWER_SCHEDULES === '0') return []
+  if (process.env.BRUMBY_SCHEDULES === '0') return []
   if (!acquireScheduleLease(nowMs)) return []
   // Watched pull requests share the lease. Loaded only when there is one, and never awaited:
   // reading GitHub must not delay a due schedule.
@@ -254,7 +254,7 @@ export function nextWakeDelay(nowMs: number = Date.now()): number {
 }
 
 export function ensureScheduleEngine(): void {
-  if (running || process.env.AGENT_VIEWER_SCHEDULES === '0') return
+  if (running || process.env.BRUMBY_SCHEDULES === '0') return
   running = true
   const loop = () => {
     void runScheduleTick().catch(() => {}).finally(() => {

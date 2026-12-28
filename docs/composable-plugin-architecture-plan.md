@@ -11,7 +11,7 @@ and a base shell in **both Web and OpenTUI**. See [the current built-in audit](p
 for remaining root-owned features and acceptance boundaries. Shared server
 `beforeTurn` behavior contributions are implemented, with composer context as
 the first migrated consumer. Authoring guidance ships as
-`.agents/skills/agent-viewer-plugins/` and over MCP skill discovery. The older
+`.agents/skills/brumby-plugins/` and over MCP skill discovery. The older
 surface-only milestones below do not establish completion of the base-shell
 goal.
 
@@ -47,7 +47,7 @@ and diagnostics reads once per open (`PluginTarget.request`); their Web views (c
 bridge popovers on `useChannelBridge`/`useIdeBridge`, MessageView's inline diagnostics,
 `TaskRail`, page-level messaging) are still host code. A **plugin manager** (TUI palette
 "Plugins: turn features on or off", Web palette "Plugins") turns each plugin
-off or on; the choice is `.agent-viewer-data/plugins.json`, shared by the TUI
+off or on; the choice is `.brumby-data/plugins.json`, shared by the TUI
 and the web daemon (`/api/plugins`). `npm run plugins:smoke` checks the
 contract, enablement, the TUI host, Git and the manager in the real App, and the
 import boundaries. Next: terminal/browser, coordination and the

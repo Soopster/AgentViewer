@@ -6,7 +6,7 @@ import { DashboardViews, DashboardView } from '../components/shell/DashboardView
 import { PanelPluginSurface } from '../components/shell/PanelPluginSurface'
 import { ReaderPane, ReaderPaneCollapseButton, CollapsedReaderPane } from '../components/shell/ReaderPane'
 import { RIGHT_PANEL_SURFACE_KINDS, type RightPanelSurface } from '../lib/rightPanel'
-import type { DashboardTab } from '../components/viewer-navigation/model'
+import type { DashboardTab } from '../components/brumby-navigation/model'
 
 const availability = Object.fromEntries(RIGHT_PANEL_SURFACE_KINDS.map(kind => [kind, ['browser', 'schedules', 'tasks', 'proof'].includes(kind)])) as Record<(typeof RIGHT_PANEL_SURFACE_KINDS)[number], boolean>
 const noop = () => {}

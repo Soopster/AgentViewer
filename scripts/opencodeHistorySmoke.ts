@@ -49,7 +49,7 @@ const v1 = createOpencodeClient({ baseUrl: 'http://history.invalid', fetch: asyn
   assert.equal(url.searchParams.get('limit'), null, 'v1 must not impose the old 2000-message cap')
   return Response.json(bundles)
 } })
-globalThis.__agentViewerOpenCodeRuntimePromise = Promise.resolve({
+globalThis.__brumbyOpenCodeRuntimePromise = Promise.resolve({
   client: v1, clientV2: createV1QuestionClient({ baseUrl: 'http://unused.invalid' }), server: null, generation: 1,
 })
 assert.equal((await getOpenCodeSessionMessages('session')).length, 2405)

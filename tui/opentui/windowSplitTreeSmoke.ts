@@ -34,7 +34,7 @@ const closed = reconcileWindowSplitTree(tree, tree.keys.filter(key => key !== 'w
 assert.ok(validWindowSplitTree(closed), 'closing an interior window collapses and renumbers its branch')
 assert.ok(!validWindowSplitTree({ ...tree, root: { slot: 0 } }), 'invalid persisted trees fail validation')
 
-const cwd = mkdtempSync(path.join(tmpdir(), 'av-split-tree-'))
+const cwd = mkdtempSync(path.join(tmpdir(), 'brumby-split-tree-'))
 process.chdir(cwd)
 saveWindowLayout(cwd, { arrangement: 'grid', orientation: 'columns', readerLast: false, readerShare: 0, secondaryShare: 0, reader: null, panes: [], surfaces: [], splitTree: tree }, 'Mixed')
 assert.deepEqual(listSavedWindowLayouts(cwd)[0]!.splitTree, tree, 'saved layouts round-trip the tree')

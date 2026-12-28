@@ -140,7 +140,7 @@ const type = async (text: string) => {
 }
 await settle(200)
 let frame = setup.captureCharFrame()
-for (const expected of ['AGENT VIEWER ▸ DESK', '1) MON', 'SESSION MONITOR', '2) TOP', '3) DES', '4) GP', 'CLD 111RUN', 'CANCEL', 'GO', 'NO SECURITY LOADED']) {
+for (const expected of ['BRUMBY ▸ DESK', '1) MON', 'SESSION MONITOR', '2) TOP', '3) DES', '4) GP', 'CLD 111RUN', 'CANCEL', 'GO', 'NO SECURITY LOADED']) {
   if (!frame.includes(expected)) fail(`desk frame is missing ${JSON.stringify(expected)}:\n${frame}`)
 }
 if (!frame.includes('*BN')) fail(`an alert that needs input did not lead the newswire:\n${frame}`)
@@ -241,8 +241,8 @@ setup.renderer.destroy()
 // Boot in bloomberg-light: the stored theme must be accepted (not fall back to
 // `light`) and actually paint the app's background.
 const { mkdirSync, writeFileSync } = await import('fs')
-mkdirSync('.agent-viewer-data', { recursive: true })
-writeFileSync('.agent-viewer-data/tui.json', JSON.stringify({ theme: 'bloomberg-light', themeFollowsTerminal: false }))
+mkdirSync('.brumby-data', { recursive: true })
+writeFileSync('.brumby-data/tui.json', JSON.stringify({ theme: 'bloomberg-light', themeFollowsTerminal: false }))
 const { getThemePalette } = await import('../theme')
 // The Bloomberg themes come from the themes-classic plugin; register them as the TUI does at boot.
 await import('../../lib/plugins/catalog')
@@ -274,7 +274,7 @@ act(() => { app.mockInput.pressKey('b') })
 await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
 await act(async () => { await app.flush() })
 let appFrame = app.captureCharFrame()
-if (!appFrame.includes('AGENT VIEWER ▸ DESK')) fail(`⌃K b did not open the desk:\n${appFrame}`)
+if (!appFrame.includes('BRUMBY ▸ DESK')) fail(`⌃K b did not open the desk:\n${appFrame}`)
 // Letters belong to the desk's command line, not the app's shortcuts.
 act(() => { app.mockInput.pressKey('t') })
 await act(async () => { await app.flush() })
@@ -286,7 +286,7 @@ act(() => { app.mockInput.pressEscape() })
 await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)) })
 await act(async () => { await app.flush() })
 appFrame = app.captureCharFrame()
-if (appFrame.includes('AGENT VIEWER ▸ DESK')) fail(`Escape did not close the desk:\n${appFrame}`)
+if (appFrame.includes('BRUMBY ▸ DESK')) fail(`Escape did not close the desk:\n${appFrame}`)
 if (!appFrame.includes('To:')) fail(`the app did not come back after the desk:\n${appFrame}`)
 app.renderer.destroy()
 

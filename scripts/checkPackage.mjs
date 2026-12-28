@@ -19,7 +19,7 @@ if (process.argv[2] === 'desktop') {
   ], options))
   const files = new Set(pack.files.map(entry => entry.path))
   const required = ['app/.well-known/agent-card.json/route.ts', 'channels/.mcp.json',
-    '.agents/skills/coordinate-agents/SKILL.md', 'bin/agent-viewer.mjs']
+    '.agents/skills/coordinate-agents/SKILL.md', 'bin/brumby.mjs']
   for (const path of required) {
     if (!files.has(path)) throw new Error('Required npm file missing: ' + path)
   }

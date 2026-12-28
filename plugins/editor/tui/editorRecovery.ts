@@ -30,7 +30,7 @@ const writeQueues = new Map<string, Promise<void>>()
 let temporaryCounter = 0
 
 function recoveryDirectory(root: string): string {
-  return join(root, '.agent-viewer-data', 'editor-recovery')
+  return join(root, '.brumby-data', 'editor-recovery')
 }
 
 export function editorRecoveryPath(root: string): string {

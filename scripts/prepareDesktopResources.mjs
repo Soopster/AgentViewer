@@ -72,17 +72,17 @@ function main() {
   console.log('[prepare-desktop] compiling AHP sidecar with bun build --compile...')
   mkdirSync(binariesDir, { recursive: true })
   const triple = rustcHostTriple()
-  const ahpOutfile = path.join(binariesDir, `agent-viewer-ahp-${triple}`)
+  const ahpOutfile = path.join(binariesDir, `brumby-ahp-${triple}`)
   run('bun', [
     'build',
-    path.join(repoRoot, 'bin', 'agent-viewer-ahp.ts'),
+    path.join(repoRoot, 'bin', 'brumby-ahp.ts'),
     '--compile',
     '--outfile',
     ahpOutfile,
   ])
 
   console.log('[prepare-desktop] compiling TUI with bun build --compile...')
-  const tuiOutfile = path.join(binariesDir, `agent-viewer-tui-${triple}`)
+  const tuiOutfile = path.join(binariesDir, `brumby-tui-${triple}`)
   // The workers are passed as extra entrypoints so `bun build --compile`
   // embeds them in the binary under `$bunfs`, and `--root .` keys each one by
   // its repository path (`root/tui/opentui/threadingWorker.js`,

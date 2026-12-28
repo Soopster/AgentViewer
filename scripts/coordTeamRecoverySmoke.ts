@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 // This pins the manual recovery path: inspection and `r`. Adopting a dead host
 // resumes its teammates by default (coordAutoResumeSmoke), which would start
 // the work these assertions say a read must not. Child processes inherit it.
-process.env.AGENT_VIEWER_COORD_AUTO_RESUME = '0'
+process.env.BRUMBY_COORD_AUTO_RESUME = '0'
 
 const script = fileURLToPath(import.meta.url)
 const phase = process.argv[2]
@@ -60,7 +60,7 @@ if (!phase) {
     const lead = await coord.sessionCoordinatorIdentity('lead-chat', 'codex')
     const completed = await coord.createExternalProtocolTask(lead, { assignTo: 'auto', title: 'Completed review', detail: 'Read-only review' })
     await until(() => starts === 1)
-    const controller = globalThis.__agentViewerCoordinatorControllers!.get(lead.runId)!
+    const controller = globalThis.__brumbyCoordinatorControllers!.get(lead.runId)!
     const worker = controller.sdkIdentities.get(completed.delegation!.agentId)!
     await coord.reportExternalProtocolProgress(worker, { status: 'working', taskId: completed.task!.id })
     assert.equal((await coord.completeExternalProtocolTask(worker, { taskId: completed.task!.id, summary: 'Persisted result before host death' })).accepted, true)

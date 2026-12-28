@@ -104,7 +104,7 @@ const REQUEST_EVENT_TYPES = new Set([
 const MAX_SESSION_DEPTH = 32
 
 /** Normalize current OpenCode permission events to the compatibility shape
- * consumed by Agent Viewer's shared permission UI. */
+ * consumed by Brumby's shared permission UI. */
 export function normalizeOpenCodeHarnessEvent(event: OpenCodeEvent): OpenCodeEvent {
   const record = event as unknown as { type: string; properties?: Record<string, unknown> }
   const properties = record.properties

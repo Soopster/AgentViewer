@@ -8,7 +8,7 @@ import { isPluginEnabled } from '../../../../lib/plugins/enablement'
 import { readPinnedTabs } from '../../tabPinsStore'
 import { FLOATING_PANE_INDEX } from '../layoutConstants'
 import { useCallback, useRef, useEffect } from 'react'
-import { runTuiSessionAction, dismissTuiViewerAttention, mergeTuiWorktreeTask, findTuiWorktreeTask, removeTuiWorktreeTask } from '../../../../lib/tui/service'
+import { runTuiSessionAction, dismissTuiBrumbyAttention, mergeTuiWorktreeTask, findTuiWorktreeTask, removeTuiWorktreeTask } from '../../../../lib/tui/service'
 import { type TuiPermissionMode, CLAUDE_PERMISSION_MODE_ORDER } from '../types'
 import { isClaudeComposerPermissionMode } from '../../../../lib/claudePermissionMode'
 import { cancelComposerSend as cancelComposerSendAction } from '../actions/composer'
@@ -61,7 +61,7 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
     setComposerPreferredTargetKey,
   } = shell
   const {
-    setViewerAttentionNotes, setSelectedSessionKey, sessionDetail, setSessionDetail,
+    setBrumbyAttentionNotes, setSelectedSessionKey, sessionDetail, setSessionDetail,
   } = selection
   const {
     setError, setFocusedPane, disabledPlugins, setAttentionOpen, setBackgroundPrompts, setAttentionDone,
@@ -317,7 +317,7 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
       try {
         renderer.triggerNotification(
           toBmpSafe(title),
-          toBmpSafe(`agent-viewer · needs input · ${sessionTitle}`),
+          toBmpSafe(`brumby · needs input · ${sessionTitle}`),
         )
       } catch {
         // terminal doesn't support OSC notifications — silently ignore
@@ -339,7 +339,7 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
       try {
         renderer.triggerNotification(
           toBmpSafe('Turn finished'),
-          toBmpSafe(`agent-viewer · ${title}`),
+          toBmpSafe(`brumby · ${title}`),
         )
       } catch {
         // terminal doesn't support OSC notifications — silently ignore
@@ -360,9 +360,9 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
       setAttentionDone((prev) => keepFiltered(prev, (done) => done.key !== item.key))
       markAttentionSeen(item.sessionKey)
     }
-    if (item.kind === 'viewer-note' && item.attentionId) {
-      setViewerAttentionNotes((prev) => keepFiltered(prev, (note) => note.id !== item.attentionId))
-      void dismissTuiViewerAttention(item.attentionId)
+    if (item.kind === 'brumby-note' && item.attentionId) {
+      setBrumbyAttentionNotes((prev) => keepFiltered(prev, (note) => note.id !== item.attentionId))
+      void dismissTuiBrumbyAttention(item.attentionId)
     }
     if (!item.sessionId) return
     if (item.sessionKey === selectedSessionIdentity) {
@@ -379,9 +379,9 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
     if (item.kind === 'turn-done') {
       setAttentionDone((prev) => keepFiltered(prev, (done) => done.key !== item.key))
       markAttentionSeen(item.sessionKey)
-    } else if (item.kind === 'viewer-note' && item.attentionId) {
-      setViewerAttentionNotes((prev) => keepFiltered(prev, (note) => note.id !== item.attentionId))
-      void dismissTuiViewerAttention(item.attentionId)
+    } else if (item.kind === 'brumby-note' && item.attentionId) {
+      setBrumbyAttentionNotes((prev) => keepFiltered(prev, (note) => note.id !== item.attentionId))
+      void dismissTuiBrumbyAttention(item.attentionId)
     }
   })
 

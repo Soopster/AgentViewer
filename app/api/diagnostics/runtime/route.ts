@@ -3,7 +3,7 @@ import { collectTelemetry, diagnosticsEnabled } from '@/lib/telemetry'
 
 // Live runtime telemetry (memory, V8 heap stats + space breakdown, event-loop
 // delay, GC pressure, cache/pool sizes, server perf rollup) for local debugging.
-// Gated behind AGENT_VIEWER_DIAG=1 — returns 404 when disabled so the endpoint
+// Gated behind BRUMBY_DIAG=1 — returns 404 when disabled so the endpoint
 // isn't discoverable in normal runs.
 export async function GET() {
   if (!diagnosticsEnabled()) {

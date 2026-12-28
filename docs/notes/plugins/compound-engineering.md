@@ -7,7 +7,7 @@ EveryInc/compound-engineering-plugin (MIT) run natively. 21 skills are vendored 
 directories**, and never edited; harness differences live in `adapter.md`. No Python, shell or bun CLI from upstream.
 
 - **Four helpers are ported** (`docClaims.ts`, `reviewScope.ts`, `findings.ts`, `frontmatterIssues`), run as
-  `agent-viewer ce <verb>` with upstream's arguments, output and exit codes (82/82 identical to the Python at vendoring;
+  `brumby ce <verb>` with upstream's arguments, output and exit codes (82/82 identical to the Python at vendoring;
   re-compare after a re-vendor). Everything else script-bound is stated unavailable in the adapter.
 - **`/ce` is a prompt command.** `beforeTurn` patches in the context block and `cwd`, or blocks.
 - **The pipeline (brainstorm → plan → work → review → compound) is judged from disk, never the reply**

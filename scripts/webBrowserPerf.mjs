@@ -78,7 +78,7 @@ async function run() {
     }).observe({ type: 'longtask', buffered: true })
   })
   if (process.env.WEB_PERF_STICKY === '1') {
-    await page.addInitScript(() => localStorage.setItem('agentViewer:stickyHeaders', 'true'))
+    await page.addInitScript(() => localStorage.setItem('brumby:stickyHeaders', 'true'))
   }
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
@@ -240,7 +240,7 @@ async function run() {
     await dialog.getByText(`Performance session ${size - 1}`, { exact: true }).click()
     await page.waitForTimeout(250)
     await page.waitForFunction(key => {
-      const row = document.querySelector(`[data-session-key="${key}"].av-selected`)
+      const row = document.querySelector(`[data-session-key="${key}"].brumby-selected`)
       const bounds = row?.closest('[data-slot="sidebar-content"]')?.getBoundingClientRect()
       return bounds && row.getBoundingClientRect().top < bounds.bottom && row.getBoundingClientRect().bottom > bounds.top
     }, `codex:perf-${size - 1}`, { timeout: 6000 })
@@ -310,9 +310,9 @@ async function run() {
     await page.getByRole('button', { name: new RegExp('^' + mode, 'i') }).last().click()
     await page.locator('[data-timeline-key]').first().waitFor()
     await report(`browser-mode-${mode.toLowerCase()}`, started)
-    const viewport = page.locator('.av-timeline-scroll')
+    const viewport = page.locator('.brumby-timeline-scroll')
     await page.waitForFunction(() => {
-      const node = document.querySelector('.av-timeline-scroll')
+      const node = document.querySelector('.brumby-timeline-scroll')
       return node && node.scrollHeight > node.clientHeight
     })
     const scroller = await viewport.evaluate(node => {
@@ -375,7 +375,7 @@ async function run() {
     // absolute coordinate whose estimates are still settling.
     assert.ok(scrollMetrics.distanceFromBottom > 100, `${mode}: wheel input must leave the transcript tail (${JSON.stringify(scrollMetrics)})`)
     console.log(JSON.stringify({ workload: `browser-scroll-${mode.toLowerCase()}`, contentKind, messages: messageCount, taskMs, ...scrollMetrics,
-      historyTicks: await page.locator('.av-stream-history-tick').count(),
+      historyTicks: await page.locator('.brumby-stream-history-tick').count(),
       mountedTranscriptRows: await page.locator('[data-timeline-key]').count() }))
     assert.ok(scrollMetrics.movingFrames > 0 && scrollMetrics.emptyFrames < scrollMetrics.movingFrames / 2,
       `${mode}: most moving frames should display messages`)
@@ -386,7 +386,7 @@ async function run() {
       console.log(JSON.stringify({ workload: 'browser-stream-memory', usedSize, ...dom }))
     }
     if (mode === 'STREAM' && process.env.WEB_PERF_HISTORY === '1') {
-      const ticks = page.locator('.av-stream-history-tick')
+      const ticks = page.locator('.brumby-stream-history-tick')
       assert.ok(await ticks.count() <= 120)
       await ticks.first().focus()
       await page.keyboard.press('ArrowDown')

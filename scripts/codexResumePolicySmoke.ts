@@ -62,7 +62,7 @@ check('a model learned before the thread moved on is not trusted', knownCodexThr
 const after = await client.request('thread/read', { threadId: read, includeTurns: false }).then((response) => response.thread)
 check('the learning resume does not invalidate what it learned', knownCodexThreadModel(read, codexThreadActivityAt(after)) === model)
 await new Promise((resolve) => setTimeout(resolve, 800)) // the save is debounced
-const persisted = JSON.parse(readFileSync(path.join(process.cwd(), '.agent-viewer-data', 'codex-thread-models.json'), 'utf8'))
+const persisted = JSON.parse(readFileSync(path.join(process.cwd(), '.brumby-data', 'codex-thread-models.json'), 'utf8'))
 check('learned models persist for the next launch',
   Object.entries(persisted.entries ?? {}).some(([key, entry]) => key.endsWith(`:${read}`) && (entry as { model?: string }).model === model))
 

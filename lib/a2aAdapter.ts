@@ -478,7 +478,7 @@ export async function handleA2AJsonRpc(
 }
 
 export function isA2AFacadeEnabled(): boolean {
-  return process.env.AGENT_VIEWER_A2A_ENABLED === '1'
+  return process.env.BRUMBY_A2A_ENABLED === '1'
 }
 
 function tokensEqual(left: string, right: string): boolean {
@@ -492,8 +492,8 @@ function tokensEqual(left: string, right: string): boolean {
 
 export async function handleA2AHttpRequest(request: Request, pathRunId?: string): Promise<Response> {
   if (!isA2AFacadeEnabled()) return rpcJson({ error: 'Not Found' }, 404)
-  const configuredToken = process.env.AGENT_VIEWER_A2A_TOKEN?.trim()
-  if (!configuredToken) return rpcJson({ error: 'A2A facade is enabled but AGENT_VIEWER_A2A_TOKEN is not configured' }, 503)
+  const configuredToken = process.env.BRUMBY_A2A_TOKEN?.trim()
+  if (!configuredToken) return rpcJson({ error: 'A2A facade is enabled but BRUMBY_A2A_TOKEN is not configured' }, 503)
   const authorization = request.headers.get('authorization') ?? ''
   const suppliedToken = /^Bearer /i.test(authorization) ? authorization.slice(7) : ''
   if (!tokensEqual(suppliedToken, configuredToken)) {
@@ -516,14 +516,14 @@ export async function handleA2AHttpRequest(request: Request, pathRunId?: string)
 export function buildCoordinatorAgentCard(baseUrl: string): A2AAgentCard {
   const origin = baseUrl.replace(/\/$/, '')
   return {
-    name: 'agent-viewer-coordinator',
-    description: 'A gated A2A 1.0 facade over Agent Viewer Coordinator. It submits work to an existing '
+    name: 'brumby-coordinator',
+    description: 'A gated A2A 1.0 facade over Brumby Coordinator. It submits work to an existing '
       + 'durable run; CLI hosts continue to use MCP and the Coordinator retains persistent AHP internally.',
     supportedInterfaces: [
       { url: `${origin}/api/a2a`, protocolBinding: 'JSONRPC', protocolVersion: A2A_PROTOCOL_VERSION },
     ],
     version: '1.0.0',
-    documentationUrl: 'https://github.com/Soopster/AgentViewer',
+    documentationUrl: 'https://github.com/Soopster/brumby',
     capabilities: {
       streaming: true,
       pushNotifications: true,
@@ -539,7 +539,7 @@ export function buildCoordinatorAgentCard(baseUrl: string): A2AAgentCard {
         httpAuthSecurityScheme: {
           scheme: 'Bearer',
           bearerFormat: 'opaque',
-          description: 'Token configured by AGENT_VIEWER_A2A_TOKEN.',
+          description: 'Token configured by BRUMBY_A2A_TOKEN.',
         },
       },
     },
@@ -560,8 +560,8 @@ export function buildCoordinatorAgentCard(baseUrl: string): A2AAgentCard {
 
 export function handleA2AAgentCardRequest(request: Request): Response {
   if (!isA2AFacadeEnabled()) return rpcJson({ error: 'Not Found' }, 404)
-  if (!process.env.AGENT_VIEWER_A2A_TOKEN?.trim()) {
-    return rpcJson({ error: 'A2A facade is enabled but AGENT_VIEWER_A2A_TOKEN is not configured' }, 503)
+  if (!process.env.BRUMBY_A2A_TOKEN?.trim()) {
+    return rpcJson({ error: 'A2A facade is enabled but BRUMBY_A2A_TOKEN is not configured' }, 503)
   }
   return rpcJson(buildCoordinatorAgentCard(new URL(request.url).origin))
 }

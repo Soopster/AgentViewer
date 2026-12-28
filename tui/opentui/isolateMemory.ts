@@ -19,8 +19,8 @@ const JIT_SCALE = 30
 
 /** Applies to the whole process, so it is called once, before the app's own code runs. */
 export function compileLessEagerly() {
-  if (process.env.AGENT_VIEWER_TUI_JIT_SCALE === '0') return
-  try { runtime?.unsafe?.setJITPolicy?.(Number(process.env.AGENT_VIEWER_TUI_JIT_SCALE) || JIT_SCALE) } catch { /* Not in this Bun. */ }
+  if (process.env.BRUMBY_TUI_JIT_SCALE === '0') return
+  try { runtime?.unsafe?.setJITPolicy?.(Number(process.env.BRUMBY_TUI_JIT_SCALE) || JIT_SCALE) } catch { /* Not in this Bun. */ }
 }
 
 const heapBytes = () => process.memoryUsage().heapUsed

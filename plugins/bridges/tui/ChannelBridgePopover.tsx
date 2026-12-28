@@ -263,8 +263,8 @@ export function ChannelBridgePopover({
         <box paddingX={1} paddingTop={1} paddingBottom={1} flexDirection="column" gap={1}>
           {entries.length === 0 ? (
             <text fg={theme.dim} wrapMode="word" width={innerW}>
-              Messages you send here land live in a `claude` CLI session running alongside agentViewer
-              (start it with `claude --dangerously-load-development-channels server:agentviewer` from
+              Messages you send here land live in a `claude` CLI session running alongside brumby
+              (start it with `claude --dangerously-load-development-channels server:brumby` from
               `channels/`). Replies and permission prompts stream back here.
             </text>
           ) : (
@@ -299,7 +299,7 @@ export function ChannelBridgePopover({
                   {detail ? <text fg={theme.dim} wrapMode="word" width={innerW - 4}>{detail}</text> : null}
                   <text fg={status2 ? (status2 === 'allow' ? theme.green : theme.red) : theme.amber} wrapMode="none">
                     {status2
-                      ? `${status2 === 'allow' ? 'allowed' : 'denied'} — answered from agentViewer`
+                      ? `${status2 === 'allow' ? 'allowed' : 'denied'} — answered from brumby`
                       : `pending — ^Y allow · ^N deny  (request ${entry.request.request_id}, also answerable from the CLI terminal)`}
                   </text>
                 </box>

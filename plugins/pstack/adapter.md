@@ -1,4 +1,4 @@
-# pstack in Agent Viewer
+# pstack in Brumby
 
 pstack skills are written for Cursor. Read this file once per conversation, then apply these mappings.
 `<pstack>` is the folder that holds `skills/` (its absolute path is in the `<pstack_context>` block).
@@ -7,7 +7,7 @@ If a Cursor field has no row here, drop it and say so. Never pass a field a tool
 ## Skills
 
 - "Run another skill" (`/name`, or "the **name** skill") means: read `<pstack>/skills/<name>/SKILL.md` and follow it.
-- Not shipped: `setup-pstack` (Agent Viewer's pstack panel sets models), `make-bot-ui`, `statechart`.
+- Not shipped: `setup-pstack` (Brumby's pstack panel sets models), `make-bot-ui`, `statechart`.
 - `deslop`, `control-cli`, `control-ui` and `/create-skill` are Cursor extras. Use your own equivalent, or say the step was skipped.
 
 ## Tools
@@ -43,7 +43,7 @@ where those rules forbid it, do the step yourself and say what was not fanned ou
 ## Cursor-only features
 
 Cursor Automations, Bugbot, cloud agents and the built-in PR tool do not exist here. Reply with one line,
-`Skipped in Agent Viewer: <step>. <reason>.`, and continue. Bugbot comments already on a PR are ordinary review threads.
+`Skipped in Brumby: <step>. <reason>.`, and continue. Bugbot comments already on a PR are ordinary review threads.
 
 ## Paths
 

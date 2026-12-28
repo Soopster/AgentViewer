@@ -44,9 +44,9 @@ a forced full repaint. The reader mounts a bounded card window
 with the conversation; copy-on-select (OSC 52 / host clipboard), the "+N new
 messages" notice and wheel acceleration already exist.
 
-- **`--no-mouse` / `AGENT_VIEWER_DISABLE_MOUSE=1`** hands the mouse back to the
+- **`--no-mouse` / `BRUMBY_DISABLE_MOUSE=1`** hands the mouse back to the
   terminal so its native selection works in tmux and over SSH.
-- **`--full-repaint` / `AGENT_VIEWER_FULL_REPAINT=1`** repaints every cell each
+- **`--full-repaint` / `BRUMBY_FULL_REPAINT=1`** repaints every cell each
   frame, for ConPTY hosts that leave fragments. OpenTUI (0.5.11 and 0.6 alike) has no public
   switch, so it sets the renderer's own resize/resume repaint flag from a frame
   callback, feature-detected — an upgrade that renames the field warns rather
@@ -93,7 +93,7 @@ the other and you have moved lines, not work.
 
 - **Not every surface can take this treatment, and the test is whether its state is self-contained.**
   The coordinator rail qualified: its own feed, its own selection, consumed nowhere else. The fleet
-  strip and the attention inbox do not. They share `waitingSessions` / `viewerAttentionNotes` /
+  strip and the attention inbox do not. They share `waitingSessions` / `brumbyAttentionNotes` /
   `attentionDone` with `sidebarSessionActivity`, which is a dep of `buildSidebarRow` — so the same
   derived state paints every sidebar session row inside the root's render — and `attentionItems` is
   derived from four other pieces of root state (`pendingPermissions`, `backgroundPrompts`,

@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-// What's new in Agent Viewer: recent features as the list, how to use the
+// What's new in Brumby: recent features as the list, how to use the
 // selected one as the detail. `/` searches, `f` narrows to an area, `o` runs the
 // feature's own command. Narrow panels show one pane at a time with a way back.
 import { SpanText } from '../../../tui/opentui/shell/sdk'
@@ -267,7 +267,7 @@ export function FeatureGuidePopover({ theme, accentColor, width, height, onClose
       {...(docked ? {} : { border: true, borderStyle: 'single' as const, borderColor: theme.border2 })}
       backgroundColor={theme.surface}
       flexDirection="column"
-      title={docked ? undefined : " What's new in Agent Viewer "}
+      title={docked ? undefined : " What's new in Brumby "}
       titleColor={accentColor}
       titleAlignment="left"
     >
@@ -283,7 +283,7 @@ export function FeatureGuidePopover({ theme, accentColor, width, height, onClose
       <box height={1} flexShrink={0} paddingX={1}>
         <KeyHints hint={footer} theme={theme} width={innerW} />
       </box>
-      {help ? <ShortcutHelp title="What's new in Agent Viewer" groups={HELP} theme={theme} width={popW - frame} height={popH - frame} scrollRef={helpRef} onClose={() => setHelp(false)} /> : null}
+      {help ? <ShortcutHelp title="What's new in Brumby" groups={HELP} theme={theme} width={popW - frame} height={popH - frame} scrollRef={helpRef} onClose={() => setHelp(false)} /> : null}
     </box>
   )
 }

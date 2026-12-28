@@ -83,7 +83,7 @@ try {
   await search.fill('dynamic island')
   const bounds = await dialog.boundingBox()
   assert(bounds.x >= 0 && bounds.x + bounds.width <= 340)
-  await page.screenshot({ path: '/private/tmp/agent-viewer-plugin-search.png' })
+  await page.screenshot({ path: '/private/tmp/brumby-plugin-search.png' })
   await search.fill('session-alerts')
   await dialog.getByRole('button', { name: 'Open Session alerts' }).click()
   await dialog.waitFor({ state: 'detached' })

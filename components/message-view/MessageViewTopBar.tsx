@@ -161,21 +161,21 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
   const pluginCommandButtons = (review: boolean, done: () => void) => isProject ? null : WEB_TOOLBAR_PLUGIN_COMMANDS
     .filter((command) => !disabledPlugins.has(command.pluginId) && (command.webToolbarMenu === 'review') === review)
     .map((command) => (
-      <button key={command.id} type="button" className="av-hover-control" title={command.label} onClick={() => { done(); dispatchPluginCommand(command.id) }}>
+      <button key={command.id} type="button" className="brumby-hover-control" title={command.label} onClick={() => { done(); dispatchPluginCommand(command.id) }}>
         {command.webToolbarLabel}
       </button>
     ))
-  const toolbar = maximized ? null : <div className={headerSlot ? 'av-reader-toolbar av-reader-toolbar-merged' : 'av-reader-toolbar'} aria-label="Transcript controls" role="group"
+  const toolbar = maximized ? null : <div className={headerSlot ? 'brumby-reader-toolbar brumby-reader-toolbar-merged' : 'brumby-reader-toolbar'} aria-label="Transcript controls" role="group"
         style={headerSlot ? undefined : {
           borderBottom: '1px solid var(--border)',
           background: colorTreatment === 'flat' ? 'var(--surface)' : 'linear-gradient(to right, rgba(139,128,240,0.05) 0%, var(--surface) 40%)',
         }}
       >
-        <div className="av-reader-toolbar-context">
+        <div className="brumby-reader-toolbar-context">
         {/* Project / session name (project view only — single-session view shows the full cwd instead) */}
         {isProject && (
           <span
-            className="av-reader-toolbar-location"
+            className="brumby-reader-toolbar-location"
             title={dirName}
             style={{
               fontSize: 12,
@@ -224,41 +224,41 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
         )}
 
         {!loading && (
-          <span className="av-reader-toolbar-stats" title={isProject ? undefined : `${messages.length} events`}>
+          <span className="brumby-reader-toolbar-stats" title={isProject ? undefined : `${messages.length} events`}>
             {isProject ? `${projectView!.sessionCount} sessions · ` : ''}{threaded.length} turns
           </span>
         )}
 
         </div>
 
-        <div className="av-reader-toolbar-controls">
+        <div className="brumby-reader-toolbar-controls">
         {/* Without a top-bar header this toolbar is the header. */}
-        {headerSlot ? null : <div ref={setHeaderStatusSlot} className="av-header-status" />}
-        <div className="av-reader-toolbar-group" role="group" aria-label="Tools">
+        {headerSlot ? null : <div ref={setHeaderStatusSlot} className="brumby-header-status" />}
+        <div className="brumby-reader-toolbar-group" role="group" aria-label="Tools">
         {compactHeader && onToggleRightPanel && (
-          <button type="button" className="av-header-button av-hover-control" title={rightPanelOpen ? 'Hide right panel' : 'Show right panel'}
+          <button type="button" className="brumby-header-button brumby-hover-control" title={rightPanelOpen ? 'Hide right panel' : 'Show right panel'}
             aria-expanded={rightPanelOpen} onClick={onToggleRightPanel}><PanelRight size={15} /></button>
         )}
         {compactHeader && !rightPanelOpen && session?.cwd && !disabledPlugins.has('git') && (
-          <button type="button" className="av-header-button av-hover-control" title="Open Git diff panel"
+          <button type="button" className="brumby-header-button brumby-hover-control" title="Open Git diff panel"
             onClick={() => window.dispatchEvent(new CustomEvent(WEB_VIEW_PANELS_EVENT, { detail: { sidePanel: 'diff' } }))}>
             {icons ? <FileDiff size={15} /> : 'Diff'}
           </button>
         )}
-        <Link href="/terminal"  prefetch={false} transitionTypes={['route']} className="av-header-button av-header-link av-hover-control" title="Embedded TUI terminal">
+        <Link href="/terminal"  prefetch={false} transitionTypes={['route']} className="brumby-header-button brumby-header-link brumby-hover-control" title="Embedded TUI terminal">
           <Terminal size={13} aria-hidden="true" />Terminal
         </Link>
         <div ref={reviewRef} style={{ position: 'relative', flexShrink: 0 }}>
           {!isProject && session && (
-            <button type="button" className="av-header-button av-hover-control" aria-expanded={reviewOpen} title="Review" aria-label="Review"
+            <button type="button" className="brumby-header-button brumby-hover-control" aria-expanded={reviewOpen} title="Review" aria-label="Review"
               onClick={() => { setReviewOpen((open) => !open); setActionsDropdownOpen(false); setViewDropdownOpen(false) }}>
               {icons ? <ClipboardCheck size={15} /> : 'Review ▾'}
             </button>
           )}
           {reviewOpen && (
-            <div className="av-header-menu">
+            <div className="brumby-header-menu">
               {session?.cwd && (
-                <button type="button" className="av-hover-control" onClick={() => { setShowReviewMode((open) => !open); setShowVisualizer(false); setReviewOpen(false) }}>
+                <button type="button" className="brumby-hover-control" onClick={() => { setShowReviewMode((open) => !open); setShowVisualizer(false); setReviewOpen(false) }}>
                   {showReviewMode ? 'Back to transcript' : 'Review changes'}
                 </button>
               )}
@@ -268,7 +268,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
         </div>
         </div>
 
-        <div className="av-reader-toolbar-group" role="group" aria-label="View settings">
+        <div className="brumby-reader-toolbar-group" role="group" aria-label="View settings">
         {/* VIEW dropdown — display settings */}
         <div ref={viewDropdownRef} style={{ position: 'relative', flexShrink: 0 }}>
           {viewDropdownOpen && (
@@ -281,7 +281,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
               maxHeight: 'calc(100vh - 64px)', overflowY: 'auto',
             }}>
               {/* Visualiser toggle */}
-              <button type="button" className="av-hover-control" onClick={() => { setShowVisualizer(v => !v); setShowReviewMode(false); setViewDropdownOpen(false) }}
+              <button type="button" className="brumby-hover-control" onClick={() => { setShowVisualizer(v => !v); setShowReviewMode(false); setViewDropdownOpen(false) }}
                 style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: showVisualizer ? 'var(--cyan)' : 'var(--text-2)', fontSize: 12, textAlign: 'left' }}>
                 <ChartNetwork style={{ width: 13, height: 13, flexShrink: 0 }} />
                 {showVisualizer ? 'Transcript' : 'Visualiser'}
@@ -289,7 +289,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
               {readerMenu}
               <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
               {/* Views shared with the terminal */}
-              <button type="button" className="av-hover-control" data-testid="open-view-studio" onClick={() => { setViewStudioOpen(true); setViewDropdownOpen(false) }}
+              <button type="button" className="brumby-hover-control" data-testid="open-view-studio" onClick={() => { setViewStudioOpen(true); setViewDropdownOpen(false) }}
                 style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--cyan)', fontSize: 12, textAlign: 'left' }}>
                 ◧ Views{activeViewLabel ? ` · ${activeViewLabel}` : ''} — customise…
               </button>
@@ -299,7 +299,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
               {quickViews.map((item) => {
                 const { mode, hint } = item
                 return (
-                <button key={mode} type="button" className="av-hover-control"
+                <button key={mode} type="button" className="brumby-hover-control"
                   onClick={() => {
                     const ref = { kind: 'builtin', view: mode } as const
                     const base = BUILTIN_VIEW_SPECS[mode]
@@ -318,7 +318,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
               {/* Density */}
               <div style={{ padding: '4px 14px 2px', fontSize: 11, fontWeight: 600, color: 'var(--text-3)' }}>Density</div>
               {(['comfortable', 'balanced', 'dense'] as const).map((d) => (
-                <button key={d} type="button" className="av-hover-control"
+                <button key={d} type="button" className="brumby-hover-control"
                   onClick={() => { setDensity(d); setViewDropdownOpen(false) }}
                   style={{ padding: '6px 14px', background: density === d ? 'rgba(56,217,245,0.08)' : 'transparent', border: 0, cursor: 'pointer', color: density === d ? 'var(--cyan)' : 'var(--text-2)', fontSize: 12, textAlign: 'left' }}>
                   {d === 'comfortable' ? 'Comfortable' : d === 'balanced' ? 'Balanced' : 'Dense'}
@@ -328,7 +328,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
               {/* Timeline width */}
               <div style={{ padding: '4px 14px 2px', fontSize: 11, fontWeight: 600, color: 'var(--text-3)' }}>Width</div>
               {(['centered', 'full'] as const).map((w) => (
-                <button key={w} type="button" className="av-hover-control"
+                <button key={w} type="button" className="brumby-hover-control"
                   onClick={() => { setTimelineWidth(w); setViewDropdownOpen(false) }}
                   style={{ padding: '6px 14px', background: timelineWidth === w ? 'rgba(56,217,245,0.08)' : 'transparent', border: 0, cursor: 'pointer', color: timelineWidth === w ? 'var(--cyan)' : 'var(--text-2)', fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>
                   {w === 'centered' ? 'Centered' : 'Full width'}
@@ -338,7 +338,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
                 </button>
               ))}
               <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
-              <button type="button" className="av-hover-control"
+              <button type="button" className="brumby-hover-control"
                 onClick={() => { setStickyHeaders((on) => !on); setViewDropdownOpen(false) }}
                 style={{ padding: '6px 14px', background: stickyHeaders ? 'rgba(56,217,245,0.08)' : 'transparent', border: 0, cursor: 'pointer', color: stickyHeaders ? 'var(--cyan)' : 'var(--text-2)', fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>
                 {stickyHeaders ? '☑' : '☐'} Sticky prompt headers
@@ -347,7 +347,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
               {/* Color treatment */}
               <div style={{ padding: '4px 14px 2px', fontSize: 11, fontWeight: 600, color: 'var(--text-3)' }}>Color</div>
               {(['gradient', 'flat'] as const).map((c) => (
-                <button key={c} type="button" className="av-hover-control"
+                <button key={c} type="button" className="brumby-hover-control"
                   onClick={() => { applyColorTreatment(c); setViewDropdownOpen(false) }}
                   style={{ padding: '6px 14px', background: colorTreatment === c ? 'rgba(56,217,245,0.08)' : 'transparent', border: 0, cursor: 'pointer', color: colorTreatment === c ? 'var(--cyan)' : 'var(--text-2)', fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>
                   {c === 'gradient' ? 'Gradient' : 'Flat'}
@@ -360,7 +360,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
               {/* Diff style */}
               <div style={{ padding: '4px 14px 2px', fontSize: 11, fontWeight: 600, color: 'var(--text-3)' }}>Diff style</div>
               {(['stacked', 'split'] as const).map((style) => (
-                <button key={style} type="button" className="av-hover-control"
+                <button key={style} type="button" className="brumby-hover-control"
                   onClick={() => { setDiffStyle(style); setViewDropdownOpen(false) }}
                   style={{ padding: '6px 14px', background: diffStyle === style ? 'rgba(56,217,245,0.08)' : 'transparent', border: 0, cursor: 'pointer', color: diffStyle === style ? 'var(--cyan)' : 'var(--text-2)', fontSize: 12, textAlign: 'left', whiteSpace: 'nowrap' }}>
                   {style === 'stacked' ? 'Stacked' : 'Split'}
@@ -374,7 +374,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
               <div style={{ padding: '4px 14px 2px', fontSize: 11, fontWeight: 600, color: 'var(--text-3)' }}>Change indicators</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: '2px 14px 3px' }}>
                 {(['classic', 'bars', 'none'] as const).map((style) => (
-                  <button key={style} type="button" className="av-hover-control"
+                  <button key={style} type="button" className="brumby-hover-control"
                     onClick={() => { setDiffOptions((prev) => ({ ...prev, changeStyle: style })); setViewDropdownOpen(false) }}
                     style={{ padding: '4px 8px', borderRadius: 4, background: diffOptions.changeStyle === style ? 'var(--surface-3)' : 'transparent', border: '1px solid transparent', cursor: 'pointer', color: diffOptions.changeStyle === style ? 'var(--text)' : 'var(--text-2)', fontSize: 11 }}>
                     {style === 'classic' ? 'Classic' : style === 'bars' ? 'Bars' : 'None'}
@@ -386,7 +386,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
               <div style={{ padding: '4px 14px 2px', fontSize: 11, fontWeight: 600, color: 'var(--text-3)' }}>Inline diff</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: '2px 14px 3px' }}>
                 {(['word-alt', 'word', 'char', 'none'] as const).map((style) => (
-                  <button key={style} type="button" className="av-hover-control"
+                  <button key={style} type="button" className="brumby-hover-control"
                     onClick={() => { setDiffOptions((prev) => ({ ...prev, inlineDiffStyle: style })); setViewDropdownOpen(false) }}
                     style={{ padding: '4px 8px', borderRadius: 4, background: diffOptions.inlineDiffStyle === style ? 'var(--surface-3)' : 'transparent', border: '1px solid transparent', cursor: 'pointer', color: diffOptions.inlineDiffStyle === style ? 'var(--text)' : 'var(--text-2)', fontSize: 11 }}>
                     {style === 'word-alt' ? 'Word (alt)' : style === 'word' ? 'Word' : style === 'char' ? 'Character' : 'None'}
@@ -403,7 +403,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
                   { key: 'lineNumbers', label: 'Line numbers', active: diffOptions.showLineNumbers, toggle: () => setDiffOptions((prev) => ({ ...prev, showLineNumbers: !prev.showLineNumbers })) },
                   { key: 'hunkHeaders', label: 'Hunk headers', active: diffOptions.showHunkHeaders, toggle: () => setDiffOptions((prev) => ({ ...prev, showHunkHeaders: !prev.showHunkHeaders })) },
                 ] as const).map((opt) => (
-                  <button key={opt.key} type="button" className="av-hover-control"
+                  <button key={opt.key} type="button" className="brumby-hover-control"
                     onClick={opt.toggle}
                     style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 8px', background: 'transparent', border: 0, cursor: 'pointer', color: opt.active ? 'var(--cyan)' : 'var(--text-2)', fontFamily: "'IBM Plex Sans', system-ui, sans-serif", fontSize: 10, textAlign: 'left', whiteSpace: 'nowrap' }}>
                     {opt.active ? '☑' : '☐'} {opt.label}
@@ -416,7 +416,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
 
         </div>
 
-        <div className="av-reader-toolbar-group" role="group" aria-label="Transcript actions">
+        <div className="brumby-reader-toolbar-group" role="group" aria-label="Transcript actions">
         {/* ··· actions dropdown — session actions */}
         {(
           <div ref={actionsDropdownRef} style={{ position: 'relative', flexShrink: 0 }}>
@@ -425,7 +425,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
               onClick={() => { setActionsDropdownOpen(v => !v); setViewDropdownOpen(false) }}
               aria-label="More actions"
               aria-expanded={actionsDropdownOpen}
-              className="av-hover-control av-ghost"
+              className="brumby-hover-control brumby-ghost"
               style={{
                 height: 26, padding: '0 10px', borderRadius: 5, cursor: 'pointer',
                 background: actionsDropdownOpen ? 'var(--surface-3)' : 'transparent',
@@ -444,66 +444,66 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
                 boxShadow: '0 4px 24px rgba(0,0,0,0.35)',
                 display: 'flex', flexDirection: 'column', gap: 0,
               }}>
-                <div className="av-header-menu-list">
+                <div className="brumby-header-menu-list">
                   {compactHeader && shellSlot && (
-                    <button type="button" className="av-hover-control" onClick={() => { setShowWidgets(value => !value); setActionsDropdownOpen(false) }}>
+                    <button type="button" className="brumby-hover-control" onClick={() => { setShowWidgets(value => !value); setActionsDropdownOpen(false) }}>
                       {showWidgets ? 'Hide workspace bar' : 'Show workspace bar'}
                     </button>
                   )}
-                  <button type="button" className="av-hover-control" onClick={() => { setActionsDropdownOpen(false); setViewDropdownOpen(true) }}>View settings…</button>
-                  <div className="av-header-menu-toggles"><RenderFontToggle /><CodeThemeToggle /></div>
+                  <button type="button" className="brumby-hover-control" onClick={() => { setActionsDropdownOpen(false); setViewDropdownOpen(true) }}>View settings…</button>
+                  <div className="brumby-header-menu-toggles"><RenderFontToggle /><CodeThemeToggle /></div>
                   {!isProject && onToggleMaximized ? (
-                    <button type="button" className="av-hover-control" onClick={() => { setActionsDropdownOpen(false); onToggleMaximized() }}><Maximize2 size={13} aria-hidden="true" />Maximize transcript</button>
+                    <button type="button" className="brumby-hover-control" onClick={() => { setActionsDropdownOpen(false); onToggleMaximized() }}><Maximize2 size={13} aria-hidden="true" />Maximize transcript</button>
                   ) : null}
                   {onToggleRightPanel ? (
-                    <button type="button" className="av-hover-control" onClick={() => { setActionsDropdownOpen(false); onToggleRightPanel() }}><PanelRight size={13} aria-hidden="true" />{rightPanelOpen ? 'Hide right panel' : 'Show right panel'}</button>
+                    <button type="button" className="brumby-hover-control" onClick={() => { setActionsDropdownOpen(false); onToggleRightPanel() }}><PanelRight size={13} aria-hidden="true" />{rightPanelOpen ? 'Hide right panel' : 'Show right panel'}</button>
                   ) : null}
                   {!isProject && onEnterFullscreen ? (
-                    <button type="button" className="av-hover-control" onClick={() => { setActionsDropdownOpen(false); onEnterFullscreen() }}><Fullscreen size={13} aria-hidden="true" />Enter fullscreen</button>
+                    <button type="button" className="brumby-hover-control" onClick={() => { setActionsDropdownOpen(false); onEnterFullscreen() }}><Fullscreen size={13} aria-hidden="true" />Enter fullscreen</button>
                   ) : null}
                   <hr />
                   {pluginCommandButtons(false, () => setActionsDropdownOpen(false))}
-                  <Link href="/analytics" transitionTypes={['route']} className="av-hover-control" title="Cross-session analytics">Analytics</Link>
+                  <Link href="/analytics" transitionTypes={['route']} className="brumby-hover-control" title="Cross-session analytics">Analytics</Link>
                   {!isProject && session ? <hr /> : null}
                 </div>
                 {!isProject && session && (<>
                 {session?.provider !== 'copilot' && (
-                  <button type="button" className="av-hover-control" onClick={() => { void handleFork(); setActionsDropdownOpen(false) }} disabled={forking}
+                  <button type="button" className="brumby-hover-control" onClick={() => { void handleFork(); setActionsDropdownOpen(false) }} disabled={forking}
                     style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: forking ? 'not-allowed' : 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: forking ? 0.5 : 1 }}>
                     {forking ? 'Forking…' : 'Fork session'}
                   </button>
                 )}
                 {cliCommand && (
                   <div ref={cliPopoverRef} style={{ position: 'relative' }}>
-                    <button type="button" className="av-hover-control" onClick={() => setCliPopoverOpen(v => !v)}
+                    <button type="button" className="brumby-hover-control" onClick={() => setCliPopoverOpen(v => !v)}
                       style={{ width: '100%', padding: '7px 14px', background: cliPopoverOpen ? 'rgba(56,217,245,0.08)' : 'transparent', border: 0, cursor: 'pointer', color: cliPopoverOpen ? 'var(--cyan)' : 'var(--text-2)', fontSize: 12, textAlign: 'left' }}>
                       Resume in CLI
                     </button>
                     {cliPopoverOpen && (
                       <div style={{ position: 'absolute', top: 0, right: 170, zIndex: 70, background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 8, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 320, boxShadow: '0 4px 24px rgba(0,0,0,0.35)' }}>
                         <code style={{ fontSize: 11, fontFamily: "'IBM Plex Mono', monospace", color: 'var(--cyan)', wordBreak: 'break-all', userSelect: 'all' }}>{cliCommand}</code>
-                        <button type="button" className="av-hover-control" style={{ alignSelf: 'flex-end', height: 24, fontSize: 11, padding: '0 10px', cursor: 'pointer', background: 'rgba(56,217,245,0.07)', border: '1px solid rgba(56,217,245,0.25)', borderRadius: 4, color: 'var(--cyan)', fontFamily: "'IBM Plex Sans', system-ui, sans-serif" }}
+                        <button type="button" className="brumby-hover-control" style={{ alignSelf: 'flex-end', height: 24, fontSize: 11, padding: '0 10px', cursor: 'pointer', background: 'rgba(56,217,245,0.07)', border: '1px solid rgba(56,217,245,0.25)', borderRadius: 4, color: 'var(--cyan)', fontFamily: "'IBM Plex Sans', system-ui, sans-serif" }}
                           onClick={() => { void navigator.clipboard.writeText(cliCommand); setCliPopoverOpen(false); setActionsDropdownOpen(false) }}>Copy</button>
                       </div>
                     )}
                   </div>
                 )}
-                <button type="button" className="av-hover-control" onClick={() => { void handleExport(); setActionsDropdownOpen(false) }} disabled={exporting}
+                <button type="button" className="brumby-hover-control" onClick={() => { void handleExport(); setActionsDropdownOpen(false) }} disabled={exporting}
                   style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: exporting ? 'not-allowed' : 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: exporting ? 0.6 : 1 }}>
                   {exporting ? 'Exporting…' : 'Export'}
                 </button>
                 {activeProvider === 'opencode' && (
                   <>
-                    {sessionCapabilities?.shareSession && <button type="button" className="av-hover-control" onClick={() => { void runSessionAction('share'); setActionsDropdownOpen(false) }} disabled={!!sessionActionLoading} style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: sessionActionLoading ? 0.55 : 1 }}>Share</button>}
-                    {sessionCapabilities?.unshareSession && <button type="button" className="av-hover-control" onClick={() => { void runSessionAction('unshare'); setActionsDropdownOpen(false) }} disabled={!!sessionActionLoading} style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: sessionActionLoading ? 0.55 : 1 }}>Unshare</button>}
-                    {sessionCapabilities?.summarizeSession && <button type="button" className="av-hover-control" onClick={() => { void runSessionAction('summarize'); setActionsDropdownOpen(false) }} disabled={!!sessionActionLoading} style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: sessionActionLoading ? 0.55 : 1 }}>Summarize</button>}
-                    {sessionCapabilities?.unrevertSession && <button type="button" className="av-hover-control" onClick={() => { void runSessionAction('unrevert'); setActionsDropdownOpen(false) }} disabled={!!sessionActionLoading} style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: sessionActionLoading ? 0.55 : 1 }}>Unrevert</button>}
+                    {sessionCapabilities?.shareSession && <button type="button" className="brumby-hover-control" onClick={() => { void runSessionAction('share'); setActionsDropdownOpen(false) }} disabled={!!sessionActionLoading} style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: sessionActionLoading ? 0.55 : 1 }}>Share</button>}
+                    {sessionCapabilities?.unshareSession && <button type="button" className="brumby-hover-control" onClick={() => { void runSessionAction('unshare'); setActionsDropdownOpen(false) }} disabled={!!sessionActionLoading} style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: sessionActionLoading ? 0.55 : 1 }}>Unshare</button>}
+                    {sessionCapabilities?.summarizeSession && <button type="button" className="brumby-hover-control" onClick={() => { void runSessionAction('summarize'); setActionsDropdownOpen(false) }} disabled={!!sessionActionLoading} style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: sessionActionLoading ? 0.55 : 1 }}>Summarize</button>}
+                    {sessionCapabilities?.unrevertSession && <button type="button" className="brumby-hover-control" onClick={() => { void runSessionAction('unrevert'); setActionsDropdownOpen(false) }} disabled={!!sessionActionLoading} style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: sessionActionLoading ? 0.55 : 1 }}>Unrevert</button>}
                   </>
                 )}
                 {sessionCapabilities?.deleteSession && (
                   <>
                     <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
-                    <button type="button" className="av-hover-control" onClick={() => { void handleDeleteSession(); setActionsDropdownOpen(false) }} disabled={deleting}
+                    <button type="button" className="brumby-hover-control" onClick={() => { void handleDeleteSession(); setActionsDropdownOpen(false) }} disabled={deleting}
                       style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: deleting ? 'not-allowed' : 'pointer', color: deleting ? 'var(--red, #f87171)' : 'rgba(248,113,113,0.8)', fontSize: 12, textAlign: 'left', opacity: deleting ? 0.55 : 1 }}>
                       {deleting ? 'Deleting…' : 'Delete session'}
                     </button>
@@ -523,7 +523,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
           aria-pressed={autoFollow}
           variant="outline"
           size="sm"
-          className="av-hover-control av-ghost av-compact-follow"
+          className="brumby-hover-control brumby-ghost brumby-compact-follow"
           style={{
             flexShrink: 0,
             display: 'inline-flex',

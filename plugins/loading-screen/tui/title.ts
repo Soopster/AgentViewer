@@ -3,19 +3,14 @@ import { CYAN, VIOLET, type StartupField } from './field'
 
 // 5 × 6 pixels; two pixel rows share a terminal row through half blocks.
 const FONT: Record<string, readonly string[]> = {
-  A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#'],
-  G: ['.####', '#....', '#..##', '#...#', '#...#', '.###.'],
-  E: ['#####', '#....', '####.', '#....', '#....', '#####'],
-  N: ['#...#', '##..#', '#.#.#', '#..##', '#...#', '#...#'],
-  T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..'],
-  V: ['#...#', '#...#', '#...#', '#...#', '.#.#.', '..#..'],
-  I: ['#####', '..#..', '..#..', '..#..', '..#..', '#####'],
-  W: ['#...#', '#...#', '#...#', '#.#.#', '##.##', '#...#'],
+  B: ['####.', '#...#', '####.', '#...#', '#...#', '####.'],
   R: ['####.', '#...#', '#...#', '####.', '#..#.', '#...#'],
+  U: ['#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+  M: ['#...#', '##.##', '#.#.#', '#...#', '#...#', '#...#'],
+  Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..'],
 }
 
-const WORDS = ['AGENT', 'VIEWER']
-const NAME = WORDS.join(' ')
+const NAME = 'BRUMBY'
 
 const pixelWidth = (text: string) => Array.from(text).reduce((sum, char) => sum + (char === ' ' ? 4 : 6), -1)
 
@@ -29,9 +24,7 @@ export function titleSize(width: number, height: number): TitleSize {
   })
   const candidates = [
     { size: sized([NAME], 2), minHeight: 30 },
-    { size: sized(WORDS, 2), minHeight: 40 },
     { size: sized([NAME], 1), minHeight: 18 },
-    { size: sized(WORDS, 1), minHeight: 22 },
   ]
   return candidates.find(({ size, minHeight }) => width >= size.columns + 4 && height >= minHeight)?.size
     ?? { lines: [NAME], scale: 0, columns: NAME.length, rows: 1 }

@@ -31,8 +31,8 @@ export const provider = {
 }
 agent('echo-agent', 'Echo agent', 'echo:')
 agent('shout-agent', 'Shout agent', 'SHOUT:')
-process.env.AGENT_VIEWER_PLUGINS_DIR = plugins
-process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(temporary, 'plugin-settings.json')
+process.env.BRUMBY_PLUGINS_DIR = plugins
+process.env.BRUMBY_PLUGIN_SETTINGS = path.join(temporary, 'plugin-settings.json')
 process.chdir(temporary)
 
 try {

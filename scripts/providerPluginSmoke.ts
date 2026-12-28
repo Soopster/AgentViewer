@@ -20,8 +20,8 @@ assert.ok(!(await ids()).includes('codex'), 'disabled provider is not listed')
 await assert.rejects(resolveProviderInstance(undefined, 'codex'), /disabled/)
 assert.ok((await ids()).includes('claude'), 'others stay on')
 
-mkdirSync('.agent-viewer-data', { recursive: true })
-writeFileSync('.agent-viewer-data/provider.json', JSON.stringify({ provider: 'codex' }))
+mkdirSync('.brumby-data', { recursive: true })
+writeFileSync('.brumby-data/provider.json', JSON.stringify({ provider: 'codex' }))
 assert.notEqual(await getConfiguredProvider(), 'codex', 'a disabled selection falls back')
 
 const registry = await import('../lib/extensions/providers/registry')

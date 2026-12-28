@@ -5,7 +5,7 @@ import { mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-view-repro-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-view-repro-')))
 const { default: OpenTuiApp } = await import('./App')
 
 const setup = await testRender(<OpenTuiApp />, { width: 120, height: 40 })

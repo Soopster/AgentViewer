@@ -13,7 +13,7 @@ export const MAX_HOLD_UP_LINES = 3
  * (a server-managed run is not re-driven, and reads as running with nothing
  * moving). Long enough that one slow turn is not a false alarm.
  */
-export const IDLE_WARN_MS = Math.max(60_000, Number(process.env.AGENT_VIEWER_COORD_IDLE_WARN_MINUTES || 30) * 60_000)
+export const IDLE_WARN_MS = Math.max(60_000, Number(process.env.BRUMBY_COORD_IDLE_WARN_MINUTES || 30) * 60_000)
 
 const TERMINAL: ReadonlySet<ProtocolTask['status']> = new Set(['completed', 'failed', 'cancelled'])
 

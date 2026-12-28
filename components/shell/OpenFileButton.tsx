@@ -34,7 +34,7 @@ export function OpenFileButton({ path, line, cwd, title }: { path: string; line?
   }
   const where = `${path}${line ? `:${line}` : ''}`
   return <>
-    {inApp ? <button type="button" onClick={openInApp} title={`Open ${where} in the editor`} aria-label={`Open ${where} in the editor`} className="av-open-file" style={BUTTON_STYLE}>✎</button> : null}
-    {available ? <button type="button" onClick={openExternal} title={title ?? `Open ${where} in your editor`} aria-label={title ?? `Open ${where} in your editor`} className="av-open-file" style={BUTTON_STYLE}>↗</button> : null}
+    {inApp ? <button type="button" onClick={openInApp} title={`Open ${where} in the editor`} aria-label={`Open ${where} in the editor`} className="brumby-open-file" style={BUTTON_STYLE}>✎</button> : null}
+    {available ? <button type="button" onClick={openExternal} title={title ?? `Open ${where} in your editor`} aria-label={title ?? `Open ${where} in your editor`} className="brumby-open-file" style={BUTTON_STYLE}>↗</button> : null}
   </>
 }

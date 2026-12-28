@@ -128,7 +128,7 @@ const nativeDeps: ProjectHostDeps = {
     const resets = (limits?.windows ?? []).filter(window => window.utilization >= 99 && window.resetsAt).map(window => window.resetsAt!)
     return resets.length ? Math.max(...resets) : null
   },
-  notify: async (session, title, detail) => { (await import('../viewerAttention')).postViewerAttention({ ...session, title, detail }) },
+  notify: async (session, title, detail) => { (await import('../brumbyAttention')).postBrumbyAttention({ ...session, title, detail }) },
 }
 
 let deps = nativeDeps
@@ -527,7 +527,7 @@ export async function runProjectsTick(now = Date.now()): Promise<void> {
 let timer: ReturnType<typeof setInterval> | null = null
 /** Started by a view or a project turn, never at boot: with no projects open there is nothing to follow. */
 export function ensureProjectHost(): void {
-  if (timer || process.env.AGENT_VIEWER_PROJECTS_HOST === '0') return
+  if (timer || process.env.BRUMBY_PROJECTS_HOST === '0') return
   timer = setInterval(() => { void runProjectsTick().catch(() => {}) }, TICK_MS)
   timer.unref?.()
 }

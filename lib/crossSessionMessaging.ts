@@ -1,8 +1,8 @@
 /**
- * Cross-session messaging for every provider Agent Viewer can run.
+ * Cross-session messaging for every provider Brumby can run.
  *
  * Claude Code's agent-team messaging gives each session a discoverable name
- * and automatically delivers direct messages. Agent Viewer provides the same
+ * and automatically delivers direct messages. Brumby provides the same
  * useful contract without relying on tmux, Unix sockets, or platform-specific
  * inbox paths: discovery uses provider SDKs, live delivery uses each provider's
  * steering primitive, and idle delivery starts a detached turn that is drained
@@ -224,8 +224,8 @@ export async function sendCrossSessionMessage(params: import('./crossSessionMess
   const target = resolveAddressableSession(sessions, params.toName)
   if (!target) return { delivered: false, mode: 'not_found', error: 'No unique addressable session matched that name' }
 
-  const fromName = params.fromName.trim() || (params.fromSessionId ? `session-${shortId(params.fromSessionId)}` : 'Agent Viewer')
-  const wrapped = `[Message from session "${fromName}" via Agent Viewer cross-session messaging]\n${text}`
+  const fromName = params.fromName.trim() || (params.fromSessionId ? `session-${shortId(params.fromSessionId)}` : 'Brumby')
+  const wrapped = `[Message from session "${fromName}" via Brumby cross-session messaging]\n${text}`
   const running = getRunningSessionInfo(target.sessionId, target)
   if (running.running && running.canSteer) {
     try {

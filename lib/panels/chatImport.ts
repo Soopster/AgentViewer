@@ -87,9 +87,9 @@ export async function importChats(input: string): Promise<{ added: number; updat
 
 let shared: { url: string; at: number; chats: ImportedChat[] } | null = null
 
-/** Conversations a team pushed to AGENT_VIEWER_ARCHIVE_DATABASE. */
+/** Conversations a team pushed to BRUMBY_ARCHIVE_DATABASE. */
 async function sharedChats(): Promise<ImportedChat[]> {
-  const url = process.env.AGENT_VIEWER_ARCHIVE_DATABASE
+  const url = process.env.BRUMBY_ARCHIVE_DATABASE
   if (!url) return []
   if (shared?.url !== url || Date.now() - shared.at > 60_000) shared = { url, at: Date.now(), chats: await readPostgresTranscripts(url) }
   return shared.chats
@@ -145,7 +145,7 @@ export const chatImport: PanelModule = {
     }
     return {
       title: 'Imported chats',
-      note: chats.length ? `${rows.length} of ${chats.length} conversations` : 'Import a Claude.ai or ChatGPT export or another agent’s history folder, or sync from the browser: agent-viewer chrome setup.',
+      note: chats.length ? `${rows.length} of ${chats.length} conversations` : 'Import a Claude.ai or ChatGPT export or another agent’s history folder, or sync from the browser: brumby chrome setup.',
       rows,
       actions: [
         { id: 'import', key: 'i', label: 'Import', input: 'Export file or history folder' },

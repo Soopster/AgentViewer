@@ -13,7 +13,7 @@ const NOOP = () => {}
  * wedged tab) grows this stream's buffer without bound. Its pane — the team —
  * keeps running; only the observer is dropped, and clients reconnect.
  */
-const STALLED_SUBSCRIBER_MS = Number(process.env.AGENT_VIEWER_SSE_STALL_MS) || 30_000
+const STALLED_SUBSCRIBER_MS = Number(process.env.BRUMBY_SSE_STALL_MS) || 30_000
 
 export async function GET(request: NextRequest) {
   const encoder = new TextEncoder()

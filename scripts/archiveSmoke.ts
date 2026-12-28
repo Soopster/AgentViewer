@@ -7,7 +7,7 @@ import path from 'node:path'
 import type { Session, SessionMessage } from '../lib/types'
 
 const directory = mkdtempSync(path.join(tmpdir(), 'archive-smoke-'))
-process.env.AGENT_VIEWER_ARCHIVE_DIR = directory
+process.env.BRUMBY_ARCHIVE_DIR = directory
 process.chdir(directory)
 
 const { deriveRecord } = await import('../lib/archive/derive')
@@ -177,7 +177,7 @@ const written = readFileSync(exported.location!, 'utf8')
 assert.ok(exported.redacted >= 1 && !written.includes(KEY))
 assert.match(written, /\*\*Tool: Bash\*\*/)
 
-const bin = new URL('../bin/agent-viewer-report.ts', import.meta.url).pathname
+const bin = new URL('../bin/brumby-report.ts', import.meta.url).pathname
 const run = (...args: string[]) => spawnSync(process.execPath, [bin, ...args], { encoding: 'utf8', cwd: directory, env: process.env })
 assert.match(run('quality', '--no-scan').stdout, /# Session quality/)
 assert.equal(JSON.parse(run('usage', '--no-scan', '--json').stdout).report, 'usage')
@@ -191,17 +191,17 @@ const { runReportProcess } = await import('../lib/ownProcess')
 const entry = path.join(directory, 'entry.mjs')
 const progress: unknown[] = []
 writeFileSync(entry, `console.log('noise'); console.log(JSON.stringify({ running: true, done: 1, total: 2, errors: 0 })); console.log(JSON.stringify({ args: process.argv.slice(2), next: process.env.NEXT_RUNTIME ?? null, done: 2, total: 2, errors: 1 }))`)
-const environment = { bin: process.env.AGENT_VIEWER_BIN, next: process.env.NEXT_RUNTIME }
-Object.assign(process.env, { AGENT_VIEWER_BIN: entry, NEXT_RUNTIME: 'nodejs' })
+const environment = { bin: process.env.BRUMBY_BIN, next: process.env.NEXT_RUNTIME }
+Object.assign(process.env, { BRUMBY_BIN: entry, NEXT_RUNTIME: 'nodejs' })
 assert.equal(await runReportProcess(['scan'], (value) => progress.push(value)), true)
 assert.deepEqual(progress, [{ running: true, done: 1, total: 2, errors: 0 }, { args: ['report', 'scan'], next: null, done: 2, total: 2, errors: 1 }])
 await scanArchive()
 assert.equal(scanStatus().done, 2, 'the web server scanned its own way')
 writeFileSync(entry, 'process.exit(3)')
 assert.equal(await runReportProcess([], () => {}), false, 'a scan that failed was taken for one that ran')
-delete process.env.AGENT_VIEWER_BIN
+delete process.env.BRUMBY_BIN
 assert.equal(await runReportProcess([], () => {}), false)
-for (const [name, value] of [['AGENT_VIEWER_BIN', environment.bin], ['NEXT_RUNTIME', environment.next]] as const) {
+for (const [name, value] of [['BRUMBY_BIN', environment.bin], ['NEXT_RUNTIME', environment.next]] as const) {
   if (value === undefined) delete process.env[name]; else process.env[name] = value
 }
 

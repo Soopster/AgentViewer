@@ -44,7 +44,7 @@ const controller = {
   turnInFlight: new Set<string>(), sessionIds: new Map(), pendingSessions: new Set<string>(), nudges: new Map(), dispatchNotes: new Map(),
   failedProviders: new Map(), sdkIdentities: new Map([['lead', lead]]), executionStarted: true, sameProviderRetries: new Map(), claudeUsageCumulative: new Map(),
 }
-globalThis.__agentViewerCoordinatorControllers!.set(lead.runId, controller as any)
+globalThis.__brumbyCoordinatorControllers!.set(lead.runId, controller as any)
 try {
   const request = { requestId: 'start-previewed-team', playbook: preview.playbook, args: preview.args }
   const first = await coord.startInteractiveWorkflow(lead, request)
@@ -89,7 +89,7 @@ try {
   const secondLead = (await coord.createExternalProtocolRun({ prompt: 'Second chat', baseCwd: cwd, provider: 'codex', participantName: 'lead', maxAgents: 3 })).participant
   const secondController = { ...controller, interactiveLeadId: secondLead.agentId, runId: secondLead.runId,
     sessionIds: new Map(), turnInFlight: new Set(), sdkIdentities: new Map([['lead', secondLead]]) }
-  globalThis.__agentViewerCoordinatorControllers!.set(secondLead.runId, secondController as any)
+  globalThis.__brumbyCoordinatorControllers!.set(secondLead.runId, secondController as any)
   const previousSessions = sessions
   try {
     const parallelRequest = { requestId: 'parallel-start', playbook: parallelPreview.playbook }
@@ -100,7 +100,7 @@ try {
     assert.equal(board.tasks.filter(task => task.ownerAgentId).length, 2, 'two independent lanes claim concurrently within capacity')
     await coord.startInteractiveWorkflow(secondLead, parallelRequest)
     assert.equal(sessions, previousSessions + 2)
-  } finally { secondController.stopped = true; globalThis.__agentViewerCoordinatorControllers!.delete(secondLead.runId) }
+  } finally { secondController.stopped = true; globalThis.__brumbyCoordinatorControllers!.delete(secondLead.runId) }
   console.log('Interactive workflow smoke passed: frozen preview, phase barriers, provider lanes, plan/review gates, failed startup recovery, exact retries without extra tasks or turns.')
-} finally { controller.stopped = true; globalThis.__agentViewerCoordinatorControllers!.delete(lead.runId) }
+} finally { controller.stopped = true; globalThis.__brumbyCoordinatorControllers!.delete(lead.runId) }
 process.exit(0)

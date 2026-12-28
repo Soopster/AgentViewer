@@ -381,7 +381,7 @@ function ToolbarSegmentButton({
   return (
     <button
       type="button"
-      className="av-hover-control"
+      className="brumby-hover-control"
       title={title}
       aria-pressed={active}
       onClick={onClick}
@@ -482,7 +482,7 @@ function CompactToggle({
   return (
     <button
       type="button"
-      className="av-hover-control"
+      className="brumby-hover-control"
       title={title}
       aria-pressed={active}
       onClick={onClick}
@@ -563,7 +563,7 @@ function DiffSourceMenuRow({
   return (
     <button
       type="button"
-      className="av-hover-control"
+      className="brumby-hover-control"
       title={secondary ? `${label} — ${secondary}` : label}
       onClick={onClick}
       onMouseEnter={onHover}
@@ -659,7 +659,7 @@ function DiffSourceMenu({
     <div ref={containerRef} style={{ position: 'relative', flexShrink: 0 }}>
       <button
         type="button"
-        className="av-hover-control"
+        className="brumby-hover-control"
         title="Choose what to diff"
         aria-expanded={open}
         onClick={() => { setOpen((value) => !value); setTurnsOpen(false) }}
@@ -1028,7 +1028,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
     // bare-letter bindings only apply while focus is inside the shell.
     const scoped = (event: KeyboardEvent) => {
       if (shouldIgnoreDockedKey(variant, shellRef.current)) return
-      if (event.target instanceof Element && event.target.closest('.av-git-dock-controls')) return
+      if (event.target instanceof Element && event.target.closest('.brumby-git-dock-controls')) return
       handleKey(event)
     }
     window.addEventListener('keydown', scoped)
@@ -1153,7 +1153,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button
               type="button"
-              className="av-hover-control"
+              className="brumby-hover-control"
               onClick={() => setDraftNote(null)}
               style={{
                 height: 28,
@@ -1171,7 +1171,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
             </button>
             <button
               type="button"
-              className="av-hover-control"
+              className="brumby-hover-control"
               onClick={saveDraftNote}
               style={{
                 height: 28,
@@ -1247,7 +1247,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
           </div>
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={() => toggleResolved(threadKey)}
             style={{
               height: 28,
@@ -1339,7 +1339,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
             <div style={{ display: 'flex', justifyContent: 'flex_end', gap: 8 }}>
               <button
                 type="button"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 onClick={() => setDraftNote(null)}
                 style={{
                   height: 28,
@@ -1357,7 +1357,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
               </button>
               <button
                 type="button"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 onClick={saveDraftNote}
                 style={{
                   height: 28,
@@ -1379,7 +1379,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={() => openReplyDraft(thread)}
             style={{
               border: 'none',
@@ -1395,7 +1395,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
           </button>
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={() => deleteNote(threadKey)}
             style={{
               border: 'none',
@@ -1614,8 +1614,8 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
             }}
       >
         {docked && (
-          <div className="av-git-dock-controls">
-            <button type="button" className="av-hover-control" aria-expanded={reviewTools || pane !== 2}
+          <div className="brumby-git-dock-controls">
+            <button type="button" className="brumby-hover-control" aria-expanded={reviewTools || pane !== 2}
               onClick={() => {
                 if (reviewTools || pane !== 2) {
                   setPane(2)
@@ -1635,14 +1635,14 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                   {!data?.status.length && <option value="">{loading ? 'Loading changes…' : 'No changes'}</option>}
                   {data?.status.map(entry => <option key={entry.path} value={entry.path}>{entry.path}</option>)}
                 </select>
-                <button type="button" className="av-hover-control" title="Refresh changes" onClick={() => void reloadGitData()}>
+                <button type="button" className="brumby-hover-control" title="Refresh changes" onClick={() => void reloadGitData()}>
                   <RefreshCw size={14} />
                 </button>
               </>
             )}
           </div>
         )}
-        <div className="av-git-review-header"
+        <div className="brumby-git-review-header"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -1726,10 +1726,10 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
               {cwd}
             </div>
           </div>
-          {onWorkspace ? <button type="button" className="av-hover-control" onClick={onWorkspace} style={{ padding: '7px 10px', color: 'var(--cyan)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer' }}>Git workspace</button> : null}
+          {onWorkspace ? <button type="button" className="brumby-hover-control" onClick={onWorkspace} style={{ padding: '7px 10px', color: 'var(--cyan)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer' }}>Git workspace</button> : null}
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={() => {
               void reloadGitData()
               void fetchGitTurns(cwd, sessionId).then((next) => { setTurns(next.turns); setTurnsScoped(next.scoped) })
@@ -1752,7 +1752,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
           </button>
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={onClose}
             title="Close"
             style={{
@@ -1772,7 +1772,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
           </button>
         </div>
 
-        <div className="av-git-review-nav"
+        <div className="brumby-git-review-nav"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -1787,7 +1787,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
             <button
               key={p}
               type="button"
-              className="av-hover-control"
+              className="brumby-hover-control"
               onClick={() => setPane(p)}
               style={{
                 height: 34,
@@ -1836,7 +1836,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
           {leftPaneHidden ? (
             <button
               type="button"
-              className="av-hover-control"
+              className="brumby-hover-control"
               onClick={() => {
                 setPresetLeftPaneWidth('normal')
                 setFocusSide('left')
@@ -1864,7 +1864,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
             <>
               <button
                 type="button"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 onClick={() => setPresetLeftPaneWidth(leftPaneExpanded ? 'normal' : 'expanded')}
                 title={leftPaneExpanded ? 'Restore file pane width' : 'Expand file pane'}
                 style={{
@@ -1884,7 +1884,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
               </button>
               <button
                 type="button"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 onClick={() => setLeftPaneMode('hidden')}
                 title="Hide file pane"
                 style={{
@@ -1911,7 +1911,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
 
         <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
           {!leftPaneHidden && (
-            <div className="av-git-file-pane"
+            <div className="brumby-git-file-pane"
               style={{
                 width: leftPaneWidth,
                 flexShrink: 0,
@@ -1926,7 +1926,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
             >
               <button
                 type="button"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 aria-label="Resize file pane"
                 title="Drag to resize file pane"
                 onPointerDown={startLeftPaneResize}
@@ -1998,7 +1998,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                     <button
                       key={branch}
                       type="button"
-                      className="av-hover-control"
+                      className="brumby-hover-control"
                       data-cursor={isSel ? '' : undefined}
                       onMouseEnter={() => setHoveredRow(rowId)}
                       onMouseLeave={() => setHoveredRow(null)}
@@ -2042,7 +2042,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                     <button
                       key={commit}
                       type="button"
-                      className="av-hover-control"
+                      className="brumby-hover-control"
                       data-cursor={isSel ? '' : undefined}
                       onMouseEnter={() => setHoveredRow(rowId)}
                       onMouseLeave={() => setHoveredRow(null)}
@@ -2077,8 +2077,8 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
           )}
 
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            {pane === 2 ? <div className="av-git-board contents"><ReviewBoard review={review} onNavigate={navigateReview} /></div> : null}
-            <div className="av-git-file-header"
+            {pane === 2 ? <div className="brumby-git-board contents"><ReviewBoard review={review} onNavigate={navigateReview} /></div> : null}
+            <div className="brumby-git-file-header"
               style={{
                 padding: '12px 16px',
                 borderBottom: '1px solid var(--border)',
@@ -2094,7 +2094,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                   <div style={{ color: 'var(--text)', fontWeight: 700, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {selectedTitle}
                   </div>
-                  <div className="av-git-key-hints" style={{ marginTop: 2, color: 'var(--text-3)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10 }}>
+                  <div className="brumby-git-key-hints" style={{ marginTop: 2, color: 'var(--text-3)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10 }}>
                     {focusSide === 'right'
                     ? 'j/k scroll · d/u page · [/] resize files · tab focus list'
                     : 'click rows to inspect · [/] resize files · arrows and j/k also work'}
@@ -2127,7 +2127,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                   {selectedLines ? (
                     <button
                       type="button"
-                      className="av-hover-control"
+                      className="brumby-hover-control"
                       onClick={openDraftNote}
                       title={currentSelectionNote ? 'Edit comment for selected lines' : 'Add comment for selected lines'}
                       style={{
@@ -2153,7 +2153,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                   ) : null}
                   <button
                     type="button"
-                    className="av-hover-control"
+                    className="brumby-hover-control"
                     aria-expanded={viewOptionsOpen}
                     aria-haspopup="dialog"
                     onClick={() => setViewOptionsOpen((current) => !current)}

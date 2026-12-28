@@ -19,7 +19,7 @@ const scope = globalThis as unknown as {
   postMessage: (response: EditorHighlightResponse) => void
 }
 
-const SCOPE_THEME = { name: 'Agent Viewer scopes', appearance: 'dark', cssVariables: true, style: {} } as const
+const SCOPE_THEME = { name: 'Brumby scopes', appearance: 'dark', cssVariables: true, style: {} } as const
 const SNAPSHOT_CHUNK_LINES = 2_000
 
 type State = {

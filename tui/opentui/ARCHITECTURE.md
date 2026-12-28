@@ -128,7 +128,7 @@ This includes initial mount and viewport-change frames; it is not a sustained
 scrolling or physical terminal paint benchmark. Do not run concurrent benchmarks
 when using this timing gate.
 
-Git fixtures must set `AGENT_VIEWER_REVIEW_DIR` to a disposable writable directory
+Git fixtures must set `BRUMBY_REVIEW_DIR` to a disposable writable directory
 instead of writing the user's review database. A failed review-store write must
 not be mistaken for a missing virtual annotation or incorrect row geometry.
 

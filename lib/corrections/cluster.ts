@@ -75,7 +75,7 @@ export function selectRules(rules: readonly CorrectionRule[], input: { repo: str
 
 export const ruleKey = (rule: Pick<CorrectionRule, 'id' | 'version'>): string => `${rule.id}@${rule.version}`
 
-export const CORRECTIONS_TAG = 'agent_viewer_corrections'
+export const CORRECTIONS_TAG = 'brumby_corrections'
 
 function formatRules(rules: readonly CorrectionRule[]): string {
   const lines = rules.map(rule => `- ${rule.text} (corrected ${rule.evidence.length}× before)`)

@@ -19,9 +19,9 @@ const session = (index: number): Session => ({
   sessionId: `preview-window-${index}`, provider: 'claude', cwd: root, summary: `Preview fixture ${index}`,
   firstPrompt: `Preview fixture ${index}`, lastModified: Date.now() - index * 1_000,
 })
-const root = mkdtempSync(path.join(tmpdir(), 'agent-viewer-preview-window-'))
-mkdirSync(path.join(root, '.agent-viewer-data'), { recursive: true })
-writeFileSync(path.join(root, '.agent-viewer-data', 'provider.json'), JSON.stringify({ provider: 'claude', providerInstanceId: 'claude' }))
+const root = mkdtempSync(path.join(tmpdir(), 'brumby-preview-window-'))
+mkdirSync(path.join(root, '.brumby-data'), { recursive: true })
+writeFileSync(path.join(root, '.brumby-data', 'provider.json'), JSON.stringify({ provider: 'claude', providerInstanceId: 'claude' }))
 process.chdir(root)
 const sessions = Array.from({ length: 8 }, (_, index) => session(index))
 

@@ -46,7 +46,7 @@ There is no test runner. `npm run lint` (oxlint, bug-only rules in `.oxlintrc.js
 - OpenTUI: `npm run tui:check` (uses `tsconfig.opentui.json` with `jsxImportSource: "@opentui/react"`)
 - Legacy Ink TUI: `tsconfig.tui.json` covers `tui/**` + `lib/**`
 
-`bin/agent-viewer.mjs` is the published `npx @soopster/agent-viewer` entrypoint; new flags and modes belong there.
+`bin/brumby.mjs` is the published `npx @soopster/brumby` entrypoint; new flags and modes belong there.
 
 Verification after a change: `npm run lint` and `npm run knip`, then `npx tsc --noEmit` (web) and/or `npm run tui:check` (OpenTUI). There is no test runner, but there are smoke suites: `npm run composer:smoke` (fast, no network), `npm run routes:smoke` (asserts the remote-access scope table covers every API route), `npm run adapters:smoke` (drives every provider's read path against your real local sessions; providers with no local sessions report SKIP), and `npm run tui:smoke` (slow, spawns real CLIs).
 
@@ -78,7 +78,7 @@ This file holds only what applies everywhere. The design notes, with the traps a
 | Project editor, language servers | `tui-editor.md` |
 | Windows, layouts, tabs, drag, popovers as windows, modal layers | `tui-windows.md` |
 | SCROLLBACK view, sub-agent roster, tool cards, turn overview, opening a card's file | `tui-transcript.md` |
-| Processes, shells, terminal scripting, user keys, daily summary, `agent-viewer session` | `tui-terminal.md` |
+| Processes, shells, terminal scripting, user keys, daily summary, `brumby session` | `tui-terminal.md` |
 | Coordinator: teams, mail, `coord_*` tools and CLI, daemon, long runs | `coordinator.md` |
 | Git review, checkpoints history, asking about code | `git.md` |
 | GitHub plugin, PR links, watches, guides, session inbox | `github.md` |
@@ -95,8 +95,8 @@ One UI, in a browser (Next.js 16, React 19) and in a terminal (OpenTUI under Bun
 - **Reads** go `lib/sessionReads.ts` → `lib/adapters/registry.ts` → one stateless adapter per provider. **Turns** go `lib/sessionBackend.ts` → `lib/extensions/providers/<id>/runtime.ts`. Mappers (`lib/<provider>Mapper.ts`) turn provider events into `SessionMessage` (`lib/types.ts`), and `lib/threading.ts` groups those into the blocks both UIs draw.
 - **Web**: routes in `app/api/`, page in `app/page.tsx`, timeline in `components/MessageView.tsx`, cards in `components/MessageItem.tsx`.
 - **Terminal**: `tui/opentui/` (primary; heavy work in `*Worker.ts` with a `*WorkerClient.ts`), and the legacy Ink app in `tui/App.tsx`. Both read through `lib/tui/service.ts` and format cards with `tui/format.ts`. A change in `lib/` reaches web and terminal alike.
-- **Plugins**: features live in `plugins/<id>/` behind a manifest and lazy loaders; see the `agent-viewer-plugins` skill.
-- **Local state** is in `.agent-viewer-data/` (gitignored). Never commit it, and do not expect it on first run. Files there that hold credentials are written 0600 by temp-and-rename.
+- **Plugins**: features live in `plugins/<id>/` behind a manifest and lazy loaders; see the `brumby-plugins` skill.
+- **Local state** is in `.brumby-data/` (gitignored). Never commit it, and do not expect it on first run. Files there that hold credentials are written 0600 by temp-and-rename.
 
 ## Rules that apply everywhere
 

@@ -5,7 +5,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const root = mkdtempSync(join(tmpdir(), 'adaptive-corpus-'))
-process.env.AGENT_VIEWER_ADAPTIVE_UI_DIR = join(root, 'state')
+process.env.BRUMBY_ADAPTIVE_UI_DIR = join(root, 'state')
 const { CORPUS_LIMITS, corpusProfileText, corpusSummary, emptyCorpus, ingestCall, loadCorpus, profileCoverage, pruneEnums, scanHistory } = await import('../lib/adaptiveUi/corpus')
 const { parseCardRule } = await import('../lib/plugins/cardTemplates')
 

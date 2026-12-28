@@ -46,8 +46,8 @@ export const actions = {
   bump: ({ item }) => { counts[item]++; return { notice: 'bumped ' + item } },
   reset: () => { counts.apples = 0; counts.pears = 0; return { notice: 'reset' } },
 }`)
-process.env.AGENT_VIEWER_PLUGINS_DIR = plugins
-process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(workspace, 'plugin-settings.json')
+process.env.BRUMBY_PLUGINS_DIR = plugins
+process.env.BRUMBY_PLUGIN_SETTINGS = path.join(workspace, 'plugin-settings.json')
 process.chdir(workspace)
 const { installTuiLocalPlugins } = await import('./shell/localPlugins')
 installTuiLocalPlugins()

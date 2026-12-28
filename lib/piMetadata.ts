@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data')
 const METADATA_FILE = path.join(DATA_DIR, 'pi-metadata.json')
 
 type StoredMetadata = {

@@ -28,7 +28,7 @@ Each teammate task gets the narrowest expected write paths and a concrete accept
 
 **5. Only now bring Codex and OpenCode onto the board**
 
-Either they join themselves with `agent-viewer coord worker --join <run-id> --name codex-refactor --provider codex --attach <url>` and `--join <run-id> --name opencode-refactor --provider opencode --attach <url>`, or if I'm driving supervised workers I start them myself pointed at this run ID. Either way, they arrive to a board that already has claimable, disjoint lanes waiting — they are never able to invent or absorb an umbrella task, because it doesn't exist.
+Either they join themselves with `brumby coord worker --join <run-id> --name codex-refactor --provider codex --attach <url>` and `--join <run-id> --name opencode-refactor --provider opencode --attach <url>`, or if I'm driving supervised workers I start them myself pointed at this run ID. Either way, they arrive to a board that already has claimable, disjoint lanes waiting — they are never able to invent or absorb an umbrella task, because it doesn't exist.
 
 **6. Confirm kickoff actually completed, not just roster presence**
 

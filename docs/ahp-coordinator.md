@@ -1,6 +1,6 @@
 # Agent Host Protocol adaptation
 
-Agent Viewer exposes Coordinator runs as Agent Host Protocol (AHP) sessions.
+Brumby exposes Coordinator runs as Agent Host Protocol (AHP) sessions.
 The adaptation targets the current draft protocol model without discarding the
 Coordinator features that AHP intentionally does not define.
 
@@ -13,7 +13,7 @@ Coordinator features that AHP intentionally does not define.
 | Lead | Default read-only Coordinator chat |
 | Teammate | Read-only worker chat |
 | External CLI participant | Session `activeClients` entry |
-| Task board, locks, mailbox, phases | `SessionState._meta["dev.agent-viewer.coordinator"]` |
+| Task board, locks, mailbox, phases | `SessionState._meta["com.soopster.brumby.coordinator"]` |
 | Ordered ledger change | AHP `action` notification with `serverSeq` |
 | Resume after disconnect | AHP `reconnect` replay, with snapshot fallback |
 
@@ -30,8 +30,7 @@ directory actions.
 
 ## Compatibility rules
 
-- The supported version list comes from the installed reference SDK. Agent
-  Viewer currently prefers published AHP 0.6.0 and retains the SDK's 0.5.x
+- The supported version list comes from the installed reference SDK. Brumby currently prefers published AHP 0.6.0 and retains the SDK's 0.5.x
   fallbacks; it never negotiates an unreleased draft version.
 - Every command and notification carries a top-level `params.channel`.
 - `initialize` negotiates a SemVer protocol version from the client's offered
@@ -42,7 +41,7 @@ directory actions.
 - Reconnect replays retained actions when possible and otherwise returns fresh
   snapshots for every still-valid subscription.
 - Actions and protocol notifications are filtered against the negotiated
-  protocol version before delivery. Agent Viewer metadata is namespaced and
+  protocol version before delivery. Brumby metadata is namespaced and
   opaque to generic AHP clients.
 
 Feature availability is capability-driven. The Coordinator projection does
@@ -50,11 +49,11 @@ not advertise authentication, telemetry, changesets, multi-chat, forking, or
 MCP Apps, because it cannot honor those optional surfaces. In particular, the
 AHP `mcp://` side-channel is only for capability-advertised MCP Apps traffic;
 ordinary Coordinator MCP calls instead share one durable AHP connection and
-the namespaced `agent-viewer/coordinator` request described below.
+the namespaced `brumby/coordinator` request described below.
 
 ## Published 0.6 feature matrix
 
-| AHP surface | Agent Viewer behavior |
+| AHP surface | Brumby behavior |
 | --- | --- |
 | JSON-RPC framing and channel routing | Supported on stdio, TCP, and WebSocket; every request and notification is routed by top-level `channel`. |
 | Initialize, version negotiation, identity, locale, capabilities | Supported. Versions come from the Microsoft TypeScript SDK registry; implementation identity is informational and optional client fields are accepted. |
@@ -64,23 +63,23 @@ the namespaced `agent-viewer/coordinator` request described below.
 | Chat channels | Supported as read-only lead/worker projections. Durable mailbox messages are completed turns; completions and turn-fetch commands return the complete retained projection. Multi-chat creation/forking is not advertised. |
 | Resource commands and watches | Supported for authorised run/worktree `file:` resources, including read, write, list, copy, delete, move, resolve, mkdir, grants, and watch actions. |
 | Terminal channels | Supported, including create/dispose, claim validation, input, resize, title, cwd, clear, exit, and command-detection state. |
-| Authentication | Not advertised: Agent Viewer providers authenticate through their native SDK/CLI, so AHP agents expose no protected resources and `authenticate` rejects unadvertised resources. |
+| Authentication | Not advertised: Brumby providers authenticate through their native SDK/CLI, so AHP agents expose no protected resources and `authenticate` rejects unadvertised resources. |
 | Changesets and annotations | Not advertised. Coordinator path locks and task evidence are workflow state, not AHP changesets. |
 | Telemetry | Not advertised; `InitializeResult.telemetry` is absent and no `ahp-otlp:` channel exists. |
 | MCP Apps `mcp://` side-channel | Not advertised. The Coordinator host is not itself running the per-CLI MCP server, and AHP 0.6 only defines this side-channel for capability-advertised MCP Apps traffic. |
-| MCP Coordinator bridge | Supported through the namespaced `agent-viewer/coordinator` AHP request on the bridge's persistent connection, with exact MCP tool identities projected into standard AHP active-client state. |
+| MCP Coordinator bridge | Supported through the namespaced `brumby/coordinator` AHP request on the bridge's persistent connection, with exact MCP tool identities projected into standard AHP active-client state. |
 
 ## Transport
 
-AHP is transport-agnostic. Agent Viewer supports newline-framed stdio, a
+AHP is transport-agnostic. Brumby supports newline-framed stdio, a
 newline-framed TCP stream (`--listen`), and standard WebSocket message frames
 (`--ws`). The protocol engine is independent of the transport, so every mode
 shares the same request and notification behavior.
 
-`agent-viewer web` starts a WebSocket host by default on the web port plus one.
+`brumby web` starts a WebSocket host by default on the web port plus one.
 The MCP bridge and autonomous Coordinator worker keep one AHP connection open
 and send their `coord_*` operations through the namespaced
-`agent-viewer/coordinator` request method. Its payload is handled by the same
+`brumby/coordinator` request method. Its payload is handled by the same
 capability, idempotency, and persistence dispatcher as the compatibility HTTP
 route. Generic AHP clients can ignore this extension and continue using the
 standard session projection.
@@ -109,6 +108,6 @@ bypassing the reservation with a new key. Explicit `accepted:false` completion
 gates can still be corrected and retried with the same key. Create and join are never replayed automatically because duplicating a
 participant would be less safe than surfacing the transport error.
 
-Set `AGENT_VIEWER_AHP_URL` when the AHP socket is not on the derived port. Set
-`AGENT_VIEWER_COORD_TRANSPORT=http` to opt into the legacy HTTP transport, or
+Set `BRUMBY_AHP_URL` when the AHP socket is not on the derived port. Set
+`BRUMBY_COORD_TRANSPORT=http` to opt into the legacy HTTP transport, or
 start the web daemon with `--no-ahp` when no Coordinator clients will use AHP.

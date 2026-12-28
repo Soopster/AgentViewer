@@ -15,7 +15,7 @@ import assert from 'node:assert/strict'
 const outcomeMode = process.env.QUESTION_OUTCOME_SMOKE
 const actions: Record<string, unknown>[] = []
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-question-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-question-smoke-')))
 
 // `bun:test` isn't in @types/node (no bun-types dependency here), so the module
 // mocker is resolved at runtime and typed locally — same pattern metricsLogger

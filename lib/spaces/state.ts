@@ -1,5 +1,5 @@
 /**
- * Spaces and workspaces, as stored in `.agent-viewer-data/spaces.json`: the half both the
+ * Spaces and workspaces, as stored in `.brumby-data/spaces.json`: the half both the
  * terminal app and the Web server use. Two kinds of process write this file — a running TUI,
  * which holds the whole state in memory, and the Web server, which changes one thing per
  * request — so every write is a read-merge-write under `withFileLock`, and the TUI merges
@@ -40,7 +40,7 @@ export function canonicalSpacePathCached(cwd: string): string {
   }
   return resolved
 }
-export function spacesFile(root: string): string { return path.join(root, '.agent-viewer-data', 'spaces.json') }
+export function spacesFile(root: string): string { return path.join(root, '.brumby-data', 'spaces.json') }
 export const createWorkspace = (name = '1'): Workspace => ({ id: randomUUID(), name, values: { workspaceLaunched: false, workspaceHasSession: false } })
 export const encodeSpaceValue = (_key: string, value: unknown): unknown => value instanceof Set ? { $spaceType: 'set', values: [...value] } : value instanceof Map ? { $spaceType: 'map', values: [...value] } : value
 export const decodeSpaceValue = (_key: string, value: any): unknown => value?.$spaceType === 'set' && Array.isArray(value.values) ? new Set(value.values) : value?.$spaceType === 'map' && Array.isArray(value.values) ? new Map(value.values) : value

@@ -103,7 +103,7 @@ export function createInstructionsManager(loadContext: () => Promise<Instruction
           if (await canonicalPath(destination) !== destination) throw new Error('Destination became a linked path')
           await mkdir(path.dirname(destination), { recursive: true })
           if (await canonicalPath(destination) !== destination) throw new Error('Destination became a linked path')
-          stage = path.join(path.dirname(destination), `.agent-viewer-instructions-${randomUUID()}.tmp`)
+          stage = path.join(path.dirname(destination), `.brumby-instructions-${randomUUID()}.tmp`)
           const mode = preview.file.exists ? (await lstat(destination)).mode & 0o777 : 0o644
           await writeFile(stage, change.text, { flag: 'wx', mode }); await chmod(stage, mode)
           if (preview.file.exists) {

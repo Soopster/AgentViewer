@@ -15,7 +15,7 @@ const env = {
   ...process.env, XDG_CONFIG_HOME: cfg, XDG_STATE_HOME: path.join(folder, 'state'),
   XDG_DATA_HOME: path.join(folder, 'data'), XDG_CACHE_HOME: path.join(folder, 'cache'),
   HERDR_CONFIG_PATH: path.join(cfg, 'herdr', 'config.toml'), HERDR_SOCKET_PATH: undefined, HERDR_CLIENT_SOCKET_PATH: undefined,
-  PATH: `${folder}:${process.env.PATH}`, AGENT_VIEWER_HERDR_ROOT: folder,
+  PATH: `${folder}:${process.env.PATH}`, BRUMBY_HERDR_ROOT: folder,
 }
 const receipt = path.join(folder, 'launcher-receipt')
 const servers: ChildProcess[] = []
@@ -41,7 +41,7 @@ async function until<T>(read: () => T | Promise<T>, description = 'Herdr operati
 }
 
 try {
-  writeFileSync(path.join(folder, 'agent-viewer'), `#!/bin/sh\nprintf "%s\\n" "$AGENT_VIEWER_HERDR_INTENT" > ${receipt}\nsleep 12\n`, { mode: 0o700 })
+  writeFileSync(path.join(folder, 'brumby'), `#!/bin/sh\nprintf "%s\\n" "$BRUMBY_HERDR_INTENT" > ${receipt}\nsleep 12\n`, { mode: 0o700 })
   execFileSync('git', ['init', '-q', folder])
   execFileSync('git', ['-C', folder, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '--allow-empty', '-qm', 'Fixture'])
   execFileSync('git', ['-C', folder, 'worktree', 'add', '--detach', linked, 'HEAD'], { stdio: 'pipe' })
@@ -74,12 +74,12 @@ try {
   await cli.focus(first)
 
   herdr('alpha', 'plugin', 'link', path.join(checkout, 'plugins/herdr'))
-  herdr('alpha', 'plugin', 'action', 'invoke', 'agent-viewer.herdr.conversation')
+  herdr('alpha', 'plugin', 'action', 'invoke', 'brumby.herdr.conversation')
   const overlay = await until(() => {
     const { panes } = herdr('alpha', 'pane', 'list')
     return panes.find((pane: { pane_id: string }) => pane.pane_id !== first.pane)
   }, 'Native plugin overlay').catch(error => {
-    console.error(herdr('alpha', 'plugin', 'log', 'list', '--plugin', 'agent-viewer.herdr'))
+    console.error(herdr('alpha', 'plugin', 'log', 'list', '--plugin', 'brumby.herdr'))
     throw error
   })
   const launchedIntent = await until(() => existsSync(receipt) ? readFileSync(receipt, 'utf8').trim() : '', 'Native launcher receipt').catch(error => {

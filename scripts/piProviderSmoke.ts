@@ -150,7 +150,7 @@ assert.equal(
   'forking a rendered tool row must branch after its paired tool result',
 )
 
-const root = await mkdtemp(join(tmpdir(), 'agent-viewer-pi-provider-'))
+const root = await mkdtemp(join(tmpdir(), 'brumby-pi-provider-'))
 const previousSessionDir = process.env.PI_SESSION_DIR
 
 try {
@@ -287,8 +287,8 @@ try {
   assert.equal(persistedShellEntries.length, 2, 'identical direct shell commands must persist as distinct entries')
   assert.notEqual(persistedShellEntries[0].uuid, persistedShellEntries[1].uuid)
 
-  await setPiSessionName(sourceId, 'Viewer and Pi title')
-  assert.equal((await openPiSessionManager(sourceId)).getSessionName(), 'Viewer and Pi title')
+  await setPiSessionName(sourceId, 'Brumby and Pi title')
+  assert.equal((await openPiSessionManager(sourceId)).getSessionName(), 'Brumby and Pi title')
   await setPiSessionName(sourceId, '')
   assert.equal((await openPiSessionManager(sourceId)).getSessionName(), undefined, 'empty native names should clear')
 

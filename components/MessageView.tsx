@@ -269,12 +269,12 @@ function MessageViewInner({
   } = useMessageViewPanels()
   useEffect(() => {
     if (!preferencesHydrated) return
-    writeLocalStorageValue('agentViewer:messageVisualizer', showVisualizer ? 'true' : 'false')
+    writeLocalStorageValue('brumby:messageVisualizer', showVisualizer ? 'true' : 'false')
   }, [preferencesHydrated, showVisualizer])
   const [showReviewMode, setShowReviewMode] = useState(false)
   useEffect(() => {
     if (!preferencesHydrated) return
-    writeLocalStorageValue('agentViewer:diffReviewMode', showReviewMode ? 'true' : 'false')
+    writeLocalStorageValue('brumby:diffReviewMode', showReviewMode ? 'true' : 'false')
   }, [preferencesHydrated, showReviewMode])
   const [transcriptFilters, setTranscriptFilters] = useState<ActiveTranscriptFilter[]>([])
   const [transcriptSearch, setTranscriptSearch] = useState('')
@@ -295,7 +295,7 @@ function MessageViewInner({
   const [viewMode, setViewMode] = useState<WebViewMode>('conversation')
   useEffect(() => {
     if (!preferencesHydrated) return
-    writeLocalStorageValue('agentViewer:viewMode', viewMode)
+    writeLocalStorageValue('brumby:viewMode', viewMode)
     rowHeightsRef.current.clear()
     timelineEstimateCalibrationRef.current.clear()
     timelineEstimateSamplesRef.current.clear()
@@ -308,7 +308,7 @@ function MessageViewInner({
   const [density, setDensity] = useState<MessageDensity>('balanced')
   useEffect(() => {
     if (!preferencesHydrated) return
-    writeLocalStorageValue('agentViewer:density', density)
+    writeLocalStorageValue('brumby:density', density)
     rowHeightsRef.current.clear()
     timelineEstimateCalibrationRef.current.clear()
     timelineEstimateSamplesRef.current.clear()
@@ -327,7 +327,7 @@ function MessageViewInner({
   const [timelineWidth, setTimelineWidth] = useState<'centered' | 'full'>('centered')
   useEffect(() => {
     if (!preferencesHydrated) return
-    writeLocalStorageValue('agentViewer:timelineWidth', timelineWidth)
+    writeLocalStorageValue('brumby:timelineWidth', timelineWidth)
     // Width changes rewrap every row: measured heights are stale.
     rowHeightsRef.current.clear()
     timelineEstimateCalibrationRef.current.clear()
@@ -339,22 +339,22 @@ function MessageViewInner({
   const [stickyHeaders, setStickyHeaders] = useState(false)
   useEffect(() => {
     if (!preferencesHydrated) return
-    writeLocalStorageValue('agentViewer:stickyHeaders', stickyHeaders ? 'true' : 'false')
+    writeLocalStorageValue('brumby:stickyHeaders', stickyHeaders ? 'true' : 'false')
   }, [preferencesHydrated, stickyHeaders])
   const [diffStyle, setDiffStyle] = useState<PierreDiffStyle>('stacked')
   useEffect(() => {
     if (!preferencesHydrated) return
-    writeLocalStorageValue('agentViewer:diffStyle', diffStyle)
+    writeLocalStorageValue('brumby:diffStyle', diffStyle)
   }, [diffStyle, preferencesHydrated])
   const [diffOptions, setDiffOptions] = useState<DiffOptions>(DEFAULT_DIFF_OPTIONS)
   useEffect(() => {
     if (!preferencesHydrated) return
-    writeLocalStorageValue('agentViewer:diffChangeStyle', diffOptions.changeStyle)
-    writeLocalStorageValue('agentViewer:diffInlineStyle', diffOptions.inlineDiffStyle)
-    writeLocalStorageValue('agentViewer:diffShowBackgrounds', String(diffOptions.showBackgrounds))
-    writeLocalStorageValue('agentViewer:diffWrap', String(diffOptions.wrap))
-    writeLocalStorageValue('agentViewer:diffShowLineNumbers', String(diffOptions.showLineNumbers))
-    writeLocalStorageValue('agentViewer:diffShowHunkHeaders', String(diffOptions.showHunkHeaders))
+    writeLocalStorageValue('brumby:diffChangeStyle', diffOptions.changeStyle)
+    writeLocalStorageValue('brumby:diffInlineStyle', diffOptions.inlineDiffStyle)
+    writeLocalStorageValue('brumby:diffShowBackgrounds', String(diffOptions.showBackgrounds))
+    writeLocalStorageValue('brumby:diffWrap', String(diffOptions.wrap))
+    writeLocalStorageValue('brumby:diffShowLineNumbers', String(diffOptions.showLineNumbers))
+    writeLocalStorageValue('brumby:diffShowHunkHeaders', String(diffOptions.showHunkHeaders))
   }, [diffOptions, preferencesHydrated])
   const [composerCollapsed, setComposerCollapsed] = useState(false)
   useEffect(() => runPanelPreferencesEffect({
@@ -363,7 +363,7 @@ function MessageViewInner({
   }), [])
   useEffect(() => {
     if (!preferencesHydrated) return
-    writeLocalStorageValue('agentViewer:composerCollapsed', composerCollapsed ? 'true' : 'false')
+    writeLocalStorageValue('brumby:composerCollapsed', composerCollapsed ? 'true' : 'false')
   }, [composerCollapsed, preferencesHydrated])
   const {
     pluginOverlay, setPluginOverlay, disabledPlugins, teammatesTab, teammatesServices,
@@ -1089,8 +1089,8 @@ function MessageViewInner({
       if (event.cancelable) { event.preventDefault(); event.stopImmediatePropagation() }
       insertContextAttachments([attachment])
     }
-    window.addEventListener('agent-viewer:insert-context', receive)
-    return () => window.removeEventListener('agent-viewer:insert-context', receive)
+    window.addEventListener('brumby:insert-context', receive)
+    return () => window.removeEventListener('brumby:insert-context', receive)
   }, [insertContextAttachments, session, projectView])
 
   const insertMention = useCallback((entry: MentionResult) => runInsertMention({
@@ -2197,9 +2197,9 @@ function MessageViewInner({
 
       {/* ── Tab bar, with the transcript filters' button at its end ── */}
       {!maximized && (
-        <div className="av-tab-row">
+        <div className="brumby-tab-row">
           {viewStyle.compactHeader && (
-            <button type="button" className="av-compact-sidebar" aria-expanded={mobileSidebar}
+            <button type="button" className="brumby-compact-sidebar" aria-expanded={mobileSidebar}
               aria-label={mobileSidebar ? 'Dismiss sessions' : 'Show sessions'}
               onKeyDown={event => { if (event.key === 'Escape') setMobileSidebar(false) }}
               onClick={() => setMobileSidebar(open => !open)}>
@@ -2207,8 +2207,8 @@ function MessageViewInner({
               {mobileSidebar && <PageMark name="compact-sidebar-open" />}
             </button>
           )}
-          {viewStyle.compactHeader && session?.cwd && <span className="av-compact-project" title={session.cwd}>{dirName}</span>}
-          <div className="av-tab-row-tabs">
+          {viewStyle.compactHeader && session?.cwd && <span className="brumby-compact-project" title={session.cwd}>{dirName}</span>}
+          <div className="brumby-tab-row-tabs">
             {openTabs && openTabs.length > 0 && (
               <TabBar
                 tabs={openTabs}
@@ -2224,7 +2224,7 @@ function MessageViewInner({
             active={transcriptFilters.length > 0 || Boolean(transcriptSearch.trim()) || bookmarksOnly}
             onToggle={() => setFiltersOpen((open) => !open)}
           />
-          {viewStyle.compactHeader && <div className="av-web-header-tools av-compact-tools" ref={setTabTools} />}
+          {viewStyle.compactHeader && <div className="brumby-web-header-tools brumby-compact-tools" ref={setTabTools} />}
         </div>
       )}
 
@@ -2314,7 +2314,7 @@ function MessageViewInner({
         composerCollapsed={composerCollapsed}
         setComposerCollapsed={setComposerCollapsed}
       />
-      {centeredStart && <h2 className="av-compact-welcome">
+      {centeredStart && <h2 className="brumby-compact-welcome">
         What should we build{session.cwd ? <> in <strong>{dirName}</strong></> : null}?
       </h2>}
       <ComposerShell
@@ -2508,9 +2508,9 @@ function MessageViewShell(props: Props) {
   const close = useCallback(() => setInspection(null), [])
   const agent = inspection?.owner === owner ? inspection.agent : null
   if (props.hideCoordinator) return <MemoMessageViewInner {...props} />
-  return <div className="av-coord-reader-layout" data-teammate={agent ? true : undefined}>
-    <div className="av-coord-lead-reader"><MemoMessageViewInner {...props} onInspectTeammate={inspect} /></div>
-    {agent ? <div className="av-coord-teammate-reader"><CoordinatorInspector key={agent.sessionId} agent={agent} onClose={close} /></div> : null}
+  return <div className="brumby-coord-reader-layout" data-teammate={agent ? true : undefined}>
+    <div className="brumby-coord-lead-reader"><MemoMessageViewInner {...props} onInspectTeammate={inspect} /></div>
+    {agent ? <div className="brumby-coord-teammate-reader"><CoordinatorInspector key={agent.sessionId} agent={agent} onClose={close} /></div> : null}
   </div>
 }
 const MessageView = memo(MessageViewShell)

@@ -22,7 +22,7 @@ const transcript: SessionMessage[] = [{
   type: 'user', uuid: 'memory-prompt', session_id: 'fixture', parent_tool_use_id: null,
   message: {
     role: 'user',
-    content: 'Review the changes.\n\n<agent_viewer_project_memory>\nProject memory notes.\n\n### Check the relevant smoke\nNote body.\n</agent_viewer_project_memory>\n\n<agent_viewer_corrections>\nPrior corrections.\n- Check both renderers.\n</agent_viewer_corrections>',
+    content: 'Review the changes.\n\n<brumby_project_memory>\nProject memory notes.\n\n### Check the relevant smoke\nNote body.\n</brumby_project_memory>\n\n<brumby_corrections>\nPrior corrections.\n- Check both renderers.\n</brumby_corrections>',
   },
 }]
 function TranscriptFixture() {

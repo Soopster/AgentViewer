@@ -129,9 +129,9 @@ try {
   assert.equal(autoTurns, 1, 'unchanged state spends no extra turn')
 
   // Reload/controller loss restores bindings, without replaying received mail.
-  globalThis.__agentViewerCoordinatorControllers!.delete(runId)
+  globalThis.__brumbyCoordinatorControllers!.delete(runId)
   await coord.runProtocolMaintenanceSweep()
-  assert.ok(globalThis.__agentViewerCoordinatorControllers!.has(runId))
+  assert.ok(globalThis.__brumbyCoordinatorControllers!.has(runId))
   assert.equal(autoTurns, 1)
   const task = await coord.createExternalProtocolTask(await coord.sessionCoordinatorIdentity('primary-chat', 'codex'), { assignTo: 'reviewer', title: 'Final task', detail: 'Report the final result' })
   await coord.reportExternalProtocolProgress(worker, { taskId: task.task!.id, status: 'working', summary: 'Started final work' })
@@ -142,7 +142,7 @@ try {
   const helper = (await coord.joinExternalProtocolRun({ runId, provider: 'codex', cwd, participantName: 'helper' })).participant
   const helperTask = await coord.createExternalProtocolTask(await coord.sessionCoordinatorIdentity('primary-chat', 'codex'), { assignTo: 'helper', title: 'Parallel task', detail: 'Still running' })
   await coord.reportExternalProtocolProgress(helper, { taskId: helperTask.task!.id, status: 'working' })
-  const liveController = globalThis.__agentViewerCoordinatorControllers!.get(runId)!
+  const liveController = globalThis.__brumbyCoordinatorControllers!.get(runId)!
   liveController.turnInFlight.add(helper.agentId)
   await coord.completeExternalProtocolTask(worker, { taskId: task.task!.id, summary: 'The final result is ready' })
   await new Promise(resolve => setTimeout(resolve, 2_600))

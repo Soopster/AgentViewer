@@ -5,7 +5,7 @@ import { readModReloadRequest, requestModReload } from '@/lib/plugins/modReload'
 // Reload mods now, without restarting: writes the revision marker every Web tab
 // and TUI sharing this configuration applies, and re-reads discovery here so the
 // answer says what loaded and what was refused. Local mods are trusted code, as
-// for `agent-viewer mods reload`; the route is write-scoped.
+// for `brumby mods reload`; the route is write-scoped.
 export const runtime = 'nodejs'
 export async function POST() {
   try {

@@ -8,11 +8,11 @@ import { join } from 'node:path'
 
 const originalCwd = process.cwd()
 const originalConfig = process.env.CLAUDE_CONFIG_DIR
-const originalOptIn = process.env.AGENT_VIEWER_CLAUDE_NATIVE_PREWARM
-const root = await mkdtemp(join(tmpdir(), 'agentviewer-native-spare-'))
+const originalOptIn = process.env.BRUMBY_CLAUDE_NATIVE_PREWARM
+const root = await mkdtemp(join(tmpdir(), 'brumby-native-spare-'))
 process.chdir(root)
 process.env.CLAUDE_CONFIG_DIR = root
-process.env.AGENT_VIEWER_CLAUDE_NATIVE_PREWARM = '1'
+process.env.BRUMBY_CLAUDE_NATIVE_PREWARM = '1'
 const pool = await import('../lib/claudePool')
 let sessionId = ''
 const samples: Array<{ coldInitializationMs: number; existingPoolAcquireMs: number; nativeInitializationMs: number; nativeClaimMs: number }> = []
@@ -50,8 +50,8 @@ try {
   process.chdir(originalCwd)
   if (originalConfig === undefined) delete process.env.CLAUDE_CONFIG_DIR
   else process.env.CLAUDE_CONFIG_DIR = originalConfig
-  if (originalOptIn === undefined) delete process.env.AGENT_VIEWER_CLAUDE_NATIVE_PREWARM
-  else process.env.AGENT_VIEWER_CLAUDE_NATIVE_PREWARM = originalOptIn
+  if (originalOptIn === undefined) delete process.env.BRUMBY_CLAUDE_NATIVE_PREWARM
+  else process.env.BRUMBY_CLAUDE_NATIVE_PREWARM = originalOptIn
   // SDK close requests exit asynchronously. Wait for its cleanup before removal.
   await new Promise(resolve => setTimeout(resolve, 200))
   await rm(root, { recursive: true, force: true })

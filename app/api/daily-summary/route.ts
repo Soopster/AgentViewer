@@ -4,7 +4,7 @@ import { readViewRuntimeActivity } from '@/lib/sessionActivity'
 
 // What every agent did over a range, for the Web daily summary plugin. The
 // waiting items are this server's own: pending approvals and questions on its
-// running turns, and viewer attention notes.
+// running turns, and Brumby attention notes.
 export async function GET(request: Request) {
   const requested = new URL(request.url).searchParams.get('range')
   const range = (DAILY_SUMMARY_RANGES as readonly string[]).includes(requested ?? '') ? requested as DailySummaryRange : 'today'
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
       ...turn.pendingPermissions.map(permission => ({ provider: turn.provider, sessionId: turn.sessionId, kind: 'permission' as const, text: pendingText(permission, 'approval') })),
       ...turn.pendingPrompts.map(prompt => ({ provider: turn.provider, sessionId: turn.sessionId, kind: 'question' as const, text: pendingText(prompt, 'question') })),
     ]),
-    ...activity.attention.map(note => ({ provider: note.provider, sessionId: note.sessionId, kind: 'viewer-note' as const, text: note.title })),
+    ...activity.attention.map(note => ({ provider: note.provider, sessionId: note.sessionId, kind: 'brumby-note' as const, text: note.title })),
   ]
   try {
     const { readDailySummary } = await import('@/lib/dailySummaryReader')

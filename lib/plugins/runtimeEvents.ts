@@ -35,9 +35,9 @@ export function pluginRuntimeCapabilities(provider: AgentProvider): PluginRuntim
 type Listener = (event: PluginRuntimeEvent) => void
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerPluginRuntimeListeners: Set<Listener> | undefined
+  var __brumbyPluginRuntimeListeners: Set<Listener> | undefined
 }
-function listeners(): Set<Listener> { return globalThis.__agentViewerPluginRuntimeListeners ??= new Set() }
+function listeners(): Set<Listener> { return globalThis.__brumbyPluginRuntimeListeners ??= new Set() }
 export function onPluginRuntimeEvent(listener: Listener): () => void { listeners().add(listener); return () => { listeners().delete(listener) } }
 export function hasPluginRuntimeObservers(): boolean { return listeners().size > 0 }
 export function publishPluginRuntimeEvent(event: Omit<PluginRuntimeEvent, 'at'>): void {

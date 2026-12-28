@@ -12,8 +12,8 @@ import { getThemePalette } from '../theme'
 import { testRender, act } from './testRender'
 import type { TuiPluginViewProps, TuiPluginCapture } from './shell/pluginTypes'
 const temp = mkdtempSync(path.join(tmpdir(), 'mod-portable-tui-'))
-process.env.AGENT_VIEWER_PLUGINS_DIR = path.join(temp, 'plugins')
-const dir = path.join(process.env.AGENT_VIEWER_PLUGINS_DIR, 'portable'); mkdirSync(dir, { recursive: true })
+process.env.BRUMBY_PLUGINS_DIR = path.join(temp, 'plugins')
+const dir = path.join(process.env.BRUMBY_PLUGINS_DIR, 'portable'); mkdirSync(dir, { recursive: true })
 writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ id: 'portable', title: 'Portable', config: { greeting: { type: 'string', title: 'Greeting', default: 'Hello' }, enabled: { type: 'boolean', title: 'Enabled', default: false }, retries: { type: 'number', title: 'Retries', default: 2, min: 0, max: 5 } }, views: [{ id: 'board', title: 'Board' }] }))
 // The import marker proves settings do not load executable mod code.
 const marker = path.join(temp, 'imported')

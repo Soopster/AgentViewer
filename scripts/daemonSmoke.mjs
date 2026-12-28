@@ -10,14 +10,14 @@ import os from 'node:os'
 import path from 'node:path'
 
 const home = await mkdtemp(path.join(os.tmpdir(), 'daemon-smoke-'))
-process.env.AGENT_VIEWER_DAEMON_HOME = home
-const daemon = await import('../bin/agent-viewer-daemon.mjs')
+process.env.BRUMBY_DAEMON_HOME = home
+const daemon = await import('../bin/brumby-daemon.mjs')
 
 const listen = (handler, port = 0) => new Promise((resolve) => {
   const server = createServer(handler)
   server.listen(port, '127.0.0.1', () => resolve(server))
 })
-const version = (_req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ name: 'agent-viewer', version: '9.9.9', protocol: 1 })) }
+const version = (_req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ name: 'brumby', version: '9.9.9', protocol: 1 })) }
 const freePort = async () => { const server = await listen(() => {}); const { port } = server.address(); await new Promise((resolve) => server.close(resolve)); return port }
 const alive = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
 
@@ -33,7 +33,7 @@ try {
   servers.push(other)
   assert.equal((await daemon.probeDaemon(other.address().port)).state, 'foreign')
   let startedOverForeign = false
-  await assert.rejects(() => daemon.ensureDaemon({ port: other.address().port, start: () => { startedOverForeign = true } }), /not as agent-viewer/)
+  await assert.rejects(() => daemon.ensureDaemon({ port: other.address().port, start: () => { startedOverForeign = true } }), /not as brumby/)
   assert.equal(startedOverForeign, false, 'a daemon was started over a port something else holds')
 
   // Free port: start once, record the pid, wait for the listener.

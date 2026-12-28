@@ -152,7 +152,7 @@ export {
   type TuiSessionMetadata,
 } from './reads'
 
-import { dismissViewerAttention } from '../viewerAttention'
+import { dismissBrumbyAttention } from '../brumbyAttention'
 import {
   encodeSessionPath,
   getAttachBaseUrl,
@@ -754,7 +754,7 @@ export async function readTuiRuntimeActivity(): Promise<TuiRuntimeActivity> {
   return readTuiRuntimeActivityState()
 }
 
-export async function dismissTuiViewerAttention(attentionId: string): Promise<boolean> {
+export async function dismissTuiBrumbyAttention(attentionId: string): Promise<boolean> {
   if (isRemoteAttached()) {
     const result = await remoteJson<{ dismissed: boolean }>('/api/sessions/running', {
       method: 'DELETE',
@@ -762,7 +762,7 @@ export async function dismissTuiViewerAttention(attentionId: string): Promise<bo
     })
     return result.dismissed
   }
-  return dismissViewerAttention(attentionId)
+  return dismissBrumbyAttention(attentionId)
 }
 
 // Worktree-per-task orchestration: isolate an agent task in its own git

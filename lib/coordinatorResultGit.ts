@@ -13,7 +13,7 @@ export function resultGit(cwd: string, args: string[], env?: NodeJS.ProcessEnv):
 
 /** Capture reviewed working files without changing their index or HEAD. */
 export async function snapshotDependencySource(cwd: string, head: string): Promise<string> {
-  const directory = await mkdtemp(path.join(tmpdir(), 'av-dependency-index-'))
+  const directory = await mkdtemp(path.join(tmpdir(), 'brumby-dependency-index-'))
   const index = path.join(directory, 'index')
   const env = { ...process.env, GIT_INDEX_FILE: index }
   try {
@@ -33,7 +33,7 @@ export async function snapshotDependencySource(cwd: string, head: string): Promi
 export type StagedDependency = { target: string; base: string; tree: string; ref?: string; commit?: string }
 
 export function coordinatorDependencyRef(runId: string): string {
-  return `refs/agent-viewer/dependencies/${createHash('sha256').update(runId).digest('hex')}`
+  return `refs/brumby/dependencies/${createHash('sha256').update(runId).digest('hex')}`
 }
 
 export async function readDependencyTip(target: string, ref: string): Promise<string | undefined> {
@@ -53,7 +53,7 @@ export function committedDependencySync(proof: StagedDependency): string | undef
   const sha = /^[a-f0-9]{40,64}$/
   if (!path.isAbsolute(proof.target) || !sha.test(proof.base) || !sha.test(proof.tree)) return
   if (proof.ref) {
-    if (!/^refs\/agent-viewer\/dependencies\/[a-f0-9]{64}$/.test(proof.ref) || !proof.commit || !sha.test(proof.commit)) return
+    if (!/^refs\/brumby\/dependencies\/[a-f0-9]{64}$/.test(proof.ref) || !proof.commit || !sha.test(proof.commit)) return
     return checkoutContainsDependencySync(proof.target, proof.commit, proof.ref) ? proof.commit : undefined
   }
   try {

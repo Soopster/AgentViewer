@@ -11,7 +11,7 @@ import { useHerdr } from '../useHerdr'
 
 function nativeIntent(): HerdrIntent | undefined {
   try {
-    const input = JSON.parse(process.env.AGENT_VIEWER_HERDR_INTENT ?? 'null')
+    const input = JSON.parse(process.env.BRUMBY_HERDR_INTENT ?? 'null')
     if (input && typeof input.endpoint === 'string' && typeof input.pane === 'string' && typeof input.terminal === 'string'
       && ['overview', 'conversation', 'team'].includes(input.view)) return input
   } catch { /* A normal launch does not carry a Herdr target. */ }

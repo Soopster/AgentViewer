@@ -26,7 +26,7 @@ the same anti-drift pairing as `CAPABILITY_METHODS` in `lib/adapters/registry.ts
 overlap (`/api/sessions/running` vs `/api/sessions/[sessionId]`), the one with more literal segments
 wins.
 
-State files under `.agent-viewer-data/` that hold credentials are written `0600` via temp-and-rename:
+State files under `.brumby-data/` that hold credentials are written `0600` via temp-and-rename:
 `remote-access.json` carries a live plaintext pairing token, and a torn write would leave
 unparseable JSON, which reads as "no state" and silently unpairs every device.
 
@@ -47,13 +47,13 @@ Upgrade path: the pre-per-device state file (`{ enabled, token, createdAt }`) mi
 one device session with a fixed id, so already-paired devices keep working rather than being
 silently signed out.
 
-## Other machines' teams (`agent-viewer machines`)
+## Other machines' teams (`brumby machines`)
 
 The TUI's coordinator rail can list other machines' Coordinator teams beside this one's — herdr's
-combined agent list across machines. `agent-viewer machines add <name> <pairing url>` redeems a
-pairing URL from `agent-viewer pair --scope read-only` run on the other machine, once, for the same
+combined agent list across machines. `brumby machines add <name> <pairing url>` redeems a
+pairing URL from `brumby pair --scope read-only` run on the other machine, once, for the same
 per-device credential a phone gets (so the other machine lists and can revoke it); it is stored in
-`.agent-viewer-data/machines.json`, 0600 via temp-and-rename, and never printed. `lib/machines.mjs`
+`.brumby-data/machines.json`, 0600 via temp-and-rename, and never printed. `lib/machines.mjs`
 is the store (plain JS: the bin CLI shares it), `lib/tui/machines.ts` the read side.
 
 - **A machine never holds up the local list.** Each has its own feed with its own deadline

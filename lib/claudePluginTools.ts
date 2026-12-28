@@ -22,8 +22,8 @@ function fieldSchema(field: PluginToolField) {
 export function createClaudePluginMcpServers(context: { getSessionId(): string; getCwd(): string | undefined }) {
   applyPluginSettings(readPluginSettingsFile())
   const manifests = (PLUGIN_MANIFESTS as readonly PluginManifest[]).filter(manifest => manifest.inAppTools && manifest.tools?.length && isPluginEnabled(manifest.id))
-  return Object.fromEntries(manifests.map(manifest => [`agent-viewer-${manifest.id}`, createSdkMcpServer({
-    name: `agent-viewer-${manifest.id}`,
+  return Object.fromEntries(manifests.map(manifest => [`brumby-${manifest.id}`, createSdkMcpServer({
+    name: `brumby-${manifest.id}`,
     tools: manifest.tools!.map(spec => {
       const name = pluginToolFullName(manifest.id, spec.name)
       return tool(name, spec.description, Object.fromEntries(Object.entries(spec.fields).map(([key, field]) => [key, fieldSchema(field)])), async (args: Record<string, unknown>) => {

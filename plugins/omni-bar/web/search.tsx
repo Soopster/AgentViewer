@@ -50,7 +50,7 @@ function SearchField({ overview, onDone }: FieldProps) {
         }}
         style={{ width: '100%', minWidth: 0, height: 22, padding: '0 8px', border: '1px solid var(--border-2)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text)', fontSize: 12, outline: 'none' }} />
       {anchor && createPortal(
-        <div ref={list} id="omni-search-results" role="listbox" className="av-omni-search-results" style={{ position: 'fixed', top: anchor.bottom + 4, left: anchor.left, width: Math.max(anchor.width, Math.min(420, window.innerWidth - anchor.left - 8)), maxHeight: '60vh', overflowY: 'auto', zIndex: 80, background: 'var(--surface)', border: '1px solid var(--border-2)', borderRadius: 8, boxShadow: '0 16px 48px var(--shadow, rgba(0,0,0,0.3))' }}>
+        <div ref={list} id="omni-search-results" role="listbox" className="brumby-omni-search-results" style={{ position: 'fixed', top: anchor.bottom + 4, left: anchor.left, width: Math.max(anchor.width, Math.min(420, window.innerWidth - anchor.left - 8)), maxHeight: '60vh', overflowY: 'auto', zIndex: 80, background: 'var(--surface)', border: '1px solid var(--border-2)', borderRadius: 8, boxShadow: '0 16px 48px var(--shadow, rgba(0,0,0,0.3))' }}>
           {rows.length === 0 ? <div style={{ padding: '8px 12px', fontSize: 12, color: 'var(--text-2)' }}>{empty}</div> : rows.map((row, index) => (
             <button key={row.key} data-index={index} type="button" role="option" aria-selected={index === selected} onMouseEnter={() => setCursor(index)}
               onMouseDown={event => event.preventDefault()} onClick={() => open(row)}
@@ -69,7 +69,7 @@ export function OmniSearchBox({ overview }: { overview: PluginShellOverview }) {
   return (
     <div data-omni-segment="search" style={{ flex: '1 1 220px', minWidth: 120, maxWidth: 420 }}>
       {editing ? <SearchField overview={overview} onDone={() => setEditing(false)} /> : (
-        <button type="button" title="Search sessions" onClick={() => setEditing(true)} className="av-hover-control"
+        <button type="button" title="Search sessions" onClick={() => setEditing(true)} className="brumby-hover-control"
           style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', height: 22, textAlign: 'left', padding: '0 8px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--bg)', color: 'var(--text-2)', fontSize: 12 }}>
           <Search size={12} aria-hidden="true" />
           Search sessions

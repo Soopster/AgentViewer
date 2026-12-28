@@ -10,12 +10,12 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 const root = mkdtempSync(path.join(tmpdir(), 'panels-'))
-process.env.AGENT_VIEWER_ARCHIVE_DIR = path.join(root, 'archive')
+process.env.BRUMBY_ARCHIVE_DIR = path.join(root, 'archive')
 const { chatImport, importChats, parseExport, readImports } = await import('../lib/panels/chatImport')
 const { frictionIssues, frictionPatterns, issueFor } = await import('../lib/panels/frictionIssues')
 const { addToTrash, withoutTrashed, readTrash } = await import('../lib/panels/trashStore')
 const { applyProjectRules, mappedFolder, projectMap, readProjectRules } = await import('../lib/panels/projectMap')
-const { compactionsOf, commitsOf } = await import('../bin/agent-viewer-session-cli.mjs')
+const { compactionsOf, commitsOf } = await import('../bin/brumby-session-cli.mjs')
 const { pruneMatches, sessionTrash } = await import('../lib/panels/sessionTrash')
 const search = await import('../lib/panels/semanticSearch')
 
@@ -85,7 +85,7 @@ assert.deepEqual((await readProjectRules()).map((rule) => rule.project), ['handb
 // Session commands: compactions by each provider's shape, commits by trailer or time.
 const row = (type: string, text: string, at = '2026-01-01T00:00:00Z') => ({ type, uuid: text.slice(0, 4), timestamp: at, message: { content: text } })
 assert.equal(compactionsOf([row('user', 'This session is being continued from a previous conversation.'), row('assistant', 'Context compaction completed.'), row('user', 'hello')]).length, 2)
-const repo = await mkdtemp(path.join(tmpdir(), 'av-commits-'))
+const repo = await mkdtemp(path.join(tmpdir(), 'brumby-commits-'))
 const git = (...args: string[]) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { stdio: 'pipe', env: { ...process.env, GIT_COMMITTER_DATE: args.includes('old') ? '2020-01-01T00:00:00Z' : '2026-01-01T00:30:00Z' } })
 git('init', '-q')
 git('commit', '-q', '--allow-empty', '-m', 'old\n\nAgent-Session: claude:abc')

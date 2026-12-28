@@ -10,21 +10,21 @@ import { buildTuiBundle, tuiWorkerPaths } from './buildTuiBundle'
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'tui-bundle-smoke-'))
 // Inside the package, or the bundle cannot find the native renderer.
-const root = path.resolve('node_modules/.cache/agent-viewer-tui-smoke', String(process.pid), 'agent-viewer-tui')
+const root = path.resolve('node_modules/.cache/brumby-tui-smoke', String(process.pid), 'brumby-tui')
 try {
   const bun = { command: process.execPath, args: [] as string[] }
   const entrypointFor = (env: Record<string, string>) => tuiEntrypoint(bun, env as unknown as NodeJS.ProcessEnv, root)
   const bundle = path.join(root, '1001')
   await buildTuiBundle(bundle)
-  const entry = path.join(bundle, `agent-viewer-tui${process.platform === 'win32' ? '.exe' : ''}`)
+  const entry = path.join(bundle, `brumby-tui${process.platform === 'win32' ? '.exe' : ''}`)
   assert(existsSync(entry), 'the program was not built, or did not pass its own test')
   assert.equal(entrypointFor({}), entry, 'a current bundle is not the one launched')
-  assert.match(entrypointFor({ AGENT_VIEWER_TUI_BUNDLE: '0' }), /main\.tsx$/)
+  assert.match(entrypointFor({ BRUMBY_TUI_BUNDLE: '0' }), /main\.tsx$/)
   const engineFile = path.join(bundle, 'engine.json'), builtHere = readFileSync(engineFile, 'utf8')
   writeFileSync(engineFile, JSON.stringify({ ...JSON.parse(builtHere), root: '/another/checkout/' }))
   assert.match(tuiEntrypoint({ command: path.join(scratch, 'no-bun'), args: [] }, {} as NodeJS.ProcessEnv, root), /main\.tsx$/, 'a bundle copied from another checkout runs that one\'s app')
   writeFileSync(engineFile, builtHere)
-  assert.match(entrypointFor({ AGENT_VIEWER_TUI_REACT_DEV: '1' }), /main\.tsx$/)
+  assert.match(entrypointFor({ BRUMBY_TUI_REACT_DEV: '1' }), /main\.tsx$/)
   assert.deepEqual(tuiCommand(entry, bun, ['--x']), { command: entry, args: ['--x'] })
   assert.deepEqual(tuiCommand('/b/1/tui/opentui/main.js', { command: 'bun', args: ['-y'] }, ['--x']), { command: 'bun', args: ['-y', 'run', '/b/1/tui/opentui/main.js', '--x'] })
 
@@ -61,7 +61,7 @@ try {
 
   // Every worker has to load from the program, and what it starts must be Bun: a compiled program
   // that starts itself instead goes on doing so without end.
-  const test = (workers: string[]) => spawnSync(entry, [], { cwd: scratch, encoding: 'utf8', timeout: 60_000, env: { ...withTuiAllocatorEnv(process.env, engine), AGENT_VIEWER_TUI_SELF_TEST: workers.join() } })
+  const test = (workers: string[]) => spawnSync(entry, [], { cwd: scratch, encoding: 'utf8', timeout: 60_000, env: { ...withTuiAllocatorEnv(process.env, engine), BRUMBY_TUI_SELF_TEST: workers.join() } })
   const run = test(tuiWorkerPaths())
   assert.equal(run.status, 0, run.stderr)
   assert.equal(run.stdout.trim(), process.execPath)
@@ -70,7 +70,7 @@ try {
 
   // Replaced bundles go, except one a window is still running from.
   for (const name of ['900', '950']) { mkdirSync(path.join(root, name, 'tui', 'opentui'), { recursive: true }) }
-  noteBundleUse(path.join(root, '900', 'agent-viewer-tui'), process.pid)
+  noteBundleUse(path.join(root, '900', 'brumby-tui'), process.pid)
   pruneBundles(root)
   assert.deepEqual(readdirSync(root).sort(), ['1001', '900'], 'pruning kept an unused bundle or removed one in use')
 } finally {

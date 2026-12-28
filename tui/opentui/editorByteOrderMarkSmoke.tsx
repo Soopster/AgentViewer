@@ -58,7 +58,7 @@ console.log('Editor byte-order-mark boundary smoke passed')
 
 // --- opening and saving one for real ----------------------------------------
 
-const workspace = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-bom-'))
+const workspace = await mkdtemp(join(tmpdir(), 'brumby-editor-bom-'))
 const filePath = join(workspace, 'Program.cs')
 const originalBytes = Buffer.concat([
   Buffer.from([0xEF, 0xBB, 0xBF]),

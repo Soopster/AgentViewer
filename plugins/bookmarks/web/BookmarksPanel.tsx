@@ -166,14 +166,14 @@ export default function BookmarksPanel({ open, service, onClose, onSelect }: Pro
           </div>
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={load}
             title="Refresh"
             style={iconButtonStyle}
           >
-            <RefreshCw size={15} className={loading ? 'av-spin' : undefined} />
+            <RefreshCw size={15} className={loading ? 'brumby-spin' : undefined} />
           </button>
-          <button type="button" className="av-hover-control" onClick={onClose} title="Close" style={iconButtonStyle}>
+          <button type="button" className="brumby-hover-control" onClick={onClose} title="Close" style={iconButtonStyle}>
             <X size={16} />
           </button>
         </div>
@@ -205,7 +205,7 @@ export default function BookmarksPanel({ open, service, onClose, onSelect }: Pro
                 key={`${bookmark.provider}:${bookmark.sessionId}:${bookmark.uuid}`}
                 onClick={() => handleSelect(bookmark)}
                 onMouseEnter={() => setCursor(index)}
-                className="av-bookmark-row"
+                className="brumby-bookmark-row"
                 style={{
                   display: 'flex',
                   gap: 10,
@@ -279,7 +279,7 @@ export default function BookmarksPanel({ open, service, onClose, onSelect }: Pro
                   type="button"
                   title="Remove bookmark"
                   onClick={(event) => { event.stopPropagation(); handleRemove(bookmark) }}
-                  className="av-bookmark-remove av-hover-control"
+                  className="brumby-bookmark-remove brumby-hover-control"
                   style={{ ...iconButtonStyle, width: 26, height: 26, alignSelf: 'center' }}
                 >
                   <Trash2 size={13} />

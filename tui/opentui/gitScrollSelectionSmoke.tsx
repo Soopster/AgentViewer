@@ -12,8 +12,8 @@ import { testRender, act } from './testRender'
 import { diffTextHeight } from './gitDiffText'
 import { DARK_THEME } from '../theme'
 const cwd = await mkdtemp(join(tmpdir(), 'git-scroll-selection-'))
-const previousReviewDirectory = process.env.AGENT_VIEWER_REVIEW_DIR
-process.env.AGENT_VIEWER_REVIEW_DIR = join(cwd, '.git', 'review-store')
+const previousReviewDirectory = process.env.BRUMBY_REVIEW_DIR
+process.env.BRUMBY_REVIEW_DIR = join(cwd, '.git', 'review-store')
 let handler: (key: GitKeyEvent) => boolean | void = () => false
 const paths = ['a/first.ts', ...Array.from({ length: 50 }, (_, index) => `files/file${String(index).padStart(2, '0')}.ts`), 'nested/deep/current.ts', 'z/end.ts']
 const contents = (path: string, version: string) => Array.from({ length: path.startsWith('files/') ? 2 : 160 }, (_, index) => `${version}-${index} ${"long-".repeat(40)}`).join('\n') + '\n'
@@ -78,6 +78,6 @@ try {
     console.log('Git scroll selection passed: viewport-driven highlights/counts, tree reveal, collapsed directories, wheel scrolling, click-to-jump split layout, and plain view without scroll feedback.')
   } finally { act(() => setup.renderer.destroy()) }
 } finally {
-  if (previousReviewDirectory === undefined) delete process.env.AGENT_VIEWER_REVIEW_DIR; else process.env.AGENT_VIEWER_REVIEW_DIR = previousReviewDirectory
+  if (previousReviewDirectory === undefined) delete process.env.BRUMBY_REVIEW_DIR; else process.env.BRUMBY_REVIEW_DIR = previousReviewDirectory
   await rm(cwd, { recursive: true, force: true })
 }

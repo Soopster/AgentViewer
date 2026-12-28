@@ -7,7 +7,7 @@ import path from 'node:path'
 const cwd = mkdtempSync(path.join(tmpdir(), 'coord-task-inspection-'))
 process.chdir(cwd)
 execFileSync('git', ['init', '-q'])
-writeFileSync('.gitignore', '.agent-viewer-data/\n')
+writeFileSync('.gitignore', '.brumby-data/\n')
 execFileSync('git', ['add', '.'])
 execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '-qm', 'fixture'])
 const coord = await import('../lib/agentCoordination')
@@ -31,7 +31,7 @@ for (let i = 0; i < 25; i++) {
 }
 assert.equal((await coord.readExternalProtocolStatus(lead)).snapshot.tasks.find(task => task.id === old.id)?.receipt, undefined, 'ordinary status omits receipts outside its terminal detail window')
 const { Database } = await (0, eval)('import("bun:sqlite")')
-const fixtureDb = new Database('.agent-viewer-data/agent-coordination/coordination.sqlite')
+const fixtureDb = new Database('.brumby-data/agent-coordination/coordination.sqlite')
 fixtureDb.query('UPDATE protocol_tasks SET claude_agent_policy_json = ? WHERE run_id = ? AND id = ?').run(JSON.stringify({ permissionMode: 'default', env: { PRIVATE_DISPATCH_VALUE: 'private-policy-secret' } }), lead.runId, old.id)
 fixtureDb.close()
 const full = await execute({ ...worker, action: 'read_task', taskId: old.id }) as Awaited<ReturnType<typeof coord.readExternalProtocolTask>>

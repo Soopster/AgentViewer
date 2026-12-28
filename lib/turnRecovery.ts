@@ -12,7 +12,7 @@ export type Recovery = TurnTarget & {
   accepted: boolean
 }
 type Entry = Recovery & { pid: number; state: 'sending' | 'uncertain' | 'done' }
-const directory = () => process.env.AGENT_VIEWER_RECOVERY_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'turns')
+const directory = () => process.env.BRUMBY_RECOVERY_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'turns')
 const day = 86400000
 
 function alive(pid: number) {
@@ -67,7 +67,7 @@ export async function durableTurn(target: TurnTarget, requestId: string, message
   const id = createHash('sha256').update(JSON.stringify([target.provider, target.providerInstanceId || target.provider, target.sessionId, requestId])).digest('hex')
   const file = path.join(dir, id + '.json')
   const entry: Entry = { ...target, id, startedAt: Date.now(), pid: process.pid, state: 'sending',
-    message: message.replace(/\[([^\]\n]{1,200})\]\(av-context:\/\/[\w-]+\)/g, '[reattach: $1]').replace(/Bearer [\w.-]+/gi, 'Bearer [redacted]').slice(0, 32000),
+    message: message.replace(/\[([^\]\n]{1,200})\]\([a-z]{2,8}-context:\/\/[\w-]+\)/g, '[reattach: $1]').replace(/Bearer [\w.-]+/gi, 'Bearer [redacted]').slice(0, 32000),
     truncated: message.length > 32000, attachments, accepted: false }
   try {
     await mkdir(dir, { recursive: true, mode: 0o700 })

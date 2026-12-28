@@ -322,7 +322,7 @@ if (!process.env.INPUT_CHILD) {
   for (const scenario of selected) {
     const profileDir = cpuProfile
       ? process.env.INPUT_CPU_PROFILE_DIR
-        ?? joinPath(osTmpdir(), 'agent-viewer-input-perf-profiles', `${scenario.name}-${Date.now()}`)
+        ?? joinPath(osTmpdir(), 'brumby-input-perf-profiles', `${scenario.name}-${Date.now()}`)
       : null
     if (profileDir) mkdirSync(profileDir, { recursive: true })
     const run = spawnSync(
@@ -410,18 +410,18 @@ async function sampleRetainedMemory() {
   return { ...usage, visited: workspaceSources.size, retained }
 }
 
-const dataDir = mkdtempSync(path.join(tmpdir(), 'agent-viewer-input-perf-'))
+const dataDir = mkdtempSync(path.join(tmpdir(), 'brumby-input-perf-'))
 process.chdir(dataDir)
 const perfLog = path.join(dataDir, 'frames.log')
 const metricsLog = path.join(dataDir, 'metrics.jsonl')
-process.env.AGENT_VIEWER_PERF = '1'
-process.env.AGENT_VIEWER_PERF_LOG = perfLog
+process.env.BRUMBY_PERF = '1'
+process.env.BRUMBY_PERF_LOG = perfLog
 // Gauges carry the transcript size, which is what most of the run-to-run
 // variance in these numbers actually is.
-process.env.AGENT_VIEWER_TUI_METRICS = '1'
-process.env.AGENT_VIEWER_TUI_METRICS_INTERVAL = '5'
-process.env.AGENT_VIEWER_TUI_METRICS_HEAP = '0'
-process.env.AGENT_VIEWER_TUI_METRICS_LOG = metricsLog
+process.env.BRUMBY_TUI_METRICS = '1'
+process.env.BRUMBY_TUI_METRICS_INTERVAL = '5'
+process.env.BRUMBY_TUI_METRICS_HEAP = '0'
+process.env.BRUMBY_TUI_METRICS_LOG = metricsLog
 
 const bunTestSpecifier = 'bun:test'
 const { mock } = await import(bunTestSpecifier) as {

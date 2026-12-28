@@ -5,8 +5,8 @@ import path from 'node:path'
 
 const data = mkdtempSync(path.join(tmpdir(), 'cos-data-'))
 const repo = mkdtempSync(path.join(tmpdir(), 'cos-repo-'))
-process.env.AGENT_VIEWER_COS_DIR = data
-process.env.AGENT_VIEWER_SCHEDULES_DIR = data
+process.env.BRUMBY_COS_DIR = data
+process.env.BRUMBY_SCHEDULES_DIR = data
 
 const { parseRules, validateRules, formatRoutingTable } = await import('../lib/chiefOfStaff/rules')
 const { setCosEntry, cosEntryForSession, readCosEntries } = await import('../lib/chiefOfStaff/store')
@@ -46,7 +46,7 @@ assert.match(table, /NOT applied/)
 assert.match(formatRoutingTable([], []), /no routing rules/)
 
 // The rules file is validated once per content, not per turn.
-mkdirSync(path.join(repo, '.agent-viewer'), { recursive: true })
+mkdirSync(path.join(repo, '.brumby'), { recursive: true })
 writeFileSync(rulesFileFor(repo), '{"rules":[{"match":"x","provider":"codex"}]}')
 let checks = 0
 const counting = async () => { checks += 1 }
@@ -62,7 +62,7 @@ const first = await installChiefOfStaffAssets(repo)
 assert.deepEqual(first, { skill: true, role: true })
 const skillFile = path.join(repo, '.agents/skills/chief-of-staff/SKILL.md')
 assert.equal(readFileSync(skillFile, 'utf-8'), COS_SKILL_TEXT)
-assert.equal(JSON.parse(readFileSync(path.join(repo, '.agent-viewer/roles/chief-of-staff.json'), 'utf-8')).name, 'Chief of Staff')
+assert.equal(JSON.parse(readFileSync(path.join(repo, '.brumby/roles/chief-of-staff.json'), 'utf-8')).name, 'Chief of Staff')
 writeFileSync(skillFile, 'my edits')
 assert.deepEqual(await installChiefOfStaffAssets(repo), { skill: false, role: false })
 assert.equal(readFileSync(skillFile, 'utf-8'), 'my edits', 'a second start keeps the user\'s edits')

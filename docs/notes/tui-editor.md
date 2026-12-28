@@ -199,12 +199,12 @@ auto-pair checks nor anything else `handleKey` does per character. Set
   be the other way round, and switching tabs killed the process and spawned a
   new one — for gopls or rust-analyzer that is the whole workspace re-indexed
   before the first completion, per Tab. A session is reaped only after
-  `AGENT_VIEWER_LSP_IDLE_MS` (3 min) with nothing holding it, and both the
+  `BRUMBY_LSP_IDLE_MS` (3 min) with nothing holding it, and both the
   session and each open document are refcounted, so the same file open in two
   panes cannot have one pane's close send a `didClose` out from under the other.
   Pooled children are killed on process exit, or they would outlive the TUI and
   keep indexing a workspace nobody has open.
-- **A server that dies comes back on its own**, up to `AGENT_VIEWER_LSP_MAX_RESTARTS`
+- **A server that dies comes back on its own**, up to `BRUMBY_LSP_MAX_RESTARTS`
   (3) with exponential backoff, reopening the buffer **as it is now** rather than
   as it was when the server died — `liveText` is kept while nothing is running
   for exactly that. Without the cap, a server that crashes during startup
@@ -220,7 +220,7 @@ auto-pair checks nor anything else `handleKey` does per character. Set
   spawn, so a fallback chain (`basedpyright` → `pyright` → `ruff` → `pylsp`)
   moves on immediately.
 - **The server table lives in `editorLspServers.ts` and a project can override
-  it** via `.agent-viewer/lsp.json` — `servers` (replacing the built-ins, or
+  it** via `.brumby/lsp.json` — `servers` (replacing the built-ins, or
   prepending when an entry sets `extend`), `disabled`, and `rootMarkers`. The
   file is parsed leniently (comments, trailing commas) because that is what
   people write in an editor config. **Bare `tsc` is not a fallback for

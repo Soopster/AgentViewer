@@ -33,7 +33,7 @@ export function stripAnsi(text: string): string {
   return text.includes('\x1b') ? text.replace(ESCAPES, '') : text
 }
 
-const SEMANTIC_THEME = { name: 'Agent Viewer ANSI', appearance: 'dark', cssVariables: true, style: {} } as const
+const SEMANTIC_THEME = { name: 'Brumby ANSI', appearance: 'dark', cssVariables: true, style: {} } as const
 
 type Runtime = { api: typeof import('@pierre/highlights'); light: import('@pierre/highlights').Theme; dark: import('@pierre/highlights').Theme }
 let runtime: Runtime | undefined

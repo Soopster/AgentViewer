@@ -32,13 +32,13 @@ Bun.plugin({
   },
 })
 
-const root = mkdtempSync(path.join(tmpdir(), 'agent-viewer-browse-send-path-'))
-mkdirSync(path.join(root, '.agent-viewer-data'), { recursive: true })
-writeFileSync(path.join(root, '.agent-viewer-data', 'provider.json'), JSON.stringify({ provider: 'codex', providerInstanceId: 'codex' }))
+const root = mkdtempSync(path.join(tmpdir(), 'brumby-browse-send-path-'))
+mkdirSync(path.join(root, '.brumby-data'), { recursive: true })
+writeFileSync(path.join(root, '.brumby-data', 'provider.json'), JSON.stringify({ provider: 'codex', providerInstanceId: 'codex' }))
 process.chdir(root)
 // The pet reads its state at every launch, so it is part of what a launch may load.
-process.env.AGENT_VIEWER_TAMAGOTCHI_DIR = root
-process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(root, 'plugins.json')
+process.env.BRUMBY_TAMAGOTCHI_DIR = root
+process.env.BRUMBY_PLUGIN_SETTINGS = path.join(root, 'plugins.json')
 const { DEFAULT_PLUGIN_SETTINGS, applyPluginSettings, withPluginEnabled } = await import('../../lib/plugins/enablement')
 const { writePluginSettingsFile } = await import('../../lib/plugins/settingsFile')
 const settings = withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'tamagotchi', true)

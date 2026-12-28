@@ -4,7 +4,7 @@
 // `thread/tokenUsage/updated` notifications. So the send path records each turn
 // it runs (`createCodexTurnSpend`), and the read path puts it back on the turn's
 // messages (`mapCodexThreadToMessages`), which is where Analytics and Cost of
-// code read usage from. Turns run outside Agent Viewer stay unpriced.
+// code read usage from. Turns run outside Brumby stay unpriced.
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -27,7 +27,7 @@ export type CodexTurnUsageMap = Record<string, CodexTurnUsage>
 const MAX_TURNS = 2_000
 
 function filename(sessionId: string) {
-  return path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'codex-turn-usage', encodeURIComponent(currentProviderInstanceId('codex')), `${encodeURIComponent(sessionId)}.json`)
+  return path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'codex-turn-usage', encodeURIComponent(currentProviderInstanceId('codex')), `${encodeURIComponent(sessionId)}.json`)
 }
 
 const count = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0

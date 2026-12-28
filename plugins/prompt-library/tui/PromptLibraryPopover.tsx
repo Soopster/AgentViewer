@@ -594,7 +594,7 @@ export function PromptLibraryPopover({
       <box height={headerH} paddingX={1} border={['bottom']} borderStyle="single" borderColor={theme.border} flexDirection="column">
         <box flexDirection="row" alignItems="center">
           <text fg={accentColor} wrapMode="none">
-            {mode === 'browse' ? 'Saved prompts — usable across providers' : mode === 'editor' ? 'Markdown file under .agent-viewer-data/prompts/' : 'Tokens like {{name}} become fields below'}
+            {mode === 'browse' ? 'Saved prompts — usable across providers' : mode === 'editor' ? 'Markdown file under .brumby-data/prompts/' : 'Tokens like {{name}} become fields below'}
           </text>
         </box>
         {filterActive ? (

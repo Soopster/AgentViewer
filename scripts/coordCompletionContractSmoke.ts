@@ -18,7 +18,7 @@ assert.deepEqual(completion.mapArgs({ ...args, needs_decision_json: '[]' }).need
 const cwd = mkdtempSync(path.join(tmpdir(), 'coord-completion-contract-'))
 process.chdir(cwd)
 execFileSync('git', ['init', '-q'])
-writeFileSync('.gitignore', '.agent-viewer-data/\n')
+writeFileSync('.gitignore', '.brumby-data/\n')
 execFileSync('git', ['add', '.'])
 execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '-qm', 'baseline'])
 const coord = await import('../lib/agentCoordination')

@@ -11,7 +11,7 @@ export type Machine = {
   scope: 'full' | 'read-only'
 }
 
-const COOKIE = 'agent_viewer_remote_token'
+const COOKIE = 'brumby_remote_token'
 
 /** Reads `https://host/pair#token=…`, or the same link inside `brumby://pair?url=…`. */
 export function parsePairingLink(raw: string): { origin: string; token: string } {
@@ -25,7 +25,7 @@ export function parsePairingLink(raw: string): { origin: string; token: string }
   const parts = /^(https?:\/\/[^/?#]+)\/pair\/?#(?:.*&)?token=([^&]+)/i.exec(text)
   if (!parts) throw new Error('That is not a pairing link. Copy the whole link from Remote access on your computer.')
   // `https://trusted@evil` names evil as the host, which is not what a person reads.
-  if (parts[1]!.includes('@')) throw new Error('That pairing link is not one Agent Viewer makes.')
+  if (parts[1]!.includes('@')) throw new Error('That pairing link is not one Brumby makes.')
   const origin = new URL(parts[1]!).origin
   if (!allowsCredentials(origin)) throw new Error('Pairing needs an HTTPS link.')
   return { origin, token: decodeURIComponent(parts[2]!) }

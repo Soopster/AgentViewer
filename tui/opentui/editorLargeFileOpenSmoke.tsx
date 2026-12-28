@@ -77,7 +77,7 @@ console.log('Editor large-file buffer preparation smoke passed')
 
 // --- opening one for real ---------------------------------------------------
 
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-large-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-editor-large-'))
 const largePath = join(cwd, 'huge.txt')
 const originalBytes = big
 

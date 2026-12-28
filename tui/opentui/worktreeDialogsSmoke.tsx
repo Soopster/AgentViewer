@@ -7,7 +7,7 @@ import { mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-worktree-dialogs-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-worktree-dialogs-smoke-')))
 const bunTestSpecifier = 'bun:test'
 const { mock } = await import(bunTestSpecifier) as { mock: { module(specifier: string, factory: () => unknown): void } }
 const detailClient = await import('./sessionDetailWorkerClient')

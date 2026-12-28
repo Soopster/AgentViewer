@@ -167,7 +167,7 @@ async function run(
       })
   }
   const { path, view } = input as HistoryRequest['file']
-  if (!path || path.split('/').some((s) => !s || s === '..' || s === '.' || s === '.agent-viewer-data'))
+  if (!path || path.split('/').some((s) => !s || s === '..' || s === '.' || s === '.brumby-data'))
     throw new Error('Invalid snapshot path')
   try {
     if (view === 'diff') return preview(await git([...diff, from, to, '--', ':(literal)' + path], root))

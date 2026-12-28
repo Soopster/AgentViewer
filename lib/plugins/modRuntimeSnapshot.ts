@@ -11,7 +11,7 @@ const snapshots = new Map<string, { root: string; sourceRoot: string }>()
 let processRoot: string | null = null
 function temporaryRoot(): string {
   if (processRoot) return processRoot
-  processRoot = mkdtempSync(path.join(tmpdir(), 'agent-viewer-mod-runtime-'))
+  processRoot = mkdtempSync(path.join(tmpdir(), 'brumby-mod-runtime-'))
   process.once('exit', () => { if (processRoot) { try { rmSync(processRoot, { recursive: true, force: true }) } catch { /* Process exit cannot recover cleanup failures. */ } } })
   return processRoot
 }

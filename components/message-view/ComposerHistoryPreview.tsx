@@ -14,7 +14,7 @@ function HistoryPreview({ title, summary, quote, items, applyLabel, applying, on
   onCancel: () => void
 }) {
   return (
-    <section className="av-web-composer-preview" aria-label={title}>
+    <section className="brumby-web-composer-preview" aria-label={title}>
       <header>
         <strong>{title}</strong>
         <span>{summary}</span>
@@ -22,8 +22,8 @@ function HistoryPreview({ title, summary, quote, items, applyLabel, applying, on
       {quote ? <blockquote title={quote}>{quote}</blockquote> : null}
       {items.length > 0 ? <ul>{items.map((item) => <li key={item.key} title={item.text}>{item.text}</li>)}</ul> : null}
       <footer>
-        <button type="button" className="av-hover-control" onClick={onCancel}>Cancel</button>
-        <button type="button" className="av-hover-control" data-primary onClick={onApply} disabled={applying}>
+        <button type="button" className="brumby-hover-control" onClick={onCancel}>Cancel</button>
+        <button type="button" className="brumby-hover-control" data-primary onClick={onApply} disabled={applying}>
           {applying ? 'Applying…' : applyLabel}
         </button>
       </footer>

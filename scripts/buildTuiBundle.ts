@@ -110,7 +110,7 @@ const EXTERNAL = ['playwright-core', 'electron', 'typescript']
 
 /** A program has no folder to find a package from, so it is given the files themselves. */
 const executablePlugin = {
-  name: 'agent-viewer-tui-executable',
+  name: 'brumby-tui-executable',
   setup(build: Build) {
     build.onResolve({ filter: new RegExp(`^(?:${EXTERNAL.join('|')})$`) }, ({ path: id }) => {
       try { return { path: bun.resolveSync(id, root), external: true } } catch { return undefined }
@@ -124,7 +124,7 @@ const executablePlugin = {
 }
 
 const plugin = {
-  name: 'agent-viewer-tui',
+  name: 'brumby-tui',
   setup(build: Build) {
     build.onLoad({ filter: /\.(?:[cm]?js|tsx?)$/ }, ({ path: file }) => {
       if (/[\\/]node_modules[\\/](?:react|react-reconciler|scheduler)[\\/][^\\/]+\.js$/.test(file)) return reactProduction(file)
@@ -172,7 +172,7 @@ async function buildExecutable(outfile: string, options: Record<string, unknown>
     })
     // The system also checks a new program the first time it runs, which takes seconds: better here than at a launch.
     const run = result.success && spawnSync(outfile, [], {
-      cwd: tmpdir(), encoding: 'utf8', timeout: 60_000, env: { ...process.env, AGENT_VIEWER_TUI_SELF_TEST: workers.join() },
+      cwd: tmpdir(), encoding: 'utf8', timeout: 60_000, env: { ...process.env, BRUMBY_TUI_SELF_TEST: workers.join() },
     })
     if (run && run.status === 0) return result
     console.error(run ? run.stderr || run.error : result.logs)
@@ -201,10 +201,10 @@ export async function buildTuiBundle(outdir: string): Promise<void> {
       // read through the source map, which is only opened for one.
       minify: true,
       sourcemap: 'linked',
-      define: { AGENT_VIEWER_TUI_BUILD: JSON.stringify(path.basename(outdir)) },
+      define: { BRUMBY_TUI_BUILD: JSON.stringify(path.basename(outdir)) },
     }
     const settings = supportedEngineSettings()
-    const executable = `agent-viewer-tui${process.platform === 'win32' ? '.exe' : ''}`
+    const executable = `brumby-tui${process.platform === 'win32' ? '.exe' : ''}`
     let result = await buildExecutable(path.join(partial, executable), options, workers)
     const compiled = result !== null
     result ??= await bun.build({ ...options, outdir: partial, external: ['@opentui/core-*', 'chromium-bidi/*', ...EXTERNAL], plugins: [plugin] })

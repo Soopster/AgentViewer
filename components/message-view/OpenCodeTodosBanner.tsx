@@ -23,7 +23,7 @@ export const OpenCodeTodosBanner = memo(function OpenCodeTodosBanner({ todos }: 
     >
       <button
         type="button"
-        className="av-hover-control"
+        className="brumby-hover-control"
         onClick={() => setCollapsed((value) => !value)}
         style={{
           display: 'flex',

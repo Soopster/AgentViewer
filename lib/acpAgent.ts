@@ -2,14 +2,14 @@
  * ACP (Agent Client Protocol, agentclientprotocol.com) Agent-side adapter —
  * the ACP counterpart to lib/ahpHost.ts's AHP host. Where AHP exposes the
  * Coordinator's run/task/mailbox model to AHP clients, this exposes a single
- * ordinary agentViewer session (one of our 5 providers) to ACP clients like
+ * ordinary brumby session (one of our 5 providers) to ACP clients like
  * Zed, mapped onto ACP's session/new -> session/prompt -> session/update
  * lifecycle.
  *
  * One process = one provider. ACP has no native multi-provider session
  * concept (its experimental `providers/*` methods are unstable and not part
  * of the spec), so — like a real `gemini-cli --acp` process only ever being
- * Gemini — an `agent-viewer acp --provider codex` process only ever serves
+ * Gemini — a `brumby acp --provider codex` process only ever serves
  * Codex sessions. Run one process per provider if you need more than one.
  *
  * Deliberately polling-based, not a tap on the raw per-provider SSE stream:
@@ -452,7 +452,7 @@ function assertAbsoluteSessionPaths(cwd: string, additionalDirectories: string[]
   const relativeDirectory = additionalDirectories.find((directory) => !isAbsolute(directory))
   if (relativeDirectory) throw RequestError.invalidParams(`ACP additionalDirectories path must be absolute: ${relativeDirectory}`)
   if (additionalDirectories.length) {
-    throw RequestError.invalidParams('Agent Viewer does not advertise the ACP additionalDirectories capability')
+    throw RequestError.invalidParams('Brumby does not advertise the ACP additionalDirectories capability')
   }
 }
 
@@ -523,7 +523,7 @@ export function createAcpAgentApp(provider: AgentProvider): AgentApp {
   // paying that round-trip on every AskUserQuestion for such a client.
   let supportsFormElicitation = false
 
-  return agent({ name: 'agent-viewer' })
+  return agent({ name: 'brumby' })
     .onRequest('initialize', async (ctx) => {
       supportsFormElicitation = Boolean(ctx.params.clientCapabilities?.elicitation?.form)
       return {
@@ -542,7 +542,7 @@ export function createAcpAgentApp(provider: AgentProvider): AgentApp {
           },
         },
         authMethods: [],
-        agentInfo: { name: 'agent-viewer', title: `Agent Viewer (${provider})`, version: '0.1.0' },
+        agentInfo: { name: 'brumby', title: `Brumby (${provider})`, version: '0.1.0' },
       }
     })
     .onRequest('authenticate', async () => ({}))

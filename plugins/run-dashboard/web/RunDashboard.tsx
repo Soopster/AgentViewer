@@ -242,7 +242,7 @@ function StatusBadge({ status, reason }: { status: RunStatus; reason: string }) 
   const meta = STATUS_META[status]
   const Icon = meta.icon
   return (
-    <span className="av-run-status" style={{ '--av-run-status': meta.color } as CSSProperties} title={reason}>
+    <span className="brumby-run-status" style={{ '--brumby-run-status': meta.color } as CSSProperties} title={reason}>
       <Icon aria-hidden="true" />
       {meta.label}
     </span>
@@ -261,40 +261,40 @@ const RunRow = memo(function RunRow({
   return (
     <button
       type="button"
-      className={cn('av-run-row av-hover-control', selected && 'av-selected', row.status === 'failed' && 'av-failed')}
+      className={cn('brumby-run-row brumby-hover-control', selected && 'brumby-selected', row.status === 'failed' && 'brumby-failed')}
       onClick={() => onSelectSession(row.session)}
     >
-      <span className="av-run-main">
-        <span className="av-run-title-line">
+      <span className="brumby-run-main">
+        <span className="brumby-run-title-line">
           <StatusBadge status={row.status} reason={row.statusReason} />
           <strong title={row.title}>{row.title}</strong>
           <em style={{ color: providerTone(row.provider) }}>{getAssistantDisplayName(row.provider)}</em>
         </span>
-        <span className="av-run-cause" title={row.statusReason}>
+        <span className="brumby-run-cause" title={row.statusReason}>
           <CircleHelp aria-hidden="true" />
           Why? {row.statusReason}
         </span>
-        <span className="av-run-last" title={row.lastEvent}>{row.lastEvent}</span>
+        <span className="brumby-run-last" title={row.lastEvent}>{row.lastEvent}</span>
       </span>
-      <span className="av-run-cell av-run-tool" title={row.currentTool}>
+      <span className="brumby-run-cell brumby-run-tool" title={row.currentTool}>
         <Wrench aria-hidden="true" />
         {row.currentTool}
       </span>
-      <span className="av-run-cell av-run-worktree" title={row.session.cwd || row.worktree}>
+      <span className="brumby-run-cell brumby-run-worktree" title={row.session.cwd || row.worktree}>
         <FolderGit2 aria-hidden="true" />
         {row.worktree}
       </span>
-      <span className="av-run-cell av-run-branch">
+      <span className="brumby-run-cell brumby-run-branch">
         <GitBranch aria-hidden="true" />
         {row.branch}
       </span>
-      <span className="av-run-metrics">
+      <span className="brumby-run-metrics">
         <span title="Elapsed time"><Clock3 aria-hidden="true" />{row.elapsed}</span>
         <span title="Token estimate">{row.tokens}</span>
         <span title="Cost estimate">{row.cost}</span>
         <span title="Push status">{row.push}</span>
       </span>
-      <span className="av-run-age">{formatAge(row.lastActiveMs)}</span>
+      <span className="brumby-run-age">{formatAge(row.lastActiveMs)}</span>
     </button>
   )
 })
@@ -330,8 +330,8 @@ export default function RunDashboard({
   const selectedKey = selectedSession ? sessionKey(selectedSession) : ''
 
   return (
-    <main className="av-run-dashboard">
-      <header className="av-run-header">
+    <main className="brumby-run-dashboard">
+      <header className="brumby-run-header">
         <div>
           <h1>
             <PlayCircle aria-hidden="true" />
@@ -339,11 +339,11 @@ export default function RunDashboard({
           </h1>
           <p>{providerLabel} / {scopeLabel ?? 'all projects'} / {rows.length} sessions</p>
         </div>
-        <div className="av-run-statbar">
+        <div className="brumby-run-statbar">
           {(['active', 'failed', 'paused', 'recent'] as const).map((status) => {
             const meta = STATUS_META[status]
             return (
-              <span key={status} style={{ '--av-run-status': meta.color } as CSSProperties}>
+              <span key={status} style={{ '--brumby-run-status': meta.color } as CSSProperties}>
                 {meta.label}
                 <b>{stats[status]}</b>
               </span>
@@ -352,7 +352,7 @@ export default function RunDashboard({
         </div>
       </header>
 
-      <section className="av-run-toolbar">
+      <section className="brumby-run-toolbar">
         <label>
           <Search aria-hidden="true" />
           <span>Search</span>
@@ -361,8 +361,8 @@ export default function RunDashboard({
         <span>{loading ? 'refreshing...' : `${filteredRows.length} shown`}</span>
       </section>
 
-      <section className="av-run-table" aria-label="Run dashboard">
-        <div className="av-run-table-head" aria-hidden="true">
+      <section className="brumby-run-table" aria-label="Run dashboard">
+        <div className="brumby-run-table-head" aria-hidden="true">
           <span>Run</span>
           <span>Current Tool</span>
           <span>Worktree</span>
@@ -371,7 +371,7 @@ export default function RunDashboard({
           <span>Last</span>
         </div>
         {filteredRows.length === 0 ? (
-          <div className="av-run-empty">No runs match the current filter.</div>
+          <div className="brumby-run-empty">No runs match the current filter.</div>
         ) : filteredRows.map((row) => (
           <RunRow
             key={row.key}

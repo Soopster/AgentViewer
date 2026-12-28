@@ -9,10 +9,10 @@ import path from 'node:path'
 import type { Session } from '../../lib/types'
 import type { TuiTranscriptCard } from '../format'
 
-const CWD = mkdtempSync(path.join(tmpdir(), 'agent-viewer-rail-sections-smoke-'))
+const CWD = mkdtempSync(path.join(tmpdir(), 'brumby-rail-sections-smoke-'))
 process.chdir(CWD)
-mkdirSync('.agent-viewer-data', { recursive: true })
-writeFileSync('.agent-viewer-data/tui.json', JSON.stringify({ transcriptView: 'conversation', builtinViewEdits: { conversation: { railSections: 'bottom' } } }))
+mkdirSync('.brumby-data', { recursive: true })
+writeFileSync('.brumby-data/tui.json', JSON.stringify({ transcriptView: 'conversation', builtinViewEdits: { conversation: { railSections: 'bottom' } } }))
 execFileSync('git', ['init', '-q'])
 writeFileSync('README.md', 'fixture\n')
 execFileSync('git', ['add', '.'])

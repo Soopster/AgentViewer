@@ -75,7 +75,7 @@ function HerdrDetails({ view, selected }: { view: ReturnType<typeof useHerdr>; s
         <div className="space-y-3 text-sm">
           {view.detailError && <p role="status">{view.detailError}</p>}
           {!detail && !view.detailError && <p>Looking up the provider conversation…</p>}
-          {detail && !detail.conversations.length && <p>{detail.conversationError ?? 'No matching provider conversation. Herdr must report a Codex, Claude Code, or OpenCode session ID that Agent Viewer can read.'}</p>}
+          {detail && !detail.conversations.length && <p>{detail.conversationError ?? 'No matching provider conversation. Herdr must report a Codex, Claude Code, or OpenCode session ID that Brumby can read.'}</p>}
           {detail && detail.conversations.length > 1 && <select aria-label="Provider instance" className={field} value={view.instance} onChange={event => view.setInstance(event.target.value)}>
             <option value="">Choose a provider instance</option>
             {detail.conversations.map(match => <option key={match.providerInstanceId} value={match.providerInstanceId}>{match.instanceLabel} ({match.providerInstanceId})</option>)}

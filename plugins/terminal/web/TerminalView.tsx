@@ -242,7 +242,7 @@ export default function TerminalView({ onAttachContext }: { onAttachContext?: (a
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, minHeight: 0 }}>
-      {onAttachContext && <button type="button" className="av-context-source" onMouseDown={event => event.preventDefault()} onClick={() => {
+      {onAttachContext && <button type="button" className="brumby-context-source" onMouseDown={event => event.preventDefault()} onClick={() => {
         const text = terminalRef.current?.getSelectionText()
         if (!text?.trim()) { setError('Select terminal text first, then attach it to the composer.'); return }
         setError(null)

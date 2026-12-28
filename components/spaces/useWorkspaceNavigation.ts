@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react'
 import type { Session } from '@/lib/types'
 import { pathBasename } from '@/lib/projectPaths'
-import { viewerSessionKey, type ViewerLocation, type ViewerNavigationState } from '@/components/viewer-navigation/model'
+import { brumbySessionKey, type BrumbyLocation, type BrumbyNavigationState } from '@/components/brumby-navigation/model'
 import type { WebWorkspaceLocation, WebWorkspaceState, WebWorkspaceTab } from '@/lib/spaces/web'
 import type { SpacesModel } from './useSpaces'
 
@@ -20,15 +20,15 @@ function tabOf(session: Session): WebWorkspaceTab {
   return tab
 }
 
-function locationOf(state: ViewerNavigationState): WebWorkspaceLocation {
+function locationOf(state: BrumbyNavigationState): WebWorkspaceLocation {
   const location = state.location
   if (location.kind === 'session') return { kind: 'session', key: location.key }
   if (location.kind === 'project') return { kind: 'project', dir: location.project.dir }
-  if (location.kind === 'dashboard' && location.context) return { kind: 'session', key: viewerSessionKey(location.context) }
+  if (location.kind === 'dashboard' && location.context) return { kind: 'session', key: brumbySessionKey(location.context) }
   return { kind: 'empty' }
 }
 
-function viewerLocation(location: WebWorkspaceLocation): ViewerLocation {
+function brumbyLocation(location: WebWorkspaceLocation): BrumbyLocation {
   if (location.kind === 'session') return { kind: 'session', key: location.key, target: null }
   if (location.kind === 'project') return { kind: 'project', project: { key: pathBasename(location.dir) || location.dir, dir: location.dir, sessions: [] } }
   return { kind: 'empty' }
@@ -42,8 +42,8 @@ function viewerLocation(location: WebWorkspaceLocation): ViewerLocation {
  */
 export function useWorkspaceNavigation({ spaces, navigation, restore, scope, setScope }: {
   spaces: SpacesModel
-  navigation: ViewerNavigationState
-  restore: (tabs: Session[], pinned: string[], location: ViewerLocation) => void
+  navigation: BrumbyNavigationState
+  restore: (tabs: Session[], pinned: string[], location: BrumbyLocation) => void
   scope: 'all' | 'project'
   setScope: (scope: 'all' | 'project') => void
 }) {
@@ -51,7 +51,7 @@ export function useWorkspaceNavigation({ spaces, navigation, restore, scope, set
   const workspaceId = workspace?.id ?? null
   const restoredFor = useRef<string | null>(null)
   // The navigation a restore replaces: until the restore commits, it still describes the workspace left.
-  const staleNavigation = useRef<ViewerNavigationState | null>(null)
+  const staleNavigation = useRef<BrumbyNavigationState | null>(null)
   const lastSaved = useRef(new Map<string, string>())
   const pending = useRef<{ id: string; web: WebWorkspaceState; timer: ReturnType<typeof setTimeout> } | null>(null)
   const { saveWeb } = spaces
@@ -74,7 +74,7 @@ export function useWorkspaceNavigation({ spaces, navigation, restore, scope, set
     staleNavigation.current = navigation
     const web = workspace.web
     lastSaved.current.set(workspace.id, JSON.stringify(web))
-    restore(web.tabs as Session[], web.pinned, viewerLocation(web.location))
+    restore(web.tabs as Session[], web.pinned, brumbyLocation(web.location))
     if (web.scope) setScope(web.scope)
     // Only the identity of the workspace decides a restore; a poll of the same one does not.
   }, [workspaceId]) // eslint-disable-line react-hooks/exhaustive-deps

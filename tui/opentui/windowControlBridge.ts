@@ -1,5 +1,5 @@
 // What a script may do to the TUI's windows, behind the control socket
-// (`agent-viewer terminal windows|window`). The windows live in React state in
+// (`brumby terminal windows|window`). The windows live in React state in
 // this process, so the App registers a bridge that answers from it; with no App
 // mounted (a smoke, a headless run) there is none and the socket says so.
 //

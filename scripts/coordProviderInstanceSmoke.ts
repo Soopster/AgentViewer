@@ -50,12 +50,12 @@ const { inspectRecoveryAgent } = await import('../lib/coordinatorRecoveryServer'
 const { Database } = await (0, eval)('import("bun:sqlite")')
 const until = async (predicate: () => boolean | Promise<boolean>) => { for (let i = 0; i < 100; i++) { if (await predicate()) return; await new Promise(resolve => setTimeout(resolve, 10)) } assert.fail('Coordinator did not settle') }
 if (restarting) {
-  const fixture = JSON.parse(readFileSync('.agent-viewer-data/instance-fixture.json', 'utf8'))
+  const fixture = JSON.parse(readFileSync('.brumby-data/instance-fixture.json', 'utf8'))
   const snapshot = (await coord.readExternalProtocolStatus(fixture.identity)).snapshot
   if (process.argv[2] === '--upgrade') {
     assert.ok(snapshot.agents.every(agent => agent.providerInstanceId === agent.provider))
     assert.ok(snapshot.tasks.every(task => !task.requestedProviderInstanceId))
-    const db = new Database('.agent-viewer-data/agent-coordination/coordination.sqlite')
+    const db = new Database('.brumby-data/agent-coordination/coordination.sqlite')
     assert.equal(db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get().value, '29')
     assert.ok(db.prepare('PRAGMA table_info(protocol_agents)').all().some((column: { name: string }) => column.name === 'provider_instance_id'))
     assert.ok(db.prepare('PRAGMA table_info(protocol_tasks)').all().some((column: { name: string }) => column.name === 'requested_provider_instance_id'))
@@ -66,7 +66,7 @@ if (restarting) {
   assert.equal(worker.providerInstanceId, 'claude-work')
   assert.equal(snapshot.tasks.find(task => task.ownerAgentId === worker.id)!.requestedProviderInstanceId, 'claude-work')
   assert.equal((await inspectRecoveryAgent(worker)).conversation.available, true)
-  const db = new Database('.agent-viewer-data/agent-coordination/coordination.sqlite')
+  const db = new Database('.brumby-data/agent-coordination/coordination.sqlite')
   assert.equal(db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get().value, '29')
   db.close()
   // Resume requires prior execution reconciliation, but capability reads and
@@ -127,14 +127,14 @@ try {
   await instances.withProviderInstance('claude-lab', 'claude', () => coord.joinSessionToCoordinatorRun({ runId, sessionId: 'cooperative-custom', provider: 'claude', cwd, name: 'cooperative' }))
   assert.equal((await coord.readExternalProtocolStatus(identity)).snapshot.agents.find(agent => agent.name === 'cooperative')!.providerInstanceId, 'claude-lab')
   await assert.rejects(instances.withProviderInstance('claude-lab', 'claude', () => coord.joinSessionToCoordinatorRun({ runId, sessionId: 'instance-session-1', provider: 'claude', cwd, name: 'wrong-cooperative' })), /ambiguous runtime binding/)
-  writeFileSync('.agent-viewer-data/instance-fixture.json', JSON.stringify({ identity }))
+  writeFileSync('.brumby-data/instance-fixture.json', JSON.stringify({ identity }))
   execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--restart', cwd], { cwd, stdio: 'pipe' })
   // Migrate a v25 copy with both columns absent; preserve the original run.
   const legacy = mkdtempSync(path.join(tmpdir(), 'coord-instance-upgrade-'))
-  mkdirSync(path.join(legacy, '.agent-viewer-data/agent-coordination'), { recursive: true })
-  writeFileSync(path.join(legacy, '.agent-viewer-data/instance-fixture.json'), JSON.stringify({ identity }))
-  const db = new Database('.agent-viewer-data/agent-coordination/coordination.sqlite')
-  const legacyFile = path.join(legacy, '.agent-viewer-data/agent-coordination/coordination.sqlite')
+  mkdirSync(path.join(legacy, '.brumby-data/agent-coordination'), { recursive: true })
+  writeFileSync(path.join(legacy, '.brumby-data/instance-fixture.json'), JSON.stringify({ identity }))
+  const db = new Database('.brumby-data/agent-coordination/coordination.sqlite')
+  const legacyFile = path.join(legacy, '.brumby-data/agent-coordination/coordination.sqlite')
   db.prepare('VACUUM INTO ?').run(legacyFile)
   db.close()
   const old = new Database(legacyFile)

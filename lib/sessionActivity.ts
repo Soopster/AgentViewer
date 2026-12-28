@@ -1,5 +1,5 @@
 // The live-turn registry read: which sessions are running, which are waiting on
-// the user, and what viewer attention is outstanding.
+// the user, and what Brumby attention is outstanding.
 //
 // **This is on the read path even though it describes turns** (load-bearing).
 // The TUI polls it from boot, every few seconds, to drive live-turn reattach and
@@ -17,7 +17,7 @@
 
 import { listRunningSessionRefs, listWaitingSessions } from './sessionRuntime'
 import { listLiveSubagents } from './liveSubagents'
-import { listViewerAttention } from './viewerAttention'
+import { listBrumbyAttention } from './brumbyAttention'
 import type { AgentProvider } from './types'
 
 export type PendingTurnPayloadReader = {
@@ -28,9 +28,9 @@ export type PendingTurnPayloadReader = {
 declare global {
   // Keep callbacks for live turns across server module reloads.
   // eslint-disable-next-line no-var
-  var __agentViewerProviderPayloadReaders: Map<AgentProvider, PendingTurnPayloadReader> | undefined
+  var __brumbyProviderPayloadReaders: Map<AgentProvider, PendingTurnPayloadReader> | undefined
 }
-const pendingReaders = globalThis.__agentViewerProviderPayloadReaders ??= new Map()
+const pendingReaders = globalThis.__brumbyProviderPayloadReaders ??= new Map()
 
 /** Activation registers only that provider's control-plane reader. */
 export function registerProviderPendingTurnPayloadReader(provider: AgentProvider, reader: PendingTurnPayloadReader): void {
@@ -66,7 +66,7 @@ export function listViewRunningSessions(): Array<{
 export type ViewRuntimeActivity = {
   running: ReturnType<typeof listViewRunningSessions>
   waiting: ReturnType<typeof listWaitingSessions>
-  attention: ReturnType<typeof listViewerAttention>
+  attention: ReturnType<typeof listBrumbyAttention>
   /** Missing in an answer from a daemon older than this reading. */
   subagents?: ReturnType<typeof listLiveSubagents>
 }
@@ -75,7 +75,7 @@ export function readViewRuntimeActivity(): ViewRuntimeActivity {
   return {
     running: listViewRunningSessions(),
     waiting: listWaitingSessions(),
-    attention: listViewerAttention(),
+    attention: listBrumbyAttention(),
     subagents: listLiveSubagents(),
   }
 }

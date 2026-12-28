@@ -32,7 +32,7 @@ export async function actCompound(cwd: string, action: CeAction): Promise<unknow
   const root = compoundRoot(cwd)
   switch (action.action) {
     case 'init': return { created: await initProject(root) }
-    case 'save': return updatePackArtifact(root, action.path, action.sha256, compoundAreas(docsRoot(root)), path.join(root, '.compound-engineering', 'agent-viewer-edit'), keepLineEndings(action.content))
+    case 'save': return updatePackArtifact(root, action.path, action.sha256, compoundAreas(docsRoot(root)), path.join(root, '.compound-engineering', 'brumby-edit'), keepLineEndings(action.content))
     case 'stop': return updateStore(store => {
       const pipeline = store.pipelines.find(item => item.id === action.pipeline && item.root === root)
       if (!pipeline) throw new Error('That pipeline no longer exists')

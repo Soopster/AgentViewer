@@ -102,7 +102,7 @@ registerCoordinatorMcpServer(sessionId, {
 try {
   const options = coordinatorClaudeMcpOptions(sessionId)
   assert.equal(options.strictMcpConfig, true)
-  assert.deepEqual(Object.keys(options.mcpServers ?? {}), ['agent-viewer'])
+  assert.deepEqual(Object.keys(options.mcpServers ?? {}), ['brumby'])
 
   // A warm subprocess spawned before the session became a lead has no binding.
   assert.equal(claudeCoordinatorBindingCurrent(undefined, sessionId), false,

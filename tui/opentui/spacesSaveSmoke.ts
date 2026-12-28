@@ -9,7 +9,7 @@ import { parseSpacesState } from '../../lib/spaces/state'
 import { MAX_TRANSCRIPT_WINDOW_POSITIONS, rememberTranscriptWindowPosition, type TranscriptWindowPosition } from './transcriptWindowState'
 
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
-const controller = new SpacesController(mkdtempSync(path.join(tmpdir(), 'agent-viewer-spaces-save-')))
+const controller = new SpacesController(mkdtempSync(path.join(tmpdir(), 'brumby-spaces-save-')))
 const runtime = controller.runtime(controller.activeWorkspace()!)
 runtime.get('note', '', true)
 runtime.set('note', 'one')

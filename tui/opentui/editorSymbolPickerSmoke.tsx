@@ -14,11 +14,11 @@ import { disposeAllLspSessions } from '../../plugins/editor/tui/editorLspSession
 // drives the real key path: App.tsx hands every key to the popover's handleKey
 // first, so a binding that the popover declines is not a binding at all.
 
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-symbol-picker-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-editor-symbol-picker-'))
 const filePath = join(cwd, 'main.ts')
 const otherPath = join(cwd, 'other.ts')
 const fakeLspPath = join(cwd, 'tsc')
-const originalLspBin = process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
+const originalLspBin = process.env.BRUMBY_TYPESCRIPT_LSP_BIN
 
 const syntaxStyleDefinitions = { default: { fg: RGBA.fromHex(DARK_THEME.text) } }
 let syntaxStyle!: SyntaxStyle
@@ -78,7 +78,7 @@ process.stdin.on('data', (chunk) => {
 })
 `, 'utf8')
   await chmod(fakeLspPath, 0o755)
-  process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = fakeLspPath
+  process.env.BRUMBY_TYPESCRIPT_LSP_BIN = fakeLspPath
 
   const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<EditorPopover
       cwd={cwd}
@@ -194,7 +194,7 @@ process.stdin.on('data', (chunk) => {
     disposeAllLspSessions()
   }
 } finally {
-  if (originalLspBin == null) delete process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
-  else process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = originalLspBin
+  if (originalLspBin == null) delete process.env.BRUMBY_TYPESCRIPT_LSP_BIN
+  else process.env.BRUMBY_TYPESCRIPT_LSP_BIN = originalLspBin
   await rm(cwd, { recursive: true, force: true })
 }

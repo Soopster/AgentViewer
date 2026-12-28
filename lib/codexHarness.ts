@@ -346,7 +346,7 @@ class CodexHarness {
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerCodexHarnesses: Map<string, CodexHarness> | undefined
+  var __brumbyCodexHarnesses: Map<string, CodexHarness> | undefined
 }
 
 function getHarness(): CodexHarness {
@@ -354,8 +354,8 @@ function getHarness(): CodexHarness {
   // subscribed to whichever account was inspected first, losing live events
   // for every subsequent account's composer turns.
   const instanceId = currentProviderInstanceId('codex')
-  const harnesses = globalThis.__agentViewerCodexHarnesses
-    ?? (globalThis.__agentViewerCodexHarnesses = new Map<string, CodexHarness>())
+  const harnesses = globalThis.__brumbyCodexHarnesses
+    ?? (globalThis.__brumbyCodexHarnesses = new Map<string, CodexHarness>())
   let harness = harnesses.get(instanceId)
   if (!harness) {
     harness = new CodexHarness()
@@ -369,7 +369,7 @@ export function subscribeToCodexEvents(options: { threadId?: string } = {}) {
 }
 
 function getCodexThreadSnapshot(threadId: string): CodexThreadSnapshot | undefined {
-  return globalThis.__agentViewerCodexHarnesses?.get(currentProviderInstanceId('codex'))?.getSnapshot(threadId)
+  return globalThis.__brumbyCodexHarnesses?.get(currentProviderInstanceId('codex'))?.getSnapshot(threadId)
 }
 
 export function getCodexProjectDiagnostics(): Promise<CodexProjectDiagnostics> {

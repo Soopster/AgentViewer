@@ -74,7 +74,7 @@ function TurnList({ state, theme, width, rows, focused }: { state: SecondOpinion
   return <scrollbox height={rows} width={width}>
     {!state.turns ? <text fg={theme.muted}>Loading turns…</text> : null}
     {state.turns && !turns.length ? <text fg={theme.muted} wrapMode="word">{state.scopedToSession
-      ? `No turn of this session was checkpointed (it ran outside agent-viewer, or before checkpoints).${state.repositoryTurns ? ` s shows all ${state.repositoryTurns} in this repository.` : ''}`
+      ? `No turn of this session was checkpointed (it ran outside brumby, or before checkpoints).${state.repositoryTurns ? ` s shows all ${state.repositoryTurns} in this repository.` : ''}`
       : 'No agent turns have been checkpointed in this repository yet.'}</text> : null}
     {turns.map(turn => {
       const record = latestReviewFor(state.snapshot, turn.sha)

@@ -43,7 +43,7 @@ export default function RenderFontToggle() {
         aria-expanded={open}
         variant="outline"
         size="sm"
-        className="av-hover-control"
+        className="brumby-hover-control"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -90,7 +90,7 @@ export default function RenderFontToggle() {
               <button
                 key={font.id}
                 type="button"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 role="option"
                 aria-selected={isActive}
                 onClick={() => {

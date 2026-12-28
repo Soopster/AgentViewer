@@ -1,4 +1,4 @@
-// Which Agent Viewer is running: version, commit and where it keeps its data.
+// Which Brumby is running: version, commit and where it keeps its data.
 import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -6,14 +6,14 @@ import { promisify } from 'node:util'
 import { archiveDirectory } from '../archive/store'
 import type { PanelModule, PanelRow } from './types'
 
-// Scoped: the plain `agent-viewer` on npm is another project.
-const PACKAGE_NAME = '@soopster/agent-viewer'
+// Scoped: the plain `brumby` on npm is another project.
+const PACKAGE_NAME = '@soopster/brumby'
 
 const run = promisify(execFile)
 
 export const about: PanelModule = {
   async read() {
-    const root = process.env.AGENT_VIEWER_ROOT ?? process.cwd()
+    const root = process.env.BRUMBY_ROOT ?? process.cwd()
     const pkg = await readFile(path.join(root, 'package.json'), 'utf8').then((text) => JSON.parse(text) as { name?: string; version?: string }).catch(() => null)
     // An installed copy has no repository; the version alone identifies it.
     const git = pkg?.name === PACKAGE_NAME ? await run('git', ['-C', root, 'log', '-1', '--format=%h%x09%cs']).then(({ stdout }) => stdout.trim().split('\t')).catch(() => []) : []
@@ -23,7 +23,7 @@ export const about: PanelModule = {
       { id: 'runtime', label: 'Runtime', right: process.versions.bun ? `Bun ${process.versions.bun}` : `Node ${process.versions.node}` },
       { id: 'archive', label: 'Report archive', detail: archiveDirectory() },
     ]
-    return { title: 'About Agent Viewer', note: 'A local viewer for AI agent sessions.', rows, actions: [] }
+    return { title: 'About Brumby', note: 'One home for all your coding agents.', rows, actions: [] }
   },
   async act() {
     throw new Error('Nothing to do here.')

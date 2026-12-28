@@ -10,10 +10,10 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-const cwd = mkdtempSync(path.join(tmpdir(), 'agent-viewer-composer-cursor-smoke-'))
-mkdirSync(path.join(cwd, '.agent-viewer-data'))
+const cwd = mkdtempSync(path.join(tmpdir(), 'brumby-composer-cursor-smoke-'))
+mkdirSync(path.join(cwd, '.brumby-data'))
 // A light theme, chosen by name so the terminal is not consulted.
-writeFileSync(path.join(cwd, '.agent-viewer-data', 'tui.json'), JSON.stringify({ theme: 'light' }))
+writeFileSync(path.join(cwd, '.brumby-data', 'tui.json'), JSON.stringify({ theme: 'light' }))
 process.chdir(cwd)
 
 const { getThemePalette } = await import('../theme')

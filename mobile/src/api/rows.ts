@@ -6,14 +6,15 @@ import type { SessionMessage } from '../../../lib/types'
 export type Row =
   | { kind: 'user'; key: string; text: string }
   | { kind: 'text'; key: string; text: string }
+  | { kind: 'heading'; key: string; text: string }
   | { kind: 'code'; key: string; text: string; language: string }
   | { kind: 'tool'; key: string; name: string; summary: string; state: 'running' | 'done' | 'failed'; input: string; output: string }
   | { kind: 'note'; key: string; text: string }
 
 const MAX_DETAIL = 4000
 const clip = (text: string) => text.length > MAX_DETAIL ? `${text.slice(0, MAX_DETAIL)}\n… ${text.length - MAX_DETAIL} more characters. Open this session on your computer to read them.` : text
-/** What Agent Viewer adds to a message for the agent. The person did not write it. */
-const ADDED = /<agent_viewer_project_memory>[\s\S]*?<\/agent_viewer_project_memory>/g
+/** What Brumby adds to a message for the agent. The person did not write it. */
+const ADDED = /<[a-z_]{4,14}_project_memory>[\s\S]*?<\/[a-z_]{4,14}_project_memory>/g
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
 
 const SUMMARY_FIELDS = ['description', 'command', 'file_path', 'path', 'pattern', 'query', 'url', 'prompt', 'title']
@@ -42,6 +43,22 @@ export function plainInline(text: string): string {
     .replace(/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g, (_, label: string, url: string) => label === url ? url : `${label} (${url})`)
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/^(\s*)[-*]\s+/gm, '$1• ')
+}
+
+/** Lines that are only a heading, or only bold, get a row of their own: a label has one weight. */
+export function splitHeadings(text: string): Array<{ heading: boolean; text: string }> {
+  const parts: Array<{ heading: boolean; text: string }> = []
+  let lines: string[] = []
+  const flush = () => {
+    const joined = lines.join('\n').trim()
+    if (joined) parts.push({ heading: false, text: joined })
+    lines = []
+  }
+  for (const line of text.split('\n')) {
+    if (/^#{1,6}\s+\S/.test(line) || /^\*\*[^*]+\*\*:?\s*$/.test(line)) { flush(); parts.push({ heading: true, text: line.trim() }) } else lines.push(line)
+  }
+  flush()
+  return parts
 }
 
 export function splitCode(text: string): Array<{ code: boolean; text: string; language: string }> {
@@ -90,9 +107,10 @@ export function buildRows(messages: SessionMessage[]): Row[] {
         const text = message.role === 'user' ? readableContextText(written).replace(ADDED, '') : written
         if (!text.trim()) return
         if (message.role === 'user') { rows.push({ kind: 'user', key, text: text.trim() }); return }
-        splitCode(text).forEach((part, at) => rows.push(part.code
-          ? { kind: 'code', key: `${key}:${at}`, text: part.text, language: part.language }
-          : { kind: 'text', key: `${key}:${at}`, text: plainInline(part.text) }))
+        splitCode(text).forEach((part, at) => {
+          if (part.code) rows.push({ kind: 'code', key: `${key}:${at}`, text: part.text, language: part.language })
+          else splitHeadings(part.text).forEach((piece, line) => rows.push({ kind: piece.heading ? 'heading' : 'text', key: `${key}:${at}:${line}`, text: plainInline(piece.text) }))
+        })
       } else if (block.type === 'tool_thread') {
         const { toolUse, result } = block as Extract<ThreadedBlock, { type: 'tool_thread' }>
         rows.push({

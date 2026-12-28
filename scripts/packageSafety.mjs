@@ -6,7 +6,7 @@ import { cpSync, existsSync, lstatSync, readdirSync, readlinkSync, realpathSync,
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 const privateNames = new Set([
-  '.agent-viewer', '.agent-viewer-data', '.agent-viewer-worktrees', '.git', '.claude',
+  '.brumby', '.brumby-data', '.brumby-worktrees', '.git', '.claude',
   '.agents', '.codex', '.kiro', '.opencode', '.remember', '.aws', '.ssh', '.npmrc',
   '.gnupg', '.config', '.cursor', '.vscode', '.idea', '.pi', '.env',
   'remote-access.json', 'session-instances.json', 'git-drafts',
@@ -40,7 +40,7 @@ export function privatePath(path, npm = false) {
   const generated = dependency || parts[0] === '.next' || parts[0] === 'typescript-lsp'
   if (!generated && directories.size && parts.length > 1 && !directories.has(path.slice(0, path.lastIndexOf('/')))) return true
   return parts.some((name, index) => {
-    if (npm && index === 0 && name === '.agents' && /^\.agents\/skills\/(coordinate-agents|adaptive-ui|agent-viewer-plugins)\//.test(path)) return false
+    if (npm && index === 0 && name === '.agents' && /^\.agents\/skills\/(coordinate-agents|adaptive-ui|brumby-plugins)\//.test(path)) return false
     const lower = name.toLowerCase()
     if (privateNames.has(lower) || lower.startsWith('.env.')) return true
     if (dependency) return name.startsWith('.') && !(index === 0 && name === '.next') && !sdkMetadata.has(name)

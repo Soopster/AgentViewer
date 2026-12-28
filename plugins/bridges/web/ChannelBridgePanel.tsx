@@ -1,8 +1,8 @@
 'use client'
 
 // Popover that bridges the composer to a live `claude` CLI session running
-// alongside agentViewer, via the local channel server in channels/. Messages
-// sent here land in that terminal session as <channel source="agentviewer">
+// alongside brumby, via the local channel server in channels/. Messages
+// sent here land in that terminal session as <channel source="brumby">
 // events; replies and permission prompts stream back over SSE.
 //
 // Connection, config, log, and the "route composer through bridge" binding are
@@ -10,7 +10,7 @@
 // the main composer can send through the same connection. This component is the
 // presentational surface over that controller.
 //
-// See channels/agentviewer-channel.ts and lib/channelBridge.ts.
+// See channels/brumby-channel.ts and lib/channelBridge.ts.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Radio, Send, Settings2, X } from 'lucide-react'
@@ -200,7 +200,7 @@ export default function ChannelBridgePanel({
         <div style={{ flex: 1 }} />
         <button
           type="button"
-          className="av-hover-control"
+          className="brumby-hover-control"
           onClick={() => setConfigOpen((o) => !o)}
           style={{ ...iconButtonStyle, color: configOpen ? accentColor : 'var(--text-3)' }}
           title="Connection settings"
@@ -208,14 +208,14 @@ export default function ChannelBridgePanel({
         >
           <Settings2 size={14} />
         </button>
-        <button type="button" className="av-hover-control" onClick={onClose} style={iconButtonStyle} title="Close (esc)" aria-label="Close">
+        <button type="button" className="brumby-hover-control" onClick={onClose} style={iconButtonStyle} title="Close (esc)" aria-label="Close">
           <X size={14} />
         </button>
       </div>
 
       <button
         type="button"
-        className="av-hover-control"
+        className="brumby-hover-control"
         onClick={() => setRouteComposer(!routeComposer)}
         title="When on, messages typed in the main composer send to this live CLI session instead of the active provider."
         aria-pressed={routeComposer}
@@ -287,7 +287,7 @@ export default function ChannelBridgePanel({
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
             <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.04em', color: 'var(--text-3)', textTransform: 'capitalize' }}>
-              Token (optional — AGENTVIEWER_CHANNEL_TOKEN)
+              Token (optional — BRUMBY_CHANNEL_TOKEN)
             </span>
             <input
               type="password"
@@ -298,7 +298,7 @@ export default function ChannelBridgePanel({
             />
           </label>
           <span style={{ fontSize: 10, color: 'var(--text-3)', lineHeight: 1.4 }}>
-            Run <code>claude --dangerously-load-development-channels server:agentviewer</code> from{' '}
+            Run <code>claude --dangerously-load-development-channels server:brumby</code> from{' '}
             <code>channels/</code> in another terminal first.
           </span>
         </div>
@@ -308,7 +308,7 @@ export default function ChannelBridgePanel({
         {entries.length === 0 ? (
           <div style={{ margin: 'auto', textAlign: 'center', maxWidth: 280, color: 'var(--text-3)', fontSize: 11, lineHeight: 1.6 }}>
             Messages you send here land live in a <code>claude</code> CLI session running
-            alongside agentViewer. Replies and permission prompts from that session stream back here.
+            alongside brumby. Replies and permission prompts from that session stream back here.
           </div>
         ) : (
           entries.map((entry) => {
@@ -381,13 +381,13 @@ export default function ChannelBridgePanel({
                 {resolved ? (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: resolved === 'allow' ? 'rgba(45,212,160,0.9)' : 'rgba(248,113,113,0.85)' }}>
                     <Check size={12} />
-                    {resolved === 'allow' ? 'Allowed' : 'Denied'} — answered from agentViewer
+                    {resolved === 'allow' ? 'Allowed' : 'Denied'} — answered from brumby
                   </div>
                 ) : (
                   <div style={{ display: 'flex', gap: 6 }}>
                     <button
                       type="button"
-                      className="av-hover-control"
+                      className="brumby-hover-control"
                       onClick={() => handleVerdict(entry, 'allow')}
                       style={{
                         flex: 1,
@@ -405,7 +405,7 @@ export default function ChannelBridgePanel({
                     </button>
                     <button
                       type="button"
-                      className="av-hover-control"
+                      className="brumby-hover-control"
                       onClick={() => handleVerdict(entry, 'deny')}
                       style={{
                         flex: 1,
@@ -437,7 +437,7 @@ export default function ChannelBridgePanel({
           <span role="alert" style={{ flex: 1 }}>{actionError || sendError}</span>
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={() => { setActionError(null); setSendError(null) }}
             style={{ ...iconButtonStyle, width: 18, height: 18 }}
             aria-label="Dismiss error"
@@ -473,7 +473,7 @@ export default function ChannelBridgePanel({
         />
         <button
           type="button"
-          className="av-hover-control"
+          className="brumby-hover-control"
           onClick={() => { void handleSend() }}
           disabled={sending || !draft.trim()}
           style={{

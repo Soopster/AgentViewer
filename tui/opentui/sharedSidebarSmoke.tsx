@@ -11,8 +11,8 @@ import { sessionKey } from './app/sessionList'
 import { act, testRender } from './testRender'
 import { serializeSessionTags } from '../../lib/sessionTags'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-shared-sidebar-')))
-delete process.env.AGENT_VIEWER_ATTACH
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-shared-sidebar-')))
+delete process.env.BRUMBY_ATTACH
 const sessions: Session[] = ['alpha', 'running', 'attention', 'remote', 'settled'].map((name, index) => ({
   sessionId: name, provider: 'claude', summary: `${name} session`, firstPrompt: `${name} session`,
   inbox: name === 'settled' ? { settledAt: Date.now() - 3600_000 } : undefined,

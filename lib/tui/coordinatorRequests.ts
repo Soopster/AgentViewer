@@ -7,7 +7,7 @@ import { getAttachBaseUrl } from './remote'
 // Journal only unresolved submissions, without provider bindings or transcripts.
 // Immutable files let separate TUI clients settle their own requests without
 // overwriting or deleting another client's pending work.
-const DATA_DIR = path.join(process.cwd(), '.agent-viewer-data', 'coordinator-requests-v1')
+const DATA_DIR = path.join(process.cwd(), '.brumby-data', 'coordinator-requests-v1')
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 export function coordinatorRequestScope(provider: string, sessionId: string): string {
   return JSON.stringify([getAttachBaseUrl() ?? `local:${process.cwd()}`, provider, sessionId])

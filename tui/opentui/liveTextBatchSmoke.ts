@@ -39,10 +39,10 @@ assert.deepEqual(resolveRenderPolicy('win32', {}), { maxFps: 60, compactOutput: 
 assert.deepEqual(resolveRenderPolicy('darwin', {}), { maxFps: 120, compactOutput: false, liveTextFlushMs: 16 })
 assert.deepEqual(resolveRenderPolicy('linux', { WT_SESSION: 'windows-terminal-profile' }), { maxFps: 60, compactOutput: true, liveTextFlushMs: 34 })
 assert.deepEqual(resolveRenderPolicy('linux', { WT_SESSION: ' ' }), { maxFps: 120, compactOutput: false, liveTextFlushMs: 16 })
-assert.deepEqual(resolveRenderPolicy('linux', { WT_SESSION: 'windows-terminal-profile', AGENT_VIEWER_TUI_MAX_FPS: '30' }), { maxFps: 30, compactOutput: true, liveTextFlushMs: 67 })
-assert.deepEqual(resolveRenderPolicy('win32', { AGENT_VIEWER_TUI_MAX_FPS: '30' }), { maxFps: 30, compactOutput: true, liveTextFlushMs: 67 })
+assert.deepEqual(resolveRenderPolicy('linux', { WT_SESSION: 'windows-terminal-profile', BRUMBY_TUI_MAX_FPS: '30' }), { maxFps: 30, compactOutput: true, liveTextFlushMs: 67 })
+assert.deepEqual(resolveRenderPolicy('win32', { BRUMBY_TUI_MAX_FPS: '30' }), { maxFps: 30, compactOutput: true, liveTextFlushMs: 67 })
 for (const invalid of ['', '0', '-1', 'Infinity', 'NaN', '999', '60junk']) {
-  assert.equal(resolveRenderPolicy('win32', { AGENT_VIEWER_TUI_MAX_FPS: invalid }).maxFps, 60)
+  assert.equal(resolveRenderPolicy('win32', { BRUMBY_TUI_MAX_FPS: invalid }).maxFps, 60)
 }
-assert.equal(resolveRenderPolicy('linux', { AGENT_VIEWER_TUI_MAX_FPS: '90' }).maxFps, 90)
+assert.equal(resolveRenderPolicy('linux', { BRUMBY_TUI_MAX_FPS: '90' }).maxFps, 90)
 console.log('live text batch smoke passed (identity, ordering, timer, EOF flush, cancel, platform pacing)')

@@ -111,7 +111,7 @@ function agentMcpServers(value: unknown): AgentMcpServerSpec[] | undefined {
 
 /**
  * Parse the Coordinator-to-runtime policy boundary. Unknown fields are ignored
- * so an older Agent Viewer can safely receive policy produced by a newer lead.
+ * so an older Brumby can safely receive policy produced by a newer lead.
  */
 export function parseClaudeAgentPolicy(value: unknown): ClaudeAgentPolicy | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
@@ -150,12 +150,12 @@ export function parseClaudeAgentPolicy(value: unknown): ClaudeAgentPolicy | unde
 /** Immutable SDK options represented by a role policy. */
 export function claudeAgentPolicyOptions(policy: ClaudeAgentPolicy | undefined): Partial<Options> {
   if (!policy) return {}
-  const agentName = policy.name ?? (policy.prompt || policy.description ? 'agent-viewer-role' : undefined)
+  const agentName = policy.name ?? (policy.prompt || policy.description ? 'brumby-role' : undefined)
   let agents: Record<string, AgentDefinition> | undefined
   if (agentName) {
     agents = {
       [agentName]: {
-        description: policy.description ?? `Agent Viewer ${agentName} role`,
+        description: policy.description ?? `Brumby ${agentName} role`,
         prompt: policy.prompt ?? `Act as the ${agentName} role and follow the assigned task and coordination contract.`,
         ...(policy.tools ? { tools: policy.tools } : {}),
         ...(policy.disallowedTools ? { disallowedTools: policy.disallowedTools } : {}),

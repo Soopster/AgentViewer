@@ -16,12 +16,12 @@ import { NERD_FONT_ICONS } from './icons'
 import { streamLineMarker } from './app/transcriptStyle'
 import type { TuiTranscriptCard } from '../format'
 
-const workdir = path.join(mkdtempSync(path.join(tmpdir(), 'agent-viewer-view-studio-')), 'studio')
-mkdirSync(path.join(workdir, '.agent-viewer-data'), { recursive: true })
+const workdir = path.join(mkdtempSync(path.join(tmpdir(), 'brumby-view-studio-')), 'studio')
+mkdirSync(path.join(workdir, '.brumby-data'), { recursive: true })
 process.chdir(workdir)
-process.env.AGENT_VIEWER_UI_RECIPES_DIR = path.join(workdir, 'recipes')
-process.env.AGENT_VIEWER_ADAPTIVE_UI_DIR = path.join(workdir, 'adaptive-ui')
-const stateFile = path.join(workdir, '.agent-viewer-data', 'tui.json')
+process.env.BRUMBY_UI_RECIPES_DIR = path.join(workdir, 'recipes')
+process.env.BRUMBY_ADAPTIVE_UI_DIR = path.join(workdir, 'adaptive-ui')
+const stateFile = path.join(workdir, '.brumby-data', 'tui.json')
 // A view saved by an earlier run, carrying a field and a value this build does not know.
 writeFileSync(stateFile, JSON.stringify({
   transcriptView: 'stream',
@@ -370,7 +370,7 @@ try {
   await pressEnter()
   const { omniLayoutStore } = await import('../../plugins/omni-bar/tui/storage')
   assert.equal(omniLayoutStore.get().find(item => item.id === 'history')?.enabled, true)
-  assert.match(readFileSync(path.join(workdir, '.agent-viewer-data', 'omni-bar.json'), 'utf8'), /"id": "history",\s*"enabled": true/)
+  assert.match(readFileSync(path.join(workdir, '.brumby-data', 'omni-bar.json'), 'utf8'), /"id": "history",\s*"enabled": true/)
   await press('r')
   await pressEscape()
   if (setup.renderer.root.findDescendantById('omni-bar-settings') || !frame().includes('STREAM copy')) fail('closing plugin settings lost the View Studio draft')

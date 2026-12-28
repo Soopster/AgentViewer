@@ -29,7 +29,7 @@ const controller = {
   turnInFlight: new Set(['lead', lead.agentId]), sessionIds: new Map(), pendingSessions: new Set<string>(), nudges: new Map(), dispatchNotes: new Map(),
   failedProviders: new Map(), sdkIdentities: new Map([['lead', lead]]), executionStarted: true, sameProviderRetries: new Map(), claudeUsageCumulative: new Map(),
 }
-globalThis.__agentViewerCoordinatorControllers!.set(lead.runId, controller as any)
+globalThis.__brumbyCoordinatorControllers!.set(lead.runId, controller as any)
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 5000
   while (!predicate() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10))

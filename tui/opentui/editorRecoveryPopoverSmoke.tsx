@@ -9,7 +9,7 @@ import { DARK_THEME } from '../theme'
 import { EditorPopover, type EditorKeyEvent } from '../../plugins/editor/tui/EditorPopover'
 import { readEditorRecovery, writeEditorRecovery } from '../../plugins/editor/tui/editorRecovery'
 
-const root = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-recovery-ui-'))
+const root = await mkdtemp(join(tmpdir(), 'brumby-editor-recovery-ui-'))
 const safePath = join(root, 'safe.ts')
 const conflictPath = join(root, 'conflict.ts')
 let handleKey: ((key: EditorKeyEvent) => boolean) | null = null

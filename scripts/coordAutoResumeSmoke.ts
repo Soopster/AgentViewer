@@ -21,7 +21,7 @@ if (!phase) {
       execFileSync(process.execPath, [fileURLToPath(import.meta.url), childPhase, cwd], {
         timeout: 20_000,
         stdio: ['ignore', 'pipe', 'inherit'],
-        env: { ...process.env, AGENT_VIEWER_COORD_AUTO_RESUME: childPhase === 'adopt-off' ? '0' : '1' },
+        env: { ...process.env, BRUMBY_COORD_AUTO_RESUME: childPhase === 'adopt-off' ? '0' : '1' },
       })
     }
   }
@@ -46,7 +46,7 @@ if (!phase) {
   }))
   const coord = await import('../lib/agentCoordination')
   const settle = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
-  const ledgerPath = () => execFileSync('find', ['.agent-viewer-data', '-name', 'coordination.sqlite'], { encoding: 'utf8' }).trim().split('\n')[0]!
+  const ledgerPath = () => execFileSync('find', ['.brumby-data', '-name', 'coordination.sqlite'], { encoding: 'utf8' }).trim().split('\n')[0]!
   async function until(predicate: () => boolean) {
     const deadline = Date.now() + 5000
     while (!predicate() && Date.now() < deadline) await settle(10)
@@ -57,7 +57,7 @@ if (!phase) {
     const lead = await coord.sessionCoordinatorIdentity('lead-chat', 'codex')
     const delegated = await coord.createExternalProtocolTask(lead, { assignTo: 'auto', title: 'Inspect fixture', detail: 'Read-only review' })
     await until(() => starts === 1)
-    const controller = globalThis.__agentViewerCoordinatorControllers!.get(lead.runId)!
+    const controller = globalThis.__brumbyCoordinatorControllers!.get(lead.runId)!
     await coord.reportExternalProtocolProgress(controller.sdkIdentities.get(delegated.delegation!.agentId)!, { taskId: delegated.task!.id, status: 'working' })
     // Exit mid-turn: the provider stream is neither stopped nor settled.
     process.exit(0)
@@ -120,7 +120,7 @@ if (!phase) {
   await coord.adoptOrphanedInteractiveHost('lead-chat', 'codex')
   if (phase === 'adopt-off') {
     await settle(600)
-    assert.equal(starts, 0, 'auto-resume ran with AGENT_VIEWER_COORD_AUTO_RESUME=0')
+    assert.equal(starts, 0, 'auto-resume ran with BRUMBY_COORD_AUTO_RESUME=0')
     assert.deepEqual(await coord.readInteractiveRecoveries(before.run.id), ['agent-1'], 'the teammate is no longer offered for manual recovery')
     process.exit(0)
   }

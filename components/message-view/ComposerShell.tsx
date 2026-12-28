@@ -304,7 +304,7 @@ export function ComposerShell(props: ComposerShellProps) {
   const providerControls = (<>
     {activeProvider === 'copilot' && (
       <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 148px', minWidth: 128 }}>
-        <Label className="av-web-composer-setting-name">Context</Label>
+        <Label className="brumby-web-composer-setting-name">Context</Label>
         <NativeSelect
           value={selectedCopilotContextTier ?? 'default'}
           onChange={(event) => setSelectedCopilotContextTier(event.target.value as CopilotContextTier)}
@@ -323,7 +323,7 @@ export function ComposerShell(props: ComposerShellProps) {
     )}
     {activeProvider === 'opencode' && composerAgentOptions.length > 0 && (
       <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 160px', minWidth: 136 }}>
-        <Label className="av-web-composer-setting-name">Agent</Label>
+        <Label className="brumby-web-composer-setting-name">Agent</Label>
         <NativeSelect
           value={selectedAgent}
           onChange={(event) => setSelectedAgent(event.target.value)}
@@ -340,7 +340,7 @@ export function ComposerShell(props: ComposerShellProps) {
     )}
     {activeProvider === 'copilot' && composerModeOptions.length > 0 && (
       <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 160px', minWidth: 138 }}>
-        <Label className="av-web-composer-setting-name">Mode</Label>
+        <Label className="brumby-web-composer-setting-name">Mode</Label>
         <NativeSelect
           value={selectedCopilotMode}
           onChange={(event) => commitCopilotModeSelection(event.target.value)}
@@ -358,7 +358,7 @@ export function ComposerShell(props: ComposerShellProps) {
     )}
     {session?.provider === 'claude' && (
       <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 160px', minWidth: 140 }}>
-        <Label className="av-web-composer-setting-name">Mode</Label>
+        <Label className="brumby-web-composer-setting-name">Mode</Label>
         <NativeSelect
           value={selectedPermissionMode}
           onChange={(event) => commitClaudePermissionSelection(event.target.value as typeof selectedPermissionMode)}
@@ -377,7 +377,7 @@ export function ComposerShell(props: ComposerShellProps) {
     )}
     {session?.provider === 'codex' && (
       <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 180px', minWidth: 150 }}>
-        <Label className="av-web-composer-setting-name">Approvals</Label>
+        <Label className="brumby-web-composer-setting-name">Approvals</Label>
         <NativeSelect
           value={selectedCodexApproval}
           onChange={(event) => setSelectedCodexApproval(event.target.value as typeof selectedCodexApproval)}
@@ -397,7 +397,7 @@ export function ComposerShell(props: ComposerShellProps) {
   return (
     !isProject && !composerCollapsed && <div
         data-compact-composer={compact}
-        className="av-web-composer-shell"
+        className="brumby-web-composer-shell"
         onDragEnter={handleComposerDragEnter}
         onDragOver={handleComposerDragOver}
         onDragLeave={handleComposerDragLeave}
@@ -406,7 +406,7 @@ export function ComposerShell(props: ComposerShellProps) {
           // The composer is part of the same column as the transcript, so it
           // tracks the width mode: a readable measure when centered, the whole
           // window when full.
-          ['--av-composer-measure' as string]: timelineWidth === 'centered'
+          ['--brumby-composer-measure' as string]: timelineWidth === 'centered'
             ? (style.centeredWidth && style.centeredWidth !== 'auto' ? style.centeredWidth + 'px' : viewMode === 'stream' ? '900px' : '1040px')
             : '100%',
           padding: '12px clamp(16px, 4vw, 48px) 14px',
@@ -420,14 +420,14 @@ export function ComposerShell(props: ComposerShellProps) {
         }}
       >
         {(modelsPending || previewingRewind || sendError || sessionActionError || sessionActionNotice || (session?.provider === 'codex' && codexExternalWriter)) && (
-          <div className="av-web-composer-banner-stack">
+          <div className="brumby-web-composer-banner-stack">
             {modelsPending && !sendError ? (
-              <ComposerStatusBanner tone="info" icon={<LoaderCircle className="av-spin" size={14} />}>
+              <ComposerStatusBanner tone="info" icon={<LoaderCircle className="brumby-spin" size={14} />}>
                 Loading available models…
               </ComposerStatusBanner>
             ) : null}
             {previewingRewind ? (
-              <ComposerStatusBanner tone="info" icon={<LoaderCircle className="av-spin" size={14} />}>
+              <ComposerStatusBanner tone="info" icon={<LoaderCircle className="brumby-spin" size={14} />}>
                 Preparing preview…
               </ComposerStatusBanner>
             ) : null}
@@ -442,7 +442,7 @@ export function ComposerShell(props: ComposerShellProps) {
                     disabled={sendBusy}
                     variant="outline"
                     size="sm"
-                    className="av-web-composer-banner-retry"
+                    className="brumby-web-composer-banner-retry"
                   >
                     <RotateCcw data-icon="inline-start" />
                     Retry
@@ -490,7 +490,7 @@ export function ComposerShell(props: ComposerShellProps) {
             </span>
             <button
               type="button"
-              className="av-hover-control"
+              className="brumby-hover-control"
               onClick={() => {
                 setInputText(shownSuggestion)
                 inputTextRef.current = shownSuggestion
@@ -520,7 +520,7 @@ export function ComposerShell(props: ComposerShellProps) {
             </button>
             <button
               type="button"
-              className="av-hover-control"
+              className="brumby-hover-control"
               onClick={dismissSuggestion}
               title="Dismiss suggestion"
               style={{
@@ -543,14 +543,14 @@ export function ComposerShell(props: ComposerShellProps) {
         {rollbackPreview && (
           <ComposerRollbackPreview preview={rollbackPreview} applying={applyingRewind} onApply={handleApplyRollback} onCancel={() => setRollbackPreview(null)} />
         )}
-        <div ref={setCornerSlot} className="av-corner-slot" />
+        <div ref={setCornerSlot} className="brumby-corner-slot" />
         {showLimits && session && !isProject && <UsageLimitBanner
           key={JSON.stringify([session.provider, session.providerInstanceId, session.sessionId])}
           session={session} messages={usageMessages} liveStatus={props.liveStatus} busy={sendBusy || reattachedRunning || sendState === 'sending'}
           error={sendError} schedules={disabledPlugins.has('schedules') ? undefined : pluginServices.schedules ?? webSchedules}
         />}
         <Card
-          className="av-web-composer-card"
+          className="brumby-web-composer-card"
           style={{
             borderRadius: 10,
             border: '1px solid var(--border)',
@@ -558,17 +558,17 @@ export function ComposerShell(props: ComposerShellProps) {
             boxShadow: 'none',
           }}
         >
-          <button type="button" className="av-web-composer-collapse av-hover-control" onClick={() => setComposerCollapsed(true)} title="Collapse composer" aria-label="Collapse composer">▼</button>
+          <button type="button" className="brumby-web-composer-collapse brumby-hover-control" onClick={() => setComposerCollapsed(true)} title="Collapse composer" aria-label="Collapse composer">▼</button>
           <CardHeader className="sr-only">
             <CardTitle>Message composer</CardTitle>
           </CardHeader>
-          <Tabs value={teammatesTab ? composerTab : 'chat'} onValueChange={tab => setComposerDock({ sessionId: session?.sessionId ?? '', tab })} className="av-composer-dock">
-            {session && teammatesTab && (hasTeam || composerTab === 'teammates') ? <TabsList variant="line" aria-label="Composer" className="av-composer-dock-tabs">
+          <Tabs value={teammatesTab ? composerTab : 'chat'} onValueChange={tab => setComposerDock({ sessionId: session?.sessionId ?? '', tab })} className="brumby-composer-dock">
+            {session && teammatesTab && (hasTeam || composerTab === 'teammates') ? <TabsList variant="line" aria-label="Composer" className="brumby-composer-dock-tabs">
               <TabsTrigger value="chat">Chat</TabsTrigger>
               <TabsTrigger value="teammates">Teammates{teamAttention.sessionId === session.sessionId && teamAttention.count > 0 ? <span aria-label={`${teamAttention.count} need attention`} style={{ color: 'var(--amber)' }}> · {teamAttention.count}</span> : null}</TabsTrigger>
             </TabsList> : null}
-            <TabsContent value="chat" forceMount className="av-composer-dock-pane">
-          <CardContent className="av-web-composer-content" style={{ padding: '14px 16px 10px' }}>
+            <TabsContent value="chat" forceMount className="brumby-composer-dock-pane">
+          <CardContent className="brumby-web-composer-content" style={{ padding: '14px 16px 10px' }}>
             {sessionCapabilities?.resumeAtMessage && resumeFromMessageId && (
               <div style={{
                 marginBottom: 8,
@@ -788,7 +788,7 @@ export function ComposerShell(props: ComposerShellProps) {
                   <button
                     key={attachment.id ?? `${attachment.type}-${index}`}
                     type="button"
-                    className="av-hover-control"
+                    className="brumby-hover-control"
                     onClick={() => removeAttachment(attachment.id, index)}
                     disabled={sendBusy}
                     title={`Click to remove · ${attachment.path ?? attachment.filePath ?? attachmentDisplayName(attachment)}`}
@@ -901,7 +901,7 @@ export function ComposerShell(props: ComposerShellProps) {
                       <span style={{ color: 'var(--text-3)', fontSize: 11 }}>{index + 1}.</span>
                       <button
                         type="button"
-                        className="av-hover-control"
+                        className="brumby-hover-control"
                         onClick={() => editQueuedSend(entry.id)}
                         title="Click to edit this queued message"
                         style={{
@@ -922,7 +922,7 @@ export function ComposerShell(props: ComposerShellProps) {
                       </button>
                       <button
                         type="button"
-                        className="av-hover-control"
+                        className="brumby-hover-control"
                         onClick={() => removeQueuedSend(entry.id)}
                         title="Remove from queue"
                         style={{
@@ -942,8 +942,8 @@ export function ComposerShell(props: ComposerShellProps) {
                 })}
               </div>
             )}
-            <div className="av-web-composer-input-row" style={{ position: 'relative' }}>
-              {style.terminalComposer && <span aria-hidden="true" className="av-terminal-prompt">{style.composerPrompt && style.composerPrompt !== 'auto' ? style.composerPrompt : '›'}</span>}
+            <div className="brumby-web-composer-input-row" style={{ position: 'relative' }}>
+              {style.terminalComposer && <span aria-hidden="true" className="brumby-terminal-prompt">{style.composerPrompt && style.composerPrompt !== 'auto' ? style.composerPrompt : '›'}</span>}
               {mentionQuery && mentionResults.length > 0 && (
                 <div style={composerPopoverStyle}>
                   <div style={{ ...composerPopoverHintStyle, color: `var(${composerConfig.cssAccentVar})` }}>
@@ -959,7 +959,7 @@ export function ComposerShell(props: ComposerShellProps) {
                       <button
                         key={entry.kind === 'agent' ? `agent:${entry.name}` : `file:${entry.path}`}
                         type="button"
-                        className="av-hover-control"
+                        className="brumby-hover-control"
                         ref={(node) => { mentionItemRefs.current[index] = node }}
                         onMouseDown={(event) => {
                           event.preventDefault()
@@ -992,7 +992,7 @@ export function ComposerShell(props: ComposerShellProps) {
                       {startsSkills && <div style={{ ...composerPopoverHintStyle, marginTop: 4 }}>✦ Skills</div>}
                       <button
                         type="button"
-                        className="av-hover-control"
+                        className="brumby-hover-control"
                         ref={(node) => { slashItemRefs.current[index] = node }}
                         onMouseDown={(event) => {
                           event.preventDefault()
@@ -1024,7 +1024,7 @@ export function ComposerShell(props: ComposerShellProps) {
                 key={composerDraftKey}
                 attachments={loadedComposerDraftKey === composerDraftKey ? attachments : []}
                 onAttachments={(incoming) => setAttachments(prev => mergeComposerAttachments(prev, incoming))}
-                className="av-web-composer-textarea"
+                className="brumby-web-composer-textarea"
                 ref={textareaRef}
                 value={loadedComposerDraftKey === composerDraftKey ? inputText : ''}
                 onFocus={prewarmComposer}
@@ -1080,14 +1080,14 @@ export function ComposerShell(props: ComposerShellProps) {
                 }}
               />
             </div>
-            <div className="av-web-composer-toolbar">
+            <div className="brumby-web-composer-toolbar">
               <ComposerAddMenu compact={compact}
                 attachmentPanelOpen={attachmentPanelOpen}
                 onToggleAttachments={() => setAttachmentPanelOpen((open) => !open)}
                 commands={WEB_COMPOSER_PLUGIN_COMMANDS.filter(command => !disabledPlugins.has(command.pluginId) && (command.requires !== 'session' || Boolean(session && !isProject)) && canOfferWebPluginCommand(command, session, pluginServices))}
                 onAddTeammates={session && teammatesTab && !hasTeam ? () => setComposerDock({ sessionId: session.sessionId, tab: 'teammates' }) : undefined}
               />
-            <div className="av-web-composer-controls" style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="brumby-web-composer-controls" style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
               {compact ? (
                 <CompactModelPicker {...props}>
                   {providerControls}
@@ -1095,7 +1095,7 @@ export function ComposerShell(props: ComposerShellProps) {
               ) : <>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 220px', minWidth: 0 }}>
                 <Label className="sr-only">Model</Label>
-                <ProviderIcon provider={activeProvider} size={18} className="av-web-composer-provider-icon" />
+                <ProviderIcon provider={activeProvider} size={18} className="brumby-web-composer-provider-icon" />
                 <NativeSelect
                   value={selectedModelValue ?? ''}
                   onChange={(event) => commitClaudeModelSelection(event.target.value)}
@@ -1116,7 +1116,7 @@ export function ComposerShell(props: ComposerShellProps) {
               </label>
               {effortOptions.length > 0 && (
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 1 150px', minWidth: 128 }}>
-                  <Label className="av-web-composer-setting-name">Effort</Label>
+                  <Label className="brumby-web-composer-setting-name">Effort</Label>
                   <NativeSelect
                     value={selectedEffort}
                     onChange={(event) => setSelectedEffort(event.target.value as 'auto' | ReasoningEffortLevel)}
@@ -1150,13 +1150,13 @@ export function ComposerShell(props: ComposerShellProps) {
                 previewing={previewingRewind}
               />
             </div>
-              <div className="av-web-composer-actions">
+              <div className="brumby-web-composer-actions">
               <VoiceInput key={composerQueueTargetKey} onTranscript={(text) => setInputText((current) => current ? `${current} ${text}` : text)} />
               <ComposerContextButton usage={contextUsage} session={session} messages={usageMessages} costUsd={sessionCostUsd} />
               {sendState === 'sending' || reattachedRunning ? (
                 <div style={{ flexShrink: 0, display: 'flex', gap: 6, alignItems: 'center' }}>
                   <Button
-                    className="av-web-composer-send"
+                    className="brumby-web-composer-send"
                     type="button"
                     onClick={() => { void sendMessage() }}
                     disabled={!canSubmitMessage}
@@ -1240,7 +1240,7 @@ export function ComposerShell(props: ComposerShellProps) {
                 </div>
               ) : (
                 <Button
-                  className="av-web-composer-send"
+                  className="brumby-web-composer-send"
                   type="button"
                   onClick={() => { void sendMessage() }}
                   disabled={!canSubmitMessage}
@@ -1271,7 +1271,7 @@ export function ComposerShell(props: ComposerShellProps) {
               </div>
             </div>
             <div
-              className="av-web-composer-status"
+              className="brumby-web-composer-status"
               data-phase={composerRuntime.phase}
               aria-live="polite"
               style={{
@@ -1287,10 +1287,10 @@ export function ComposerShell(props: ComposerShellProps) {
                 flexWrap: 'wrap',
               }}
             >
-              {style.terminalComposer && !style.detailedStrip && <div className="av-terminal-strip" style={{ '--terminal-separator': JSON.stringify(stripSeparatorText(style.stripSeparator ?? '·')) } as React.CSSProperties}>
+              {style.terminalComposer && !style.detailedStrip && <div className="brumby-terminal-strip" style={{ '--terminal-separator': JSON.stringify(stripSeparatorText(style.stripSeparator ?? '·')) } as React.CSSProperties}>
                 {(style.stripModel !== false || (style.stripEffort !== false && selectedEffort)) && <span>{[style.stripModel !== false && (modelOptions.find(m => m.value === selectedModelValue)?.displayName || selectedModelValue || 'auto'), style.stripEffort !== false && selectedEffort].filter(Boolean).join(style.stripLayout === 'hints-left' ? stripSeparatorText(style.stripSeparator ?? '·') : ' ')}</span>}
-                {style.stripFolder !== false && composerWorkingDirectory && <span className="av-terminal-folder">{composerWorkingDirectory.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~')}</span>}
-                {style.terminalSessionTitle && session && <span className="av-terminal-title">{session.customTitle || session.summary || session.firstPrompt}</span>}
+                {style.stripFolder !== false && composerWorkingDirectory && <span className="brumby-terminal-folder">{composerWorkingDirectory.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~')}</span>}
+                {style.terminalSessionTitle && session && <span className="brumby-terminal-title">{session.customTitle || session.summary || session.firstPrompt}</span>}
               </div>}
               <span
                 role="status"
@@ -1304,7 +1304,7 @@ export function ComposerShell(props: ComposerShellProps) {
                 <span style={{ color: `var(${composerConfig.cssAccentVar})`, marginRight: 6, fontWeight: 600 }}>{composerConfig.glyph}</span>
                 {codexThinking && sendState === 'sending' ? <ReasoningStatus block={codexThinking} /> : composerStatus}
               </span>
-              <span className="av-web-composer-hint" data-busy={sendBusy || undefined} data-empty={!inputText || undefined}>
+              <span className="brumby-web-composer-hint" data-busy={sendBusy || undefined} data-empty={!inputText || undefined}>
                 {sendBusy ? composerConfig.footerHintSending : composerConfig.footerHintIdle}
                 {!sendBusy && sentHistory.length > 0 ? ` (${sentHistory.length})` : ''}
               </span>
@@ -1320,12 +1320,12 @@ export function ComposerShell(props: ComposerShellProps) {
                 session={session}
                 stats={stripSessionStats}
               />
-              <span className="av-web-composer-meta">
+              <span className="brumby-web-composer-meta">
                 {composerGitBranch && viewStrip.stripGit !== 'off' ? (
-                  <span className="av-web-composer-git-cluster" data-strip-color={viewStrip.stripColor}>
+                  <span className="brumby-web-composer-git-cluster" data-strip-color={viewStrip.stripColor}>
                     <button
                       type="button"
-                      className="av-web-composer-git-branch"
+                      className="brumby-web-composer-git-branch"
                       data-branch-switcher-trigger="true"
                       onClick={() => setBranchSwitcherOpen((current) => !current)}
                       disabled={!composerWorkingDirectory}
@@ -1340,15 +1340,15 @@ export function ComposerShell(props: ComposerShellProps) {
                     {viewStrip.stripGit !== 'full' ? null : (
                     <button
                       type="button"
-                      className="av-web-composer-git-counts"
+                      className="brumby-web-composer-git-counts"
                       onClick={onOpenGit}
                       disabled={!onOpenGit}
                       title={composerGitTitle ? `${composerGitTitle} · Open Git status` : 'Open Git status'}
                       aria-label={composerGitTitle ? `Open Git status. ${composerGitTitle}` : 'Open Git status'}
                     >
-                      {composerGitSummary?.modified ? <span className="av-web-composer-git-dirty">~{composerGitSummary.modified}</span> : null}
+                      {composerGitSummary?.modified ? <span className="brumby-web-composer-git-dirty">~{composerGitSummary.modified}</span> : null}
                       {composerGitSummary?.untracked ? <span>?{composerGitSummary.untracked}</span> : null}
-                      {composerGitSummary?.stashes ? <span className="av-web-composer-git-dirty">*{composerGitSummary.stashes}</span> : null}
+                      {composerGitSummary?.stashes ? <span className="brumby-web-composer-git-dirty">*{composerGitSummary.stashes}</span> : null}
                       {!composerGitHasDetails ? <span>{composerGitSummary ? 'clean' : 'status'}</span> : null}
                     </button>
                     )}
@@ -1364,14 +1364,14 @@ export function ComposerShell(props: ComposerShellProps) {
                   </span>
                 ) : null}
               </span>
-              {(!teammatesTab || composerTab === 'chat') && <div ref={setComposerStatusSlot} className="av-web-composer-widget-slot" />}
+              {(!teammatesTab || composerTab === 'chat') && <div ref={setComposerStatusSlot} className="brumby-web-composer-widget-slot" />}
             </div>
             <SubagentRoster session={session} />
             <ComposerAccessoryHost key={`footer:${composerDraftKey}`} placement="footer" visible={!teammatesTab || composerTab === 'chat'} turn={accessoryTurn} session={session} draft={inputText} disabled={sendBusy || !canSubmitMessage}
               controller={composerAccessories.controller} isCurrent={composerAccessories.isCurrent} services={accessoryServices} />
           </CardContent>
             </TabsContent>
-            {session && teammatesTab ? <TabsContent value="teammates" forceMount className="av-composer-dock-pane">
+            {session && teammatesTab ? <TabsContent value="teammates" forceMount className="brumby-composer-dock-pane">
               <PluginSurfaceHost surfaceId="teammates" placement="panel" sessionKey={sessionIdentityKey(session)} services={teammatesServices} onClose={returnToChat} />
             </TabsContent> : null}
           </Tabs>
@@ -1394,15 +1394,15 @@ function CompactModelPicker({ activeProvider, selectedPermissionMode, selectedCo
   const matches = modelOptions.filter(model => (model.displayName + ' ' + model.value).toLowerCase().includes(query.trim().toLowerCase()))
   return <Popover onOpenChange={() => setQuery('')}>
     <PopoverTrigger asChild>
-      <button type="button" className="av-compact-model av-hover-control" aria-label="Model and reasoning">
+      <button type="button" className="brumby-compact-model brumby-hover-control" aria-label="Model and reasoning">
         <ProviderIcon provider={activeProvider} size={16} />
         {risk && <small style={{color: 'var(--amber)'}}>{risk}</small>}
         <span>{selected?.displayName || selectedModelValue || 'Model'}</span>
         {effortOptions.length > 0 && <small>{selectedEffort === 'auto' ? 'Auto' : effortLabel(selectedEffort)}</small>}
       </button>
     </PopoverTrigger>
-    <PopoverContent side="top" align="end" className="av-compact-model-menu" aria-label="Model and reasoning">
-      <div className="av-compact-model-list">
+    <PopoverContent side="top" align="end" className="brumby-compact-model-menu" aria-label="Model and reasoning">
+      <div className="brumby-compact-model-list">
         <input type="search" placeholder="Search models" aria-label="Search models" value={query} onChange={event => setQuery(event.target.value)} />
         {matches.map(model => <button type="button" key={model.value} aria-pressed={model.value === selectedModelValue}
           title={model.description} onClick={() => commitClaudeModelSelection(model.value)}>
@@ -1410,14 +1410,14 @@ function CompactModelPicker({ activeProvider, selectedPermissionMode, selectedCo
         </button>)}
         {!matches.length && <p>{modelOptions.length ? 'No matching models' : 'No models available'}</p>}
       </div>
-      {effortOptions.length > 0 && <div className="av-compact-effort">
+      {effortOptions.length > 0 && <div className="brumby-compact-effort">
         <p>Reasoning</p>
         {(['auto', ...effortOptions] as const).map(level => <button type="button" key={level}
           aria-pressed={level === selectedEffort} onClick={() => setSelectedEffort(level)}>
           {level === 'auto' ? 'Auto' : effortLabel(level)}
         </button>)}
       </div>}
-      <div className="av-compact-model-settings">{children}</div>
+      <div className="brumby-compact-model-settings">{children}</div>
     </PopoverContent>
   </Popover>
 }

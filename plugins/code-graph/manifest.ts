@@ -24,6 +24,6 @@ export const manifest = {
   tools: TOOLS,
   inAppTools: true,
   blocks: [
-    { kind: 'code-graph-note', pattern: '<agent_viewer_code_graph>[\\s\\S]{0,3000}?</agent_viewer_code_graph>', title: 'Code graph available', tone: 'info' },
+    { kind: 'code-graph-note', pattern: '<[a-z_]{4,14}_code_graph>[\\s\\S]{0,3000}?</[a-z_]{4,14}_code_graph>', title: 'Code graph available', tone: 'info' },
   ],
 } as const satisfies PluginManifest

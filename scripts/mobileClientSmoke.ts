@@ -56,7 +56,7 @@ const rows = buildRows([
   tool('assistant', [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'ls  -la' } }, { type: 'tool_use', id: 't2', name: 'Read', input: { file_path: '/a' } }]),
   tool('user', [{ type: 'tool_result', tool_use_id: 't1', content: 'no such file', is_error: true }]),
 ])
-assert.deepEqual(buildRows([say('u', 'Fix it\n\n<agent_viewer_project_memory>\nsecret\n</agent_viewer_project_memory>', 'user')]).map(row => row.kind === 'user' && row.text), ['Fix it'], 'added context is not shown as typed')
+assert.deepEqual(buildRows([say('u', 'Fix it\n\n<brumby_project_memory>\nsecret\n</brumby_project_memory>', 'user')]).map(row => row.kind === 'user' && row.text), ['Fix it'], 'added context is not shown as typed')
 assert.deepEqual(rows.map(row => row.kind), ['user', 'text', 'tool', 'tool'])
 assert.deepEqual(rows.slice(2).map(row => row.kind === 'tool' && [row.summary, row.state]), [['ls -la', 'failed'], ['/a', 'running']])
 assert.equal(new Set(rows.map(row => row.key)).size, rows.length, 'a native list refuses duplicate keys')
@@ -80,7 +80,7 @@ const server = Bun.serve({
     if (url.pathname === '/api/remote/handshake') {
       if (used || auth !== `Bearer ${token}`) return Response.json({ error: 'spent' }, { status: 401 })
       used = true
-      return Response.json({ ok: true, scope: 'full' }, { headers: { 'Set-Cookie': `agent_viewer_remote_token=${encodeURIComponent('id.secret=')}; Path=/; HttpOnly` } })
+      return Response.json({ ok: true, scope: 'full' }, { headers: { 'Set-Cookie': `brumby_remote_token=${encodeURIComponent('id.secret=')}; Path=/; HttpOnly` } })
     }
     if (auth !== 'Bearer id.secret=') return Response.json({ error: 'Forbidden' }, { status: 403 })
     assert.equal(request.headers.get('cookie'), null)

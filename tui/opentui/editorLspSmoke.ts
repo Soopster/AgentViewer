@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { EditorLspClient, getEditorLspServerSpecs, type EditorDiagnostic, type EditorLspStatus } from '../../plugins/editor/tui/editorLsp'
 import { disposeAllLspSessions, pooledLspSessionCount } from '../../plugins/editor/tui/editorLspSession'
 
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-lsp-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-editor-lsp-'))
 const serverPath = join(cwd, 'fake-lsp.mjs')
 const slowServerPath = join(cwd, 'slow-lsp.mjs')
 const sourcePath = join(cwd, 'main.ts')

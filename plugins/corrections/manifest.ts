@@ -10,6 +10,6 @@ export const manifest = {
     { id: 'mine', name: 'Correction Memory: learn from today\'s corrections', trigger: { kind: 'cron', expression: '30 18 * * *' }, action: { kind: 'plugin-command', command: 'corrections:mine' }, prompt: 'Examine prompts that read like pushback and fold the real corrections into rules.' },
   ],
   blocks: [
-    { kind: 'learned', pattern: '<agent_viewer_corrections>[\\s\\S]{0,4000}?</agent_viewer_corrections>', title: 'Learned corrections shown', tone: 'info' },
+    { kind: 'learned', pattern: '<[a-z_]{4,14}_corrections>[\\s\\S]{0,4000}?</[a-z_]{4,14}_corrections>', title: 'Learned corrections shown', tone: 'info' },
   ],
 } as const satisfies PluginManifest

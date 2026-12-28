@@ -16,14 +16,14 @@ A session-pinned panel lists that session's turns; `s` (web: All turns) widens i
 - **Codex runs `codex exec --ephemeral --sandbox read-only` in an empty temp directory**, prompt on stdin, argv only
   (`codexReviewArgs`): the diff in its prompt is all it can read. Never pass the flag that persists project trust.
   A missing CLI (`ReviewerUnavailableError`) falls back to the other reviewer and the record says so (`fellBackFrom`).
-- **Checkpoints exclude `.agent-viewer-data/`** (`SNAPSHOT_PATHSPEC` in `lib/checkpoints.ts`: snapshots, diffs, changes, the
+- **Checkpoints exclude `.brumby-data/`** (`SNAPSHOT_PATHSPEC` in `lib/checkpoints.ts`: snapshots, diffs, changes, the
   working review and commit). In a repository that did not ignore it, every checkpoint held the app's databases, a restore
   rewrote them and the review offered them for deletion — found live. The diff the reviewer reads filters it too, and a
   newest-turn review is stale by a signature of that filtered diff, not the tree (writing the review must not stale it).
 - **The store is shared by processes, so writes take a lock file** (`withFileLock`). A TUI and a daemon doing read-modify-write
   without it lost a whole review, measured live. An unusable reply is asked for once more before it fails.
 - **Auto-review is per repository and off by default** (it spends model usage); the `afterTurn` hook reviews the session's newest
-  checkpoint in the background and posts a viewer-attention note for bug/risk findings. Reviewing by hand takes two presses.
+  checkpoint in the background and posts a brumby-attention note for bug/risk findings. Reviewing by hand takes two presses.
 
 `npm run secondopinion:smoke` (real repository and checkpoints, fake `codex` on PATH; excerpt filter, empty cwd, fallback and
 the two-press confirm, ⇧U placement and the checkpoint exclusions verified by mutation). Checked live: Claude and Codex

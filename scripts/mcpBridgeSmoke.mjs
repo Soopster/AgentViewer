@@ -9,7 +9,7 @@ import { Client } from '@modelcontextprotocol/client'
 import { SkillsClient } from '@modelcontextprotocol/client/ext/skills'
 import assert from 'node:assert/strict'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
-import { COORDINATOR_MCP_TOOL_NAMES } from '../bin/agent-viewer-coordinator-tools.mjs'
+import { COORDINATOR_MCP_TOOL_NAMES } from '../bin/brumby-coordinator-tools.mjs'
 import { COORD_TOOL_SPECS } from '../lib/coordinatorToolContract.mjs'
 
 const SESSION_MCP_TOOL_NAMES = Object.freeze([
@@ -111,8 +111,8 @@ const daemon = createServer(async (request, response) => {
   }
   if (request.url === '/.well-known/agent-card.json') {
     response.end(JSON.stringify({
-      name: 'agent-viewer-coordinator',
-      description: 'A gated A2A 1.0 facade over Agent Viewer Coordinator.',
+      name: 'brumby-coordinator',
+      description: 'A gated A2A 1.0 facade over Brumby Coordinator.',
       supportedInterfaces: [{
         url: `http://127.0.0.1:${daemon.address().port}/api/a2a`,
         protocolBinding: 'JSONRPC',
@@ -211,8 +211,8 @@ await once(daemon, 'listening')
 const address = daemon.address()
 if (!address || typeof address === 'string') throw new Error('Smoke daemon did not bind a TCP port')
 
-const launcher = fileURLToPath(new URL('../bin/agent-viewer.mjs', import.meta.url))
-const identityDir = await mkdtemp(path.join(tmpdir(), 'agent-viewer-mcp-smoke-'))
+const launcher = fileURLToPath(new URL('../bin/brumby.mjs', import.meta.url))
+const identityDir = await mkdtemp(path.join(tmpdir(), 'brumby-mcp-smoke-'))
 const leadIdentityFile = path.join(identityDir, 'lead.json')
 const transport = new StdioClientTransport({
   command: process.execPath,
@@ -220,13 +220,13 @@ const transport = new StdioClientTransport({
   stderr: 'pipe',
   env: {
     ...process.env,
-    AGENT_VIEWER_COORD_IDENTITY_FILE: leadIdentityFile,
-    AGENT_VIEWER_COORD_TRANSPORT: 'http',
+    BRUMBY_COORD_IDENTITY_FILE: leadIdentityFile,
+    BRUMBY_COORD_TRANSPORT: 'http',
   },
 })
 const roleCatalogUpdates = []
 const client = new Client(
-  { name: 'agent-viewer-mcp-smoke', version: '1.0.0' },
+  { name: 'brumby-mcp-smoke', version: '1.0.0' },
   {
     capabilities: {
       extensions: {
@@ -244,8 +244,8 @@ try {
   if (client.getProtocolEra() !== 'modern' || client.getNegotiatedProtocolVersion() !== '2026-07-28') {
     throw new Error('Bridge did not negotiate the MCP 2026-07-28 protocol era')
   }
-  if (client.getServerVersion()?.websiteUrl !== 'https://github.com/Soopster/AgentViewer') {
-    throw new Error('Bridge server identity did not advertise the Agent Viewer repository')
+  if (client.getServerVersion()?.websiteUrl !== 'https://github.com/Soopster/brumby') {
+    throw new Error('Bridge server identity did not advertise the Brumby repository')
   }
   const extensions = client.getServerCapabilities()?.extensions
   if (!extensions?.['io.modelcontextprotocol/ui']
@@ -319,7 +319,7 @@ try {
     if (names.has(a2aMethod)) throw new Error(`A2A peer operation leaked into MCP tools: ${a2aMethod}`)
   }
   const statusTool = listed.tools.find((tool) => tool.name === 'coord_status')
-  if (statusTool?._meta?.ui?.resourceUri !== 'ui://agent-viewer/coordinator-dashboard.html') {
+  if (statusTool?._meta?.ui?.resourceUri !== 'ui://brumby/coordinator-dashboard.html') {
     throw new Error('coord_status did not advertise its MCP App resource')
   }
 
@@ -330,10 +330,10 @@ try {
     'skill://coordinate-agents/SKILL.md',
     'skill://coordinate-agents/references/protocol-and-hosts.md',
     'skill://coordinate-agents/references/playbooks-and-memory.md',
-    'skill://agent-viewer-plugins/SKILL.md',
-    'skill://agent-viewer-plugins/references/authoring.md',
-    'a2a://agent-viewer/coordinator/agent-card.json',
-    'ui://agent-viewer/coordinator-dashboard.html',
+    'skill://brumby-plugins/SKILL.md',
+    'skill://brumby-plugins/references/authoring.md',
+    'a2a://brumby/coordinator/agent-card.json',
+    'ui://brumby/coordinator-dashboard.html',
   ]) {
     if (!resourceUris.has(uri)) throw new Error(`Bridge resource missing: ${uri}`)
   }
@@ -352,20 +352,20 @@ try {
   const manifest = await catalog.read(entry)
   assert.equal(manifest.verified, true)
   assert.equal(manifest.text, skill.contents[0].text, 'Native catalog and legacy resource must serve identical bytes')
-  const pluginEntry = listedSkills.skills.find(entry => entry.uri === 'skill://agent-viewer-plugins/SKILL.md')
+  const pluginEntry = listedSkills.skills.find(entry => entry.uri === 'skill://brumby-plugins/SKILL.md')
   assert.ok(pluginEntry)
   const pluginSkill = await catalog.read(pluginEntry)
   assert.equal(pluginSkill.verified, true)
   assert.equal(pluginSkill.text, (await client.readResource({ uri: pluginEntry.uri })).contents[0].text)
   assert.match(pluginSkill.text, /appServices/ )
-  assert.match(pluginSkill.text, /agent-viewer mods check/ )
-  assert.match(pluginSkill.text, /agent-viewer app status/ )
+  assert.match(pluginSkill.text, /brumby mods check/ )
+  assert.match(pluginSkill.text, /brumby app status/ )
   const pluginReference = await catalog.read(pluginEntry, 'references/authoring.md')
   assert.equal(pluginReference.verified, true)
   assert.match(pluginReference.text, /appEffects/)
   assert.match(pluginReference.text, /ten-second timeout/)
-  assert.match(pluginReference.text, /agent-viewer mods status/)
-  assert.equal(pluginReference.text, (await client.readResource({ uri: 'skill://agent-viewer-plugins/references/authoring.md' })).contents[0].text)
+  assert.match(pluginReference.text, /brumby mods status/)
+  assert.equal(pluginReference.text, (await client.readResource({ uri: 'skill://brumby-plugins/references/authoring.md' })).contents[0].text)
   const reference = await catalog.read(entry, 'references/protocol-and-hosts.md')
   assert.equal(reference.verified, true)
   assert.match(reference.text, /MCP discovery and host features/)
@@ -378,7 +378,7 @@ try {
     && entry.text?.includes('references/protocol-and-hosts.md')
     && entry.text?.includes('references/playbooks-and-memory.md')
   ))) {
-    throw new Error('Coordinator skill resource did not expose the canonical Agent Viewer workflow')
+    throw new Error('Coordinator skill resource did not expose the canonical Brumby workflow')
   }
   const skillText = skill.contents.map((entry) => entry.text ?? '').join('\n')
   if (skillText.split(/\s+/).length > 1700) throw new Error('Coordinator skill exceeded its hot-path word budget')
@@ -387,7 +387,7 @@ try {
     entry.text?.includes('## MCP discovery and host features')
     && entry.text?.includes('## A2A and MCP boundary')
     && entry.text?.includes('structuredContent')
-    && entry.text?.includes('ui://agent-viewer/coordinator-dashboard.html')
+    && entry.text?.includes('ui://brumby/coordinator-dashboard.html')
     && entry.text?.includes('tasks/get')
   ))) {
     throw new Error('Coordinator protocol reference did not expose the canonical MCP host workflow')
@@ -400,13 +400,13 @@ try {
   ))) {
     throw new Error('Coordinator playbook reference did not expose the canonical reusable-workflow guidance')
   }
-  const a2aCard = await client.readResource({ uri: 'a2a://agent-viewer/coordinator/agent-card.json' })
+  const a2aCard = await client.readResource({ uri: 'a2a://brumby/coordinator/agent-card.json' })
   const a2aCardPayload = JSON.parse(a2aCard.contents.find((entry) => entry.mimeType === 'application/json')?.text ?? '{}')
   if (a2aCardPayload.supportedInterfaces?.[0]?.protocolVersion !== '1.0'
     || a2aCardPayload.skills?.[0]?.id !== 'submit-coordinator-task') {
     throw new Error('MCP A2A Agent Card resource did not proxy live peer-agent discovery')
   }
-  const app = await client.readResource({ uri: 'ui://agent-viewer/coordinator-dashboard.html' })
+  const app = await client.readResource({ uri: 'ui://brumby/coordinator-dashboard.html' })
   if (!app.contents.some((entry) => entry.mimeType === 'text/html;profile=mcp-app' && entry.text?.includes('ui/initialize'))) {
     throw new Error('Coordinator MCP App resource was not readable as a self-contained view')
   }
@@ -484,7 +484,7 @@ try {
   if (attentionPayload.id !== 'attention-1') throw new Error('Attention mutation did not round-trip')
 
   if (!seen.some((entry) => entry.method === 'POST' && entry.url === '/api/sessions/running')) {
-    throw new Error('Bridge did not post attention to the Agent Viewer daemon')
+    throw new Error('Bridge did not post attention to the Brumby daemon')
   }
 
   const created = await client.callTool({
@@ -598,12 +598,12 @@ try {
     env: {
       ...process.env,
       CLAUDE_PROJECT_DIR: '/tmp/not-this-project',
-      AGENT_VIEWER_COORD_IDENTITY_FILE: teammateIdentityFile,
-      AGENT_VIEWER_COORD_TRANSPORT: 'http',
+      BRUMBY_COORD_IDENTITY_FILE: teammateIdentityFile,
+      BRUMBY_COORD_TRANSPORT: 'http',
     },
   })
   const secondClient = new Client(
-    { name: 'agent-viewer-mcp-smoke-claude', version: '1.0.0' },
+    { name: 'brumby-mcp-smoke-claude', version: '1.0.0' },
     { versionNegotiation: { mode: { pin: '2026-07-28' } } },
   )
   try {
@@ -788,14 +788,14 @@ try {
   // A CLI that restarts comes back unbound. It knows its run and agent ids
   // (they are in its transcript) but not its token, and it is told not to open
   // credential files — so the bridge has to be able to find the credential.
-  const { AGENT_VIEWER_COORD_IDENTITY_FILE: _file, AGENT_VIEWER_COORD_RUN_ID: _run, AGENT_VIEWER_COORD_AGENT_ID: _agent, AGENT_VIEWER_COORD_TOKEN: _token, ...unboundEnv } = process.env
+  const { BRUMBY_COORD_IDENTITY_FILE: _file, BRUMBY_COORD_RUN_ID: _run, BRUMBY_COORD_AGENT_ID: _agent, BRUMBY_COORD_TOKEN: _token, ...unboundEnv } = process.env
   const restartedTransport = new StdioClientTransport({
     command: process.execPath,
     args: [launcher, 'mcp', '--attach', String(address.port)],
     stderr: 'pipe',
-    env: { ...unboundEnv, AGENT_VIEWER_COORD_TRANSPORT: 'http' },
+    env: { ...unboundEnv, BRUMBY_COORD_TRANSPORT: 'http' },
   })
-  const restartedClient = new Client({ name: 'agent-viewer-mcp-restarted', version: '1.0.0' })
+  const restartedClient = new Client({ name: 'brumby-mcp-restarted', version: '1.0.0' })
   try {
     await restartedClient.connect(restartedTransport)
     const unbound = await restartedClient.callTool({ name: 'coord_status', arguments: {} })
@@ -829,18 +829,18 @@ try {
     stderr: 'pipe',
     env: {
       ...process.env,
-      AGENT_VIEWER_COORD_IDENTITY_FILE: path.join(identityDir, 'legacy.json'),
-      AGENT_VIEWER_COORD_TRANSPORT: 'http',
+      BRUMBY_COORD_IDENTITY_FILE: path.join(identityDir, 'legacy.json'),
+      BRUMBY_COORD_TRANSPORT: 'http',
     },
   })
-  const legacyClient = new Client({ name: 'agent-viewer-mcp-legacy-smoke', version: '1.0.0' })
+  const legacyClient = new Client({ name: 'brumby-mcp-legacy-smoke', version: '1.0.0' })
   try {
     await legacyClient.connect(legacyTransport)
     if (legacyClient.getProtocolEra() !== 'legacy') throw new Error('Bridge did not preserve legacy MCP clients')
     const legacyIndex = await legacyClient.readResource({ uri: 'skill://index.json' })
     assert.equal(JSON.parse(legacyIndex.contents[0].text)[0].url, 'skill://coordinate-agents/SKILL.md')
-    assert.ok(JSON.parse(legacyIndex.contents[0].text).some(entry => entry.url === 'skill://agent-viewer-plugins/SKILL.md'))
-    assert.equal((await legacyClient.readResource({ uri: 'skill://agent-viewer-plugins/SKILL.md' })).contents[0].text, pluginSkill.text)
+    assert.ok(JSON.parse(legacyIndex.contents[0].text).some(entry => entry.url === 'skill://brumby-plugins/SKILL.md'))
+    assert.equal((await legacyClient.readResource({ uri: 'skill://brumby-plugins/SKILL.md' })).contents[0].text, pluginSkill.text)
     const legacySkill = await legacyClient.readResource({ uri: 'skill://coordinate-agents/SKILL.md' })
     assert.equal(legacySkill.contents[0].text, manifest.text, 'Clients without native skill methods keep the resource fallback')
     const legacyTools = await legacyClient.listTools()

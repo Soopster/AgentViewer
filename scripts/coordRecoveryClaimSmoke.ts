@@ -39,7 +39,7 @@ if (!phase) {
     const lead = await coord.sessionCoordinatorIdentity('lead-chat', 'codex')
     const completed = await coord.createExternalProtocolTask(lead, { assignTo: 'auto', title: 'Old work', detail: 'Persist completion before the stream settles', paths: ['old.ts'] })
     await until(() => starts === 1)
-    const controller = globalThis.__agentViewerCoordinatorControllers!.get(lead.runId)!
+    const controller = globalThis.__brumbyCoordinatorControllers!.get(lead.runId)!
     const first = controller.sdkIdentities.get(completed.delegation!.agentId)!
     await coord.reportExternalProtocolProgress(first, { status: 'working', taskId: completed.task!.id })
     assert.equal((await coord.completeExternalProtocolTask(first, { taskId: completed.task!.id, summary: 'Verified old result' })).accepted, true)
@@ -84,7 +84,7 @@ if (!phase) {
   assert.equal(starts, 0, 'acknowledgement does not submit the current task')
   await coord.runProtocolMaintenanceSweep()
   await until(() => starts === 1)
-  const controller = globalThis.__agentViewerCoordinatorControllers!.get(ids.runId)!
+  const controller = globalThis.__brumbyCoordinatorControllers!.get(ids.runId)!
   const first = controller.sdkIdentities.get(ids.firstId)!
   await assert.rejects(execute({ ...first, action: 'inspect_recovery' }), /Only the Coordinator lead/)
   await assert.rejects(execute({ ...first, action: 'acknowledge_execution', targetAgentId: ids.firstId, expectedTaskId: ids.secondTask, expectedCreatedAt: 'anything', requestId: 'teammate-ack' }), /Only the lead/)
@@ -108,7 +108,7 @@ if (!phase) {
   assert.equal(starts, 1)
   // A currently owned unfinished dispatch still cannot be acknowledged.
   const { Database } = await (0, eval)('import("bun:sqlite")')
-  const db = new Database('.agent-viewer-data/agent-coordination/coordination.sqlite')
+  const db = new Database('.brumby-data/agent-coordination/coordination.sqlite')
   db.query('INSERT INTO protocol_interactive_dispatches (run_id, agent_id, task_id, created_at) VALUES (?, ?, ?, ?)').run(ids.runId, healthy.agentId, ids.secondTask, new Date().toISOString())
   controller.turnInFlight.delete(healthy.agentId)
   await assert.rejects(coord.reconcileSettledInteractiveExecution(lead, healthy.agentId), /only completed or relinquished/)

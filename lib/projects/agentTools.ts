@@ -1,4 +1,4 @@
-// What a project's agents can do, for the in-app tools and `agent-viewer project` alike. The
+// What a project's agents can do, for the in-app tools and `brumby project` alike. The
 // caller's session says which project it is in and whether it coordinates it or is one of its threads.
 import type { AgentProvider } from '../types'
 import { describeThread, THREAD_GROUPS, threadGroup, type ProjectOperation } from './model'

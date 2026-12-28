@@ -32,7 +32,7 @@ import type {
 import type { AgentProvider } from './types'
 
 export const AHP_ROOT_CHANNEL = 'ahp-root://' as const
-export const AHP_COORDINATOR_META_KEY = 'dev.agent-viewer.coordinator' as const
+export const AHP_COORDINATOR_META_KEY = 'com.soopster.brumby.coordinator' as const
 export const AHP_COORDINATOR_META_VERSION = 1 as const
 
 // The official package publishes these as ambient const enums. Next's
@@ -54,7 +54,7 @@ const AHP_TOOL_RESULT_CONTENT_TYPE_SUBAGENT = 'subagent' as ToolResultSubagentCo
 // spawnToolInput below) — written under the server cwd so AhpResourceAccess's
 // existing file:// root grants (which always include process.cwd()) can
 // resolve them without a bespoke resource scheme.
-const AHP_TASK_PROMPT_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'ahp-task-prompts')
+const AHP_TASK_PROMPT_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'ahp-task-prompts')
 // Inline tool input below this size; larger prompts get a ContentRef instead,
 // matching the SDK's guidance to lazy-load large tool inputs rather than
 // inline them in every snapshot/diff.
@@ -389,7 +389,7 @@ export function coordinatorRootState(activeSessions: number): RootState {
   const agents: AgentInfo[] = PROVIDERS.map(({ provider, displayName }) => ({
     provider,
     displayName,
-    description: `Run ${displayName} in an Agent Viewer multi-agent Coordinator session.`,
+    description: `Run ${displayName} in a Brumby multi-agent Coordinator session.`,
     models: [],
     // The run's baseCwd (workingDirectories[0]) is fixed for the run's
     // lifetime — teammates get additional worktree directories, never a

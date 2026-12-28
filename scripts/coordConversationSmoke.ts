@@ -48,7 +48,7 @@ try {
   const replay = await post({ action: 'delegate', requestId: 'ask-1', detail: 'Review 1' })
   assert.equal(replay.result.task.id, asks[0].result.task.id)
   assert.equal(created, 2)
-  const controller = globalThis.__agentViewerCoordinatorControllers!.get(snapshot.run.id)!
+  const controller = globalThis.__brumbyCoordinatorControllers!.get(snapshot.run.id)!
   // A provider that has not produced anything yet is still a start in
   // progress, however slow: the stall window must measure only undispatched
   // work. These turns are held open, so check the real ledger an hour on.
@@ -116,7 +116,7 @@ try {
   }
   // Simulate server restart after all provider streams have settled. Durable
   // sessions should be rebound, without replaying completed provider turns.
-  globalThis.__agentViewerCoordinatorControllers!.delete(snapshot.run.id)
+  globalThis.__brumbyCoordinatorControllers!.delete(snapshot.run.id)
   const original = asks[0].result.delegation
   const followup = await post({ action: 'delegate', requestId: 'followup', to: original.agentId, detail: 'Review the revision' })
   assert.equal(followup.result.delegation.sessionId, original.sessionId)
@@ -135,7 +135,7 @@ try {
     const mixedAgent = mixed.snapshot.agents.find((agent: { id: string }) => agent.id === mixed.result.delegation.agentId)
     assert.equal(mixedAgent.provider, 'claude', 'the requested provider staffs the new teammate')
     const { DatabaseSync } = await (0, eval)('import("node:sqlite")')
-    const db = new DatabaseSync(path.join(cwd, '.agent-viewer-data/agent-coordination/coordination.sqlite'), { readOnly: true })
+    const db = new DatabaseSync(path.join(cwd, '.brumby-data/agent-coordination/coordination.sqlite'), { readOnly: true })
     const stored = (db.prepare('SELECT teammate_providers FROM protocol_interactive_sessions WHERE session_id = ?').get('primary-chat') as { teammate_providers: string | null }).teammate_providers
     db.close()
     assert.deepEqual(JSON.parse(stored ?? '[]'), ['codex', 'claude'], 'the choice is persisted with the lead provider')

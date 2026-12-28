@@ -1,0 +1,11 @@
+{
+  "name": "brumby-coordinator",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./server": "./index.mjs"
+  }
+}

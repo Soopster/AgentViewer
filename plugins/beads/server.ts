@@ -85,7 +85,7 @@ export const behavior: PluginBehaviorModule = {
     if (!entry && !claims.length) return
     const messages = await readMessages(200)
     if (entry && compactedSince(messages, entry.at)) briefed.delete(key)
-    if (!claims.length || followUps > 0 || process.env.AGENT_VIEWER_BEADS_REMIND === '0' || turnAwaitsPerson(messages)) return
+    if (!claims.length || followUps > 0 || process.env.BRUMBY_BEADS_REMIND === '0' || turnAwaitsPerson(messages)) return
     for (const claim of claims) reminded.add(`${key}:${claim.bead.id}:${claim.claimedAt}`)
     return { action: 'follow-up', message: claimReminder(claims, beadsCommand()) }
   },

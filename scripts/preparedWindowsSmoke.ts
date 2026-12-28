@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { SessionMessage } from '../lib/types'
 
-const directory = mkdtempSync(path.join(tmpdir(), 'agent-viewer-windows-'))
+const directory = mkdtempSync(path.join(tmpdir(), 'brumby-windows-'))
 const home = process.cwd()
 process.chdir(directory)
 const { KEPT_TAIL_MESSAGES, enablePreparedWindows, forgetKeptTail, keepTail, readKeptTail } = await import('../lib/preparedWindows')
@@ -14,7 +14,7 @@ const { windowForParams, windowFromTail } = await import('../lib/sessionReads')
 const { forgetPreparedTranscripts } = await import('../lib/preparedTranscripts')
 
 const row = (i: number) => ({ type: 'user', uuid: `m${i}`, session_id: 's', message: { role: 'user', content: `text ${i}` }, parent_tool_use_id: null }) as unknown as SessionMessage
-const files = () => { try { return readdirSync('.agent-viewer-data/prepared-transcripts') } catch { return [] } }
+const files = () => { try { return readdirSync('.brumby-data/prepared-transcripts') } catch { return [] } }
 async function until(ready: () => boolean) {
   for (let i = 0; i < 200 && !ready(); i++) await new Promise(resolve => setTimeout(resolve, 50))
   assert.ok(ready(), 'the kept end was never written')
@@ -52,8 +52,8 @@ try {
   await until(() => files().length === 7)
   clearInterval(again)
   for (let i = 0; i < 6; i++) await forgetPreparedTranscripts(`other-${i}`)
-  assert.equal(statSync('.agent-viewer-data/prepared-transcripts').mode & 0o777, 0o700)
-  assert.equal(statSync(`.agent-viewer-data/prepared-transcripts/${files()[0]}`).mode & 0o777, 0o600)
+  assert.equal(statSync('.brumby-data/prepared-transcripts').mode & 0o777, 0o700)
+  assert.equal(statSync(`.brumby-data/prepared-transcripts/${files()[0]}`).mode & 0o777, 0o600)
   forgetKeptTail('one')
   assert.deepEqual(await readKeptTail('one', 'r1'), held, 'the copy on disk differs from what was read')
   forgetKeptTail('one')

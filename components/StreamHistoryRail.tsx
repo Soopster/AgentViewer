@@ -215,15 +215,15 @@ const StreamHistoryRail = memo(function StreamHistoryRail({ rows, layout, scroll
   }
 
   return (
-    <nav ref={rootRef} className="av-stream-history" aria-label="Conversation history">
-      <div className="av-stream-history-track" aria-hidden="true" />
+    <nav ref={rootRef} className="brumby-stream-history" aria-label="Conversation history">
+      <div className="brumby-stream-history-track" aria-hidden="true" />
       {visibleItems.map((item) => {
         const active = item.index === activeIndex
         return (
           <button
             key={item.key}
             type="button"
-            className={cn('av-stream-history-tick', `av-stream-history-tick--${item.role}`, active && 'av-active')}
+            className={cn('brumby-stream-history-tick', `brumby-stream-history-tick--${item.role}`, active && 'brumby-active')}
             style={{ top: `${tickPosition(item, metrics) * 100}%` }}
             aria-label={`${item.role}: ${item.title}`}
             aria-current={active ? 'step' : undefined}
@@ -252,10 +252,10 @@ const StreamHistoryRail = memo(function StreamHistoryRail({ rows, layout, scroll
         )
       })}
       {hovered ? (
-        <div className="av-stream-history-preview" style={{ top: hovered.top }}>
-          <div className="av-stream-history-preview-title">{hovered.item.title}</div>
-          {hovered.item.detail ? <div className="av-stream-history-preview-detail">{hovered.item.detail}</div> : null}
-          <div className="av-stream-history-preview-meta">
+        <div className="brumby-stream-history-preview" style={{ top: hovered.top }}>
+          <div className="brumby-stream-history-preview-title">{hovered.item.title}</div>
+          {hovered.item.detail ? <div className="brumby-stream-history-preview-detail">{hovered.item.detail}</div> : null}
+          <div className="brumby-stream-history-preview-meta">
             <FileCode2 aria-hidden="true" />
             <span>{hovered.item.meta}</span>
           </div>

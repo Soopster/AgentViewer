@@ -1,4 +1,4 @@
-// What Agent Viewer itself keeps about a session. A new per-session store adds its removal here.
+// What Brumby itself keeps about a session. A new per-session store adds its removal here.
 import type { AgentProvider, ProviderInstanceId } from './types'
 
 /** Runs after the provider has deleted the session, so a store that fails is logged and the rest still go. */

@@ -151,7 +151,7 @@ let shimReady: string | null = null
 
 function ensureShim(): string {
   if (shimReady && existsSync(shimReady)) return shimReady
-  const dir = path.join(tmpdir(), 'agent-viewer')
+  const dir = path.join(tmpdir(), 'brumby')
   mkdirSync(dir, { recursive: true })
   const file = path.join(dir, 'pty-bridge.py')
   writeFileSync(file, PTY_SHIM_PYTHON, 'utf8')

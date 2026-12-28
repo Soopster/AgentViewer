@@ -5,7 +5,7 @@
 A native, local graph of a checkout's symbols and who calls whom (tree-sitter into SQLite, FTS5 with a LIKE fallback), modelled on
 colbymchenry/codegraph, so an agent answers structural questions in one call instead of grepping and reading. TypeScript/TSX/JavaScript,
 C#, Python, Go and Rust; grammar wasm is the vendored `tui/tree-sitter-assets/`. One database per checkout under
-`.agent-viewer-data/code-graph/<sha256(root)>.sqlite` (`AGENT_VIEWER_CODE_GRAPH_DIR` overrides); a schema-version mismatch drops the cache.
+`.brumby-data/code-graph/<sha256(root)>.sqlite` (`BRUMBY_CODE_GRAPH_DIR` overrides); a schema-version mismatch drops the cache.
 
 - **Unknown is not clean.** A file that failed to parse, hit syntax errors or was over `MAX_FILE_BYTES` is listed by status, and every
   caller/impact result says callers inside such files are unknown, not absent.
@@ -25,8 +25,8 @@ C#, Python, Go and Rust; grammar wasm is the vendored `tui/tree-sitter-assets/`.
   `SYNC_STALE_MS`; a cold first index there is not off-thread.
 - **Tool results are size-bounded** (`TOOL_RESULT_MAX_CHARS`, the `explore` budget) and say what they omitted. Same-named symbols in different files
   are returned as a question, never resolved by picking one (`src/a.ts#name` selects).
-- **Agents reach it three ways**: plugin MCP tools (`code_graph_*`, `inAppTools` for in-app Claude), a once-per-session `<agent_viewer_code_graph>`
-  note from `beforeTurn` (only in an indexed repo, only for a structural-looking message, never for slash commands), and `agent-viewer graph`.
+- **Agents reach it three ways**: plugin MCP tools (`code_graph_*`, `inAppTools` for in-app Claude), a once-per-session `<brumby_code_graph>`
+  note from `beforeTurn` (only in an indexed repo, only for a structural-looking message, never for slash commands), and `brumby graph`.
 - **Hot spots join provenance** (`provenanceJoin.ts`): the share of a symbol's lines an agent wrote, from `blameFileProvenance`; `null` renders `?`, never 0%.
   Provenance reads the working tree, so a symbol edited since its sync is attributed by its old range.
 - `web-tree-sitter` is a direct dependency and a `serverExternalPackages` entry (it loads wasm by path).

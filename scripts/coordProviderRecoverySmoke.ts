@@ -6,7 +6,7 @@ import path from 'node:path'
 import { z } from 'zod'
 import type { ExternalProtocolIdentity } from '../lib/agentProtocol'
 
-const testCwd = mkdtempSync(path.join(tmpdir(), 'agent-viewer-provider-recovery-'))
+const testCwd = mkdtempSync(path.join(tmpdir(), 'brumby-provider-recovery-'))
 process.chdir(testCwd)
 execFileSync('git', ['init', '-q'])
 writeFileSync('README.md', 'recovery smoke\n')
@@ -16,7 +16,7 @@ const coordination = await import('../lib/agentCoordination')
 const sdk = await import('../lib/agentCoordinationSdkTools')
 const pi = await import('../lib/coordinatorPiTools')
 const bridge = await import('../lib/coordinatorBridgeServer')
-const { AgentViewerCoordinatorPlugin } = await import('../lib/opencodePlugin/agentViewerCoordinator.mjs')
+const { BrumbyCoordinatorPlugin } = await import('../lib/opencodePlugin/brumbyCoordinator.mjs')
 
 type Invoke = (name: string, args?: Record<string, unknown>) => Promise<any>
 const { coordinatorToolSpecsForRole } = await import('../lib/coordinatorToolContract.mjs')
@@ -45,9 +45,9 @@ async function adapter(provider: string, identity: ExternalProtocolIdentity): Pr
   }
   if (provider === 'opencode') {
     sdk.registerCoordinatorOpenCodeTools(sessionId, identity)
-    process.env.AGENT_VIEWER_COORD_BRIDGE_URL = await bridge.getCoordinatorBridgeUrl()
-    process.env.AGENT_VIEWER_COORD_BRIDGE_SECRET = await bridge.getCoordinatorBridgeSecret()
-    const plugin = await AgentViewerCoordinatorPlugin() as {
+    process.env.BRUMBY_COORD_BRIDGE_URL = await bridge.getCoordinatorBridgeUrl()
+    process.env.BRUMBY_COORD_BRIDGE_SECRET = await bridge.getCoordinatorBridgeSecret()
+    const plugin = await BrumbyCoordinatorPlugin() as {
       tool: Record<string, { args: z.ZodRawShape; execute: (args: unknown, context: { sessionID: string }) => Promise<string> }>
     }
     assert.deepEqual(Object.keys(plugin.tool).sort(), expectedTools, 'OpenCode must expose the complete provider contract')
@@ -126,7 +126,7 @@ try {
     console.log(`${provider}: retry, cancellation, inbox replay, handoff, and leave passed`)
   }
 } finally {
-  const runningBridge = await globalThis.__agentViewerCoordinatorBridgePromise
+  const runningBridge = await globalThis.__brumbyCoordinatorBridgePromise
   if (runningBridge) await new Promise<void>((resolve) => runningBridge.server.close(() => resolve()))
 }
 console.log('Coordinator provider recovery smoke passed')

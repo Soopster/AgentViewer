@@ -12,7 +12,7 @@ import { BUILTIN_FORMULAS, parseFormula, type Formula } from './formulas'
 import type { BeadBoard } from './model'
 import { applyBeadOperation, type BeadContext, type BeadOperation, type BeadResult } from './operations'
 
-export const beadsHome = () => process.env.AGENT_VIEWER_BEADS_DIR || path.join(os.homedir(), '.agent-viewer', 'beads')
+export const beadsHome = () => process.env.BRUMBY_BEADS_DIR || path.join(os.homedir(), '.brumby', 'beads')
 
 const roots = new Map<string, string>()
 export async function beadsRoot(cwd: string): Promise<string> {
@@ -54,7 +54,7 @@ export async function changeBoard<T>(repoRoot: string, change: (board: BeadBoard
   })
 }
 
-export const formulaDirs = (repoRoot: string) => [path.join(repoRoot, '.agent-viewer', 'formulas'), path.join(beadsHome(), 'formulas')]
+export const formulaDirs = (repoRoot: string) => [path.join(repoRoot, '.brumby', 'formulas'), path.join(beadsHome(), 'formulas')]
 
 /** Project formulas first, then the user's, then the built-ins; the first of a name wins. */
 export async function readFormulas(repoRoot: string): Promise<{ formulas: Formula[]; problems: string[] }> {

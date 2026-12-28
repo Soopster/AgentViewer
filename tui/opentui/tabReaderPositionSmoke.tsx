@@ -10,7 +10,7 @@ import { formatTranscriptCards } from '../format'
 import type { Session, SessionMessage } from '../../lib/types'
 import { testRender, act } from './testRender'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-tab-position-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-tab-position-')))
 const count = Number(process.env.TUI_TAB_POSITION_MESSAGES ?? 600)
 const sessions: Session[] = ['a', 'b'].map((id, i) => ({
   sessionId: `tab-position-${id}`, provider: 'codex', cwd: process.cwd(),

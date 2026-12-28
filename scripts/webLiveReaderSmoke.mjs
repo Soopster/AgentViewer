@@ -43,7 +43,7 @@ try {
   const open = async id => { await row(id).click(); await page.getByText(`${id} message 29.`).first().waitFor(); await page.waitForTimeout(500) }
   const keys = () => page.evaluate(() => [...document.querySelectorAll('[data-timeline-key^="live:"]')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(node => node.dataset.timelineKey))
   const reply = () => page.locator('[data-timeline-key="live:threaded:0"]').innerText()
-  const fromEnd = () => page.evaluate(() => { const n = document.querySelector('.av-timeline-scroll'); return Math.round(n.scrollHeight - n.clientHeight - n.scrollTop) })
+  const fromEnd = () => page.evaluate(() => { const n = document.querySelector('.brumby-timeline-scroll'); return Math.round(n.scrollHeight - n.clientHeight - n.scrollTop) })
   let line = 0
   const grow = async count => { for (let i = 0; i < count; i++) { await page.evaluate(text => window.__event({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }), `\n\nLine ${++line} of the reply.`); await page.waitForTimeout(40) } await page.waitForTimeout(150) }
   const wheel = async delta => { await page.mouse.move(850, 450); await page.mouse.wheel(0, delta); await page.waitForTimeout(350) }
@@ -119,7 +119,7 @@ try {
     ['lines', ['First line.\n', 'Second '], /First line\.$/, /Second/],
     ['paragraphs', ['One.\nStill one.\n\n', 'Two.\nStill '], /One\.\s+Still one\.$/, /Two/],
   ]) {
-    await page.evaluate(reveal => localStorage.setItem('agentViewer:viewStyle', JSON.stringify({ streamReveal: reveal })), reveal)
+    await page.evaluate(reveal => localStorage.setItem('brumby:viewStyle', JSON.stringify({ streamReveal: reveal })), reveal)
     await page.reload({ waitUntil: 'domcontentloaded' })
     await open('alpha')
     await input.fill('go'); await input.press('Enter')

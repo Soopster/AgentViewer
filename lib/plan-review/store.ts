@@ -8,7 +8,7 @@ const connections = new Map<string, Promise<DB>>()
 export const digest = (text: string) => createHash('sha256').update(text).digest('hex')
 async function database(cwd: string): Promise<DB> {
   const canonical = await realpath(cwd)
-  const root = process.env.AGENT_VIEWER_PLAN_REVIEW_DIR || path.join(homedir(), '.agent-viewer', 'plan-reviews')
+  const root = process.env.BRUMBY_PLAN_REVIEW_DIR || path.join(homedir(), '.brumby', 'plan-reviews')
   const key = path.join(root, `${digest(canonical)}.sqlite`)
   let pending = connections.get(key)
   if (!pending) {

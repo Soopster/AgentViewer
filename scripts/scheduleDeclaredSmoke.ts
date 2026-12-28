@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-process.env.AGENT_VIEWER_SCHEDULES_DIR = mkdtempSync(path.join(os.tmpdir(), 'schedules-declared-'))
+process.env.BRUMBY_SCHEDULES_DIR = mkdtempSync(path.join(os.tmpdir(), 'schedules-declared-'))
 const { syncDeclaredSchedules } = await import('../lib/schedules/declared')
 const { readScheduleState, updateScheduleState } = await import('../lib/schedules/store')
 const { createSchedule, setScheduleEnabled } = await import('../lib/schedules/service')

@@ -8,7 +8,7 @@ export function QuietSelect({ ref, className, ...props }: ComponentProps<'select
   return (
     <span className="relative flex min-w-0 items-center">
       <select ref={ref} {...props} className={cn(
-        'av-hover-control h-6 max-w-full min-w-0 cursor-pointer appearance-none truncate rounded bg-transparent pr-4 pl-1 text-xs text-[var(--text-2)] outline-none [field-sizing:content] focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50',
+        'brumby-hover-control h-6 max-w-full min-w-0 cursor-pointer appearance-none truncate rounded bg-transparent pr-4 pl-1 text-xs text-[var(--text-2)] outline-none [field-sizing:content] focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50',
         className,
       )} />
       <ChevronDown size={11} aria-hidden="true" className="pointer-events-none absolute right-0.5 text-[var(--text-3)]" />

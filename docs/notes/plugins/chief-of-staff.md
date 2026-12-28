@@ -3,10 +3,10 @@
 ## Chief of Staff (`lib/chiefOfStaff/`, `plugins/chief-of-staff`)
 
 One standing chat per repository that splits requests into workstreams and delegates them with `coord_delegate`. `/cos <request>`,
-the palette or the panel start it (`startChiefOfStaff`): it reuses the stored session (`.agent-viewer-data/chief-of-staff.json`,
+the palette or the panel start it (`startChiefOfStaff`): it reuses the stored session (`.brumby-data/chief-of-staff.json`,
 repo root → session), else creates one, ships assets, and calls `configureInteractiveCoordinator({ autoContinue, useWorktrees })`.
 
-- **Rules are guidance the model reads, and what the code guarantees is that the guidance is true.** `.agent-viewer/chief-of-staff.json`
+- **Rules are guidance the model reads, and what the code guarantees is that the guidance is true.** `.brumby/chief-of-staff.json`
   (`{ rules: [{ match, provider, instance?, model?, effort?, role?, worktree? }] }`, comments and trailing commas allowed) is checked with
   `validateCoordinatorSelection`; a rule naming a model its provider does not advertise is left out of the table and **listed under "NOT applied"**
   in every turn and in the panel, never dropped silently. Problems keep the rule's position in the file. Validation asks provider catalogs, so it
@@ -15,7 +15,7 @@ repo root → session), else creates one, ships assets, and calls `configureInte
   `<chief_of_staff_context>` block (charter, routing table, board digest from `digestBoard`: bounded, with a needs-you list) and skips slash
   commands and messages that already carry it. `permission` is `policy` mode and denies edit/write tools with a message pointing at `coord_delegate`.
   **The denial only fires when the provider asks for permission**: a session in a bypass mode never asks, so the guard is not absolute.
-- **Assets are shipped once and never overwritten** (`installChiefOfStaffAssets`: `.agents/skills/chief-of-staff/SKILL.md`, `.agent-viewer/roles/chief-of-staff.json`).
+- **Assets are shipped once and never overwritten** (`installChiefOfStaffAssets`: `.agents/skills/chief-of-staff/SKILL.md`, `.brumby/roles/chief-of-staff.json`).
 - **Standing schedules are declared and off** (`schedules[]`: morning digest, hourly stale check, end-of-day). They run as `plugin-command`s
   (`chief-of-staff:morning|stale|eod`), which send the digest to **every** repository's Chief of Staff; with none started the run is a skip, not a success.
 - **The panel edits the rules and shows the latest report.** Tab (TUI) moves to the rules list: `a` add, `e`/⏎ edit as one line

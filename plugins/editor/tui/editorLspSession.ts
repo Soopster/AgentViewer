@@ -58,7 +58,7 @@ type SessionDocument = {
   handlers: Set<LspDocumentHandlers>
 }
 
-const IDLE_DISPOSE_MS = Number(process.env.AGENT_VIEWER_LSP_IDLE_MS ?? 180_000)
+const IDLE_DISPOSE_MS = Number(process.env.BRUMBY_LSP_IDLE_MS ?? 180_000)
 const SHUTDOWN_GRACE_MS = 1_000
 
 function abortError(method: string): Error {

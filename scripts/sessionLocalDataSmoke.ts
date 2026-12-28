@@ -1,15 +1,15 @@
-// Deleting a session takes what Agent Viewer kept about it, and two processes cannot undo each other's changes.
+// Deleting a session takes what Brumby kept about it, and two processes cannot undo each other's changes.
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 const previous = process.cwd()
-const root = mkdtempSync(path.join(tmpdir(), 'agent-viewer-local-data-'))
-const data = path.join(root, '.agent-viewer-data')
+const root = mkdtempSync(path.join(tmpdir(), 'brumby-local-data-'))
+const data = path.join(root, '.brumby-data')
 mkdirSync(data)
 process.chdir(root)
-process.env.AGENT_VIEWER_PR_WATCH_DIR = data
+process.env.BRUMBY_PR_WATCH_DIR = data
 try {
   const bookmarks = await import('../lib/messageBookmarks')
   const bridge = await import('../lib/bridgeMessages')

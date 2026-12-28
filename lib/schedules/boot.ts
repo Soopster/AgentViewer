@@ -4,7 +4,7 @@
  * never on a boot path and a failure here cannot stop the host starting.
  */
 export function bootSchedules(options: { delayMs?: number } = {}): void {
-  if (process.env.AGENT_VIEWER_SCHEDULES === '0') return
+  if (process.env.BRUMBY_SCHEDULES === '0') return
   const timer = setTimeout(() => {
     void (async () => {
       try {

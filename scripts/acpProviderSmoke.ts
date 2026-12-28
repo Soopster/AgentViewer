@@ -15,8 +15,8 @@ if (process.argv[2] !== 'child') {
   const dir = mkdtempSync(path.join(tmpdir(), 'acp-provider-'))
   spawnSync('git', ['init', '-q'], { cwd: dir })
   spawnSync('git', ['-c', 'user.name=smoke', '-c', 'user.email=smoke@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: dir })
-  const env: NodeJS.ProcessEnv = { ...process.env, AGENT_VIEWER_COORD_HOME: path.join(dir, 'coord-home') }
-  delete env.AGENT_VIEWER_ACP_COMMAND
+  const env: NodeJS.ProcessEnv = { ...process.env, BRUMBY_COORD_HOME: path.join(dir, 'coord-home') }
+  delete env.BRUMBY_ACP_COMMAND
   const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'child', dir], { stdio: 'inherit', env, timeout: 90_000 })
   assert.equal(child.status, 0, 'acp provider smoke child failed')
   console.log('ACP provider smoke passed (an unconfigured agent lists nothing and says why; a configured one runs a turn on a chosen model; two instances are two agents, each session routed to its own; a staffed teammate reaches the Coordinator as itself, through its MCP server or the shell client; only an exact call of that client is approved without a person; a stuck teammate is not re-run forever)')
@@ -121,7 +121,7 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   assert.ok(refused.includes(CUSTOM_ACP_UNCONFIGURED.slice(0, 40)), `an unconfigured agent did not explain itself: ${refused}`)
 
   // --- Configured through the environment: a turn runs against the user's command.
-  process.env.AGENT_VIEWER_ACP_COMMAND = command('env')
+  process.env.BRUMBY_ACP_COMMAND = command('env')
   const created = await backend.createNewViewSession({ provider: 'acp', cwd: dir })
   assert.equal(created.provider, 'acp')
   const turn = await drain(await instances.withProviderInstance('acp', 'acp', () => backend.streamViewSessionTurn({
@@ -236,10 +236,10 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   const { coordinatorInstanceLabel } = await import('../lib/coordinatorInteractiveState')
   const staffing = await readCoordinatorStaffing()
   assert.deepEqual(staffing.filter((choice) => choice.provider === 'acp').map((choice) => choice.label), ['ACP agent', 'Gemini', 'Goose'])
-  const envCommand = process.env.AGENT_VIEWER_ACP_COMMAND
-  delete process.env.AGENT_VIEWER_ACP_COMMAND
+  const envCommand = process.env.BRUMBY_ACP_COMMAND
+  delete process.env.BRUMBY_ACP_COMMAND
   assert.deepEqual((await readCoordinatorStaffing()).filter((choice) => choice.provider === 'acp').map((choice) => choice.label), ['Gemini', 'Goose'], 'an agent with no command was offered for staffing')
-  process.env.AGENT_VIEWER_ACP_COMMAND = envCommand
+  process.env.BRUMBY_ACP_COMMAND = envCommand
   assert.ok(!JSON.stringify(staffing).includes(agentPath), 'a staffing choice leaked its command')
 
   // Staffed by instance: the teammate is Goose, runs Goose's command, and is named as Goose.
@@ -254,7 +254,7 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   const record = seen().at(-1)
   assert.ok(seen().length > before, 'the staffed teammate never ran a turn')
   assert.equal(record.label, 'goose', 'the teammate ran another instance\'s command')
-  assert.deepEqual(record.servers, ['agent-viewer'], 'the teammate was not handed the Coordinator MCP server')
+  assert.deepEqual(record.servers, ['brumby'], 'the teammate was not handed the Coordinator MCP server')
   assert.ok(record.tools.includes('coord_complete_task') && record.tools.includes('coord_read_inbox'), 'the MCP server does not list the tool contract')
   assert.ok(!record.status.isError, `coord_status failed for the teammate: ${JSON.stringify(record.status)}`)
   const status = JSON.parse(record.status.content[0].text)
@@ -299,13 +299,13 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   assert.ok(isCoordinatorClientInvocation(`node c.mjs b.json coord_send_message '{"message":"it'\\''s done"}'`, 'node c.mjs b.json'))
 
   // The credential is in a private file, never in the agent's argv or environment.
-  const bindings = path.join(dir, '.agent-viewer-data', 'agent-coordination', 'session-bindings')
-  const controller = globalThis.__agentViewerCoordinatorControllers!.get(lead.runId)!
+  const bindings = path.join(dir, '.brumby-data', 'agent-coordination', 'session-bindings')
+  const controller = globalThis.__brumbyCoordinatorControllers!.get(lead.runId)!
   const token = controller.sdkIdentities.get(delegated.delegation!.agentId)!.token
   const bindingFile = spawnSync('grep', ['-rl', token, bindings], { encoding: 'utf8' }).stdout.trim().split('\n').filter(Boolean)
   // One binding for the MCP server and one for the shell client, both private.
   // This failed once in many runs and not again; say what was on disk if it does.
-  if (bindingFile.length !== 2) console.error('binding files found:', spawnSync('find', [path.join(dir, '.agent-viewer-data'), path.join(dir, 'coord-home'), '-type', 'f'], { encoding: 'utf8' }).stdout, token.slice(0, 6))
+  if (bindingFile.length !== 2) console.error('binding files found:', spawnSync('find', [path.join(dir, '.brumby-data'), path.join(dir, 'coord-home'), '-type', 'f'], { encoding: 'utf8' }).stdout, token.slice(0, 6))
   assert.equal(bindingFile.length, 2, `the teammate credential should live in its two binding files only: ${bindingFile}`)
   for (const file of bindingFile) assert.equal(statSync(file).mode & 0o777, 0o600)
   assert.ok(!readFileSync(seenPath, 'utf8').includes(token), 'the credential reached the agent')

@@ -170,7 +170,7 @@ assert.equal(failedCommit.durability, 'saving')
 assert.equal(await failedCommit.settled, 'memory-only')
 
 const legacyStorage = new MemoryStorage()
-legacyStorage.setItem('agentViewer:composerQueue:v1', JSON.stringify({ version: 1, entries: smallEntries }))
+legacyStorage.setItem('brumby:composerQueue:v1', JSON.stringify({ version: 1, entries: smallEntries }))
 const legacyAsyncMemory = memoryAsyncStore()
 const legacyStore = new WebComposerQueueStore<Entry>({
   isEntry,
@@ -182,7 +182,7 @@ const legacyStore = new WebComposerQueueStore<Entry>({
 })
 assert.deepEqual(legacyStore.hydrateSync().entries, smallEntries)
 await Promise.resolve()
-assert.equal(legacyStorage.getItem('agentViewer:composerQueue:v2') !== null, true)
+assert.equal(legacyStorage.getItem('brumby:composerQueue:v2') !== null, true)
 
 const sharedLocal = new MemoryStorage()
 const sharedAsync = memoryAsyncStore()

@@ -18,7 +18,7 @@ Rules learned from the times a person pushed back on an agent, on any provider, 
   if that session had been shown the rule (`state.injected`, written to disk because another process mines), and
   `notInjected` otherwise. Two injected recurrences make the rule "not working", and Promote writes it into
   CLAUDE.md/AGENTS.md through the Instructions Manager.
-- **The store is one personal file** (`~/.agent-viewer/corrections/store.json`, `AGENT_VIEWER_CORRECTIONS_DIR`),
+- **The store is one personal file** (`~/.brumby/corrections/store.json`, `BRUMBY_CORRECTIONS_DIR`),
   read-modify-written under `withFileLock` by the TUI, daemon and schedules. A store that does not parse is refused,
   never overwritten.
 - **The panel pins its selection to the rule acted on**: the list re-sorts by health, and an implicit first-row

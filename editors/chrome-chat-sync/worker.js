@@ -1,6 +1,6 @@
 import { PLATFORMS, syncPlatform } from './sync.js'
 
-const HOST = 'com.agentviewer.chats'
+const HOST = 'com.soopster.brumby.chats'
 
 async function loadedTab(origin) {
   let [tab] = await chrome.tabs.query({ url: `${origin}/*`, discarded: false })
@@ -42,8 +42,8 @@ function connectHost() {
   const waiting = []
   port.onMessage.addListener((reply) => waiting.shift()?.resolve(reply))
   port.onDisconnect.addListener(() => {
-    const reason = chrome.runtime.lastError?.message ?? 'Agent Viewer closed the connection.'
-    while (waiting.length) waiting.shift().reject(new Error(`${reason} Run: agent-viewer chrome setup`))
+    const reason = chrome.runtime.lastError?.message ?? 'Brumby closed the connection.'
+    while (waiting.length) waiting.shift().reject(new Error(`${reason} Run: brumby chrome setup`))
   })
   const send = (message) => new Promise((resolve, reject) => {
     waiting.push({ resolve: (reply) => reply.error ? reject(new Error(reply.error)) : resolve(reply), reject })

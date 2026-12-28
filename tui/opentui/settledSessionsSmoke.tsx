@@ -11,11 +11,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Session } from '../../lib/types'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-settled-smoke-')))
-delete process.env.AGENT_VIEWER_ATTACH
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-settled-smoke-')))
+delete process.env.BRUMBY_ATTACH
 
 const inbox = await import('../../lib/sessionInbox')
-const INBOX_FILE = path.join(process.cwd(), '.agent-viewer-data', 'session-inbox.json')
+const INBOX_FILE = path.join(process.cwd(), '.brumby-data', 'session-inbox.json')
 
 // ── another process's write reaches this one's next read ─────────────────
 {

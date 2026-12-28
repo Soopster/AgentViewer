@@ -10,8 +10,8 @@ import { projectForSession } from '../../lib/projects/store'
 /** Tools that change files, across providers. */
 const EDIT_TOOLS = /^(edit|write|multiedit|notebookedit|apply_patch|patch|str_replace\w*|create\w*file|write_file|edit_file)$/i
 const UNASKED = PROJECT_TOOLS.filter(name => !ASKED_TOOLS.includes(name))
-const OWN_TOOLS = new Set(UNASKED.map(name => `mcp__agent-viewer-projects__projects_${name}`))
-const ADD_REPOSITORY = 'mcp__agent-viewer-projects__projects_add_repository'
+const OWN_TOOLS = new Set(UNASKED.map(name => `mcp__brumby-projects__projects_${name}`))
+const ADD_REPOSITORY = 'mcp__brumby-projects__projects_add_repository'
 const VERBS = UNASKED.map(name => name.replace(/_/g, '-'))
 export const COORDINATOR_EDIT_DENIAL = 'A project coordinator does not edit files. Start or message a thread for this.'
 

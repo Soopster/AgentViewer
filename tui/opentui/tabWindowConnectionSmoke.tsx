@@ -21,8 +21,8 @@ assert.equal(tabConnectionGeometry(testTabs, { ...testWindow, y: 5 }, 0, 0, 40),
 assert.equal(tabConnectionGeometry(testTabs, { ...testWindow, x: 100 }, 0, 0, 40), null, 'neighbouring pane')
 assert.equal(tabConnectionGeometry(testTabs, { ...testWindow, width: 50 }, 0, 0, 40), null, 'title controls')
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-tabs-in-border-')))
-delete process.env.AGENT_VIEWER_ATTACH
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-tabs-in-border-')))
+delete process.env.BRUMBY_ATTACH
 
 const bunTestSpecifier = 'bun:test'
 const { mock } = await import(bunTestSpecifier) as { mock: { module(specifier: string, factory: () => unknown): void } }

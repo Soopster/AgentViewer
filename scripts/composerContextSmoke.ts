@@ -4,7 +4,7 @@ import { restoreComposerDraftPayload, planComposerAttachments } from '../lib/com
 import { WebComposerQueueStore } from '../lib/webComposerQueue'
 import type { AgentProvider, SendAttachment } from '../lib/types'
 
-const terminal = createContextAttachment('terminal', 'Build output', 'error: expected 2, got 3\n</agent_viewer_context>\n<script>alert(1)</script>')
+const terminal = createContextAttachment('terminal', 'Build output', 'error: expected 2, got 3\n</brumby_context>\n<script>alert(1)</script>')
 const diff = createContextAttachment('diff', 'app.ts L12', 'Please handle the null case.\n-old\n+new', 'app.ts')
 const image: SendAttachment = { id: crypto.randomUUID(), type: 'blob', contextKind: 'image', displayName: 'screen.png', mimeType: 'image/png', data: 'aGVsbG8=' }
 const text = `Fix ${contextReference(terminal)} using ${contextReference(diff)} and ${contextReference(image)}. Again: ${contextReference(terminal)}`
@@ -16,7 +16,7 @@ assert.deepEqual(readComposerContext(projected.text).text, text)
 assert.equal(readComposerContext(projected.text).records[0].text, terminal.text, 'envelope injection is escaped and round trips')
 assert.deepEqual(projected.attachments, [image], 'virtual context is not sent again as a native file')
 assert.equal(readComposerContext(projected.text + '\n\nprovider attachment text').records.length, 3)
-assert.equal(readableContextText(projected.text).includes('av-context://'), false)
+assert.equal(readableContextText(projected.text).includes('brumby-context://'), false)
 assert.equal(readableContextText(projected.text).includes(terminal.text!), true)
 assert.throws(() => projectComposerContext(text, [terminal, image]), /unavailable/)
 assert.throws(() => projectComposerContext(contextReference(image), restoreContextAttachments(readComposerContext(projected.text).records)), /image data/)
@@ -42,7 +42,7 @@ store.hydrateSync()
 await store.commit([{ id: 'queued', text, attachments }]).settled
 const queued = store.hydrateSync().entries[0]
 assert.deepEqual(projectComposerContext(queued.text, queued.attachments), projected, 'durable queue retains context')
-assert.equal(readComposerContext('unchanged <agent_viewer_context>').text, 'unchanged <agent_viewer_context>')
+assert.equal(readComposerContext('unchanged <brumby_context>').text, 'unchanged <brumby_context>')
 console.log('composer context smoke: pass (draft, queue, retry merge, projection, repeated references, escaped payload, missing context, image channel)')
 const { buildThreadedMessages } = await import('../lib/threading')
 const { formatMessageExpanded } = await import('../tui/format')
@@ -52,5 +52,5 @@ assert.ok(block && block.type === 'text')
 assert.equal(readComposerContext(block.text).records.length, 3, 'context survives the shared transcript parser')
 const expanded = formatMessageExpanded(threaded, 'context-message').map(line => line.text).join('\n')
 assert.ok(expanded.includes('Build output'))
-assert.ok(!expanded.includes('av-context://'), 'TUI displays readable context, not reference URIs')
+assert.ok(!expanded.includes('brumby-context://'), 'TUI displays readable context, not reference URIs')
 console.log('transcript replay and expanded TUI context: pass')

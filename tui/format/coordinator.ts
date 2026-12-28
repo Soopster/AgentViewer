@@ -4,7 +4,7 @@ import { MAX_PREVIEW_CHARS, MAX_BLOCK_LINES, line, compactLines, compactOneLine,
 import { canonicalToolName, normalizedToolKey, mcpToolIdForThread, toolInputRecord, toolStringParam, extractResultText } from './tools'
 
 // A Coordinator call reaches a transcript three ways: as an MCP tool
-// (`mcp__agent-viewer__coord_status`), as a bare tool where the provider drops
+// (`mcp__brumby__coord_status`), as a bare tool where the provider drops
 // the server prefix (Codex: `coord_status`, arguments under `value`), and — in
 // a conversation that predates the binding — as a shell command running the
 // session-bound client (`bun client.mjs <binding>.json coord_status '{}'`).

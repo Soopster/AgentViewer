@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 
-const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'composer-drafts')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'composer-drafts')
 const FILE = path.join(DATA_DIR, 'drafts.json')
 const QUEUE_FILE = path.join(DATA_DIR, 'queue-v1.json')
 const STASH_FILE = path.join(DATA_DIR, 'stash-v1.json')

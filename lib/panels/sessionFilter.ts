@@ -59,7 +59,7 @@ export const sessionFilter: PanelModule = {
     const found = await findSessions(query)
     return {
       title: 'Find sessions',
-      note: !query && !found.length ? 'No sessions on record yet. Open Analytics or run `agent-viewer report scan`.' : `${found.length} sessions${found.length > SHOWN ? `, newest ${SHOWN} shown` : ''}. Search: ${FILTER_HELP}`,
+      note: !query && !found.length ? 'No sessions on record yet. Open Analytics or run `brumby report scan`.' : `${found.length} sessions${found.length > SHOWN ? `, newest ${SHOWN} shown` : ''}. Search: ${FILTER_HELP}`,
       rows: found.slice(0, SHOWN).map(({ record, status, labels }) => ({
         id: record.sessionId,
         label: record.title || record.sessionId,

@@ -2,15 +2,15 @@ import type { McpServerConfigForProcessTransport, McpServerToolPolicy } from '@a
 
 type DynamicMcpServers = Record<string, McpServerConfigForProcessTransport>
 
-const RESERVED_SERVER_NAMES = new Set(['agent-viewer', 'agent-viewer-messaging'])
+const RESERVED_SERVER_NAMES = new Set(['brumby', 'brumby-messaging'])
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerClaudeDynamicMcp: Map<string, DynamicMcpServers> | undefined
+  var __brumbyClaudeDynamicMcp: Map<string, DynamicMcpServers> | undefined
 }
 
-const bySession = globalThis.__agentViewerClaudeDynamicMcp
-  ?? (globalThis.__agentViewerClaudeDynamicMcp = new Map<string, DynamicMcpServers>())
+const bySession = globalThis.__brumbyClaudeDynamicMcp
+  ?? (globalThis.__brumbyClaudeDynamicMcp = new Map<string, DynamicMcpServers>())
 const MAX_TRACKED_SESSIONS = 256
 
 function stringRecord(value: unknown): Record<string, string> | undefined {
@@ -98,7 +98,7 @@ export function parseClaudeDynamicMcpServers(value: unknown): DynamicMcpServers 
   for (const [rawName, config] of Object.entries(value)) {
     const name = rawName.trim()
     if (!name || !/^[A-Za-z0-9._-]{1,80}$/.test(name)) throw new Error(`Invalid MCP server name: ${rawName}`)
-    if (RESERVED_SERVER_NAMES.has(name)) throw new Error(`MCP server name is reserved by Agent Viewer: ${name}`)
+    if (RESERVED_SERVER_NAMES.has(name)) throw new Error(`MCP server name is reserved by Brumby: ${name}`)
     result[name] = parseServer(config)
   }
   return result

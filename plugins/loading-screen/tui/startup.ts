@@ -15,7 +15,7 @@ const FRAMES_PER_SECOND = 15
 const REVEAL_MS = 500
 
 function chooseVariation(): Variation {
-  const directory = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'agent-viewer')
+  const directory = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'brumby')
   const file = join(directory, 'loading-screen-last')
   let previous: string | undefined
   try { previous = readFileSync(file, 'utf8').trim() } catch { /* First launch. */ }

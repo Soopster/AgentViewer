@@ -1,5 +1,5 @@
 // Which long-running processes a repository has: the ones it declares in
-// `.agent-viewer/processes.json`, else ones suggested from what is on disk
+// `.brumby/processes.json`, else ones suggested from what is on disk
 // (package.json scripts, a compose file, a Procfile). Suggestions are only
 // offered, never started — starting something is the user's decision.
 
@@ -17,7 +17,7 @@ export type ProcessDefinition = {
 
 export type ProcessConfig = { definitions: ProcessDefinition[]; source: string | null; error: string | null }
 
-export const PROCESS_CONFIG_PATH = '.agent-viewer/processes.json'
+export const PROCESS_CONFIG_PATH = '.brumby/processes.json'
 
 type RawEntry = { name?: unknown; command?: unknown; cwd?: unknown }
 

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { scaffoldProviderExtension } from './scaffoldProviderExtension.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const temporary = await mkdtemp(path.join(os.tmpdir(), 'av-provider-contributor-'))
+const temporary = await mkdtemp(path.join(os.tmpdir(), 'brumby-provider-contributor-'))
 function run(command, args) {
   const result = spawnSync(command, args, { cwd: temporary, encoding: 'utf8', timeout: 180_000, maxBuffer: 8 * 1024 * 1024 })
   if (result.stdout) process.stdout.write(result.stdout)
@@ -19,7 +19,7 @@ function run(command, args) {
 try {
   // A source-only copy: never mutate the user's registration tables to test a
   // hypothetical contributor. Include current shared-worktree changes.
-  const listing = spawnSync('rg', ['--files', '--hidden', '-g', '!node_modules', '-g', '!.git', '-g', '!.next', '-g', '!work', '-g', '!.agent-viewer-data'], { cwd: root, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
+  const listing = spawnSync('rg', ['--files', '--hidden', '-g', '!node_modules', '-g', '!.git', '-g', '!.next', '-g', '!work', '-g', '!.brumby-data'], { cwd: root, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
   assert.equal(listing.status, 0)
   const sources = listing.stdout.trim().split('\n').filter(name => /\.(?:[cm]?ts|tsx|[cm]?js|json)$/.test(name))
   await Promise.all(sources.map(async name => {
@@ -40,8 +40,8 @@ try {
     const source = await readFile(path.join(root, `scripts/fixtures/provider-extension/${name}.ts.fixture`), 'utf8')
     await writeFile(name === 'workflow' ? path.join(temporary, 'provider-fixture-workflow.ts') : path.join(fixture, `${name}.ts`), source)
   }
-  await mkdir(path.join(temporary, '.agent-viewer-data'))
-  await writeFile(path.join(temporary, '.agent-viewer-data/provider-instances.json'), JSON.stringify({ version: 1, instances: [
+  await mkdir(path.join(temporary, '.brumby-data'))
+  await writeFile(path.join(temporary, '.brumby-data/provider-instances.json'), JSON.stringify({ version: 1, instances: [
     { id: 'fixture-a', provider: 'contributor-fixture', displayName: 'A' },
     { id: 'fixture-b', provider: 'contributor-fixture', displayName: 'B' },
   ] }))

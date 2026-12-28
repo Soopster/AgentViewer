@@ -137,7 +137,7 @@ const TONE: Record<ThreadGroup, ProjectRow['tone']> = { waiting: 'warn', review:
 /** When a thread opens one. */
 export const PULL_REQUESTS = [['asked', 'when I ask'], ['ready', 'by itself, when its change is ready']] as const
 /** The repository itself, when what is open is one of its task worktrees. */
-export const mainCheckout = (path: string) => path.replace(/\/\.agent-viewer-worktrees\/.*$/, '')
+export const mainCheckout = (path: string) => path.replace(/\/\.brumby-worktrees\/.*$/, '')
 /** A path as a person writes it. */
 export const shortPath = (path: string) => path.replace(/^\/(?:Users|home)\/[^/]+(?=\/|$)/, '~')
 const one = (text: string) => text.replace(/\s+/g, ' ').trim()

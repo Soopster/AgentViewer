@@ -16,7 +16,7 @@ import type { TuiTranscriptCard } from '../format'
 import type { TuiDensity } from '../theme'
 import { applyPluginSettings, readPluginSettings, withPluginEnabled } from '../../lib/plugins/enablement'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-scrollback-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-scrollback-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
 const { mock } = await import(bunTestSpecifier) as {

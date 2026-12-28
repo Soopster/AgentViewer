@@ -20,7 +20,7 @@ try {
   process.exit(0)
 }
 
-const dir = mkdtempSync(path.join(tmpdir(), 'agent-viewer-codex-subagent-'))
+const dir = mkdtempSync(path.join(tmpdir(), 'brumby-codex-subagent-'))
 execFileSync('git', ['init', '-q'], { cwd: dir })
 process.chdir(dir)
 

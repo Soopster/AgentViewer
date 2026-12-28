@@ -34,7 +34,7 @@ type BehaviorState = {
 declare global {
   // The settle listener outlives a Next dev reload with the runtime it observes.
   // eslint-disable-next-line no-var
-  var __agentViewerPluginBehaviorState: BehaviorState | undefined
+  var __brumbyPluginBehaviorState: BehaviorState | undefined
 }
 
 const BUNDLED_BEHAVIORS: Record<string, () => Promise<PluginBehaviorModule>> = {
@@ -65,8 +65,8 @@ export const bundledPiToolLoaders = {
 }
 
 function state(): BehaviorState {
-  globalThis.__agentViewerPluginBehaviorState ??= { host: null, installed: false, followUps: new Map(), timers: new Map() }
-  return globalThis.__agentViewerPluginBehaviorState
+  globalThis.__brumbyPluginBehaviorState ??= { host: null, installed: false, followUps: new Map(), timers: new Map() }
+  return globalThis.__brumbyPluginBehaviorState
 }
 
 /** The process's behavior host, for read-path consumers (tool cards). */

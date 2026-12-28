@@ -8,7 +8,7 @@ import path from 'node:path'
 
 const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), 'code-graph-tools-')))
 const indexDir = path.join(scratch, 'index')
-process.env.AGENT_VIEWER_CODE_GRAPH_DIR = indexDir
+process.env.BRUMBY_CODE_GRAPH_DIR = indexDir
 const makeRepo = (name: string, files: Record<string, string>) => {
   const dir = path.join(scratch, name)
   for (const [file, text] of Object.entries(files)) { mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); writeFileSync(path.join(dir, file), text) }

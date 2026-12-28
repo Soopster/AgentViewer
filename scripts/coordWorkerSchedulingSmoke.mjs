@@ -6,9 +6,9 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createCoordinatorTurnPacing } from '../bin/agent-viewer-coord-pacing.mjs'
+import { createCoordinatorTurnPacing } from '../bin/brumby-coord-pacing.mjs'
 
-import { workerRecordPath } from '../bin/agent-viewer-coord-state.mjs'
+import { workerRecordPath } from '../bin/brumby-coord-state.mjs'
 
 const pacing = createCoordinatorTurnPacing()
 const runnable = { myTask: { id: 'task', status: 'in_progress' }, inboxCount: 0 }
@@ -18,8 +18,8 @@ assert.equal(pacing.observe({ ...runnable, inboxCount: 1 }), 0)
 assert.equal(pacing.observe(null), 0)
 
 const root = await mkdtemp(path.join(tmpdir(), 'coord-worker-scheduling-'))
-process.env.AGENT_VIEWER_COORD_HOME = path.join(root, 'coord-home')
-const admin = fileURLToPath(new URL('../bin/agent-viewer-coord-admin.mjs', import.meta.url))
+process.env.BRUMBY_COORD_HOME = path.join(root, 'coord-home')
+const admin = fileURLToPath(new URL('../bin/brumby-coord-admin.mjs', import.meta.url))
 const fakeCli = path.join(root, 'codex.mjs')
 await writeFile(fakeCli, `#!/usr/bin/env node
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -32,7 +32,7 @@ console.log(JSON.stringify({ type: 'thread.started', thread_id: 'scheduling-smok
 console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'Returned to supervisor' } }))
 `)
 await chmod(fakeCli, 0o700)
-const worker = fileURLToPath(new URL('../bin/agent-viewer-coord-worker.mjs', import.meta.url))
+const worker = fileURLToPath(new URL('../bin/brumby-coord-worker.mjs', import.meta.url))
 
 for (const scenario of [
   { name: 'idle-until-mail', idle: true, wakeByMail: true },
@@ -147,8 +147,8 @@ for (const scenario of [
   await once(daemon, 'listening')
   const child = spawn(process.execPath, [worker, ...(scenario.resume ? [] : ['--join', 'scheduling-run', '--shared', '--name', scenario.name]), '--provider', 'codex', '--attach', String(daemon.address().port),
     '--cwd', root, '--identity', identityFile], {
-    env: { ...process.env, AGENT_VIEWER_COORD_TRANSPORT: 'http',
-      AGENT_VIEWER_COORD_HOME: path.join(root, 'coord-home'), CODEX_PATH: fakeCli, TICK_COUNT_FILE: countFile, WORKER_RECORD_FILE: workerRecordPath(identityFile) },
+    env: { ...process.env, BRUMBY_COORD_TRANSPORT: 'http',
+      BRUMBY_COORD_HOME: path.join(root, 'coord-home'), CODEX_PATH: fakeCli, TICK_COUNT_FILE: countFile, WORKER_RECORD_FILE: workerRecordPath(identityFile) },
     stdio: ['ignore', 'ignore', 'pipe'],
   })
   let stderr = ''

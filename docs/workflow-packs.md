@@ -33,7 +33,7 @@ compares it against the selected repository's playbooks:
 installation resumes missing work and preserves installed/customized files.
 Create-only playbook writes atomically refuse concurrent collisions. Inspect and
 edit installed files through the existing Playbooks manager. Workflow definitions
-live under `.agent-viewer/playbooks/` and can be versioned with the project.
+live under `.brumby/playbooks/` and can be versioned with the project.
 
 Installation starts no agents and runs no declared commands. To execute a workflow,
 open **Start coordinated run**, select the installed playbook, supply task arguments,

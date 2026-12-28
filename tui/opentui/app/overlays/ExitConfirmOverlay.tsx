@@ -23,7 +23,7 @@ export function ExitConfirmOverlay({ exitConfirmOpen, width, composerSendState, 
           ? ATTACHED_DAEMON_HOST ? 'Detaching...' : 'Stopping running turns before closing...'
           : turnsRunning
             ? ATTACHED_DAEMON_HOST ? `Running turns keep going in the daemon (${ATTACHED_DAEMON_HOST}).` : 'Running turns will be interrupted before quit.'
-            : 'Close the terminal viewer now?'
+            : 'Close Brumby now?'
         // The one moment the difference matters is the moment it is too late to choose.
         const exitHintText = turnsRunning && !ATTACHED_DAEMON_HOST && !exitCleanupInProgress
           ? 'Start with --daemon next time and they keep running.'
@@ -46,7 +46,7 @@ export function ExitConfirmOverlay({ exitConfirmOpen, width, composerSendState, 
             flexDirection="column"
           >
             <box paddingX={1} paddingTop={1}>
-              <text fg={theme.text}>EXIT AGENT VIEWER?</text>
+              <text fg={theme.text}>EXIT BRUMBY?</text>
             </box>
             <box paddingX={1} marginTop={1}>
               <text fg={theme.dim} wrapMode="none">

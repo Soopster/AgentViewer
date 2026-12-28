@@ -1,4 +1,4 @@
-// Pins the Claude Agent SDK signals agent-viewer had been dropping on the floor.
+// Pins the Claude Agent SDK signals brumby had been dropping on the floor.
 //
 // Three of the SDK's system messages had no handler at all — a refusal with no
 // fallback model, the CLI announcing its own worker teardown, and a mid-session
@@ -264,11 +264,11 @@ const mcpAsk = (mcpServer: unknown) => extractClaudePermission({
   type: 'claude_permission',
   event: { type: 'permission.requested', data: { requestId: 'req-mcp', sessionId: 's1', toolName: 'mcp__coord__claim', input: {}, mcpServer } },
 })!
-assert.equal(permissionMcpServerLabel(mcpAsk({ name: 'agent-viewer', source: 'sdk' })), 'MCP · agent-viewer · agent-viewer (built-in)')
-assert.equal(permissionMcpServerLabel(mcpAsk({ name: 'agent-viewer', source: 'project' })), 'MCP · agent-viewer · configured · project')
+assert.equal(permissionMcpServerLabel(mcpAsk({ name: 'brumby', source: 'sdk' })), 'MCP · brumby · brumby (built-in)')
+assert.equal(permissionMcpServerLabel(mcpAsk({ name: 'brumby', source: 'project' })), 'MCP · brumby · configured · project')
 // An unrecognized source is configuration, never promoted to built-in.
 assert.equal(permissionMcpServerLabel(mcpAsk({ name: 'x', source: 'something-new' })), 'MCP · x · configured · something-new')
-assert.equal(mcpAsk({ name: 'agent​viewer', source: 'user' }).mcpServer?.name, 'agent\\u200bviewer')
+assert.equal(mcpAsk({ name: 'brum​by', source: 'user' }).mcpServer?.name, 'brum\\u200bby')
 // Non-MCP tools and older CLIs carry nothing, and must not grow an empty row.
 assert.equal(mcpAsk(undefined).mcpServer, undefined)
 assert.equal(permissionMcpServerLabel(mcpAsk({ name: 'x' })), null)

@@ -70,7 +70,7 @@ export function useWorkspaceLifecycle({ props, shell, selection, interaction }: 
   useEffect(() => { searchModeRef.current = searchMode }, [searchMode])
   useEffect(() => { sessionSearchModeRef.current = sessionSearchMode }, [sessionSearchMode])
   useCellEffect([exitConfirmOpenCell], () => { const exitConfirmOpen = exitConfirmOpenCell.get(); exitConfirmOpenRef.current = exitConfirmOpen })
-  // No-op unless AGENT_VIEWER_TUI_METRICS=1: reports the sizes of the
+  // No-op unless BRUMBY_TUI_METRICS=1: reports the sizes of the
   // session-keyed maps/sets most likely to grow unbounded, alongside the
   // process-level memory/GC/loop-delay samples in metricsLogger.ts.
   useEffect(() => runMetricsGaugeEffect({
@@ -247,10 +247,10 @@ export function useWorkspaceLifecycle({ props, shell, selection, interaction }: 
     return runningSessionsCell.get().some((running) => running.sessionId === sid && running.provider === prov)
   })
   const terminalTitle = useMemo(() => {
-    if (!selectedSession) return 'agent-viewer'
+    if (!selectedSession) return 'brumby'
     const label = sessionProviderLabel(selectedSession)
     const name = formatSessionTitle(selectedSession).slice(0, 48)
-    return toBmpSafe(`${name} · ${label} · agent-viewer`)
+    return toBmpSafe(`${name} · ${label} · brumby`)
   }, [selectedSession])
   useTerminalTitle(renderer, terminalTitle, selectedSessionBusy, viewSpec.activityMarker)
   useEffect(() => setSpinnerFramesStyle(viewSpec.spinnerFrames), [viewSpec.spinnerFrames])

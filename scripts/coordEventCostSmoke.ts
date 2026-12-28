@@ -7,7 +7,7 @@ import path from 'node:path'
 
 const root = mkdtempSync(path.join(tmpdir(), 'coord-event-cost-'))
 process.chdir(root)
-process.env.AGENT_VIEWER_COORD_MAX_OPEN_TASKS = '300' // room for the 220-task board this measures against
+process.env.BRUMBY_COORD_MAX_OPEN_TASKS = '300' // room for the 220-task board this measures against
 const coord = await import('../lib/agentCoordination')
 const { AGENT_PROTOCOL_VERSION } = await import('../lib/agentProtocol')
 const lead = (await coord.createExternalProtocolRun({ prompt: 'cost', provider: 'codex', baseCwd: root, participantName: 'lead', maxAgents: 3 })).participant

@@ -1,5 +1,5 @@
 // What to ask each site for, and in what order. No browser APIs here: `get`
-// fetches a path on the site, `host` talks to Agent Viewer.
+// fetches a path on the site, `host` talks to Brumby.
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const PAGE = 50
@@ -46,7 +46,7 @@ export const PLATFORMS = {
   },
 }
 
-/** Copies the conversations Agent Viewer does not already have in their current form. */
+/** Copies the conversations Brumby does not already have in their current form. */
 export async function syncPlatform({ source, get, host, progress = () => {}, pause = () => new Promise((resolve) => setTimeout(resolve, 1000)) }) {
   const counts = { checked: 0, copied: 0, failed: 0 }
   for await (const page of PLATFORMS[source].pages(get)) {

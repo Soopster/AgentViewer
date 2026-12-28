@@ -199,9 +199,9 @@ export const FencedCodeBlock = memo(function FencedCodeBlock({
   const eligible = shouldHighlightSyntax(codeString)
 
   return (
-    <div className="av-fenced-code" style={{ margin, borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border)' }}>
+    <div className="brumby-fenced-code" style={{ margin, borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border)' }}>
       {language && (
-        <div className="av-fenced-code-language" style={{
+        <div className="brumby-fenced-code-language" style={{
           display: 'flex', alignItems: 'center', justifyContent: 'flex-end',
           padding: '3px 12px',
           background: 'var(--surface-2)',

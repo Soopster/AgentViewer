@@ -35,7 +35,7 @@ try {
     control.reloadSkills(),
     control.setMcpServers({}),
   ])
-  assert.ok(file?.contents.includes('agent-viewer'))
+  assert.ok(file?.contents.includes('brumby'))
   assert.ok(Array.isArray(skills.skills))
   assert.deepEqual(mcp.errors, {})
 } finally {
@@ -43,8 +43,8 @@ try {
 }
 console.log('claude live control parity: ok')
 
-if (process.env.AGENT_VIEWER_CLAUDE_LIVE !== '1') {
-  console.log('claude authenticated model parity: skipped (set AGENT_VIEWER_CLAUDE_LIVE=1)')
+if (process.env.BRUMBY_CLAUDE_LIVE !== '1') {
+  console.log('claude authenticated model parity: skipped (set BRUMBY_CLAUDE_LIVE=1)')
   process.exit(0)
 }
 
@@ -69,7 +69,7 @@ const q = query({
     agent: 'live-parity',
     agents: {
       'live-parity': {
-        description: 'Agent Viewer live parity verifier',
+        description: 'Brumby live parity verifier',
         prompt: 'Follow the test prompt exactly and do not use tools.',
         tools: [],
         disallowedTools: ['Bash', 'Edit', 'Write'],
@@ -103,7 +103,7 @@ try {
     q.reloadSkills(),
     q.setMcpServers({}),
   ])
-  assert.ok(file?.contents.includes('agent-viewer'))
+  assert.ok(file?.contents.includes('brumby'))
   assert.ok(Array.isArray(skills.skills))
   assert.deepEqual(mcp.errors, {})
   for await (const message of q) {

@@ -1,7 +1,7 @@
 // What an ACP agent says it can do, and a short-lived connection to ask it.
 //
 // `lib/acpClientPool.ts` sends `initialize` and throws the response away, so
-// until now nothing in Agent Viewer knew what the agents underneath support —
+// until now nothing in Brumby knew what the agents underneath support —
 // and `lib/adapters/acp.ts` was written on the assumption that the answer was
 // "nothing": no listing, no load, no delete, sessions transient and in-memory.
 //
@@ -144,7 +144,7 @@ async function withProbe<T>(agentKind: AcpAgentKind, use: (probe: Probe) => Prom
     let capabilities: AgentCapabilities | undefined
     let result!: T
     const updates: SessionNotification[] = []
-    await client({ name: 'agent-viewer' })
+    await client({ name: 'brumby' })
       // Registered before connecting: a `session/load` replay arrives as
       // notifications while its own request is still pending, so a handler
       // attached afterwards would miss the whole history.
@@ -153,7 +153,7 @@ async function withProbe<T>(agentKind: AcpAgentKind, use: (probe: Probe) => Prom
       const initialized = await ctx.request('initialize', {
         protocolVersion: PROTOCOL_VERSION,
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false } },
-        clientInfo: { name: 'agent-viewer', title: 'Agent Viewer', version: '0.1.0' },
+        clientInfo: { name: 'brumby', title: 'Brumby', version: '0.1.0' },
       }) as { agentCapabilities?: AgentCapabilities }
       capabilities = initialized?.agentCapabilities
       result = await use({ ctx, child, capabilities, updates, close: kill })

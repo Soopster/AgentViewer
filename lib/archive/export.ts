@@ -65,18 +65,18 @@ export async function exportSession(request: ArchiveExportRequest, options: { cw
   if (request.target === 'text') return { location: null, content, redacted }
   const name = `${slug(title)}-${request.sessionId.slice(0, 8)}.${request.format === 'html' ? 'html' : 'md'}`
   if (request.target === 'file') {
-    const directory = path.join(options.cwd ?? /* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'exports')
+    const directory = path.join(options.cwd ?? /* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'exports')
     await mkdir(directory, { recursive: true })
     const location = path.join(directory, name)
     await writeFile(location, content, { mode: 0o600 })
     return { location, content: null, redacted }
   }
-  const directory = await mkdtemp(path.join(tmpdir(), 'agent-viewer-gist-'))
+  const directory = await mkdtemp(path.join(tmpdir(), 'brumby-gist-'))
   try {
     const file = path.join(/* turbopackIgnore: true */ directory, name)
     await writeFile(file, content, { mode: 0o600 })
     // Secret (unlisted) by default: `gh gist create` publishes publicly only with --public.
-    const result = await runGh(directory, ['gist', 'create', file, '--desc', 'Agent Viewer session export', ...(request.target === 'gist-public' ? ['--public'] : [])])
+    const result = await runGh(directory, ['gist', 'create', file, '--desc', 'Brumby session export', ...(request.target === 'gist-public' ? ['--public'] : [])])
     const location = result.stdout.trim().split('\n').at(-1) ?? ''
     if (result.code !== 0 || !location.startsWith('https://')) throw new Error(result.stderr.trim() || 'gh could not create the gist')
     return { location, content: null, redacted }

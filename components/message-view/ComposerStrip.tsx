@@ -74,25 +74,25 @@ export function ComposerStrip({ label, model, effort, sessionName, accent, conte
   const [first, location, last] = orderStripGroups(spec.stripOrder, shaped.filter((entry) => entry.part !== 'folder' && !(spec.stripRows === 'two' && isStripStat(entry))), shaped.filter((entry) => entry.part === 'folder'))
   const separator = stripSeparatorText(spec.stripSeparator)
   return (
-    <span className="av-web-composer-strip" data-testid="composer-strip">
+    <span className="brumby-web-composer-strip" data-testid="composer-strip">
       {style.terminalComposer && style.stripClock && <><StripClock />{separator}</>}
       {badge === 'off' ? null : (
-        <span className="av-web-composer-badge" style={badge === 'filled' ? { background: accent, color: 'var(--surface)' } : { color: accent }}>
+        <span className="brumby-web-composer-badge" style={badge === 'filled' ? { background: accent, color: 'var(--surface)' } : { color: accent }}>
           {badge === 'brackets' ? `[${label.toUpperCase()}]` : badge === 'dot' ? `● ${label.toUpperCase()}` : label.toUpperCase()}
         </span>
       )}
       {[...first, ...location, ...last].map((entry, index) => (
         <Fragment key={`${entry.part}:${entry.text}`}>
-          {index > 0 || badge !== 'off' ? <span className="av-web-composer-strip-sep" aria-hidden>{separator}</span> : null}
+          {index > 0 || badge !== 'off' ? <span className="brumby-web-composer-strip-sep" aria-hidden>{separator}</span> : null}
           <StripText entry={entry} />
         </Fragment>
       ))}
       {sessionName && <span>{separator}{sessionName}</span>}
       {spec.stripRows === 'two' ? (
-        <span className="av-web-composer-strip-row" data-testid="composer-strip-stats">
+        <span className="brumby-web-composer-strip-row" data-testid="composer-strip-stats">
           {shaped.filter(isStripStat).map((entry, index) => (
             <Fragment key={`${entry.part}:${entry.text}`}>
-              {index > 0 ? <span className="av-web-composer-strip-sep" aria-hidden>{separator}</span> : null}
+              {index > 0 ? <span className="brumby-web-composer-strip-sep" aria-hidden>{separator}</span> : null}
               <StripText entry={entry} />
             </Fragment>
           ))}
@@ -116,16 +116,16 @@ function StripText({ entry }: { entry: Entry }) {
   const { popover, command } = entry
   if (!popover && !command) return <span style={{ color: entry.fg }} title={entry.title}>{entry.text}</span>
   return (
-    <span ref={root} className="av-web-composer-strip-anchor">
-      <button type="button" className="av-web-composer-strip-action" style={{ color: entry.fg }} title={entry.title} aria-expanded={popover ? open : undefined} aria-haspopup={popover ? 'dialog' : undefined}
+    <span ref={root} className="brumby-web-composer-strip-anchor">
+      <button type="button" className="brumby-web-composer-strip-action" style={{ color: entry.fg }} title={entry.title} aria-expanded={popover ? open : undefined} aria-haspopup={popover ? 'dialog' : undefined}
         onClick={() => { if (popover) setOpen(value => !value); else if (command) modAppStore.host()?.runCommand(command) }}>{entry.text}</button>
       {popover && open ? (
-        <div className="av-web-composer-strip-popover" role="dialog" aria-label={popover.title ?? 'Details'}>
-          {popover.title ? <div className="av-web-composer-strip-popover-title">{popover.title}</div> : null}
+        <div className="brumby-web-composer-strip-popover" role="dialog" aria-label={popover.title ?? 'Details'}>
+          {popover.title ? <div className="brumby-web-composer-strip-popover-title">{popover.title}</div> : null}
           {popover.rows.map((row, index) => row.heading
-            ? <div key={index} className="av-web-composer-strip-popover-heading">{row.label ?? row.value}</div>
-            : <div key={index} className="av-web-composer-strip-popover-row"><span>{row.label}</span>{row.value ? <span style={{ color: TONES[row.tone ?? 'dim'] }}>{row.value}</span> : null}</div>)}
-          {popover.footer ? <div className="av-web-composer-strip-popover-footer">{popover.footer}</div> : null}
+            ? <div key={index} className="brumby-web-composer-strip-popover-heading">{row.label ?? row.value}</div>
+            : <div key={index} className="brumby-web-composer-strip-popover-row"><span>{row.label}</span>{row.value ? <span style={{ color: TONES[row.tone ?? 'dim'] }}>{row.value}</span> : null}</div>)}
+          {popover.footer ? <div className="brumby-web-composer-strip-popover-footer">{popover.footer}</div> : null}
         </div>
       ) : null}
     </span>

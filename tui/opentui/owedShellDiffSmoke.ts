@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Session } from '../../lib/types'
 
-const home = realpathSync(mkdtempSync(join(tmpdir(), 'agent-viewer-owed-')))
+const home = realpathSync(mkdtempSync(join(tmpdir(), 'brumby-owed-')))
 process.env.CLAUDE_CONFIG_DIR = join(home, 'claude')
 process.chdir(home)
 const sessionId = '00000000-0000-4000-8000-000000000001'

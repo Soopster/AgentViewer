@@ -13,7 +13,7 @@ import { nativeProof } from '../../lib/proof/service'
 import { modAppStore, EMPTY_MOD_APP } from '../../lib/plugins/modApp'
 import type { TuiPluginViewProps, TuiPluginKeyHandler } from './shell/pluginTypes'
 const exec = promisify(execFile), temp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'proof-tui-'))), cwd = path.join(temp, 'repo')
-process.env.AGENT_VIEWER_PROOF_DIR = path.join(temp, 'data')
+process.env.BRUMBY_PROOF_DIR = path.join(temp, 'data')
 await mkdir(cwd); await exec('git', ['init', '-q', cwd]); await writeFile(path.join(cwd, 'source.txt'), 'initial'); await writeFile(path.join(cwd, 'package.json'), JSON.stringify({ scripts: { extra: 'echo extra' } }))
 const check = { id: 'failure', label: 'Focused failure', executable: process.execPath, args: ['-e', 'for(let i=0;i<20;i++)console.log("line-"+i);process.exit(2)'], cwd: '.', timeoutMs: 5000 }
 const runtime = process.execPath

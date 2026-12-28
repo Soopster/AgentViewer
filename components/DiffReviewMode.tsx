@@ -276,7 +276,7 @@ const EvidenceList = memo(function EvidenceList({
             <button
               key={item.id}
               type="button"
-              className="av-hover-control"
+              className="brumby-hover-control"
               onClick={() => onJumpToMessage(item.messageId)}
               style={{
                 display: 'grid',
@@ -508,10 +508,10 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button type="button" className="av-hover-control" onClick={loadReview} disabled={loading} title="Refresh review" style={{ height: 30, width: 30, display: 'grid', placeItems: 'center', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--surface)', color: 'var(--text-2)', cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1 }}>
-            <RefreshCw size={15} className={loading ? 'av-spin' : undefined} />
+          <button type="button" className="brumby-hover-control" onClick={loadReview} disabled={loading} title="Refresh review" style={{ height: 30, width: 30, display: 'grid', placeItems: 'center', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--surface)', color: 'var(--text-2)', cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1 }}>
+            <RefreshCw size={15} className={loading ? 'brumby-spin' : undefined} />
           </button>
-          <button type="button" className="av-hover-control" onClick={onClose} style={{ height: 30, padding: '0 11px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--surface)', color: 'var(--text-2)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.06em', cursor: 'pointer' }}>
+          <button type="button" className="brumby-hover-control" onClick={onClose} style={{ height: 30, padding: '0 11px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--surface)', color: 'var(--text-2)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.06em', cursor: 'pointer' }}>
             TRANSCRIPT
           </button>
         </div>
@@ -552,7 +552,7 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
         </div>
       )}
 
-      <div className="av-diff-review-grid" style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(250px, 320px) minmax(0, 1fr)', gap: 14 }}>
+      <div className="brumby-diff-review-grid" style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(250px, 320px) minmax(0, 1fr)', gap: 14 }}>
         <aside style={{ minHeight: 0, display: 'flex', flexDirection: 'column', border: '1px solid var(--border)', borderRadius: 8, background: 'var(--surface-2)', overflow: 'hidden' }}>
           <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--border)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: 'var(--text-3)', letterSpacing: '0.08em' }}>
             FILES {review ? `· ${review.files.length}` : ''}
@@ -569,7 +569,7 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
                   type="button"
                   aria-pressed={selectedFile?.path === file.path}
                   onClick={() => setSelectedPath(file.path)}
-                  className={cn('av-hover-control', selectedFile?.path === file.path && 'av-active')}
+                  className={cn('brumby-hover-control', selectedFile?.path === file.path && 'brumby-active')}
                   style={{
                     display: 'grid',
                     gridTemplateColumns: '1fr auto',
@@ -611,7 +611,7 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
           </div>
         </aside>
 
-        <main className="av-diff-review-main" style={{ minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(260px, 340px)', gap: 14 }}>
+        <main className="brumby-diff-review-main" style={{ minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(260px, 340px)', gap: 14 }}>
           <section style={{ minHeight: 0, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--surface)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <div style={{ minWidth: 0 }}>
@@ -634,7 +634,7 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <button
                         type="button"
-                        className="av-hover-control"
+                        className="brumby-hover-control"
                         onClick={saveEditor}
                         disabled={!dirty || editBusy}
                         title={dirty ? 'Write changes to disk' : 'No changes to save'}
@@ -646,7 +646,7 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
                       {dirty && (
                         <button
                           type="button"
-                          className="av-hover-control"
+                          className="brumby-hover-control"
                           onClick={() => discardDraft(editable.path)}
                           disabled={editBusy}
                           title="Throw away this unsaved edit"
@@ -658,7 +658,7 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
                       )}
                       <button
                         type="button"
-                        className="av-hover-control"
+                        className="brumby-hover-control"
                         onClick={closeEditor}
                         disabled={editBusy}
                         title={dirty ? 'Leave the editor, keeping this unsaved edit' : 'Leave the editor'}
@@ -671,7 +671,7 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
                   ) : (
                     <button
                       type="button"
-                      className="av-hover-control"
+                      className="brumby-hover-control"
                       onClick={openEditor}
                       disabled={editBusy || selectedFile.untracked}
                       title={selectedFile.untracked ? 'Untracked files have no committed side to diff against' : 'Edit this file inline'}

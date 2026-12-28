@@ -10,7 +10,7 @@ import path from 'node:path'
 import { killProcessTree } from '../lib/processTree.mjs'
 import { createServerIdle, spawnOwnedServer, watchedFetch } from '../lib/providerServer'
 
-const dir = mkdtempSync(path.join(tmpdir(), 'agent-viewer-provider-server-'))
+const dir = mkdtempSync(path.join(tmpdir(), 'brumby-provider-server-'))
 const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch { return false } }
 const until = async (check: () => boolean, what: string) => {

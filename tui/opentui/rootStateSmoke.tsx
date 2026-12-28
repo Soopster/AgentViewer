@@ -13,7 +13,7 @@ import { testRender, act } from './testRender'
 import { createCell, Drawn, useDerived, useDerivedCell, useSteadyDerivedCell, type ReadableCell } from './cell'
 import { liveService, useOfferedServices } from './shell/liveServices'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-root-state-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-root-state-')))
 
 // 1. Cells on their own.
 {

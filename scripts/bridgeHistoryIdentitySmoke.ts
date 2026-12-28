@@ -7,12 +7,12 @@ import { NextRequest } from 'next/server'
 // The route captures cwd at module initialization. Keep real user history out
 // of the fixture and import only after entering the isolated directory.
 const previousCwd = process.cwd()
-const fixtureCwd = await mkdtemp(path.join(tmpdir(), 'agent-viewer-bridge-history-'))
+const fixtureCwd = await mkdtemp(path.join(tmpdir(), 'brumby-bridge-history-'))
 const sessionId = 'same-native-session'
 const timestamp = '2026-11-13T00:00:00.000Z'
 const legacy = { provider: 'claude', sessionId, kind: 'reply', text: 'legacy default history', timestamp }
 try {
-  const dataDir = path.join(fixtureCwd, '.agent-viewer-data')
+  const dataDir = path.join(fixtureCwd, '.brumby-data')
   await mkdir(dataDir)
   const historyFile = path.join(dataDir, 'bridge-messages.json')
   await writeFile(historyFile, JSON.stringify({ [`claude::${sessionId}`]: [legacy] }))

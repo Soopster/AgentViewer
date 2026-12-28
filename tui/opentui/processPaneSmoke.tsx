@@ -88,15 +88,15 @@ const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch
 
 assert(stripAnsi('\x1b[32mready\x1b[0m in \x1b]8;;http://x\x07link\x1b]8;;\x07') === 'ready in link', 'ANSI not stripped')
 
-const workspace = await realpath(await mkdtemp(join(tmpdir(), 'agent-viewer-process-pane-')))
+const workspace = await realpath(await mkdtemp(join(tmpdir(), 'brumby-process-pane-')))
 try {
   // ── Config: declared beats suggested; suggestions follow the lockfile ──────
   await writeFile(join(workspace, 'package.json'), JSON.stringify({ scripts: { dev: 'x', build: 'y' } }))
   await writeFile(join(workspace, 'pnpm-lock.yaml'), '')
   const suggested = await readProcessConfig(workspace)
   assert(suggested.source === null && suggested.definitions.map((entry) => entry.command).join() === 'pnpm dev', `suggestions: ${JSON.stringify(suggested.definitions)}`)
-  await mkdir(join(workspace, '.agent-viewer'))
-  await writeFile(join(workspace, '.agent-viewer', 'processes.json'), '{ // mine\n "processes": [{ "name": "api", "command": "make api", "cwd": "svc" },],\n}')
+  await mkdir(join(workspace, '.brumby'))
+  await writeFile(join(workspace, '.brumby', 'processes.json'), '{ // mine\n "processes": [{ "name": "api", "command": "make api", "cwd": "svc" },],\n}')
   const declared = await readProcessConfig(workspace)
   assert(declared.definitions.length === 1 && declared.definitions[0]!.cwd === join(workspace, 'svc') && declared.definitions[0]!.declared, `declared: ${JSON.stringify(declared)}`)
   console.log('processes.json is read leniently and replaces the suggestions.')

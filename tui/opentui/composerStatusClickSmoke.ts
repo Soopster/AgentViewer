@@ -16,7 +16,7 @@ const row = [
   { text: ' · ', fg: 'x' },
   { text: 'effort:auto', fg: 'x', action: 'model' as const },
   { text: ' · ', fg: 'x' },
-  { text: 'agentViewer  ', fg: 'x', action: 'path' as const },
+  { text: 'brumby  ', fg: 'x', action: 'path' as const },
   { text: 'main', fg: 'x', action: 'git' as const },
   { text: '  ~1', fg: 'x', action: 'git' as const },
 ]
@@ -25,7 +25,7 @@ assert.equal(inlineSegmentActionAt(row, 200, at('1 line')), undefined)
 assert.equal(inlineSegmentActionAt(row, 200, at('model:gpt') + 2), 'model')
 assert.equal(inlineSegmentActionAt(row, 200, at('effort:') + 1), 'model')
 assert.equal(inlineSegmentActionAt(row, 200, at(' · ')), undefined, 'separator is inert')
-assert.equal(inlineSegmentActionAt(row, 200, at('agentViewer')), 'path')
+assert.equal(inlineSegmentActionAt(row, 200, at('brumby')), 'path')
 assert.equal(inlineSegmentActionAt(row, 200, at('main')), 'git')
 assert.equal(inlineSegmentActionAt(row, 200, at('~1')), 'git')
 // A clipped row: the ellipsis shortens a segment, so later columns shift left.

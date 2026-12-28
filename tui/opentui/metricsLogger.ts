@@ -1,10 +1,10 @@
 // Opt-in OpenTUI metrics capture for later performance/memory analysis.
-// Enable with AGENT_VIEWER_TUI_METRICS=1 (sample interval via
-// AGENT_VIEWER_TUI_METRICS_INTERVAL, default 15s; output path via
-// AGENT_VIEWER_TUI_METRICS_LOG, default .agent-viewer-data/tui-metrics.jsonl).
+// Enable with BRUMBY_TUI_METRICS=1 (sample interval via
+// BRUMBY_TUI_METRICS_INTERVAL, default 15s; output path via
+// BRUMBY_TUI_METRICS_LOG, default .brumby-data/tui-metrics.jsonl).
 //
 // A fullscreen TUI can't write to stdout/stderr without corrupting the render
-// (see the AGENT_VIEWER_PERF frame-timing canary below in App.tsx for the same
+// (see the BRUMBY_PERF frame-timing canary below in App.tsx for the same
 // constraint), so samples are appended as JSONL — one JSON object per line,
 // trivial to load with jq/pandas/etc. for offline analysis.
 //
@@ -40,21 +40,21 @@ import { PerfStats } from '../../lib/perfStats'
 import type { AgentProvider } from '../../lib/types'
 import { TUI_FRAME_BUDGET_MS } from './performanceBudget'
 
-const METRICS_ENABLED = process.env.AGENT_VIEWER_TUI_METRICS === '1'
-const METRICS_PATH = process.env.AGENT_VIEWER_TUI_METRICS_LOG
-  ?? join(process.cwd(), '.agent-viewer-data', 'tui-metrics.jsonl')
+const METRICS_ENABLED = process.env.BRUMBY_TUI_METRICS === '1'
+const METRICS_PATH = process.env.BRUMBY_TUI_METRICS_LOG
+  ?? join(process.cwd(), '.brumby-data', 'tui-metrics.jsonl')
 const METRICS_INTERVAL_SEC = Math.max(
   5,
-  Number.parseInt(process.env.AGENT_VIEWER_TUI_METRICS_INTERVAL ?? '', 10) || 15,
+  Number.parseInt(process.env.BRUMBY_TUI_METRICS_INTERVAL ?? '', 10) || 15,
 )
 // Reading heap stats walks the whole heap, on the thread being timed. The frame harnesses turn it off.
-const SAMPLE_HEAP = process.env.AGENT_VIEWER_TUI_METRICS_HEAP !== '0'
+const SAMPLE_HEAP = process.env.BRUMBY_TUI_METRICS_HEAP !== '0'
 // Forces a full GC immediately before each sample so heap readings reflect
 // live (post-collection) retained memory rather than whatever garbage hasn't
 // been swept yet — much clearer signal for spotting leaks, at the cost of an
 // extra GC pause every interval. Off by default; opt in with =1 when hunting
 // a specific leak.
-const FORCE_GC_BEFORE_SAMPLE = process.env.AGENT_VIEWER_TUI_METRICS_GC === '1'
+const FORCE_GC_BEFORE_SAMPLE = process.env.BRUMBY_TUI_METRICS_GC === '1'
 
 export function tuiMetricsEnabled(): boolean {
   return METRICS_ENABLED
@@ -147,7 +147,7 @@ function startMonitors(): void {
 
 // ── Render-frame rollup ──────────────────────────────────────────────────────
 // Fed by the existing render canary in App.tsx (renderStartRef / useEffect),
-// independent of the AGENT_VIEWER_PERF text-log path — both can run at once.
+// independent of the BRUMBY_PERF text-log path — both can run at once.
 
 const frameWindow = { commits: 0, overBudget: 0, maxMs: 0 }
 const composerLatencyStats = new PerfStats()
@@ -219,7 +219,7 @@ function collectGauges(): Record<string, number> {
   return out
 }
 
-// ── Card-recompute profiling (set AGENT_VIEWER_TUI_CARD_PROFILE=1) ───────────
+// ── Card-recompute profiling (set BRUMBY_TUI_CARD_PROFILE=1) ───────────
 // Targeted instrumentation for the live-streaming render path. The transcript
 // pipeline is transcriptCards → stableCardData → cardDisplayData, each a
 // useMemo with a WeakMap cache keyed by card *object reference*. During
@@ -231,13 +231,13 @@ function collectGauges(): Record<string, number> {
 // actually changed. This answers "how much recomputes per delta" directly,
 // instead of inferring it from frame timings.
 //
-// Logged independently of AGENT_VIEWER_TUI_METRICS (own flag, own file —
+// Logged independently of BRUMBY_TUI_METRICS (own flag, own file —
 // useful to turn on alone when chasing this specific path) as JSONL to
-// .agent-viewer-data/tui-card-profile.jsonl (override via
-// AGENT_VIEWER_TUI_CARD_PROFILE_LOG).
-const CARD_PROFILE = process.env.AGENT_VIEWER_TUI_CARD_PROFILE === '1'
-const CARD_PROFILE_PATH = process.env.AGENT_VIEWER_TUI_CARD_PROFILE_LOG
-  ?? join(process.cwd(), '.agent-viewer-data', 'tui-card-profile.jsonl')
+// .brumby-data/tui-card-profile.jsonl (override via
+// BRUMBY_TUI_CARD_PROFILE_LOG).
+const CARD_PROFILE = process.env.BRUMBY_TUI_CARD_PROFILE === '1'
+const CARD_PROFILE_PATH = process.env.BRUMBY_TUI_CARD_PROFILE_LOG
+  ?? join(process.cwd(), '.brumby-data', 'tui-card-profile.jsonl')
 
 let cardProfileReady = false
 let cardProfileBuffer = ''

@@ -17,7 +17,7 @@ export class TranscriptPageStore {
   private constructor(private readonly file: number, private readonly discard: () => void) {}
 
   static open() {
-    const folder = mkdtempSync(path.join(tmpdir(), 'agent-viewer-pages-'))
+    const folder = mkdtempSync(path.join(tmpdir(), 'brumby-pages-'))
     const remove = () => rmSync(folder, { recursive: true, force: true })
     let file: number
     try { file = openSync(path.join(folder, 'pages'), 'wx+', 0o600) } catch (error) { remove(); throw error }

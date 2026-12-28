@@ -10,8 +10,8 @@ import { manifest } from '../plugins/project-memory/manifest'
 
 import { findPluginBlockRegions, patternBlockParser, registerBlockParser } from '../lib/blockRegistry'
 const temp = await realpath(await mkdtemp(path.join(tmpdir(), 'project-memory-'))), cwd = path.join(temp, 'repo'), other = path.join(temp, 'other')
-await mkdir(cwd); await mkdir(other); process.env.AGENT_VIEWER_PROJECT_MEMORY_DIR = path.join(temp, 'data')
-const service = createProjectMemory(() => process.env.AGENT_VIEWER_PROJECT_MEMORY_DIR!)
+await mkdir(cwd); await mkdir(other); process.env.BRUMBY_PROJECT_MEMORY_DIR = path.join(temp, 'data')
+const service = createProjectMemory(() => process.env.BRUMBY_PROJECT_MEMORY_DIR!)
 const mutate = (operation: Parameters<typeof service.mutate>[2], requestId = crypto.randomUUID()) => service.mutate(cwd, requestId, operation)
 try {
   let snapshot = await service.read(cwd)
@@ -29,7 +29,7 @@ try {
   assert.equal(projectMemoryContext(snapshot, 'Unrelated garden design'), '')
   assert.equal((await service.read(other)).notes.length, 0, 'repositories are isolated')
   const context = await recallProjectMemory({ target: { provider: 'pi', sessionId: 'other-provider' }, body: { cwd, message: 'Fix SQLite imports' }, signal: new AbortController().signal })
-  assert(context?.includes('<agent_viewer_project_memory>') && context.includes('SQLite import boundary'), 'approved project memory is shared across providers')
+  assert(context?.includes('<brumby_project_memory>') && context.includes('SQLite import boundary'), 'approved project memory is shared across providers')
   assert.equal(await recallProjectMemory({ target: { provider: 'pi', sessionId: 's' }, body: { cwd, message: context }, signal: new AbortController().signal }), null, 'context is not injected twice')
   assert.equal(await recallProjectMemory({ target: { provider: 'pi', sessionId: 's' }, body: { cwd, message: '/help' }, signal: new AbortController().signal }), null)
   const old = snapshot.notes[0]
@@ -102,11 +102,11 @@ try {
   // A store kept under the exact directory before repository keying is still found.
   const legacyRepo = path.join(temp, 'legacy'), legacySub = path.join(legacyRepo, 'src'); await mkdir(legacySub, { recursive: true }); git(legacyRepo, 'init', '-q')
   const { createHash } = await import('node:crypto')
-  const legacyFile = path.join(process.env.AGENT_VIEWER_PROJECT_MEMORY_DIR!, `${createHash('sha256').update(await realpath(legacySub)).digest('hex')}.sqlite`)
-  const legacyService = createProjectMemory(() => process.env.AGENT_VIEWER_PROJECT_MEMORY_DIR!)
+  const legacyFile = path.join(process.env.BRUMBY_PROJECT_MEMORY_DIR!, `${createHash('sha256').update(await realpath(legacySub)).digest('hex')}.sqlite`)
+  const legacyService = createProjectMemory(() => process.env.BRUMBY_PROJECT_MEMORY_DIR!)
   assert.notEqual(await legacyService.file(legacySub), legacyFile)
   const { writeFile } = await import('node:fs/promises'); await writeFile(legacyFile, '')
-  assert.equal(await createProjectMemory(() => process.env.AGENT_VIEWER_PROJECT_MEMORY_DIR!).file(legacySub), legacyFile, 'the legacy per-directory store is used when the repository has none')
+  assert.equal(await createProjectMemory(() => process.env.BRUMBY_PROJECT_MEMORY_DIR!).file(legacySub), legacyFile, 'the legacy per-directory store is used when the repository has none')
   // Cards: the recalled block folds the protocol with it; a memory tag is drawn as what was remembered.
   for (const spec of manifest.blocks) { const parser = patternBlockParser(`project-memory.${spec.kind}`, spec, 'project-memory'); assert(parser, `${spec.kind} pattern is accepted`); registerBlockParser(parser) }
   const regions = findPluginBlockRegions(first!).sort((a, b) => a.start - b.start)

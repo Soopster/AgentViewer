@@ -32,8 +32,8 @@ server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const address = server.address()
 assert.ok(address && typeof address === 'object')
-process.env.AGENT_VIEWER_ATTACH = 'http://127.0.0.1:' + address.port
-if (!process.env.TUI_MEMORY_SESSIONS) process.env.AGENT_VIEWER_TUI_INGEST = '1'
+process.env.BRUMBY_ATTACH = 'http://127.0.0.1:' + address.port
+if (!process.env.TUI_MEMORY_SESSIONS) process.env.BRUMBY_TUI_INGEST = '1'
 const query: PageQuery = {
   session: { provider: 'claude', sessionId: 'daemon' }, revision: 1, generation: 0,
   density: 'balanced', showToolCalls: true, count: 80,

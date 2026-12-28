@@ -1,4 +1,4 @@
-// Beads: a dependency-aware issue tracker for agents, native to Agent Viewer and
+// Beads: a dependency-aware issue tracker for agents, native to Brumby and
 // modelled on gastownhall/beads. This module is pure (no Node imports): the store,
 // the CLI, both renderers and the smokes read the same rules from here.
 
@@ -364,7 +364,7 @@ export function beadDetail(bead: Bead, index: BeadIndex): string {
   return lines.join('\n')
 }
 
-export const BEADS_CONTEXT_TAG = 'agent_viewer_beads'
+export const BEADS_CONTEXT_TAG = 'brumby_beads'
 /** The bounded briefing a session gets: its own claims, the top of the ready queue, and how to drive the tracker. */
 export function primeText(issues: readonly Bead[], options: { command: string; cwd: string; session?: { provider: string; sessionId: string }; now?: number }): string {
   const index = indexBeads(issues, options.now)

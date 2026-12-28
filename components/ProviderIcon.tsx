@@ -81,7 +81,7 @@ export default function ProviderIcon({ provider, size = 18, className }: Props) 
   return (
     <span
       aria-hidden="true"
-      className={className ? `av-provider-icon ${className}` : 'av-provider-icon'}
+      className={className ? `brumby-provider-icon ${className}` : 'brumby-provider-icon'}
       data-provider={normalizedProvider}
       data-acp={provider === 'claude-acp' || provider === 'codex-acp' || provider === 'acp' ? 'true' : 'false'}
     >

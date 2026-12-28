@@ -2,7 +2,7 @@ import { StrictMode, useCallback, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useSessionCreation } from '../components/session-creation/useSessionCreation'
 import { sessionCreationTarget } from '../components/session-creation/target'
-import { useViewerNavigation } from '../components/viewer-navigation/useViewerNavigation'
+import { useBrumbyNavigation } from '../components/brumby-navigation/useBrumbyNavigation'
 import { getLoadingProviders } from '../lib/providerLoading'
 import type { Session } from '../lib/types'
 
@@ -17,7 +17,7 @@ const alpha: Session = { sessionId: 'alpha', provider: 'codex', providerInstance
 const beta: Session = { ...alpha, sessionId: 'beta', providerInstanceId: 'personal', summary: 'Beta', cwd: '/beta' }
 const catalog = [alpha, beta]
 function Fixture() {
-  const navigation = useViewerNavigation({ sessions: catalog, provider: 'all', scope: 'all' })
+  const navigation = useBrumbyNavigation({ sessions: catalog, provider: 'all', scope: 'all' })
   const creation = useSessionCreation()
   const create = useCallback(async () => {
     const isCurrent = navigation.captureIntent()

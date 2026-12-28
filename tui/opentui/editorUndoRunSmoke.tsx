@@ -75,7 +75,7 @@ console.log('Editor undo-run detection smoke passed')
 
 // --- the real editor --------------------------------------------------------
 
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-undo-run-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-undo-run-'))
 const filePath = join(cwd, 'main.txt')
 let keyHandler: ((key: EditorKeyEvent) => boolean) | null = null
 const syntaxStyleDefinitions = { default: { fg: RGBA.fromHex(DARK_THEME.text) } }

@@ -152,10 +152,10 @@ export type PendingCopilotPermission = {
 };
 declare global {
     // eslint-disable-next-line no-var
-    var __agentViewerPendingCopilotPermissions: Map<string, PendingCopilotPermission> | undefined;
+    var __brumbyPendingCopilotPermissions: Map<string, PendingCopilotPermission> | undefined;
 }
-export const pendingCopilotPermissions = globalThis.__agentViewerPendingCopilotPermissions
-    ?? (globalThis.__agentViewerPendingCopilotPermissions = new Map<string, PendingCopilotPermission>());
+export const pendingCopilotPermissions = globalThis.__brumbyPendingCopilotPermissions
+    ?? (globalThis.__brumbyPendingCopilotPermissions = new Map<string, PendingCopilotPermission>());
 export type PendingCopilotElicitation = {
     resolve: (result: CopilotElicitationResult) => void;
     requestPayload: Record<string, unknown>;
@@ -163,10 +163,10 @@ export type PendingCopilotElicitation = {
 };
 declare global {
     // eslint-disable-next-line no-var
-    var __agentViewerPendingCopilotElicitations: Map<string, PendingCopilotElicitation> | undefined;
+    var __brumbyPendingCopilotElicitations: Map<string, PendingCopilotElicitation> | undefined;
 }
-export const pendingCopilotElicitations = globalThis.__agentViewerPendingCopilotElicitations
-    ?? (globalThis.__agentViewerPendingCopilotElicitations = new Map<string, PendingCopilotElicitation>());
+export const pendingCopilotElicitations = globalThis.__brumbyPendingCopilotElicitations
+    ?? (globalThis.__brumbyPendingCopilotElicitations = new Map<string, PendingCopilotElicitation>());
 export function pendingCopilotPermissionKey(sessionId: string, permissionId: string): string {
     return `${sessionId}:${permissionId}`;
 }
@@ -196,7 +196,7 @@ export function createCopilotPermissionBridge(sessionId: string, enqueue: (chunk
         if (!canAwaitUser()) {
             return Promise.resolve({ kind: 'user-not-available' });
         }
-        const requestId = `agent-viewer-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const requestId = `brumby-${Date.now()}-${Math.random().toString(36).slice(2)}`;
         activeIds.add(requestId);
         enqueue(`data: ${copilotPermissionRequestedEvent(sessionId, requestId, request, invocation?.commandSummary)}\n\n`);
         if (!canAwaitUser()) {
@@ -220,7 +220,7 @@ export function createCopilotElicitationBridge(sessionId: string, enqueue: (chun
     return (context) => {
         if (!canAwaitUser())
             return Promise.resolve({ action: 'cancel' });
-        const requestId = `agent-viewer-elicitation-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const requestId = `brumby-elicitation-${Date.now()}-${Math.random().toString(36).slice(2)}`;
         const requestPayload = {
             type: 'copilot_event',
             event: {

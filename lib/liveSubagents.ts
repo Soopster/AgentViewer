@@ -12,13 +12,13 @@ type SessionAgents = { sessionId: string; instance: string; agents: Map<string, 
 declare global {
   // Next development reloads re-evaluate this module while sessions stay alive.
   // eslint-disable-next-line no-var
-  var __agentViewerLiveSubagents: Map<string, SessionAgents> | undefined
+  var __brumbyLiveSubagents: Map<string, SessionAgents> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerSubagentHosts: Map<string, number> | undefined
+  var __brumbySubagentHosts: Map<string, number> | undefined
 }
-const sessions = globalThis.__agentViewerLiveSubagents ??= new Map()
+const sessions = globalThis.__brumbyLiveSubagents ??= new Map()
 /** Sessions run here: 0 while their process lives, then when it ended. */
-const hosts = globalThis.__agentViewerSubagentHosts ??= new Map()
+const hosts = globalThis.__brumbySubagentHosts ??= new Map()
 const MAX_HOSTS = 500
 
 const keyOf = (sessionId: string, instance: string) => `${instance}:${sessionId}`

@@ -464,7 +464,7 @@ export function SplitTranscriptPaneInner({
   const active = running || liveShape.length > 0 || hasLiveText
   const searchQuery = useDerived(searchQueryCell ? [searchQueryCell] : [], () => searchQueryCell?.get() ?? '')
   const activeSearchKey = useCellValue(activeSearchKeyCell)
-  const background = process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS !== '0' && !selected && !searchQuery && !focused && !active
+  const background = process.env.BRUMBY_TUI_PAGED_TRANSCRIPTS !== '0' && !selected && !searchQuery && !focused && !active
   const indexed = background && !lightweight && !foldedTurns.size && viewSpec.flow === 'stream'
     && viewSpec.cursor === 'none' && viewSpec.cardFilter === 'no-system' && viewSpec.toolGrouping === 'stream'
     && !['activity-log', 'compact-counts', 'command-previews', 'tree-previews'].includes(viewSpec.toolRows)

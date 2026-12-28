@@ -1,6 +1,6 @@
 // Session recaps — local persistence.
 //
-// One flat JSON file under .agent-viewer-data/. The web daemon, the TUI's main
+// One flat JSON file under .brumby-data/. The web daemon, the TUI's main
 // isolate and its transcript worker all read it (the worker decorates session
 // rows) while the daemon or main isolate writes it, so — like the inbox — the
 // cache is checked against the file's mtime rather than held for the process
@@ -14,7 +14,7 @@ import { readPluginSettingsFile } from './plugins/settingsFile'
 import { sanitizeSessionRecap, sessionRecapKey, type SessionRecap } from './sessionRecap'
 import type { AgentProvider } from './types'
 
-const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data')
 const RECAPS_FILE = path.join(DATA_DIR, 'session-recaps.json')
 const MAX_RECAPS = 500
 

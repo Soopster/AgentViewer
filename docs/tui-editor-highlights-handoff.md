@@ -4,7 +4,7 @@
 
 The user requested Pierre Highlights across web and TUI code highlighting, then chose **display surfaces first**, with the editable OpenTUI project editor deferred to a separate pass.
 
-Commit `ccbc6c0c` (`Use Pierre Highlights across web and OpenTUI code displays`) is pushed to `Soopster/AgentViewer` on `main`. It adds `@pierre/highlights` **0.3.0** as a direct dependency and migrates code displays and diffs. The TUI editor deliberately remains on incremental Tree-sitter. Do not interpret the display migration as evidence that editor latency or editing correctness has been validated with Highlights.
+Commit `ccbc6c0c` (`Use Pierre Highlights across web and OpenTUI code displays`) is pushed to `Soopster/brumby` on `main`. It adds `@pierre/highlights` **0.3.0** as a direct dependency and migrates code displays and diffs. The TUI editor deliberately remains on incremental Tree-sitter. Do not interpret the display migration as evidence that editor latency or editing correctness has been validated with Highlights.
 
 The remaining objective is to use Highlights for editor syntax coloring while preserving the existing editing behavior and responsiveness. This is a backend migration, not an editor redesign or a replacement of LSP, completion, search, undo, or file persistence.
 

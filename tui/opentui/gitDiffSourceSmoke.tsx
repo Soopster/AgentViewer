@@ -17,7 +17,7 @@ import { GitReviewPopover as GitPopover } from '../../plugins/git/tui/GitPopover
 import { createTurnCheckpoint } from '../../lib/checkpoints'
 
 const execFileAsync = promisify(execFile)
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-git-source-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-git-source-'))
 const SESSION = 'session-under-test'
 
 type Key = { name: string; ctrl: boolean; shift: boolean; sequence: string }
@@ -42,8 +42,8 @@ function hasFile(frame: string, name: string): boolean {
 try {
   const git = (...args: string[]) => execFileAsync('git', args, { cwd })
   await git('init', '-q')
-  await git('config', 'user.email', 'agent-viewer@example.invalid')
-  await git('config', 'user.name', 'Agent Viewer')
+  await git('config', 'user.email', 'brumby@example.invalid')
+  await git('config', 'user.name', 'Brumby')
   await writeFile(join(cwd, 'baseline.txt'), 'baseline\n')
   await git('add', '.')
   await git('commit', '-qm', 'baseline')

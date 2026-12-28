@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 
 if (process.argv[2] !== 'child') {
   const dir = mkdtempSync(path.join(tmpdir(), 'acp-permission-'))
-  const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'child', dir], { stdio: 'inherit', timeout: 90_000, env: { ...process.env, AGENT_VIEWER_COORD_HOME: path.join(dir, 'coord-home') } })
+  const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'child', dir], { stdio: 'inherit', timeout: 90_000, env: { ...process.env, BRUMBY_COORD_HOME: path.join(dir, 'coord-home') } })
   assert.equal(child.status, 0, 'ACP permission smoke child failed')
   console.log('ACP permission hook smoke passed (a mod denies and allows an ACP agent\'s commands mid-turn; no request reaches a person)')
 } else {
@@ -53,9 +53,9 @@ export function permission({ request, target }) {
   if (request.kind === 'command' && /^rm /.test(request.command ?? '')) return { decision: 'deny', reason: 'guard: no rm' }
   if (request.kind === 'command' && /^ls /.test(request.command ?? '')) return { decision: 'allow' }
 }`)
-  process.env.AGENT_VIEWER_PLUGINS_DIR = mods
-  process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(dir, 'plugin-settings.json')
-  process.env.AGENT_VIEWER_ACP_COMMAND = JSON.stringify([process.execPath, agentPath])
+  process.env.BRUMBY_PLUGINS_DIR = mods
+  process.env.BRUMBY_PLUGIN_SETTINGS = path.join(dir, 'plugin-settings.json')
+  process.env.BRUMBY_ACP_COMMAND = JSON.stringify([process.execPath, agentPath])
 
   const backend = await import('../lib/sessionBackend')
   const created = await backend.createNewViewSession({ provider: 'acp', cwd: dir })

@@ -6,7 +6,7 @@
 // than garbage awaiting collection.
 //
 //   bun --expose-gc tui/opentui/memPerf.tsx
-//   MEM_STEPS=40 AGENT_VIEWER_PROVIDER=all bun --expose-gc tui/opentui/memPerf.tsx
+//   MEM_STEPS=40 BRUMBY_PROVIDER=all bun --expose-gc tui/opentui/memPerf.tsx
 import React from 'react'
 import { testRender, act } from './testRender'
 import { mkdtempSync } from 'fs'
@@ -17,7 +17,7 @@ import path from 'path'
 // @ts-expect-error -- Bun-only module
 import { heapStats } from 'bun:jsc'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-mem-perf-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-mem-perf-')))
 
 const { default: OpenTuiApp } = await import('./App')
 

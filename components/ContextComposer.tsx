@@ -124,7 +124,7 @@ export default function ContextComposer({ ref, value, attachments, onAttachments
       chip.contentEditable = 'false'
       chip.dataset.contextToken = token.raw
       chip.dataset.contextId = token.id
-      chip.className = 'av-context-chip'
+      chip.className = 'brumby-context-chip'
       const record = byId.get(token.id)
       chip.dataset.unavailable = String(!record)
       chip.textContent = token.label
@@ -196,14 +196,14 @@ export default function ContextComposer({ ref, value, attachments, onAttachments
     // OS clipboards can discard custom MIME types between browser windows.
     // Standard HTML carries the same versioned fragment without active markup.
     const fragment = document.createElement('span')
-    fragment.dataset.avContext = payload
+    fragment.dataset.brumbyContext = payload
     fragment.textContent = readableContextText(text)
     event.clipboardData.setData('text/html', fragment.outerHTML)
     if (cut) replaceSelection('')
   }
   return <>
     <div {...props} ref={root} role="textbox" aria-label="Message" aria-multiline="true" contentEditable suppressContentEditableWarning
-      data-placeholder={props.placeholder} className={`${props.className || ''} av-context-editor`}
+      data-placeholder={props.placeholder} className={`${props.className || ''} brumby-context-editor`}
       onBlur={() => { selection(); props.onBlur?.() }}
       onCompositionStart={() => { composing.current = true; props.onCompositionStart?.() }}
       onCompositionEnd={() => { composing.current = false; props.onCompositionEnd?.(); const text = nodeText(root.current!); publish(text, selection().end) }}
@@ -215,7 +215,7 @@ export default function ContextComposer({ ref, value, attachments, onAttachments
       onPaste={event => {
         const html = event.clipboardData.getData('text/html')
         const htmlPayload = html && html.length <= 16_000_000
-          ? new DOMParser().parseFromString(html, 'text/html').querySelector<HTMLElement>('[data-av-context]')?.dataset.avContext : undefined
+          ? new DOMParser().parseFromString(html, 'text/html').querySelector<HTMLElement>('[data-brumby-context]')?.dataset.brumbyContext : undefined
         const plain = readComposerContext(event.clipboardData.getData('text/plain'))
         const plainPayload = plain.records.length ? JSON.stringify({ version: 1, text: plain.text, attachments: restoreContextAttachments(plain.records) }) : undefined
         const raw = event.clipboardData.getData(CONTEXT_CLIPBOARD_TYPE) || htmlPayload || plainPayload
@@ -227,7 +227,7 @@ export default function ContextComposer({ ref, value, attachments, onAttachments
               let text = fragment.text
               const imported = incoming.map(a => {
                 const id = crypto.randomUUID()
-                text = text.replaceAll(`av-context://${a.id})`, `av-context://${id})`)
+                text = text.replace(new RegExp(`[a-z]{2,8}-context://${a.id}\\)`, 'g'), `brumby-context://${id})`)
                 return { ...a, id }
               })
               event.preventDefault()
@@ -260,7 +260,7 @@ export default function ContextComposer({ ref, value, attachments, onAttachments
           if (token) { event.preventDefault(); select(token.start, token.end); replaceSelection('') }
         }
       }} />
-    {inspected && <div className="av-context-details" role="region" aria-label="Context details">
+    {inspected && <div className="brumby-context-details" role="region" aria-label="Context details">
       <button type="button" onClick={() => setInspected(null)} aria-label="Close context details">Close</button>
       <strong>{inspectedAttachment?.displayName || 'Context unavailable'}</strong>
       {inspectedAttachment?.path && <div>{inspectedAttachment.path}</div>}

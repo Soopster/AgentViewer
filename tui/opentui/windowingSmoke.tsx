@@ -14,7 +14,7 @@ import path from 'node:path'
 import type { Session } from '../../lib/types'
 import type { TuiTranscriptCard } from '../format'
 
-const CWD = mkdtempSync(path.join(tmpdir(), 'agent-viewer-windowing-smoke-'))
+const CWD = mkdtempSync(path.join(tmpdir(), 'brumby-windowing-smoke-'))
 process.chdir(CWD)
 execFileSync('git', ['init', '-q'])
 writeFileSync('README.md', 'fixture\n')
@@ -208,7 +208,7 @@ await waitFor('the other windows back', () => panes().length === beforeClosing)
 await chord('u')
 console.log('Close other windows leaves one window and undoes.')
 
-// A script drives the same windows through the control socket's handler (`agent-viewer terminal windows|window`).
+// A script drives the same windows through the control socket's handler (`brumby terminal windows|window`).
 {
   const { respondToControlRequest } = await import('./terminalControl')
   const ask = async (request: Record<string, unknown>) => await respondToControlRequest(JSON.stringify(request)) as Record<string, unknown> & { ok: boolean }

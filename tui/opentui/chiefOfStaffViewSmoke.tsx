@@ -13,7 +13,7 @@ let session: { sessionId: string; provider: string } | null = null
 let ruleList: Array<Record<string, unknown>> = [{ match: 'frontend', provider: 'claude', model: 'opus' }]
 const saved: Array<Array<Record<string, unknown>>> = []
 const state = () => ({
-  repoRoot: '/p', rulesFile: '/p/.agent-viewer/chief-of-staff.json', session,
+  repoRoot: '/p', rulesFile: '/p/.brumby/chief-of-staff.json', session,
   rules: ruleList, ruleList,
   report: session ? { text: 'Two things need you.\nMigrate db is blocked', at: 1_700_000_000_000 } : null,
   problems: [{ rule: 2, message: '"db": Model x is not advertised by codex' }],

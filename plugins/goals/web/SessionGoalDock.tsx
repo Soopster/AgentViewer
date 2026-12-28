@@ -228,7 +228,7 @@ export function SessionGoalDock({ session, draft, disabled, onStart, signal, vis
   if (!goal && !hasDraft && !open) return null
 
   return (
-    <div className="av-web-goal-dock" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, minWidth: 0 }}>
+    <div className="brumby-web-goal-dock" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, minWidth: 0 }}>
       {goal ? (
         <>
           <span
@@ -293,7 +293,7 @@ export function SessionGoalDock({ session, draft, disabled, onStart, signal, vis
           <span style={{ flex: 1 }} />
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={() => openEditor(null)}
             disabled={disabled}
             title="Turn this message into a goal the session keeps working toward"
@@ -481,7 +481,7 @@ function GoalIconButton({
   return (
     <button
       type="button"
-      className="av-hover-control"
+      className="brumby-hover-control"
       title={title}
       aria-label={title}
       disabled={disabled}

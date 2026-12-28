@@ -55,7 +55,7 @@ function PillButton({ summary }: { summary: NonNullable<ReturnType<typeof summar
   const button = useRef<HTMLButtonElement>(null)
   const [compact, setCompact] = useState(false)
   useEffect(() => {
-    const header = button.current?.closest('.av-web-header, .av-reader-toolbar')
+    const header = button.current?.closest('.brumby-web-header, .brumby-reader-toolbar')
     if (!header) { setCompact(false); return }
     const observer = new ResizeObserver(([entry]) => { if (entry) setCompact(entry.contentRect.width < COMPACT_HEADER_PX) })
     observer.observe(header)

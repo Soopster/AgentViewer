@@ -1,7 +1,7 @@
 // Server half of comprehension debt: the seen store, and the report that sets
 // it against which lines agents own today (Cost of code's attribution).
 //
-// The store is one append-only JSONL file (.agent-viewer-data/comprehension/
+// The store is one append-only JSONL file (.brumby-data/comprehension/
 // seen.jsonl) shared by the TUI and the daemon: each line is
 // { r: repoRoot, f: path in the checkout, h: [line hashes], t }. Appends are
 // small single writes; a reader picks up other processes' appends by reading
@@ -15,7 +15,7 @@ import { attributeFileLines } from '../provenance'
 import { checkoutOf, readRepoEditedFiles } from '../lineCost/service'
 import { fileComprehension, isTrackedLine, lineHash, type ComprehensionReport } from './model'
 
-const STORE_DIR = path.join('.agent-viewer-data', 'comprehension')
+const STORE_DIR = path.join('.brumby-data', 'comprehension')
 const STORE_FILE = 'seen.jsonl'
 /** A single note never records more than this many lines (a whole huge file scrolled past). */
 const MAX_LINES_PER_NOTE = 20_000
@@ -24,7 +24,7 @@ type SeenState = { file: string; offset: number; repos: Map<string, Map<string, 
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerSeen: SeenState | undefined
+  var __brumbySeen: SeenState | undefined
 }
 
 function storeFile(): string {
@@ -34,10 +34,10 @@ function storeFile(): string {
 function seenState(): SeenState {
   const file = storeFile()
   // A process that changed directory (smokes) starts over against the new store.
-  if (!globalThis.__agentViewerSeen || globalThis.__agentViewerSeen.file !== file) {
-    globalThis.__agentViewerSeen = { file, offset: 0, repos: new Map(), records: new Map() }
+  if (!globalThis.__brumbySeen || globalThis.__brumbySeen.file !== file) {
+    globalThis.__brumbySeen = { file, offset: 0, repos: new Map(), records: new Map() }
   }
-  return globalThis.__agentViewerSeen
+  return globalThis.__brumbySeen
 }
 
 function remember(state: SeenState, repo: string, file: string, hashes: string[]): string[] {

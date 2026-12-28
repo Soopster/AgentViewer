@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { CoordinatorAhpClient } from '../bin/agent-viewer-ahp-client.mjs'
-import { COORDINATOR_READ_ACTIONS, COORDINATOR_KEYED_ACTIONS } from '../bin/agent-viewer-coordinator-tools.mjs'
+import { CoordinatorAhpClient } from '../bin/brumby-ahp-client.mjs'
+import { COORDINATOR_READ_ACTIONS, COORDINATOR_KEYED_ACTIONS } from '../bin/brumby-coordinator-tools.mjs'
 
 // Drive the real request/retry method while replacing only its wire endpoint.
 // A live response-loss/reconnect case also runs in mcpAhpCoordinatorSmoke.

@@ -124,7 +124,7 @@ function StackedQuestionPicker({ permission, busy, onSubmit, onCancel }: PickerP
                     <div style={{ display: 'flex', alignItems: 'stretch', gap: 4 }}>
                       <button
                         type="button"
-                        className="av-hover-control"
+                        className="brumby-hover-control"
                         onClick={() => toggle(qi, q.multiSelect === true, optionValue)}
                         disabled={busy}
                         style={{
@@ -178,7 +178,7 @@ function StackedQuestionPicker({ permission, busy, onSubmit, onCancel }: PickerP
                       {opt.preview && (
                         <button
                           type="button"
-                          className="av-hover-control"
+                          className="brumby-hover-control"
                           aria-label={`${previewOpen ? 'Hide' : 'Show'} preview for ${opt.label}`}
                           aria-expanded={previewOpen}
                           onClick={() => setOpenPreview(previewOpen ? null : previewKey)}
@@ -461,7 +461,7 @@ function TabbedQuestionnairePicker({ permission, busy, onSubmit, onCancel }: Pic
                   <div style={{ display: 'flex', alignItems: 'stretch', gap: 4 }}>
                     <button
                       type="button"
-                      className="av-hover-control"
+                      className="brumby-hover-control"
                       onClick={() => toggle(activeIndex, activeQuestion.multiSelect === true, optionValue)}
                       disabled={busy}
                       style={{
@@ -515,7 +515,7 @@ function TabbedQuestionnairePicker({ permission, busy, onSubmit, onCancel }: Pic
                     {opt.preview && (
                       <button
                         type="button"
-                        className="av-hover-control"
+                        className="brumby-hover-control"
                         aria-label={`${previewOpen ? 'Hide' : 'Show'} preview for ${opt.label}`}
                         aria-expanded={previewOpen}
                         onClick={() => setOpenPreview(previewOpen ? null : previewKey)}

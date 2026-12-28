@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process'
 import type { PanelService } from '../../../lib/panels/types'
 
 const startBuild = () => {
-  spawn(process.execPath, ['run', fileURLToPath(new URL('../../../bin/agent-viewer-tools.ts', import.meta.url)), 'semantic', 'build'], { stdio: 'ignore', detached: true }).unref()
+  spawn(process.execPath, ['run', fileURLToPath(new URL('../../../bin/brumby-tools.ts', import.meta.url)), 'semantic', 'build'], { stdio: 'ignore', detached: true }).unref()
 }
 
 async function panels(): Promise<PanelService> {

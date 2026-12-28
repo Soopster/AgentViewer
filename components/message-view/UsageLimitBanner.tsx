@@ -38,7 +38,7 @@ export function UsageLimitBanner({ session, messages, liveStatus, busy, error, s
     if (!reset) return () => recordSessionLimit(key, null)
   }, [active, key, reset, messages.length, busy])
   if (!active || (reset && (snoozed === reset || (session.inbox?.snoozedUntil ?? 0) >= reset))) return null
-  return <div className="av-usage-banner" role="status">
+  return <div className="brumby-usage-banner" role="status">
     <Gauge size={14} /><strong>Usage limit reached</strong>
     {reset > 0 && <time dateTime={new Date(reset).toISOString()}>
       {automatic ? 'Resumes' : 'Resets'} {new Date(reset).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}

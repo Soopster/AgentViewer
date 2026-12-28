@@ -11,7 +11,7 @@ import { refreshReview } from '../lib/review/refresh'
 const exec = promisify(execFile)
 const cwd = await mkdtemp(join(tmpdir(), 'review-agent-reload-'))
 const reviewDir = join(cwd, '.reviews')
-process.env.AGENT_VIEWER_REVIEW_DIR = reviewDir
+process.env.BRUMBY_REVIEW_DIR = reviewDir
 
 async function git(...args: string[]) {
   await exec('git', args, { cwd })
@@ -38,9 +38,9 @@ try {
   assert.equal((await refreshReview({ cwd, source: 'working', viewId: 'tui-view', requestId: 'reload-1' })).sequence, refreshed.sequence, 'stable request ID is idempotent')
 
   await writeFile(join(cwd, 'a.ts'), 'export const value = 4\n')
-  const cliEntry = fileURLToPath(new URL('../bin/agent-viewer-review.ts', import.meta.url))
+  const cliEntry = fileURLToPath(new URL('../bin/brumby-review.ts', import.meta.url))
   const cli = await exec('bun', [cliEntry, 'reload', '--source', 'working', '--view-id', 'tui-view', '--request-id', 'reload-cli'], {
-    cwd, env: { ...process.env, AGENT_VIEWER_REVIEW_DIR: reviewDir },
+    cwd, env: { ...process.env, BRUMBY_REVIEW_DIR: reviewDir },
   })
   const cliResult = JSON.parse(cli.stdout)
   assert.notEqual(cliResult.document.revision, refreshed.document.revision, 'terminal command refreshes the open view')

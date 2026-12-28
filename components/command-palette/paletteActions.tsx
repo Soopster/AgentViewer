@@ -100,7 +100,7 @@ export function usePaletteActions(input: PaletteActionsInput, index: PaletteInde
       {
         id: 'open-terminal',
         label: 'Open embedded terminal',
-        description: 'Run the Agent Viewer TUI inside the app',
+        description: 'Run the Brumby TUI inside the app',
         icon: <SquareTerminal size={16} />,
         group: 'actions',
         keywords: ['terminal', 'tui', 'shell', 'console', 'cli', 'claude'],

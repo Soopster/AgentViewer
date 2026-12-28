@@ -28,13 +28,13 @@ export async function inspect(run: ModelRun, item: Candidate) {
   if (!cwd || !item.branch || !cwd.startsWith(path.join(run.root, WORKTREE_TASKS_DIR) + path.sep)
     || await realpath(cwd) !== cwd || await findRepoRoot(cwd) !== run.root
     || (await checkout(cwd)).branch !== item.branch) throw new Error('Candidate worktree missing or on another branch.')
-  const dir = await mkdtemp(path.join(tmpdir(), 'av-comparison-'))
+  const dir = await mkdtemp(path.join(tmpdir(), 'brumby-comparison-'))
   try {
     const env = { ...process.env, GIT_INDEX_FILE: path.join(dir, 'index') }
     await git(cwd, ['read-tree', 'HEAD'], env)
-    await git(cwd, ['add', '-A', '--', '.', ':(exclude).agent-viewer-data', ':(exclude).agent-viewer-worktrees'], env)
+    await git(cwd, ['add', '-A', '--', '.', ':(exclude).brumby-data', ':(exclude).brumby-worktrees'], env)
     const args = ['--cached', '--no-ext-diff', '--no-textconv', '--no-renames', '--no-color', run.base, '--', '.',
-      ':(exclude).agent-viewer-data', ':(exclude).agent-viewer-worktrees']
+      ':(exclude).brumby-data', ':(exclude).brumby-worktrees']
     const patch = await git(cwd, ['-c', 'core.quotePath=true', 'diff', '--binary', '--src-prefix=a/', '--dst-prefix=b/', ...args], env)
     const files = (await git(cwd, ['diff', '--name-only', '-z', ...args], env)).split('\0').filter(Boolean).length
     if (patch.includes('\uFFFD') || patch.length > 500000 || patch.includes('\nGIT binary patch\n')) throw new Error('Large, binary or non-UTF-8 diff. Review and merge in Git.')

@@ -13,7 +13,7 @@ await (await import('../lib/extensions/providers/registry')).getProviderRuntime(
 const { setRunningSession, clearRunningSession } = await import('../lib/sessionRuntime')
 const { extractPendingPermissions } = await import('../lib/permissions')
 const { coordinatorPermissionToken } = await import('../lib/coordinatorNativePermission')
-const pending = (globalThis as typeof globalThis & { __agentViewerPendingCodexApprovals: Map<string, { rawId: number; method: string; params: Record<string, unknown> }> }).__agentViewerPendingCodexApprovals
+const pending = (globalThis as typeof globalThis & { __brumbyPendingCodexApprovals: Map<string, { rawId: number; method: string; params: Record<string, unknown> }> }).__brumbyPendingCodexApprovals
 const ask = (command: string) => ({ rawId: 1, method: 'item/commandExecution/requestApproval', params: { threadId: 'native-a', command } })
 pending.set('native-a:1', ask('inspect A'))
 pending.set('native-b:1', { ...ask('inspect B'), params: { threadId: 'native-b', command: 'inspect B' } })

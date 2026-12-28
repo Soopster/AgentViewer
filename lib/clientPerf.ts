@@ -1,5 +1,5 @@
 // Client-side performance instrumentation. Opt-in (no overhead otherwise):
-//   - localStorage 'agentviewer:perf' === '1', or
+//   - localStorage 'brumby:perf' === '1', or
 //   - a `?perf=1` query param (also persists it to localStorage), or
 //   - NEXT_PUBLIC_PERF === '1' at build time.
 //
@@ -20,11 +20,11 @@ export function clientPerfEnabled(): boolean {
     if (process.env.NEXT_PUBLIC_PERF === '1') { enabled = true; return true }
     const params = new URLSearchParams(window.location.search)
     if (params.get('perf') === '1') {
-      window.localStorage.setItem('agentviewer:perf', '1')
+      window.localStorage.setItem('brumby:perf', '1')
       enabled = true
       return true
     }
-    enabled = window.localStorage.getItem('agentviewer:perf') === '1'
+    enabled = window.localStorage.getItem('brumby:perf') === '1'
   } catch {
     enabled = false
   }

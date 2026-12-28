@@ -27,7 +27,7 @@ function AgentBlameView({ placement, close }: WebPluginViewProps) {
         <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 600 }}>Agent blame in your editor</div>
           <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 2 }}>
-            Hover a line to see which agent session wrote it, the prompt behind it and what the file cost. Runs <code>{AGENT_BLAME_COMMAND}</code> and needs Agent Viewer running (<code>agent-viewer --daemon</code>).
+            Hover a line to see which agent session wrote it, the prompt behind it and what the file cost. Runs <code>{AGENT_BLAME_COMMAND}</code> and needs Brumby running (<code>brumby --daemon</code>).
           </div>
         </div>
         {!docked ? <button type="button" aria-label="Close" onClick={close} style={{ fontSize: 12 }}>✕</button> : null}

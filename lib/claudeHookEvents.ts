@@ -13,17 +13,17 @@ export type ClaudeHookEventRecord = {
   payload: Record<string, unknown>
 }
 
-const HOOK_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'claude-hook-events')
+const HOOK_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'claude-hook-events')
 const MAX_HOOK_FILE_BYTES = 8 * 1024 * 1024
 const REDACTED_KEY = /(authorization|api[-_]?key|token|secret|password|cookie|credential)/i
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerClaudeHookWrites: Map<string, Promise<void>> | undefined
+  var __brumbyClaudeHookWrites: Map<string, Promise<void>> | undefined
 }
 
-const writeTails = globalThis.__agentViewerClaudeHookWrites
-  ?? (globalThis.__agentViewerClaudeHookWrites = new Map<string, Promise<void>>())
+const writeTails = globalThis.__brumbyClaudeHookWrites
+  ?? (globalThis.__brumbyClaudeHookWrites = new Map<string, Promise<void>>())
 
 function fileFor(sessionId: string): string {
   const digest = createHash('sha256').update(sessionId).digest('hex')

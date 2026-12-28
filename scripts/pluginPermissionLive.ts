@@ -36,8 +36,8 @@ export function permission({ request, target }) {
   appendFileSync(${JSON.stringify(log)}, JSON.stringify({ provider: target.provider, kind: request.kind, toolName: request.toolName, command: request.command }) + '\\n')
   if (JSON.stringify(request).includes('perm-probe')) return { decision: 'deny', reason: 'guard plugin: the probe is not allowed' }
 }`)
-  process.env.AGENT_VIEWER_PLUGINS_DIR = mods
-  process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(dir, 'plugin-settings.json')
+  process.env.BRUMBY_PLUGINS_DIR = mods
+  process.env.BRUMBY_PLUGIN_SETTINGS = path.join(dir, 'plugin-settings.json')
   const probe = path.join(dir, 'perm-probe.txt')
   // Make each agent ask for this command, as a user's own project config would.
   if (provider === 'opencode') writeFileSync(path.join(dir, 'opencode.json'), JSON.stringify({ $schema: 'https://opencode.ai/config.json', permission: { bash: 'ask' } }))

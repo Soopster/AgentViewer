@@ -1,5 +1,5 @@
 // One advisor consultation: a tool-less, single-turn call that sees only the prompt it is handed and leaves nothing
-// in any session store. Claude goes through the viewer's one-shot query, Codex through `codex exec --ephemeral`
+// in any session store. Claude goes through Brumby's one-shot query, Codex through `codex exec --ephemeral`
 // in a read-only sandbox and an empty directory. Other providers are refused by name rather than guessed at.
 import { defaultReviewerFor, type SecondOpinionReviewer } from '../secondOpinion/review'
 import { ReviewerUnavailableError, SECOND_OPINION_DEFAULT_MODELS, runCodexOneShot } from '../secondOpinion/reviewers'
@@ -60,7 +60,7 @@ export const callAdvisorModel: AdvisorCaller = async (ref, prompt, signal) => {
     return { text: parsed ? adviceFrom(parsed) : result.text.trim() || adviceFrom(null), provider: ref.provider, model }
   }
   try {
-    return { text: adviceFrom(await runCodexOneShot({ prompt, model, signal, schema: ADVISOR_SCHEMA, scratchPrefix: 'agent-viewer-advisor-' })), provider: ref.provider, model: model || 'codex default' }
+    return { text: adviceFrom(await runCodexOneShot({ prompt, model, signal, schema: ADVISOR_SCHEMA, scratchPrefix: 'brumby-advisor-' })), provider: ref.provider, model: model || 'codex default' }
   } catch (error) {
     if (error instanceof ReviewerUnavailableError) throw new AdvisorUnavailableError(error.message)
     throw error

@@ -7,7 +7,7 @@ import path from 'node:path'
 export type LastSeen = { cardKey: string; at: number }
 type Marks = Record<string, LastSeen>
 const MAX_ENTRIES = 200
-const file = () => path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'tui-last-seen.json')
+const file = () => path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'tui-last-seen.json')
 
 function parse(text: string): Marks {
   const parsed: unknown = JSON.parse(text)

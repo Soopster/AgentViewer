@@ -1,4 +1,4 @@
-// How to connect each editor to `agent-viewer lsp` (agent blame as hovers and
+// How to connect each editor to `brumby lsp` (agent blame as hovers and
 // code lenses). Data both Agent blame views draw; pure and browser-safe. Each
 // entry says what that editor actually shows, because hover and lens support
 // differs and a setup that silently shows nothing reads as broken.
@@ -13,7 +13,7 @@ export type AgentBlameSetup = {
   notes: string[]
 }
 
-const COMMAND = ['npx', '-y', '@soopster/agent-viewer', 'lsp']
+const COMMAND = ['npx', '-y', '@soopster/brumby', 'lsp']
 
 export const AGENT_BLAME_COMMAND = COMMAND.join(' ')
 
@@ -40,7 +40,7 @@ export const AGENT_BLAME_SETUPS: readonly AgentBlameSetup[] = [
     snippet: [
       '[language-server.agent-blame]',
       'command = "npx"',
-      'args = ["-y", "@soopster/agent-viewer", "lsp"]',
+      'args = ["-y", "@soopster/brumby", "lsp"]',
       '',
       '[[language]]',
       'name = "typescript"',
@@ -80,7 +80,7 @@ export const AGENT_BLAME_SETUPS: readonly AgentBlameSetup[] = [
     id: 'vscode',
     editor: 'VS Code, Cursor, Windsurf',
     file: 'a terminal',
-    snippet: ['npx -y @soopster/agent-viewer lsp install code', '# or: … lsp install cursor   … lsp install windsurf'].join('\n'),
+    snippet: ['npx -y @soopster/brumby lsp install code', '# or: … lsp install cursor   … lsp install windsurf'].join('\n'),
     notes: [
       'Installs the Agent blame extension with the editor\'s own command-line tool, then reload the window.',
       'Hovers and code lenses both show. Settings are under "Agent blame".',

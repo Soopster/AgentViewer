@@ -28,7 +28,7 @@ try {
   page.on('pageerror', error => errors.push(error.message))
   await page.clock.install()
   await page.addInitScript(() => {
-    localStorage.setItem('agentViewer:messagePaneCollapsed', '1')
+    localStorage.setItem('brumby:messagePaneCollapsed', '1')
     localStorage.setItem('coordinator:seen:v1:claude:alpha', '["seen"]')
   })
   await page.goto(`http://127.0.0.1:${server.address().port}`)
@@ -43,7 +43,7 @@ try {
   assert.deepEqual(await page.evaluate(() => window.__hydrationErrors), [])
   await click('Toggle pane')
   assert.equal((await read()).collapsed, false)
-  assert.equal(await page.evaluate(() => localStorage.getItem('agentViewer:messagePaneCollapsed')), '0')
+  assert.equal(await page.evaluate(() => localStorage.getItem('brumby:messagePaneCollapsed')), '0')
   for (const key of ['Control+b', 'Control+g', 'Control+Shift+g', 'Control+f', 'Control+k', 'Meta+k']) await blurredKey(key)
   assert.deepEqual((await read()).events, ['panel', 'git', 'pull-requests', 'files', 'palette', 'palette'])
   const consumed = page.getByRole('textbox', { name: 'Consumed shortcuts' })

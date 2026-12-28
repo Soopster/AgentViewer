@@ -17,13 +17,13 @@ func transcribe() async throws {
     let language = CommandLine.arguments[2]
     let requested = language == "auto" ? Locale.current : Locale(identifier: language)
     guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: requested) else {
-        fail("Apple on-device transcription does not support the requested language. Set AGENT_VIEWER_VOICE_LANGUAGE to a supported locale or configure local Whisper.")
+        fail("Apple on-device transcription does not support the requested language. Set BRUMBY_VOICE_LANGUAGE to a supported locale or configure local Whisper.")
     }
     let module = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [], attributeOptions: [])
     let installed = await SpeechTranscriber.installedLocales
     if !installed.contains(locale) {
-        guard ProcessInfo.processInfo.environment["AGENT_VIEWER_APPLE_DOWNLOAD_MODELS"] == "1" else {
-            fail("Apple speech model is not installed for \(locale.identifier). Set AGENT_VIEWER_APPLE_DOWNLOAD_MODELS=1 to allow Apple's model download, or configure local Whisper.")
+        guard ProcessInfo.processInfo.environment["BRUMBY_APPLE_DOWNLOAD_MODELS"] == "1" else {
+            fail("Apple speech model is not installed for \(locale.identifier). Set BRUMBY_APPLE_DOWNLOAD_MODELS=1 to allow Apple's model download, or configure local Whisper.")
         }
         if let installation = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
             try await installation.downloadAndInstall()
@@ -68,8 +68,8 @@ dispatchMain()
 `
 
 export type VoiceEngine = 'apple' | 'whisper' | 'auto'
-export function voiceEngine(platform: string = process.platform, setting = process.env.AGENT_VIEWER_VOICE_ENGINE): VoiceEngine {
-  if (setting && !['auto', 'apple', 'whisper'].includes(setting)) throw new Error('AGENT_VIEWER_VOICE_ENGINE must be auto, apple, or whisper.')
+export function voiceEngine(platform: string = process.platform, setting = process.env.BRUMBY_VOICE_ENGINE): VoiceEngine {
+  if (setting && !['auto', 'apple', 'whisper'].includes(setting)) throw new Error('BRUMBY_VOICE_ENGINE must be auto, apple, or whisper.')
   if (setting === 'apple' && platform !== 'darwin') throw new Error('Apple transcription requires macOS.')
   return setting === 'whisper' ? 'whisper' : platform === 'darwin' ? setting === 'apple' ? 'apple' : 'auto' : 'whisper'
 }

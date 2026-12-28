@@ -2,7 +2,7 @@ import path from 'node:path'
 import { NextResponse } from 'next/server'
 import { pluginBehaviorHost } from '@/lib/plugins/serverBehaviors'
 
-// The operations enabled plugins and mods offer to agents, and a way to call one. The agent-viewer MCP bridge lists them
+// The operations enabled plugins and mods offer to agents, and a way to call one. The brumby MCP bridge lists them
 // at start-up and on a timer, and forwards each call here; arguments are validated against the plugin's own declaration
 // and a failure comes back as a result to read. Calling is write-scoped: a tool can change the app's own data.
 export const runtime = 'nodejs'

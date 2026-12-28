@@ -14,14 +14,14 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-const smokeRoot = mkdtempSync(path.join(tmpdir(), 'agent-viewer-teammates-smoke-'))
+const smokeRoot = mkdtempSync(path.join(tmpdir(), 'brumby-teammates-smoke-'))
 process.chdir(smokeRoot)
 execFileSync('git', ['init', '-q'])
 // One configured ACP agent, and no command for the default one: `p` must offer
 // the first by its name and not offer the second at all.
-mkdirSync('.agent-viewer-data', { recursive: true })
-writeFileSync('.agent-viewer-data/provider-instances.json', JSON.stringify({ version: 1, instances: [{ id: 'gemini', provider: 'acp', displayName: 'Gemini', executable: 'gemini --experimental-acp' }] }))
-delete process.env.AGENT_VIEWER_ACP_COMMAND
+mkdirSync('.brumby-data', { recursive: true })
+writeFileSync('.brumby-data/provider-instances.json', JSON.stringify({ version: 1, instances: [{ id: 'gemini', provider: 'acp', displayName: 'Gemini', executable: 'gemini --experimental-acp' }] }))
+delete process.env.BRUMBY_ACP_COMMAND
 writeFileSync('README.md', 'fixture\n')
 execFileSync('git', ['add', '.'])
 execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.invalid', 'commit', '-qm', 'fixture'])

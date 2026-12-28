@@ -1810,7 +1810,7 @@ export default function App() {
   ])
   const readerDensity = density.toUpperCase()
   const slimBarTitle = fitText(
-    focusMode ? readerTitle : 'AGENT VIEWER',
+    focusMode ? readerTitle : 'BRUMBY',
     Math.max(terminalColumns - 54, 20),
   )
   const topBarStatus = joinMeta([

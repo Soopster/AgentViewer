@@ -1,4 +1,4 @@
-// What's new in Agent Viewer: a curated list of recent features and how to use
+// What's new in Brumby: a curated list of recent features and how to use
 // them, newest first. This is product copy, not the repository's history (the
 // `whats-new` plugin reads git for that), so it is written by hand when a
 // feature ships. No Node imports: both renderers and the smoke read it.
@@ -31,6 +31,22 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'phone-app', added: '2026-12-28', title: 'Brumby on your phone',
+    area: 'Workspace', plugin: 'remote-access',
+    summary: 'A native app that follows the agents on your computer: read conversations as they happen, answer approvals, and start or continue a session.',
+    tui: ['With `brumby web` running, run `brumby pair --app` in a terminal and scan the code with the phone\'s camera.'],
+    web: ['Open Remote access, choose “Phone app” and scan the code with the phone\'s camera.'],
+    notes: ['It is not in the app stores yet. Build it from the `mobile` folder of the repository; its README has the steps.', 'The phone must reach the computer over HTTPS, for example with Tailscale Serve.'],
+  },
+  {
+    id: 'brumby', added: '2026-12-28', title: 'The app is now called Brumby',
+    area: 'Workspace',
+    summary: 'One name everywhere: the terminal app, the Web app, the desktop app, the phone app and the command line.',
+    tui: ['Start it with `brumby`. Every subcommand keeps its name, such as `brumby web` and `brumby session`.'],
+    web: ['Start it with `brumby web`. Preferences kept in the browser start fresh under the new name.'],
+    notes: ['Pair phones and other devices again.', 'Settings read from the environment now start with BRUMBY_.', 'Scripts and MCP settings that ran the previous command need the new one.'],
+  },
+  {
     id: 'preview-page-tools', added: '2026-12-28', title: 'Agents can use a page’s own tools in the browser preview',
     area: 'Agents', plugin: 'browser', command: 'window-browser',
     summary: 'If the local app you preview registers WebMCP tools, an agent you share the preview with can list and call them instead of clicking through the page.',
@@ -60,7 +76,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: 'Talk to one coordinator about a piece of work. It hands parts to threads, each a full session on its own branch with any provider, and shows which of them need you.',
     tui: ['Run “Projects” from the command palette, press n to name one (its menu also takes a goal, files, repositories and the coordinator), then m to tell the coordinator what you want.', 'The conversation stays on the left. Threads sits beside it, grouped by what they need: ⏎ reads one there, t replies, o opens its session, x resolves it, R twice goes on in a new session. ? lists every key.', 'Type /project <message> in any chat to write to the selected project, or start a project from the session you are in.'],
     web: ['Open Projects from the toolbar or command palette, create a project, then write to its coordinator. Threads appear beside the conversation; click one to read it and reply.', 'Context holds instructions, repositories, files and shared memory; Schedules, Usage and Settings have their own tabs. The button beside Close puts the side away.'],
-    notes: ['It runs on this machine and does not sync with projects on claude.ai.', 'Settings has a setup command that runs in each new worktree, such as `npm ci`.', 'Agent Viewer must be running for threads to start and report.', 'Deleting a project keeps sessions, pull requests and any worktree with work in it.'],
+    notes: ['It runs on this machine and does not sync with projects on claude.ai.', 'Settings has a setup command that runs in each new worktree, such as `npm ci`.', 'Brumby must be running for threads to start and report.', 'Deleting a project keeps sessions, pull requests and any worktree with work in it.'],
   },
   {
     id: 'earlier-history', added: '2026-12-12', title: 'Read Claude history from before a compaction',
@@ -74,8 +90,8 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     id: 'archive-cli-extras', added: '2026-12-12', title: 'Custom pricing, automated-session patterns and agent setup',
     area: 'Automation',
     summary: 'Shell commands to price models yourself, mark sessions as automated, record failures from outside agents, search past sessions and install the past-conversation search skill.',
-    tui: ['`agent-viewer pricing set|alias|remove|list` sets per-million-token prices, or borrows another model’s price for a gateway name. Reports apply them when read.', '`agent-viewer automated add|remove|list` defines first-prompt patterns that mark a session automated. `agent-viewer friction append` records a failure from outside a session.', '`agent-viewer agent setup` installs the search skill, MCP server and Claude session-start hook (`--check`, `--force`, `--print`). Search accepts words, meaning or both, project and date filters, and `--context` for the messages around each hit.'],
-    web: ['Run these commands from a shell on the Agent Viewer host; the reports show the result.'],
+    tui: ['`brumby pricing set|alias|remove|list` sets per-million-token prices, or borrows another model’s price for a gateway name. Reports apply them when read.', '`brumby automated add|remove|list` defines first-prompt patterns that mark a session automated. `brumby friction append` records a failure from outside a session.', '`brumby agent setup` installs the search skill, MCP server and Claude session-start hook (`--check`, `--force`, `--print`). Search accepts words, meaning or both, project and date filters, and `--context` for the messages around each hit.'],
+    web: ['Run these commands from a shell on the Brumby host; the reports show the result.'],
   },
   {
     id: 'time-machine', added: '2026-12-13', title: 'Replay repository history with Time Machine',
@@ -88,16 +104,16 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
     id: 'chat-import', added: '2026-12-11', title: 'Import and search Claude.ai, ChatGPT and other agents’ conversations',
     area: 'Review', plugin: 'chat-import', command: 'chat-import',
-    summary: 'Bring conversations from a Claude.ai or ChatGPT export, or another agent’s history folder (such as ~/.gemini), into Agent Viewer to search and read them.',
+    summary: 'Bring conversations from a Claude.ai or ChatGPT export, or another agent’s history folder (such as ~/.gemini), into Brumby to search and read them.',
     tui: ['Open “Import and search Claude.ai / ChatGPT chats” from the command palette. Press i and enter the path to conversations.json, the export ZIP or a history folder.'],
-    web: ['Open “Import and search Claude.ai / ChatGPT chats” from the command palette, then choose Import and enter the path on the Agent Viewer host.'],
-    notes: ['Imported conversations are counted in the Analytics reports.', 'For a team view, push with agent-viewer replica postgres <url> --records --transcripts (omit the last flag to share reports only) and start agent-viewer web with AGENT_VIEWER_ARCHIVE_DATABASE set to that URL.'],
+    web: ['Open “Import and search Claude.ai / ChatGPT chats” from the command palette, then choose Import and enter the path on the Brumby host.'],
+    notes: ['Imported conversations are counted in the Analytics reports.', 'For a team view, push with brumby replica postgres <url> --records --transcripts (omit the last flag to share reports only) and start brumby web with BRUMBY_ARCHIVE_DATABASE set to that URL.'],
   },
   {
     id: 'chat-sync', added: '2026-12-11', title: 'Sync Claude.ai and ChatGPT from Chrome',
     area: 'Review', plugin: 'chat-import', command: 'chat-import',
-    summary: 'A Chrome extension copies your web conversations into Imported chats, fetching only what changed. It talks to Agent Viewer through Chrome native messaging; nothing is sent anywhere else.',
-    tui: ['Run `agent-viewer chrome setup`, load the folder it prints in chrome://extensions, then press Sync in the extension. The chats appear in Imported chats.'],
+    summary: 'A Chrome extension copies your web conversations into Imported chats, fetching only what changed. It talks to Brumby through Chrome native messaging; nothing is sent anywhere else.',
+    tui: ['Run `brumby chrome setup`, load the folder it prints in chrome://extensions, then press Sync in the extension. The chats appear in Imported chats.'],
     web: ['The same setup; open “Imported chats” from the command palette to search them.'],
   },
   {
@@ -112,7 +128,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     id: 'archive-extras', added: '2026-12-11', title: 'Billed usage, machine pulls and period exports',
     area: 'Review', plugin: 'archive-sync', command: 'archive-sync',
     summary: 'Add Cursor and Grok usage to the reports, read another machine over SSH or through S3, and export closed hours for other tools.',
-    tui: ['In a shell: `agent-viewer usage-import cursor`, `agent-viewer report day 2026-12-10`, `agent-viewer session label current ticket=42`.', 'In “Machine sync”, press s to pull a host over SSH.'],
+    tui: ['In a shell: `brumby usage-import cursor`, `brumby report day 2026-12-10`, `brumby session label current ticket=42`.', 'In “Machine sync”, press s to pull a host over SSH.'],
     web: ['Imported usage appears in Analytics. Open “Machine sync” to pull over SSH or choose an s3:// folder.'],
   },
   {
@@ -120,7 +136,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     area: 'Review', plugin: 'language', command: 'language',
     summary: 'Show reports and list panels in English, Spanish, French, Japanese, Korean, Chinese or Azerbaijani.',
     tui: ['Open “Report language” from the command palette, select a language and press u.'],
-    web: ['Open “Report language” from the command palette and press use. `AGENT_VIEWER_LANG` overrides the choice.'],
+    web: ['Open “Report language” from the command palette and press use. `BRUMBY_LANG` overrides the choice.'],
     notes: ['Only reports and list panels are translated; the rest of the app is English.'],
   },
   {
@@ -128,7 +144,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     area: 'Review', plugin: 'session-filter', command: 'session-filter',
     summary: 'Find sessions by agent, project, prompt count, status, label or linked pull request.',
     tui: ['Open “Find sessions” from the command palette, press / and type filters such as `min:3 status:unclean -single`. Press l to label a session.'],
-    web: ['Open “Find sessions” from the command palette and type filters in the search box. The shell has `agent-viewer find`.'],
+    web: ['Open “Find sessions” from the command palette and type filters in the search box. The shell has `brumby find`.'],
   },
   {
     id: 'project-map', added: '2026-12-11', title: 'Merge and rename projects in reports',
@@ -136,7 +152,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: 'Report the sessions under several folders as one named project. Rules change grouping only; nothing is moved.',
     tui: ['Open “Project mapping” from the command palette. Select a project and press r to rename or merge it, a to add a “folder = name” rule, x twice on a rule to remove it.'],
     web: ['Open “Project mapping” from the command palette, then rename a project or add a rule.'],
-    notes: ['From a shell: `agent-viewer projects map ~/work/api backend`.'],
+    notes: ['From a shell: `brumby projects map ~/work/api backend`.'],
   },
   {
     id: 'session-trash', added: '2026-12-11', title: 'Trash and restore sessions',
@@ -144,7 +160,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: 'Move sessions out of lists and reports while keeping them available to restore from Session trash.',
     tui: ['Open “Session trash” from the command palette. Press t to trash the open session, or select a trashed session and press r to restore it.'],
     web: ['Open “Session trash” from the command palette. Use Trash the open session or select a row and choose Restore.'],
-    notes: ['Delete permanently and Empty trash remove sessions from the provider’s history after confirmation.', 'From a shell, run `agent-viewer prune --help` for filters. Add `--yes` to move the displayed matches to trash.'],
+    notes: ['Delete permanently and Empty trash remove sessions from the provider’s history after confirmation.', 'From a shell, run `brumby prune --help` for filters. Add `--yes` to move the displayed matches to trash.'],
   },
   {
     id: 'friction-issues', added: '2026-12-11', title: 'Turn recurring friction into GitHub issues',
@@ -168,7 +184,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: 'Use local OCR to find text in screenshots and other images from your sessions and open the source message.',
     tui: ['Open “Search text in session images” from the command palette. Press s to scan, then search for words from an image.'],
     web: ['Open “Search text in session images” from the command palette. Choose Scan images, then search the results.'],
-    notes: ['Install Tesseract on the Agent Viewer host. Image recognition runs locally.'],
+    notes: ['Install Tesseract on the Brumby host. Image recognition runs locally.'],
   },
   {
     id: 'archive-sync', added: '2026-12-11', title: 'Combine session reports across machines',
@@ -182,16 +198,16 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     id: 'archive-cli-tools', added: '2026-12-11', title: 'Export archive metrics, check databases and capture run usage',
     area: 'Automation',
     summary: 'Shell commands can send session metrics to a database, inspect local databases and record usage from one non-interactive agent run.',
-    tui: ['From a shell, use `agent-viewer replica postgres|clickhouse <url>` to publish session metrics.', 'Use `agent-viewer db stats` or `agent-viewer db check` to inspect the local databases. Compaction requires `agent-viewer db compact --yes`.', 'Use `agent-viewer capture --help` to see how to capture usage from a fresh Claude or Codex run.'],
-    web: ['Run these commands from a shell on the Agent Viewer host.'],
+    tui: ['From a shell, use `brumby replica postgres|clickhouse <url>` to publish session metrics.', 'Use `brumby db stats` or `brumby db check` to inspect the local databases. Compaction requires `brumby db compact --yes`.', 'Use `brumby capture --help` to see how to capture usage from a fresh Claude or Codex run.'],
+    web: ['Run these commands from a shell on the Brumby host.'],
     notes: ['Replica rows include project paths, counts and usage metrics. PostgreSQL replication requires psql on PATH.'],
   },
   {
     id: 'session-reports', title: 'Reports across every session: cost, dashboard, activity, quality, health, edits and secrets', added: '2026-12-11', area: 'Review', plugin: 'analytics', command: 'analytics-reports',
     summary: 'Analytics now covers every session of every agent as well as the open one (Dashboard, Usage, Activity, Quality, Edits, Secrets), with Session export beside it: cost with pairwise comparison, an activity calendar and timeline, session shape, velocity, tools, skills, agents and git outcomes, concurrency, health grades, a daily friction log, model-written insights, per-session tool-failure sequences and leaked credentials.',
-    tui: ['⌃K u opens Analytics across all sessions; ⌃A opens it on the current session. s and S step through the sections.', 'Scroll with ↑/↓, Page Up/Down, Home/End, the mouse wheel or the scrollbar. Tab and Shift+Tab move between filters and report rows, j/k select rows, and Enter opens the selection. Click a filter or chart control to choose a value. Press ? for shortcuts.', 'Quality → Insights: G twice asks a model about your history (spends usage).', 'From a shell: agent-viewer report usage|dashboard|activity|quality|edits|secrets|session|insight|statusline|export (--help lists options; --json for scripts).'],
+    tui: ['⌃K u opens Analytics across all sessions; ⌃A opens it on the current session. s and S step through the sections.', 'Scroll with ↑/↓, Page Up/Down, Home/End, the mouse wheel or the scrollbar. Tab and Shift+Tab move between filters and report rows, j/k select rows, and Enter opens the selection. Click a filter or chart control to choose a value. Press ? for shortcuts.', 'Quality → Insights: G twice asks a model about your history (spends usage).', 'From a shell: brumby report usage|dashboard|activity|quality|edits|secrets|session|insight|statusline|export (--help lists options; --json for scripts).'],
     web: ['Open "Analytics: all sessions" from the command palette, or Session stats, and pick a section along the top. Charts, the treemap and the tables are clickable where they name a session.', 'Pick a custom window with the From and To dates, or click a day in the activity calendar.'],
-    notes: ['The first open reads every session once; later reads only what changed.', 'Costs are estimates at list price. Codex records usage only for turns sent from Agent Viewer; the Agent coverage page shows what is counted.', 'Secrets are stored redacted, never in full. Publishing a gist takes two presses.', 'Agents can read the same data through the analytics tools (reports, sessions, session_analytics, data, refresh).', 'Export everything with `agent-viewer report data --out all.json` or `report all --csv`; refresh with `report refresh`, the Refresh button, or R in the terminal.'],
+    notes: ['The first open reads every session once; later reads only what changed.', 'Costs are estimates at list price. Codex records usage only for turns sent from Brumby; the Agent coverage page shows what is counted.', 'Secrets are stored redacted, never in full. Publishing a gist takes two presses.', 'Agents can read the same data through the analytics tools (reports, sessions, session_analytics, data, refresh).', 'Export everything with `brumby report data --out all.json` or `report all --csv`; refresh with `report refresh`, the Refresh button, or R in the terminal.'],
   },
   {
     id: 'view-studio-glyphs-and-tabs', title: 'View Studio: choose the glyphs, borders and behaviour of a view', added: '2026-12-09', area: 'Customize', plugin: 'view-studio', command: 'view-studio-edit',
@@ -216,7 +232,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: 'A plugin can put a short reading in the status line under the composer, next to the model, cost and branch, and make it clickable to open a popover with the detail behind it.',
     tui: ['Focus Mode is the example: start a block with /focus 45m and its countdown appears in the strip; click it for the time left and what is held.', 'Esc or a click elsewhere closes a popover.', 'Hide every plugin reading from View Studio → Composer → "Strip plugin items".'],
     web: ['The same readings sit in the strip above the composer; click one to open its popover.'],
-    notes: ['Disabling the plugin removes its readings.', 'Plugin authors: see Strip items in the agent-viewer-plugins skill. Mods cannot add strip items yet.'],
+    notes: ['Disabling the plugin removes its readings.', 'Plugin authors: see Strip items in the brumby-plugins skill. Mods cannot add strip items yet.'],
     plugin: 'focus-mode',
   },
   {
@@ -238,23 +254,23 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: 'Indexes the repository into a local graph of symbols and who calls whom, so an agent answers "where is X, what calls it, what breaks if I change it" in one tool call. The same graph shows you your hot spots and how much of each an agent wrote.',
     tui: ['Open it from the palette: "Code Graph — symbols, callers and hot spots".', '1 status, 2 hot spots, 3 search (or /), ⏎ opens a symbol, c callers, l callees, i impact, o opens the file.', 'r syncs changed files; R rebuilds the whole index.'],
     web: ['Command palette → "Code Graph — symbols, callers and hot spots", then Status, Hot spots or Search; Sync and Rebuild are in the header.'],
-    notes: ['TypeScript, JavaScript, C#, Python, Go and Rust. A link marked ~ is matched by name only; files that failed to parse are listed, and callers inside them are unknown, not absent.', 'Agents get code_graph_explore and friends as tools, and are told once per session when a question looks structural. From a shell: agent-viewer graph explore "<question>".', 'Python, Go and Rust resolve by receiver and container, not by import; expect more ~ links there than in TypeScript and C#.'],
+    notes: ['TypeScript, JavaScript, C#, Python, Go and Rust. A link marked ~ is matched by name only; files that failed to parse are listed, and callers inside them are unknown, not absent.', 'Agents get code_graph_explore and friends as tools, and are told once per session when a question looks structural. From a shell: brumby graph explore "<question>".', 'Python, Go and Rust resolve by receiver and container, not by import; expect more ~ links there than in TypeScript and C#.'],
     plugin: 'code-graph',
     command: 'open-code-graph',
   },
   {
     id: 'herdr', title: 'Herdr: inspect and coordinate your terminal agents', added: '2026-12-06', area: 'Agents', plugin: 'herdr', command: 'herdr',
-    summary: 'See the agents running in Herdr beside your Agent Viewer sessions: read a pane\'s conversation, review its worktree in Git, focus it, and start a Coordinator team from it.',
-    tui: ['Enable Herdr in Plugins, then palette → "Open Herdr agents".', 'j/k pick an agent, ←/→ switch the conversation, terminal and worktree tabs, / searches, s and t and i cycle session, state and instance, r refreshes, ? lists the keys.', 'f focuses the pane in Herdr; g opens its worktree in Git; Enter opens the conversation in Agent Viewer.'],
+    summary: 'See the agents running in Herdr beside your Brumby sessions: read a pane\'s conversation, review its worktree in Git, focus it, and start a Coordinator team from it.',
+    tui: ['Enable Herdr in Plugins, then palette → "Open Herdr agents".', 'j/k pick an agent, ←/→ switch the conversation, terminal and worktree tabs, / searches, s and t and i cycle session, state and instance, r refreshes, ? lists the keys.', 'f focuses the pane in Herdr; g opens its worktree in Git; Enter opens the conversation in Brumby.'],
     web: ['Enable Herdr in Plugins, then use "Open Herdr agents" from the command palette or the dashboards.', 'Pick an agent, read its conversation and worktree, focus it, or create a team from its worktree.'],
-    notes: ['Link the companion once with `herdr plugin link <agent-viewer>/plugins/herdr` (Herdr 0.9.5 or later, macOS or Linux); Herdr\'s action palette then offers Agent Viewer, Inspect conversation and Open team.', 'Transcripts need the pane to report its native session id through Herdr\'s Codex, Claude Code or OpenCode integration. Previews, focus and worktree review work without it.', 'Create team makes a separate Agent Viewer lead linked to the source conversation; an uncertain launch is retried safely, never duplicated.'],
+    notes: ['Link the companion once with `herdr plugin link <brumby>/plugins/herdr` (Herdr 0.9.5 or later, macOS or Linux); Herdr\'s action palette then offers Brumby, Inspect conversation and Open team.', 'Transcripts need the pane to report its native session id through Herdr\'s Codex, Claude Code or OpenCode integration. Previews, focus and worktree review work without it.', 'Create team makes a separate Brumby lead linked to the source conversation; an uncertain launch is retried safely, never duplicated.'],
   },
   {
     id: 'advisor', title: 'Advisor: a second model for decisive moments', added: '2026-12-06', area: 'Agents', plugin: 'advisor', command: 'advisor',
     summary: 'The agent doing the work can ask a stronger second model for advice before a consequential decision, when it is stuck, or before it says it is done. It only advises; the agent keeps the work. Adapted from pi-advisor.',
-    tui: ['Enable Advisor in Plugins (it is off until you choose it), then palette → "Advisor".', 'j/k move through the settings and ←/→ change one: which model advises, a fallback, how much conversation and how many repository changes are sent, secret redaction, the per-session call limit.', 'a asks the advisor now (press twice: it sends this session\'s context to another model); c puts the answer in the composer; y/n accept or dismiss an agent\'s suggested setting.', 'In-app Claude calls the advisor_ask tool; other in-app providers are told to run `agent-viewer advisor ask` from their shell.'],
+    tui: ['Enable Advisor in Plugins (it is off until you choose it), then palette → "Advisor".', 'j/k move through the settings and ←/→ change one: which model advises, a fallback, how much conversation and how many repository changes are sent, secret redaction, the per-session call limit.', 'a asks the advisor now (press twice: it sends this session\'s context to another model); c puts the answer in the composer; y/n accept or dismiss an agent\'s suggested setting.', 'In-app Claude calls the advisor_ask tool; other in-app providers are told to run `brumby advisor ask` from their shell.'],
     web: ['Enable Advisor in Plugins, then open "Advisor" from the command palette or a session\'s menu.', 'Step each setting with the arrows, type what the advisor should focus on under Ask now, and send the answer to the composer.'],
-    notes: ['Every consultation sends transcript, diff and rules text to the advisor model and spends its usage. Secret redaction is on by default.', 'Settings live in ~/.agent-viewer/advisor/advisor.json and are never read from a repository. Agents can read them but cannot change them.', 'Gates (all off by default): plan review, three failed tool calls in a row, a claim of completion, and a repeated identical tool call. They advise, never veto, once per trigger. The loop gate only fires where the provider asks permission, so it does nothing in bypass or accept-edits modes.', 'Advisors: Claude, Codex, Pi and Copilot. Pi and Copilot run one tool-less turn through their own CLI in an empty directory; OpenCode cannot advise yet because it keeps every run as a session. Usage and cost are not recorded for advice.', 'An agent can suggest changing the advisor, the call limit or a gate with advisor_suggest_setting; it appears at the top of the panel and changes nothing until you press y (or Accept). Settings that control what is sent can never be suggested.'],
+    notes: ['Every consultation sends transcript, diff and rules text to the advisor model and spends its usage. Secret redaction is on by default.', 'Settings live in ~/.brumby/advisor/advisor.json and are never read from a repository. Agents can read them but cannot change them.', 'Gates (all off by default): plan review, three failed tool calls in a row, a claim of completion, and a repeated identical tool call. They advise, never veto, once per trigger. The loop gate only fires where the provider asks permission, so it does nothing in bypass or accept-edits modes.', 'Advisors: Claude, Codex, Pi and Copilot. Pi and Copilot run one tool-less turn through their own CLI in an empty directory; OpenCode cannot advise yet because it keeps every run as a session. Usage and cost are not recorded for advice.', 'An agent can suggest changing the advisor, the call limit or a gate with advisor_suggest_setting; it appears at the top of the panel and changes nothing until you press y (or Accept). Settings that control what is sent can never be suggested.'],
   },
   {
     id: 'compound-engineering', title: 'Compound Engineering, built in', added: '2026-12-06', area: 'Agents', plugin: 'compound-engineering', command: 'compound-open',
@@ -287,7 +303,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: 'Hatch an animated companion that grows through conversations, transcript interactions, and observed checks. It reacts to failures and recoveries, and its profile shows the traits you have earned together.',
     tui: ['Enable Tamagotchi in Plugins, then open it from the palette or click it in the composer footer. Press Enter to hatch.', 'a pats, f feeds, p plays, and m toggles speech. s opens the profile and i checks in on the latest observed check.', 'Use the window button to keep the companion open beside your work.'],
     web: ['Enable Tamagotchi in Plugins, then open it from the palette or the companion in the composer footer.', 'Use Hatch, Pat, Feed, and Play. Profile shows earned traits, and Check in surfaces the latest observed check.'],
-    notes: ['One companion is shared across sessions on the same Agent Viewer installation. It naps without losing progress.', 'Check reactions use supported results already recorded in your sessions. Check in uses that local history.'],
+    notes: ['One companion is shared across sessions on the same Brumby installation. It naps without losing progress.', 'Check reactions use supported results already recorded in your sessions. Check in uses that local history.'],
   },
   {
     id: 'compact-memory-transcript', title: 'Compact cards for project memory and corrections', added: '2026-12-04', area: 'Customize', command: 'plugins',
@@ -312,9 +328,9 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
     id: 'beads', title: 'Beads: issues your agents can plan with', added: '2026-12-04', area: 'Agents', plugin: 'beads', command: 'beads',
     summary: 'A dependency-aware issue tracker per repository, inspired by gastownhall/beads: ready work, a kanban board, a dependency graph, epics, a burn-up timeline, formulas and gates. Agents are briefed on it, and an issue can be dispatched to a new chat or a whole epic handed to a Coordinator team.',
-    tui: ['⌃K j, or the palette: “Beads”.', '1-4 switch board, graph, epics and timeline. n creates, c claims, x closes, ? lists every key.', 'd dispatches an issue to a new chat; t hands an epic to a team (both press twice).', '/beads <title> starts an issue; the palette can draft one from the last reply. e/E edit, B removes a blocker.', 'From a shell: agent-viewer beads ready, create, graph, prime.'],
+    tui: ['⌃K j, or the palette: “Beads”.', '1-4 switch board, graph, epics and timeline. n creates, c claims, x closes, ? lists every key.', 'd dispatches an issue to a new chat; t hands an epic to a team (both press twice).', '/beads <title> starts an issue; the palette can draft one from the last reply. e/E edit, B removes a blocker.', 'From a shell: brumby beads ready, create, graph, prime.'],
     web: ['Command palette or toolbar: “Beads”.', 'Drag cards between board lanes; open one for dependencies, comments and dispatch.', 'On the graph, drag one issue onto another to add a dependency.', 'Pour a formula to create a ready-made dependency graph.'],
-    notes: ['Boards live in ~/.agent-viewer/beads, outside the checkout. In-app agents are only briefed once a repository has open issues.', 'It does not read or write a bd database; use export/import (JSONL) to move issues.'],
+    notes: ['Boards live in ~/.brumby/beads, outside the checkout. In-app agents are only briefed once a repository has open issues.', 'It does not read or write a bd database; use export/import (JSONL) to move issues.'],
   },
   {
     id: 'activity-island-across-sessions', title: 'The activity island keeps track of every session you have going', added: '2026-12-03', area: 'Workspace', plugin: 'dynamic-island', command: 'activity-island',
@@ -362,7 +378,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: 'When you correct an agent ("no, use the existing helper"), that prompt is noted, whichever provider you were using. Learning turns those prompts into rules. A rule two sessions agree on is shown to every provider before a turn it applies to, and the panel counts whether the mistake comes back.',
     tui: ['Palette → "Correction Memory". Press l twice to learn from the prompts waiting there.', 'a accepts a proposed rule, m mutes, e edits, g switches between this repository and everywhere, ⏎ opens the session it came from.', 'A ▲ rule is not working: agents were shown it and still had to be corrected. Press p twice to write it into CLAUDE.md or AGENTS.md.'],
     web: ['Palette → "Correction Memory". Use "Learn from N waiting", then accept, mute, edit or promote each rule.', 'Click a piece of evidence to open the conversation it came from.'],
-    notes: ['Finding pushback is free. Learning sends only the flagged prompts and the end of the reply before each one to a model (AGENT_VIEWER_CORRECTIONS_MODEL).', 'A rule seen in one session stays proposed until you accept it.', 'Rules are guidance agents read, not something enforced. A daily schedule to learn automatically ships disabled.'],
+    notes: ['Finding pushback is free. Learning sends only the flagged prompts and the end of the reply before each one to a model (BRUMBY_CORRECTIONS_MODEL).', 'A rule seen in one session stays proposed until you accept it.', 'Rules are guidance agents read, not something enforced. A daily schedule to learn automatically ships disabled.'],
   },
   {
     id: 'omni-bar-command-center', title: 'The Omni bar can stop a turn, pin any command and search more than sessions', added: '2026-11-30', area: 'Workspace', plugin: 'omni-bar', command: 'omni-bar-pin',
@@ -408,9 +424,9 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
     id: 'agent-blame-vscode', title: 'Agent blame in VS Code, Cursor and Windsurf', added: '2026-11-30', area: 'Review', plugin: 'agent-blame',
     summary: 'The Agent blame extension brings the same hovers and code lenses to VS Code-family editors: who wrote a line, the prompt behind it, and what the file cost.',
-    tui: ['In a terminal: `agent-viewer lsp install code` (or cursor, windsurf), then reload the editor window.'],
+    tui: ['In a terminal: `brumby lsp install code` (or cursor, windsurf), then reload the editor window.'],
     web: ['Palette → "Agent blame in your editor" → VS Code, Cursor, Windsurf: the command to copy.'],
-    notes: ['Agent Viewer must be running.', 'Without the editor\'s command-line tool, `agent-viewer lsp install vsix` writes a .vsix to install from the Extensions view.'],
+    notes: ['Brumby must be running.', 'Without the editor\'s command-line tool, `brumby lsp install vsix` writes a .vsix to install from the Extensions view.'],
     command: 'open-agent-blame',
   },
   {
@@ -423,9 +439,9 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   },
   {
     id: 'codex-usage', title: 'Codex turns now have a cost', added: '2026-11-30', area: 'Review', plugin: 'line-cost',
-    summary: 'Codex keeps no token usage in its history, so Agent Viewer now records each Codex turn it runs. Those turns count in Analytics and Cost of code instead of showing as unpriced.',
-    tui: ['Nothing to do: run Codex turns from Agent Viewer as usual.'],
-    web: ['Nothing to do: run Codex turns from Agent Viewer as usual.'],
+    summary: 'Codex keeps no token usage in its history, so Brumby now records each Codex turn it runs. Those turns count in Analytics and Cost of code instead of showing as unpriced.',
+    tui: ['Nothing to do: run Codex turns from Brumby as usual.'],
+    web: ['Nothing to do: run Codex turns from Brumby as usual.'],
     notes: ['Turns run in the Codex CLI itself are still unpriced.', 'A model with no listed price (GPT-6, for one) records tokens but no dollar figure.'],
     command: 'open-line-cost',
   },
@@ -459,10 +475,10 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   },
   {
     id: 'agent-blame', title: 'Agent blame in your own editor', added: '2026-11-29', area: 'Review', plugin: 'agent-blame',
-    summary: 'Hover a line in Neovim, Helix, Sublime Text or a JetBrains IDE to see which agent session wrote it, the prompt behind it and what the file cost. Code lenses mark each run of agent-written lines. It is a language server, `agent-viewer lsp`, reading from the running Agent Viewer.',
+    summary: 'Hover a line in Neovim, Helix, Sublime Text or a JetBrains IDE to see which agent session wrote it, the prompt behind it and what the file cost. Code lenses mark each run of agent-written lines. It is a language server, `brumby lsp`, reading from the running Brumby.',
     tui: ['Palette (⌃P) → "Agent blame in your editor" lists each editor\'s setup; j/k picks one, c copies it.'],
     web: ['Palette → "Agent blame in your editor": the same setups with a Copy button.'],
-    notes: ['Agent Viewer must be running (agent-viewer --daemon, or the web app).', 'VS Code, Cursor and Windsurf: `agent-viewer lsp install code` (or cursor, windsurf) installs the extension.'],
+    notes: ['Brumby must be running (brumby --daemon, or the web app).', 'VS Code, Cursor and Windsurf: `brumby lsp install code` (or cursor, windsurf) installs the extension.'],
     command: 'open-agent-blame',
   },
   {
@@ -493,7 +509,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: "When an agent is about to remove lines another session wrote in the last two weeks, its edit is held once and it is shown who wrote them and the prompt behind them, across every provider. A revert that lands anyway raises an attention note.",
     tui: ['Nothing to open: it runs on every edit an agent asks approval for. Reverts appear in the attention inbox (!).'],
     web: ['The same: reverts appear as attention notes on the session.'],
-    notes: ['It reads the provenance index, so only sessions Agent Viewer has indexed are defended.', 'In accept-edits or bypass modes no approval is asked, so the agent is not warned first; the revert is still reported.', "Turn it off in the plugin manager (Chesterton's Fence)."],
+    notes: ['It reads the provenance index, so only sessions Brumby has indexed are defended.', 'In accept-edits or bypass modes no approval is asked, so the agent is not warned first; the revert is still reported.', "Turn it off in the plugin manager (Chesterton's Fence)."],
   },
   {
     id: 'mouse-everywhere', title: 'Every key hint and numbered tab is clickable', added: '2026-11-29', area: 'Workspace',
@@ -633,7 +649,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: 'Run a prompt every hour, every weekday at 9, or on any cron schedule — in a session, a fresh one, or as a playbook run.',
     tui: ['In the composer: /schedule every 1h <prompt>  or  /schedule "0 9 * * 1-5" <prompt>.', 'Palette → "Schedules" to list, pause, run now or delete.'],
     web: ['Same /schedule command in the composer, or palette → "Schedules".'],
-    notes: ['Only one process fires schedules, so a daemon and a TUI never double-run them.', 'From a script: agent-viewer schedule list|add|rm|run|pause|resume.'],
+    notes: ['Only one process fires schedules, so a daemon and a TUI never double-run them.', 'From a script: brumby schedule list|add|rm|run|pause|resume.'],
   },
   {
     id: 'skill-picker', title: 'Skill picker', added: '2026-11-16', area: 'Composer', plugin: 'skill-picker', command: 'skill-picker',
@@ -647,7 +663,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     summary: 'One standing chat per repository that splits your requests into workstreams and delegates each to a teammate, following routing rules you set.',
     tui: ['/cos <request> in the composer.', 'Palette → "Chief of Staff" for the board, the latest report and the rules (Tab to edit them).'],
     web: ['/cos <request>, or palette → "Chief of Staff".'],
-    notes: ['Routing rules live in .agent-viewer/chief-of-staff.json; a rule naming a model the provider does not offer is shown as "NOT applied".', 'Morning digest and stale-check schedules are declared but off until you enable them.'],
+    notes: ['Routing rules live in .brumby/chief-of-staff.json; a rule naming a model the provider does not offer is shown as "NOT applied".', 'Morning digest and stale-check schedules are declared but off until you enable them.'],
   },
   {
     id: 'tips', title: 'Feature tips while an agent works', added: '2026-11-16', area: 'Composer', plugin: 'tips',
@@ -695,7 +711,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
     id: 'plugin-manager', title: 'Turn features on or off', added: '2026-11-16', area: 'Customize',
     command: 'plugins',
-    summary: 'Most of Agent Viewer is now plugins, grouped by category. Search them, sort them and switch off anything you do not use.',
+    summary: 'Most of Brumby is now plugins, grouped by category. Search them, sort them and switch off anything you do not use.',
     tui: ['Palette (?) → "Plugins: turn features on or off".', 'Type to search; the list is grouped into Agents, Code, Composer, Sessions, Interface and Themes.'],
     web: ['Command palette (⌘K) → "Plugins".'],
     notes: ['A switched-off plugin costs nothing at startup: its code is not loaded.'],
@@ -709,9 +725,9 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
     id: 'mods', title: 'Mods: your own plugins', added: '2026-11-13', area: 'Customize', plugin: 'mod-views', command: 'mod-views',
     summary: 'Drop a plugin into your config folder to add themes, slash commands, views, widgets, tool cards — even a whole agent backend — without forking the app.',
-    tui: ['Put a mod in ~/.config/agent-viewer/plugins (or $AGENT_VIEWER_PLUGINS_DIR). It reloads without a restart.', 'Palette → "Mod views" (⌃K x) opens views your mods provide.'],
+    tui: ['Put a mod in ~/.config/brumby/plugins (or $BRUMBY_PLUGINS_DIR). It reloads without a restart.', 'Palette → "Mod views" (⌃K x) opens views your mods provide.'],
     web: ['Mods load on the Web too; their views open from the palette like built-ins.'],
-    notes: ['Ask an agent to write one: the agent-viewer-plugins skill covers the format.', 'A mod\'s hooks can approve or deny tool calls under a permission policy you set.'],
+    notes: ['Ask an agent to write one: the brumby-plugins skill covers the format.', 'A mod\'s hooks can approve or deny tool calls under a permission policy you set.'],
   },
   {
     id: 'web-parity', title: 'Desk, editor, checkpoints and more on the Web', added: '2026-11-14', area: 'Workspace',
@@ -773,14 +789,14 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
     id: 'scripting', title: 'Script sessions and terminals from the CLI', added: '2026-11-03', area: 'Automation',
     summary: 'Drive chats and the TUI\'s terminals from a shell script: list, read, prompt and wait for a session; send keys to a terminal and wait for the agent in it.',
-    tui: ['agent-viewer session list | read | prompt --wait | wait --until idle | interrupt', 'agent-viewer terminal list | read | send | run | wait (talks to the running TUI)'],
-    web: ['agent-viewer session … works against a running agent-viewer web daemon too.'],
+    tui: ['brumby session list | read | prompt --wait | wait --until idle | interrupt', 'brumby terminal list | read | send | run | wait (talks to the running TUI)'],
+    web: ['brumby session … works against a running brumby web daemon too.'],
     notes: ['Output is JSON, so it pipes into jq.'],
   },
   {
     id: 'user-keys', title: 'Your own ⌃K keys', added: '2026-11-03', area: 'Customize',
     summary: 'Rebind any ⌃K letter to a palette command, or bind one to run a command of your own in the Terminal view.',
-    tui: ['Edit ~/.config/agent-viewer/keys.json: "chords" maps a letter to a command id (null unbinds), "commands" runs argv as a process.', 'Restart the TUI; problems are reported once at startup.'],
+    tui: ['Edit ~/.config/brumby/keys.json: "chords" maps a letter to a command id (null unbinds), "commands" runs argv as a process.', 'Restart the TUI; problems are reported once at startup.'],
     web: [],
   },
   {
@@ -824,7 +840,7 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   },
   {
     id: 'processes', title: 'Dev servers and a real shell in the Terminal tab', added: '2026-10-19', area: 'Workspace', plugin: 'terminal', command: 'window-terminal',
-    summary: 'Run long-lived processes from .agent-viewer/processes.json (or your package.json scripts) and open a full interactive shell — vim and less included.',
+    summary: 'Run long-lived processes from .brumby/processes.json (or your package.json scripts) and open a full interactive shell — vim and less included.',
     tui: ['⌃K l opens the Terminal tab; o opens a shell. ⌃] hands the keyboard back.', 'e on a process sends its latest stack trace to the composer.'],
     web: [],
   },
@@ -837,8 +853,8 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
     id: 'daemon', title: 'Teams that outlive the window', added: '2026-10-11', area: 'Agents',
     summary: 'Host your sessions and Coordinator teams in a background daemon, so closing the TUI detaches instead of stopping work.',
-    tui: ['Start with agent-viewer --daemon. agent-viewer daemon status | start | stop manages it.'],
-    web: ['The web app is the daemon: agent-viewer web, then attach the TUI with --attach.'],
+    tui: ['Start with brumby --daemon. brumby daemon status | start | stop manages it.'],
+    web: ['The web app is the daemon: brumby web, then attach the TUI with --attach.'],
   },
 ]
 
@@ -907,5 +923,5 @@ export function featureMarkdown(entry: FeatureGuideEntry): string {
 }
 
 export function featureGuideMarkdown(entries: readonly FeatureGuideEntry[] = sortedFeatures()): string {
-  return [`# What's new in Agent Viewer`, '', ...entries.map(featureMarkdown)].join('\n')
+  return [`# What's new in Brumby`, '', ...entries.map(featureMarkdown)].join('\n')
 }

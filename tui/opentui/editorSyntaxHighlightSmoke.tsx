@@ -20,10 +20,10 @@ import { EditorPopover, type EditorKeyEvent } from '../../plugins/editor/tui/Edi
 
 const KEYWORD_HEX = '#ff00ff'
 const STRING_HEX = '#00ff88'
-const workspace = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-syntax-smoke-'))
+const workspace = await mkdtemp(join(tmpdir(), 'brumby-editor-syntax-smoke-'))
 const sourcePath = join(workspace, 'main.ts')
-const originalServer = process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
-process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = join(workspace, 'absent-language-server')
+const originalServer = process.env.BRUMBY_TYPESCRIPT_LSP_BIN
+process.env.BRUMBY_TYPESCRIPT_LSP_BIN = join(workspace, 'absent-language-server')
 let handleKey: ((key: EditorKeyEvent) => boolean) | null = null
 
 const syntaxStyleDefinitions = {
@@ -147,8 +147,8 @@ try {
     act(() => setup.renderer.destroy())
   }
 } finally {
-  if (originalServer == null) delete process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
-  else process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = originalServer
+  if (originalServer == null) delete process.env.BRUMBY_TYPESCRIPT_LSP_BIN
+  else process.env.BRUMBY_TYPESCRIPT_LSP_BIN = originalServer
   syntaxStyle.destroy()
   await rm(workspace, { recursive: true, force: true })
 }

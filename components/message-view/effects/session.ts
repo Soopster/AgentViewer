@@ -362,25 +362,25 @@ export function runPanelPreferencesEffect(ctx: PanelPreferencesEffectContext) {
     setShowVisualizer, setShowReviewMode, setViewMode, setDensity, setTimelineWidth,
     setStickyHeaders, setDiffStyle, setDiffOptions, setComposerCollapsed, setPreferencesHydrated,
   } = ctx
-  const storedViewMode = readLocalStorageValue('agentViewer:viewMode')
-  setShowVisualizer(readLocalStorageValue('agentViewer:messageVisualizer') === 'true')
-  setShowReviewMode(readLocalStorageValue('agentViewer:diffReviewMode') === 'true')
+  const storedViewMode = readLocalStorageValue('brumby:viewMode')
+  setShowVisualizer(readLocalStorageValue('brumby:messageVisualizer') === 'true')
+  setShowReviewMode(readLocalStorageValue('brumby:diffReviewMode') === 'true')
   if (storedViewMode === 'quiet' || storedViewMode === 'conversation' || storedViewMode === 'full' || storedViewMode === 'continue' || storedViewMode === 'stream' || storedViewMode === 'agents') {
     setViewMode(storedViewMode === 'quiet' ? 'conversation' : storedViewMode)
-  } else if (readLocalStorageValue('agentViewer:showTools') === 'false') {
+  } else if (readLocalStorageValue('brumby:showTools') === 'false') {
     setViewMode('continue')
   }
-  const storedDensity = readLocalStorageValue('agentViewer:density')
+  const storedDensity = readLocalStorageValue('brumby:density')
   if (storedDensity === 'comfortable' || storedDensity === 'dense') setDensity(storedDensity)
-  setTimelineWidth(readLocalStorageValue('agentViewer:timelineWidth') === 'full' ? 'full' : 'centered')
-  setStickyHeaders(readLocalStorageValue('agentViewer:stickyHeaders') === 'true')
-  setDiffStyle(readLocalStorageValue('agentViewer:diffStyle') === 'split' ? 'split' : 'stacked')
-  const changeStyle = readLocalStorageValue('agentViewer:diffChangeStyle')
-  const inlineDiffStyle = readLocalStorageValue('agentViewer:diffInlineStyle')
-  const showBackgrounds = readLocalStorageValue('agentViewer:diffShowBackgrounds')
-  const wrap = readLocalStorageValue('agentViewer:diffWrap')
-  const showLineNumbers = readLocalStorageValue('agentViewer:diffShowLineNumbers')
-  const showHunkHeaders = readLocalStorageValue('agentViewer:diffShowHunkHeaders')
+  setTimelineWidth(readLocalStorageValue('brumby:timelineWidth') === 'full' ? 'full' : 'centered')
+  setStickyHeaders(readLocalStorageValue('brumby:stickyHeaders') === 'true')
+  setDiffStyle(readLocalStorageValue('brumby:diffStyle') === 'split' ? 'split' : 'stacked')
+  const changeStyle = readLocalStorageValue('brumby:diffChangeStyle')
+  const inlineDiffStyle = readLocalStorageValue('brumby:diffInlineStyle')
+  const showBackgrounds = readLocalStorageValue('brumby:diffShowBackgrounds')
+  const wrap = readLocalStorageValue('brumby:diffWrap')
+  const showLineNumbers = readLocalStorageValue('brumby:diffShowLineNumbers')
+  const showHunkHeaders = readLocalStorageValue('brumby:diffShowHunkHeaders')
   setDiffOptions({
     changeStyle: changeStyle === 'bars' || changeStyle === 'classic' || changeStyle === 'none' ? changeStyle : DEFAULT_DIFF_OPTIONS.changeStyle,
     inlineDiffStyle: inlineDiffStyle === 'word-alt' || inlineDiffStyle === 'word' || inlineDiffStyle === 'char' || inlineDiffStyle === 'none' ? inlineDiffStyle : DEFAULT_DIFF_OPTIONS.inlineDiffStyle,
@@ -389,6 +389,6 @@ export function runPanelPreferencesEffect(ctx: PanelPreferencesEffectContext) {
     showLineNumbers: showLineNumbers === null ? DEFAULT_DIFF_OPTIONS.showLineNumbers : showLineNumbers === 'true',
     showHunkHeaders: showHunkHeaders === null ? DEFAULT_DIFF_OPTIONS.showHunkHeaders : showHunkHeaders === 'true',
   })
-  setComposerCollapsed(readLocalStorageValue('agentViewer:composerCollapsed') === 'true')
+  setComposerCollapsed(readLocalStorageValue('brumby:composerCollapsed') === 'true')
   setPreferencesHydrated(true)
 }

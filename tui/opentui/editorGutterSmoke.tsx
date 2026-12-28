@@ -17,8 +17,8 @@ import { EditorPopover } from '../../plugins/editor/tui/EditorPopover'
 import { DARK_THEME } from '../theme'
 
 const LINES = 3000
-const workspace = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-gutter-'))
-process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = join(workspace, 'absent-language-server')
+const workspace = await mkdtemp(join(tmpdir(), 'brumby-editor-gutter-'))
+process.env.BRUMBY_TYPESCRIPT_LSP_BIN = join(workspace, 'absent-language-server')
 const sourcePath = join(workspace, 'notes.txt')
 await writeFile(sourcePath, Array.from({ length: LINES }, (_, index) => `line ${index + 1}`).join('\n') + '\n', 'utf8')
 

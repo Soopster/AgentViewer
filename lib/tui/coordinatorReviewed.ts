@@ -7,7 +7,7 @@ import path from 'node:path'
 // Presentation only; it never acknowledges model mail. Kept on disk because an
 // in-memory list re-flagged every result in every team after a TUI restart.
 // The web keeps the same markers in localStorage.
-const DATA_DIR = path.join(process.cwd(), '.agent-viewer-data', 'coordinator-reviewed-v1')
+const DATA_DIR = path.join(process.cwd(), '.brumby-data', 'coordinator-reviewed-v1')
 const LIMIT = 500
 const BACKUP_DIR = path.join(DATA_DIR, 'backups')
 const fileFor = (scope: string) => path.join(DATA_DIR, `${createHash('sha256').update(scope).digest('hex')}.json`)

@@ -11,9 +11,9 @@ import { mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-// The store resolves .agent-viewer-data from process.cwd() when it loads, so
+// The store resolves .brumby-data from process.cwd() when it loads, so
 // move before importing it.
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-goal-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-goal-smoke-')))
 
 const { testRender, act } = await import('./testRender')
 const { getThemePalette } = await import('../theme')

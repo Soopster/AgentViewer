@@ -1,7 +1,7 @@
 // Providers as switchable plugins. A provider keeps its own contract
 // (lib/extensions/providers/); this only gives each one a plugin-manager row
 // and an id in the same enablement store, `provider:<id>`, so one file
-// (.agent-viewer-data/plugins.json) and one manager cover features and providers.
+// (.brumby-data/plugins.json) and one manager cover features and providers.
 // Browser-safe: metadata and the in-memory store only.
 import { PROVIDER_IDS, getProviderManifest, type RegisteredProvider } from '../extensions/providers/catalog'
 import { isPluginEnabled } from './enablement'

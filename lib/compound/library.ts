@@ -4,7 +4,7 @@ import path from 'node:path'
 import { skillPackLibrary } from '../skillPacks/library'
 import type { CeSkill } from './types'
 
-const pack = skillPackLibrary('compound-engineering', 'AGENT_VIEWER_CE_DIR')
+const pack = skillPackLibrary('compound-engineering', 'BRUMBY_CE_DIR')
 
 export function parseSkillHeader(name: string, source: string): CeSkill {
   const front = source.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? ''

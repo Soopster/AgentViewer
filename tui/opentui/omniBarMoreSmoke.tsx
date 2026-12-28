@@ -264,7 +264,7 @@ try {
   await press('x')
   assert(!omniLayoutStore.get('space-1').some(item => item.id === 'command:demo:deploy'))
   assert(omniLayoutStore.get().some(item => item.id === 'command:demo:deploy'), 'removing a Space\'s pin changed the shared layout')
-  const file = JSON.parse(readFileSync(path.join(process.cwd(), '.agent-viewer-data', 'omni-bar.json'), 'utf8'))
+  const file = JSON.parse(readFileSync(path.join(process.cwd(), '.brumby-data', 'omni-bar.json'), 'utf8'))
   assert(file.shared && file.spaces['space-1'])
   // Every item, in every icon set: a name with no icon must fall back, not blank the whole bar.
   await open('bar')

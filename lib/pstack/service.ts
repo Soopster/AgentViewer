@@ -17,7 +17,7 @@ export interface PstackState {
 
 export type SeatCheck = (seat: PstackSeat, cwd: string) => Promise<void>
 
-export const pstackConfigFile = () => process.env.AGENT_VIEWER_PSTACK_CONFIG?.trim() || path.join(homedir(), '.config', 'agent-viewer', 'pstack.json')
+export const pstackConfigFile = () => process.env.BRUMBY_PSTACK_CONFIG?.trim() || path.join(homedir(), '.config', 'brumby', 'pstack.json')
 
 const advertised: SeatCheck = async (seat, cwd) =>
   (await import('../coordinatorCapabilities')).validateCoordinatorSelection(seat.provider as never, cwd, seat.model, seat.effort, seat.instance)

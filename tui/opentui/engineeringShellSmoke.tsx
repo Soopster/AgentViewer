@@ -25,7 +25,7 @@ if (!childSize) {
   process.exit(0)
 }
 
-const fixtureDirectory = path.join(mkdtempSync(path.join(tmpdir(), 'agent-viewer-engineering-shell-')), 'agentViewer')
+const fixtureDirectory = path.join(mkdtempSync(path.join(tmpdir(), 'brumby-engineering-shell-')), 'brumby')
 mkdirSync(fixtureDirectory)
 process.chdir(fixtureDirectory)
 let fixtureTheme: 'light' | 'dark' = 'dark'

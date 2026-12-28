@@ -15,7 +15,7 @@ import { ReviewerUnavailableError, SECOND_OPINION_DEFAULT_MODELS, SECOND_OPINION
 const REVIEW_TIMEOUT_MS = 5 * 60_000
 const MAX_RECORDS = 60
 
-const directory = () => process.env.AGENT_VIEWER_SECOND_OPINION_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'second-opinion')
+const directory = () => process.env.BRUMBY_SECOND_OPINION_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'second-opinion')
 const fileFor = (root: string) => path.join(directory(), `${createHash('sha256').update(root).digest('hex').slice(0, 32)}.json`)
 
 type StoreFile = { version: 1; settings: SecondOpinionSettings; reviews: SecondOpinionRecord[] }
@@ -25,9 +25,9 @@ const defaultSettings = (): SecondOpinionSettings => ({ autoReview: false, revie
 type RunState = { controller: AbortController; promise: Promise<void> }
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerSecondOpinion: { running: Map<string, RunState>; writes: Map<string, Promise<unknown>> } | undefined
+  var __brumbySecondOpinion: { running: Map<string, RunState>; writes: Map<string, Promise<unknown>> } | undefined
 }
-const state = () => (globalThis.__agentViewerSecondOpinion ??= { running: new Map(), writes: new Map() })
+const state = () => (globalThis.__brumbySecondOpinion ??= { running: new Map(), writes: new Map() })
 
 async function repositoryRoot(cwd: string): Promise<string> {
   const root = await findRepoRoot(cwd)
@@ -77,12 +77,12 @@ export async function turnRange(cwd: string, checkpointSha: string): Promise<{ c
 
 /**
  * The app's own state is not the agent's work. A checkpoint snapshots everything git does not
- * ignore, so in a repository that does not ignore `.agent-viewer-data/` its files (this store
+ * ignore, so in a repository that does not ignore `.brumby-data/` its files (this store
  * included) were in the diff the reviewer read — and writing a review moved the working tree,
  * so every newest-turn review read as stale the moment it was saved. Found live.
  */
-const APP_DATA_PREFIX = '.agent-viewer-data/'
-const isAppData = (file: DiffFile) => file.path === '.agent-viewer-data' || file.path.startsWith(APP_DATA_PREFIX)
+const APP_DATA_PREFIX = '.brumby-data/'
+const isAppData = (file: DiffFile) => file.path === '.brumby-data' || file.path.startsWith(APP_DATA_PREFIX)
 
 /** A turn's files as the reviewer reads them, and a signature of exactly that text. */
 export async function readTurnDiff(cwd: string, checkpointSha: string, untilSha: string | null): Promise<{ files: DiffFile[]; signature: string }> {
@@ -228,7 +228,7 @@ export const nativeSecondOpinion = createSecondOpinionService({
     if (!record.auto || !record.sessionId || !record.review) return
     const serious = record.review.findings.filter(finding => finding.severity !== 'nit').length
     if (!serious) return
-    void import('../viewerAttention').then(({ postViewerAttention }) => postViewerAttention({
+    void import('../brumbyAttention').then(({ postBrumbyAttention }) => postBrumbyAttention({
       sessionId: record.sessionId!,
       provider: record.authorProvider as import('../types').AgentProvider | undefined,
       title: `Second opinion: ${serious} finding${serious === 1 ? '' : 's'} on the last turn`,

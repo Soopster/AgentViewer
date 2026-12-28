@@ -12,7 +12,7 @@ if (process.argv[2] === '--reply') {
   await mutateReview({ cwd: process.argv[3]!, source: 'working', requestId: process.argv[5]!, operation: { type: 'reply', noteId: process.argv[4]!, text: process.argv[5]!, author: 'agent' } })
 } else {
   const cwd = await mkdtemp(join(tmpdir(), 'review-store-'))
-  process.env.AGENT_VIEWER_REVIEW_DIR = join(cwd, '.reviews')
+  process.env.BRUMBY_REVIEW_DIR = join(cwd, '.reviews')
   const patch = (start = 1, text = 'new') => `diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -${start},2 +${start},2 @@\n-old\n+${text}\n context\n`
   const publish = (text: string, viewId = 'test') => mutateReview({ cwd, source: 'working', requestId: randomUUID(), publish: { patch: text, viewId, surface: 'smoke' } })
   const apply = (operation: ReviewOperation, requestId: string = randomUUID()) => mutateReview({ cwd, source: 'working', requestId, operation })

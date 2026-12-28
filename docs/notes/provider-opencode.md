@@ -54,7 +54,7 @@ and the SSE pumps stay untouched — they all key on v1 event and part shapes.
   event and cold off the transcript.
 - **A 2.x server needs the 2.x coordinator plugin.** A 1.x plugin is a file exporting a hook
   factory; a 2.x plugin is a *directory* whose entrypoint default-exports `{ id, setup }`, and
-  each major refuses the other's shape. `lib/opencodePlugin/agentViewerCoordinator2/` is the 2.x
+  each major refuses the other's shape. `lib/opencodePlugin/brumbyCoordinator2/` is the 2.x
   build — its tools declare plain JSON Schema, so unlike the 1.x file it imports no plugin SDK.
   The choice is made from `opencode --version` because the config is an environment variable on
   the spawn, decided before the server exists to ask.

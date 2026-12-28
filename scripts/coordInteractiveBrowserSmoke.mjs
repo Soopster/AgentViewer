@@ -112,7 +112,7 @@ try {
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(origin, { waitUntil: 'domcontentloaded' })
   await page.locator(`[data-session-key="codex:${lead.sessionId}"]`).click({ timeout: 60000 })
-  const dock = page.locator('.av-web-composer-card').first()
+  const dock = page.locator('.brumby-web-composer-card').first()
   const chatTab = dock.getByRole('tab', { name: 'Chat', exact: true })
   const teamTab = dock.getByRole('tab', { name: /^Teammates/ })
   const composer = dock.getByRole('textbox', { name: 'Message', exact: true }).filter({ visible: true }).first()
@@ -151,7 +151,7 @@ try {
     console.log('Coordinator browser catalog passed: refresh, advertised model/effort selection, delegate payload, and provider-change reset.')
   } else {
   // The session list says which conversation needs you, without opening it.
-  const sidebarBadge = page.locator('.av-session-row span', { hasText: /^! 1$/ }).first()
+  const sidebarBadge = page.locator('.brumby-session-row span', { hasText: /^! 1$/ }).first()
   await sidebarBadge.waitFor({ timeout: 15000 })
   assert.match(await sidebarBadge.getAttribute('title') ?? '', /need you/)
   await chatTab.click()

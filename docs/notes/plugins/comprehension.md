@@ -31,7 +31,7 @@ re-indenting a line keeps it seen, and rewriting it makes it unseen again.
   `data-seen-added="<text>"`. The visible text is credited to the files whose additions hold it, read from the
   patch. A Pierre upgrade that renames those attributes silently records nothing; `diffSeenSmoke.ts` cannot see
   that, only a browser can (checked in headless Chrome against the real `PierrePatchDiffView`).
-- **The store is one append-only JSONL file shared by processes** (`.agent-viewer-data/comprehension/seen.jsonl`).
+- **The store is one append-only JSONL file shared by processes** (`.brumby-data/comprehension/seen.jsonl`).
   A reader catches up from its last offset before every note and every report, so a line another process
   recorded is not appended again. Re-reading its own append is harmless, because remembering is idempotent.
   Headless browser checks count as reading, so clear the store after one.

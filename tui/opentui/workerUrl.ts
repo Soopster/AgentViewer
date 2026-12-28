@@ -15,7 +15,7 @@
 
 const COMPILED_ROOTS = ['$bunfs/root/', '~BUN/root/']
 // A bundle the launcher built (bin/tui-bundle.mjs) keeps the same layout in its own folder.
-const BUNDLE_ROOT = /\/agent-viewer-tui\/\d+\//
+const BUNDLE_ROOT = /\/brumby-tui\/\d+\//
 
 export function tuiWorkerUrl(workerPath: string, here: string = import.meta.url): string {
   for (const root of COMPILED_ROOTS) {

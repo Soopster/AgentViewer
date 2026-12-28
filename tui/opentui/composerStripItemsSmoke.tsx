@@ -11,7 +11,7 @@ import path from 'path'
 import { applyPluginSettings, DEFAULT_PLUGIN_SETTINGS, withPluginEnabled } from '../../lib/plugins/enablement'
 import { testRender, act } from './testRender'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-strip-items-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-strip-items-smoke-')))
 const { default: OpenTuiApp } = await import('./App')
 const { tuiFocus } = await import('./shell/focusService')
 

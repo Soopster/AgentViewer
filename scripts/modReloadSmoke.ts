@@ -11,10 +11,10 @@ import { NextRequest } from 'next/server'
 import { POST as inspect } from '../app/api/plugins/inspection/route'
 import { EMPTY_MOD_APP } from '../lib/plugins/modApp'
 const temp = mkdtempSync(path.join(tmpdir(), 'mod-reload-'))
-const previousInspection = process.env.AGENT_VIEWER_INSPECTION_DIR
-process.env.AGENT_VIEWER_INSPECTION_DIR = path.join(temp, 'inspection')
-const previous = process.env.AGENT_VIEWER_PLUGINS_DIR
-process.env.AGENT_VIEWER_PLUGINS_DIR = path.join(temp, 'plugins')
+const previousInspection = process.env.BRUMBY_INSPECTION_DIR
+process.env.BRUMBY_INSPECTION_DIR = path.join(temp, 'inspection')
+const previous = process.env.BRUMBY_PLUGINS_DIR
+process.env.BRUMBY_PLUGINS_DIR = path.join(temp, 'plugins')
 const dev = path.join(temp, 'explicit-dev'); mkdirSync(dev)
 const globals = globalThis as unknown as { reloadDeactivated?: number; releaseReload?: () => void; reloadEvents?: string[] }
 const manifest = { id: 'reload-fixture', behavior: { hooks: ['runtimeEvent'] }, commands: [{ id: 'value' }], views: [{ id: 'board', title: 'Board' }] }
@@ -52,7 +52,7 @@ try {
   await assert.rejects(run(), /No local plugin/)
   console.log('Mod reload: PASS (explicit dev directory, fresh entry code, single deactivation, stale effect refusal, Web heartbeat revisions, re-armed runtime observers, clear dev)')
 } finally {
-  if (previous === undefined) delete process.env.AGENT_VIEWER_PLUGINS_DIR; else process.env.AGENT_VIEWER_PLUGINS_DIR = previous
-  if (previousInspection === undefined) delete process.env.AGENT_VIEWER_INSPECTION_DIR; else process.env.AGENT_VIEWER_INSPECTION_DIR = previousInspection
+  if (previous === undefined) delete process.env.BRUMBY_PLUGINS_DIR; else process.env.BRUMBY_PLUGINS_DIR = previous
+  if (previousInspection === undefined) delete process.env.BRUMBY_INSPECTION_DIR; else process.env.BRUMBY_INSPECTION_DIR = previousInspection
   resetLocalPluginDiscovery(); rmSync(temp, { recursive: true, force: true }); delete globals.reloadEvents; delete globals.reloadDeactivated; delete globals.releaseReload
 }

@@ -44,9 +44,9 @@ export type WebComposerQueueClaim<T> = {
 
 export type WebComposerQueueExclusive = <T>(name: string, task: () => Promise<T>) => Promise<T>
 
-const LOCAL_KEY = 'agentViewer:composerQueue:v2'
-const LEGACY_LOCAL_KEY = 'agentViewer:composerQueue:v1'
-const DATABASE_NAME = 'agent-viewer-composer'
+const LOCAL_KEY = 'brumby:composerQueue:v2'
+const LEGACY_LOCAL_KEY = 'brumby:composerQueue:v1'
+const DATABASE_NAME = 'brumby-composer'
 const DATABASE_VERSION = 1
 const OBJECT_STORE = 'queue'
 const ACTIVE_QUEUE_KEY = 'active'
@@ -280,7 +280,7 @@ export class WebComposerQueueStore<T> {
    * loser receives the authoritative remaining queue and must not send.
    */
   claim(scope: string, entryId: string): Promise<WebComposerQueueClaim<T>> {
-    return this.exclusive(`agentViewer:composerQueue:claim:${scope}`, async () => {
+    return this.exclusive(`brumby:composerQueue:claim:${scope}`, async () => {
       const latest = await this.readLatestSnapshot()
       if (latest) this.applySnapshot(latest)
       if (!this.currentEntries.some((entry) => this.getEntryId(entry) === entryId)) {

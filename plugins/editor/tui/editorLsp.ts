@@ -319,8 +319,8 @@ export type EditorLspStatus =
   | { state: 'unavailable'; name: string }
   | { state: 'error'; name: string; message: string }
 
-const MAX_LSP_RESTARTS = Number(process.env.AGENT_VIEWER_LSP_MAX_RESTARTS ?? 3)
-const LSP_RESTART_BASE_DELAY_MS = Number(process.env.AGENT_VIEWER_LSP_RESTART_DELAY_MS ?? 1_000)
+const MAX_LSP_RESTARTS = Number(process.env.BRUMBY_LSP_MAX_RESTARTS ?? 3)
+const LSP_RESTART_BASE_DELAY_MS = Number(process.env.BRUMBY_LSP_RESTART_DELAY_MS ?? 1_000)
 function workspaceLabel(rootPath: string): string {
   return rootPath.split(/[\\/]/).filter(Boolean).pop() ?? rootPath
 }
@@ -328,7 +328,7 @@ function workspaceLabel(rootPath: string): string {
 /** Sessions that have already had their server's startup notifications sent. */
 const startedSessions = new WeakSet<EditorLspSession>()
 
-const INITIALIZE_TIMEOUT_MS = Number(process.env.AGENT_VIEWER_LSP_INIT_TIMEOUT_MS ?? 20_000)
+const INITIALIZE_TIMEOUT_MS = Number(process.env.BRUMBY_LSP_INIT_TIMEOUT_MS ?? 20_000)
 
 /**
  * What this editor tells a server it can do. Sent once per session rather than
@@ -337,7 +337,7 @@ const INITIALIZE_TIMEOUT_MS = Number(process.env.AGENT_VIEWER_LSP_INIT_TIMEOUT_M
 function initializeParams(rootUri: string, rootPath: string): unknown {
   return {
     processId: process.pid,
-    clientInfo: { name: 'agent-viewer', version: '1' },
+    clientInfo: { name: 'brumby', version: '1' },
     rootUri,
     rootPath,
     workspaceFolders: [{ uri: rootUri, name: rootPath.split(/[\\/]/).pop() || 'workspace' }],

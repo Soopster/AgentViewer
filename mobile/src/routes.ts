@@ -1,8 +1,8 @@
 import type { Session } from '../../lib/types'
 
 export type Routes = {
-  Sessions: undefined
+  Home: undefined
   Conversation: { machine: string; session: Session }
   NewSession: undefined
-  Machines: undefined
+  Machines: { pairing?: boolean } | undefined
 }

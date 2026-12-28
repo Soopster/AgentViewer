@@ -10,20 +10,20 @@ export function MessagingWorkspace({ messaging }: { messaging: MessagingWorkspac
   const selected = sessions.find(session => addressableSessionKey(session) === selectedSessionId)
   const runningCount = sessions.reduce((count, session) => count + Number(session.running), 0)
   return (
-  <div id="messaging-workspace" className="av-messaging-workspace">
-    <header className="av-messaging-header">
+  <div id="messaging-workspace" className="brumby-messaging-workspace">
+    <header className="brumby-messaging-header">
       <div>
         <h1 className="text-balance"><MessageSquare aria-hidden="true" /> Cross-Session Messaging</h1>
         <p>Direct handoffs between running and recently active agent sessions.</p>
       </div>
-      <div className="av-messaging-stats" aria-label="Messaging status">
+      <div className="brumby-messaging-stats" aria-label="Messaging status">
         <span><b>{sessions.length}</b> reachable</span>
-        <span className={cn(runningCount > 0 && 'av-live')}><b>{runningCount}</b> running</span>
+        <span className={cn(runningCount > 0 && 'brumby-live')}><b>{runningCount}</b> running</span>
         <span><b>{new Set(sessions.map(session => session.provider)).size}</b> providers</span>
         <Button
           variant="outline"
           size="sm"
-          className="av-hover-control"
+          className="brumby-hover-control"
           onClick={() => { void refresh() }}
           disabled={loading}
         >
@@ -33,9 +33,9 @@ export function MessagingWorkspace({ messaging }: { messaging: MessagingWorkspac
       </div>
     </header>
 
-    <div className="av-messaging-grid">
-      <section className="av-messaging-panel" aria-labelledby="reachable-sessions-heading">
-        <header className="av-messaging-panel-head">
+    <div className="brumby-messaging-grid">
+      <section className="brumby-messaging-panel" aria-labelledby="reachable-sessions-heading">
+        <header className="brumby-messaging-panel-head">
           <div>
             <span>Destinations</span>
             <h2 id="reachable-sessions-heading">Reachable Sessions</h2>
@@ -43,27 +43,27 @@ export function MessagingWorkspace({ messaging }: { messaging: MessagingWorkspac
           <small>Last 6 hours</small>
         </header>
 
-        <div className="av-messaging-session-list" role="list" aria-label="Reachable sessions">
+        <div className="brumby-messaging-session-list" role="list" aria-label="Reachable sessions">
           {loading && sessions.length === 0 ? (
-            <p className="av-messaging-empty">Looking for sessions…</p>
+            <p className="brumby-messaging-empty">Looking for sessions…</p>
           ) : sessions.length === 0 ? (
-            <p className="av-messaging-empty">No running or recently active sessions found.</p>
+            <p className="brumby-messaging-empty">No running or recently active sessions found.</p>
           ) : sessions.map((session) => (
             <div key={addressableSessionKey(session)} role="listitem">
               <button
                 type="button"
-                className={cn('av-hover-control av-messaging-session', selectedSessionId === addressableSessionKey(session) && 'av-selected')}
+                className={cn('brumby-hover-control brumby-messaging-session', selectedSessionId === addressableSessionKey(session) && 'brumby-selected')}
                 onClick={() => selectSession(addressableSessionKey(session))}
                 aria-pressed={selectedSessionId === addressableSessionKey(session)}
               >
-                <span className="av-messaging-session-icon"><Bot aria-hidden="true" /></span>
-                <span className="av-messaging-session-copy">
+                <span className="brumby-messaging-session-icon"><Bot aria-hidden="true" /></span>
+                <span className="brumby-messaging-session-copy">
                   <strong>{session.title || session.name}</strong>
                   <code translate="no">{session.name}</code>
                 </span>
-                <span className="av-messaging-session-meta">
+                <span className="brumby-messaging-session-meta">
                   <em>{session.provider}{session.providerInstanceId && session.providerInstanceId !== session.provider ? ` · ${session.providerInstanceId}` : ''}</em>
-                  <i className={session.running ? 'av-running' : undefined}>{session.running ? 'running' : 'recent'}</i>
+                  <i className={session.running ? 'brumby-running' : undefined}>{session.running ? 'running' : 'recent'}</i>
                 </span>
               </button>
             </div>
@@ -71,8 +71,8 @@ export function MessagingWorkspace({ messaging }: { messaging: MessagingWorkspac
         </div>
       </section>
 
-      <section className="av-messaging-panel av-messaging-compose" aria-labelledby="new-message-heading">
-        <header className="av-messaging-panel-head">
+      <section className="brumby-messaging-panel brumby-messaging-compose" aria-labelledby="new-message-heading">
+        <header className="brumby-messaging-panel-head">
           <div>
             <span>Composer</span>
             <h2 id="new-message-heading">New Message</h2>
@@ -82,10 +82,10 @@ export function MessagingWorkspace({ messaging }: { messaging: MessagingWorkspac
 
         <form
           id="cross-session-message-form"
-          className="av-messaging-form"
+          className="brumby-messaging-form"
           onSubmit={(event) => { event.preventDefault(); void sendMessage() }}
         >
-          <div className="av-messaging-recipient">
+          <div className="brumby-messaging-recipient">
             <span>To</span>
             {selected ? (
               <div>
@@ -106,13 +106,13 @@ export function MessagingWorkspace({ messaging }: { messaging: MessagingWorkspac
             rows={10}
             maxLength={20_000}
             disabled={!selected || sending}
-            className="av-messaging-textarea"
+            className="brumby-messaging-textarea"
           />
 
-          <div className="av-messaging-form-footer">
+          <div className="brumby-messaging-form-footer">
             <div aria-live="polite">
               {feedback ? (
-                <p className={cn('av-messaging-feedback', feedback.kind === 'error' ? 'av-error' : 'av-success')}>
+                <p className={cn('brumby-messaging-feedback', feedback.kind === 'error' ? 'brumby-error' : 'brumby-success')}>
                   {feedback.text}
                 </p>
               ) : (
@@ -128,8 +128,8 @@ export function MessagingWorkspace({ messaging }: { messaging: MessagingWorkspac
       </section>
     </div>
 
-    <footer className="av-messaging-footer">
-      <span>Agent Viewer transport</span>
+    <footer className="brumby-messaging-footer">
+      <span>Brumby transport</span>
       Provider SDK + HTTP · Windows, macOS, and Linux · no tmux or Unix socket required
     </footer>
   </div>

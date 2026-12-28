@@ -61,7 +61,7 @@ presentation, and that difference is preserved as `agentCards: 'none'`).
 
 - **Views:** the web reads and writes the same `customViews`/`builtinViewEdits` in tui.json through
   `GET/PUT /api/views`, so a view composed in either surface is listed in both. Which view is shown stays
-  per surface: the TUI's is in tui.json, the web's in localStorage (`agentViewer:transcriptView`). The web
+  per surface: the TUI's is in tui.json, the web's in localStorage (`brumby:transcriptView`). The web
   View Studio (`components/message-view/WebViewStudio.tsx`, from the View menu) edits the same records
   and sections. `WEB_VIEW_FIELDS` / `webSettingsFromSpec` (tui/viewSpec.ts) say which fields the web
   draws and how they map onto its own settings (view mode, density, width, sticky prompt, diff style,

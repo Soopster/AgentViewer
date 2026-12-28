@@ -11,7 +11,7 @@ import { formatTranscriptCards } from '../format'
 import type { Session, SessionMessage } from '../../lib/types'
 import { testRender, act } from './testRender'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-reader-window-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-reader-window-')))
 const view = 'scrollback'
 const session: Session = {
   sessionId: 'reader-window', provider: 'codex', cwd: process.cwd(), summary: 'Reader window', lastModified: 1700000000000,

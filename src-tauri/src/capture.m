@@ -24,7 +24,7 @@ static void describe(AXUIElementRef node, NSMutableString *text, int depth, int 
 }
 
 static NSString *windowText(NSDictionary *window) {
-    if (!AXIsProcessTrusted()) return @"Accessibility unavailable. Allow Agent Viewer in Privacy & Security → Accessibility.";
+    if (!AXIsProcessTrusted()) return @"Accessibility unavailable. Allow Brumby in Privacy & Security → Accessibility.";
     NSString *title = window[(id)kCGWindowName];
     AXUIElementRef app = AXUIElementCreateApplication([window[(id)kCGWindowOwnerPID] intValue]);
     AXUIElementSetMessagingTimeout(app, 0.15);
@@ -51,7 +51,7 @@ char *capture_window(void) {
         [NSApp activateIgnoringOtherApps:YES];
         if (@available(macOS 10.15, *)) {
             if (!CGPreflightScreenCaptureAccess() && !CGRequestScreenCaptureAccess()) {
-                notice(@"Allow Agent Viewer in Privacy & Security → Screen Recording, then reopen the app.");
+                notice(@"Allow Brumby in Privacy & Security → Screen Recording, then reopen the app.");
                 return NULL;
             }
         }

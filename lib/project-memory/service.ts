@@ -24,7 +24,7 @@ const operationSchema = z.discriminatedUnion('type', [
 export const AGENT_NOTE_LIMIT = 200
 const NOTE_LIMIT = 500
 const EMPTY: ProjectMemorySnapshot = Object.freeze({ sequence: 0, autoRecall: false, notes: [] }) as ProjectMemorySnapshot
-const defaultDirectory = () => process.env.AGENT_VIEWER_PROJECT_MEMORY_DIR || path.join(homedir(), '.agent-viewer', 'project-memory')
+const defaultDirectory = () => process.env.BRUMBY_PROJECT_MEMORY_DIR || path.join(homedir(), '.brumby', 'project-memory')
 export type NativeProjectMemory = ProjectMemoryService & {
   file(cwd: string): Promise<string>
   /** The stored snapshot, or the empty default when the project has none. Never creates a store. */
@@ -157,7 +157,7 @@ export async function resolveTurnCwd(target: TurnTarget, bodyCwd?: unknown): Pro
  */
 export async function recallProjectMemory(context: PluginBeforeTurnContext, service: NativeProjectMemory = nativeProjectMemory): Promise<string | null> {
   const message = context.body.message
-  if (typeof message !== 'string' || !message.trim() || message.trimStart().startsWith('/') || message.includes('<agent_viewer_project_memory>')) return null
+  if (typeof message !== 'string' || !message.trim() || message.trimStart().startsWith('/') || message.includes('<brumby_project_memory>')) return null
   const cwd = await resolveTurnCwd(context.target, context.body.cwd)
   context.signal.throwIfAborted()
   if (!cwd) return null
@@ -167,5 +167,5 @@ export async function recallProjectMemory(context: PluginBeforeTurnContext, serv
   state.cwd = cwd
   const recalled = projectMemoryRecall(snapshot, message, { first: first || context.body.isPendingSession === true, seen: state.seen })
   for (const key of recalled.keys) state.seen.add(key)
-  return recalled.text ? `${message}\n\n<agent_viewer_project_memory>\n${recalled.text}\n</agent_viewer_project_memory>` : null
+  return recalled.text ? `${message}\n\n<brumby_project_memory>\n${recalled.text}\n</brumby_project_memory>` : null
 }

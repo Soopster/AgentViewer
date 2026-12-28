@@ -23,7 +23,7 @@ export function buildDesignPrompt(shape: Pick<ShapeRecord, 'tool' | 'mcpServer' 
     ...(profile ? [profile] : []),
     'While the call is running there is no result, so bindings to result.* are empty. A failed call is shown as an error whatever you write.',
     `Show what a person needs at a glance: the title says what was asked and what came back; blocks show the few fields that matter, not the whole payload. Input keys: ${shape.inputKeys.join(', ') || '(none)'}.`,
-    `After writing the file, run \`agent-viewer cards check ${dir}/${id}.json\` and fix anything it reports, then \`agent-viewer cards preview ${id}\` to see what the samples will draw. Do not enable the rule: I do that after reviewing the preview.`,
+    `After writing the file, run \`brumby cards check ${dir}/${id}.json\` and fix anything it reports, then \`brumby cards preview ${id}\` to see what the samples will draw. Do not enable the rule: I do that after reviewing the preview.`,
     samples,
   ].join('\n\n')
 }
@@ -32,10 +32,10 @@ export function buildDesignPrompt(shape: Pick<ShapeRecord, 'tool' | 'mcpServer' 
 export function buildRefinePrompt(rule: { id: string; revision?: number }, dir: string): string {
   return [
     `Change the transcript card rule "${rule.id}" (${dir}/${rule.id}.json). Tell me what you want changed, then:`,
-    `1. Run \`agent-viewer cards show ${rule.id}\` to read it (it is at revision ${rule.revision ?? 1}).`,
-    `2. Write a patch file { "baseRevision": <that revision>, "operations": [ … ] } and run \`agent-viewer cards patch ${rule.id} <patch.json>\`. A patch against an older revision is refused: read the rule again and redo the change.`,
+    `1. Run \`brumby cards show ${rule.id}\` to read it (it is at revision ${rule.revision ?? 1}).`,
+    `2. Write a patch file { "baseRevision": <that revision>, "operations": [ … ] } and run \`brumby cards patch ${rule.id} <patch.json>\`. A patch against an older revision is refused: read the rule again and redo the change.`,
     '   Operations: set-title {title} · set-tone {tone} · replace-block {index, block} · insert-block {index, block} · remove-block {index} · set-rationale {rationale}.',
-    `3. Run \`agent-viewer cards preview ${rule.id}\`. A patched rule goes back to draft; do not enable it, I do that after the preview.`,
-    'Run `agent-viewer cards schema` for the blocks, bindings and formatters.',
+    `3. Run \`brumby cards preview ${rule.id}\`. A patched rule goes back to draft; do not enable it, I do that after the preview.`,
+    'Run `brumby cards schema` for the blocks, bindings and formatters.',
   ].join('\n')
 }

@@ -271,7 +271,7 @@ export function CheckpointPopover({
     focusResolvedRef.current = true
     const match = checkpointForPrompt(checkpoints, focusPrompt)
     if (!match) {
-      onNotice('info', 'No checkpoint was taken for that turn — it ran outside agent-viewer', 5000)
+      onNotice('info', 'No checkpoint was taken for that turn — it ran outside brumby', 5000)
       return
     }
     let until: TurnCheckpoint | null = null

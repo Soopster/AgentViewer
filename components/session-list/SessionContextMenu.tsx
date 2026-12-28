@@ -68,7 +68,7 @@ export function SessionContextMenu({ menu, onClose, onOpen, onRename }: {
       {items.map((item, index) => item === null
         ? <div key={`sep-${index}`} style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
         : (
-          <button key={item.label} type="button" role="menuitem" className="av-hover-control"
+          <button key={item.label} type="button" role="menuitem" className="brumby-hover-control"
             onClick={() => { item.run(); onClose() }}
             style={{ display: 'block', width: '100%', padding: '5px 14px', background: 'transparent', border: 0, textAlign: 'left', cursor: 'pointer', fontSize: 12, color: 'var(--text-2)' }}>
             {item.label}

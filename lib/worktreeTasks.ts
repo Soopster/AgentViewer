@@ -8,7 +8,7 @@ import { execFile } from 'child_process'
 import { promises as fs } from 'fs'
 import path from 'path'
 
-export const WORKTREE_TASKS_DIR = '.agent-viewer-worktrees'
+export const WORKTREE_TASKS_DIR = '.brumby-worktrees'
 export const WORKTREE_BRANCH_PREFIX = 'agent/'
 
 export type WorktreeTask = {

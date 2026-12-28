@@ -368,8 +368,8 @@ export function openEditorSyntaxBuffer(options: EditorSyntaxBufferOptions): Edit
     backend = openTreeSitterBuffer({ ...options, content })
   }
   // Markdown's structure (and its fenced children) stays on tree-sitter.
-  // `AGENT_VIEWER_EDITOR_HIGHLIGHTS=0` keeps the editor on tree-sitter (A/B and escape hatch).
-  const preferTreeSitter = options.backend === 'tree-sitter' || process.env.AGENT_VIEWER_EDITOR_HIGHLIGHTS === '0'
+  // `BRUMBY_EDITOR_HIGHLIGHTS=0` keeps the editor on tree-sitter (A/B and escape hatch).
+  const preferTreeSitter = options.backend === 'tree-sitter' || process.env.BRUMBY_EDITOR_HIGHLIGHTS === '0'
   if (!preferTreeSitter && !['markdown', 'markdown_inline'].includes(options.filetype)) {
     backend = openHighlightsBuffer(options, language, useTreeSitter)
   }

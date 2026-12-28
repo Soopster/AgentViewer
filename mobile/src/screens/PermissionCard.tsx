@@ -48,7 +48,7 @@ export function PermissionCard({ permission, more, busy, onAnswer }: {
   }
 
   return (
-    <View layout={{ padding: 14, gap: 10 }} style={{ background: theme.card }}>
+    <View layout={{ marginHorizontal: 14, marginTop: 6, padding: 18, gap: 12, borderWidth: 1 }} style={{ background: theme.screen, borderColor: theme.warn, cornerRadius: 26 }}>
       <Text fontSize={16} fontWeight="semibold" color={theme.warn}>{permission.title}</Text>
       {server ? <Text fontSize={13} color={theme.muted}>{server}</Text> : null}
       {text ? <LongText text={text} height={220} /> : null}
@@ -71,7 +71,7 @@ export function PermissionCard({ permission, more, busy, onAnswer }: {
           {question.allowFreeform || question.options.length === 0 ? (
             question.secret
               ? <Text fontSize={14} color={theme.muted}>This asks for a secret. Answer it on your computer.</Text>
-              : <TextInput key={at} defaultValue={freeform[at] ?? ''} placeholder="Type an answer" onTextChanged={change => setFreeform(held => ({ ...held, [at]: change.text }))} layout={{ minHeight: 44, padding: 12 }} style={{ background: theme.raised, cornerRadius: 10 }} />
+              : <TextInput key={at} defaultValue={freeform[at] ?? ''} placeholder="Type an answer" onTextChanged={change => setFreeform(held => ({ ...held, [at]: change.text }))} layout={{ height: 48, paddingHorizontal: 18 }} style={{ background: theme.card, cornerRadius: 24 }} />
           ) : null}
         </View>
       ) : null}

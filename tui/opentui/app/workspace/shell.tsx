@@ -39,7 +39,7 @@ export function useWorkspaceShell({ later }: {
   const { width: terminalWidth, height: terminalHeight } = useTerminalDimensions()
   const topBarWidgets = usePluginWidgets('tui', tuiPluginWidgets, 'top-bar')
 
-  // Frame-timing canary (no-op unless AGENT_VIEWER_PERF=1). Stamp at the top of
+  // Frame-timing canary (no-op unless BRUMBY_PERF=1). Stamp at the top of
   // every render; the effect below reads it after commit.
   const renderStartedAt = FRAME_TIMING_NEEDED ? performance.now() : 0
   useEffect(() => {

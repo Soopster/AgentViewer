@@ -4,7 +4,7 @@ import { PLUGIN_API_VERSION, type PluginManifest } from '../../lib/plugins/types
 // (proxy.ts, lib/remoteAuth.ts) is the host's and runs whether or not this
 // view exists; turning the plugin off hides the controls, never the guard.
 // Both renderers drive the running daemon's pairing (the TUI through the
-// `remote-access` service); `agent-viewer pair` is the headless path.
+// `remote-access` service); `brumby pair` is the headless path.
 export const manifest = {
   apiVersion: PLUGIN_API_VERSION,
   id: 'remote-access',

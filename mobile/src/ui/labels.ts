@@ -7,8 +7,12 @@ export function sessionTitle(session: Session): string {
   return title.replace(/\s+/g, ' ').trim().slice(0, 120) || 'New session'
 }
 
+export function agentName(session: Session): string {
+  return session.providerDisplayName || getAssistantDisplayName(session.provider)
+}
+
 export function sessionPlace(session: Session): string {
-  return [session.providerDisplayName || getAssistantDisplayName(session.provider), pathBasename(session.cwd)].filter(Boolean).join(' · ')
+  return [agentName(session), pathBasename(session.cwd)].filter(Boolean).join(' · ')
 }
 
 export function ago(time: number | undefined, now = Date.now()): string {

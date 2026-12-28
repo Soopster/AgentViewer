@@ -20,7 +20,7 @@ const daemon = createServer(async (request, response) => {
 daemon.listen(0, '127.0.0.1')
 await once(daemon, 'listening')
 const cwd = await mkdtemp(path.join(tmpdir(), 'coord-bridge-selection-'))
-const transport = new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../bin/agent-viewer.mjs', import.meta.url)), 'mcp', '--attach', String(daemon.address().port)], stderr: 'pipe', env: { ...process.env, AGENT_VIEWER_COORD_IDENTITY_FILE: path.join(cwd, 'identity.json'), AGENT_VIEWER_COORD_TRANSPORT: 'http' } })
+const transport = new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL('../bin/brumby.mjs', import.meta.url)), 'mcp', '--attach', String(daemon.address().port)], stderr: 'pipe', env: { ...process.env, BRUMBY_COORD_IDENTITY_FILE: path.join(cwd, 'identity.json'), BRUMBY_COORD_TRANSPORT: 'http' } })
 const client = new Client({ name: 'coord-delegation-selection', version: '1.0.0' }, {})
 try {
   await client.connect(transport)

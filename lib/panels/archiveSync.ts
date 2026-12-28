@@ -31,7 +31,7 @@ export async function publishRecords(): Promise<number> {
   const settings = await readSyncConfig()
   if (!settings) throw new Error('Choose a folder first.')
   const records = Object.values((await readArchive()).records)
-  const name = `agent-viewer-${settings.machine}.json`
+  const name = `brumby-${settings.machine}.json`
   const local = isBucket(settings.folder) ? panelPath('bucket-upload', name) : path.join(settings.folder, name)
   await writeJson(local, { version: ARCHIVE_VERSION, machine: settings.machine, at: Date.now(), records } satisfies Shared)
   if (isBucket(settings.folder)) await aws('cp', local, `${settings.folder}/${name}`).finally(() => rm(local, { force: true }))
@@ -46,7 +46,7 @@ async function localFolder(folder: string): Promise<string> {
   const mirror = panelPath('bucket')
   if (fetched?.folder !== folder || Date.now() - fetched.at > 60_000) {
     await mkdir(mirror, { recursive: true })
-    await aws('sync', folder, mirror, '--exclude', '*', '--include', 'agent-viewer-*.json').catch(() => {})
+    await aws('sync', folder, mirror, '--exclude', '*', '--include', 'brumby-*.json').catch(() => {})
     fetched = { folder, at: Date.now() }
   }
   return mirror
@@ -54,7 +54,7 @@ async function localFolder(folder: string): Promise<string> {
 
 async function machinesIn(folder: string, own?: string): Promise<Shared[]> {
   const names = await readdir(folder).catch(() => [] as string[])
-  const files = names.filter((name) => /^agent-viewer-.+\.json$/.test(name) && name !== own)
+  const files = names.filter((name) => /^brumby-.+\.json$/.test(name) && name !== own)
   const shared = await Promise.all(files.map((name) => readJson<Shared | null>(path.join(folder, name), null).catch(() => null)))
   return shared.filter((entry): entry is Shared => entry?.version === ARCHIVE_VERSION && Array.isArray(entry.records))
 }
@@ -62,7 +62,7 @@ async function machinesIn(folder: string, own?: string): Promise<Shared[]> {
 export async function readOtherMachines(): Promise<Shared[]> {
   const settings = await readSyncConfig().catch(() => null)
   const pulled = await machinesIn(panelPath('pulled'))
-  return settings ? [...pulled, ...await machinesIn(await localFolder(settings.folder), `agent-viewer-${settings.machine}.json`)] : pulled
+  return settings ? [...pulled, ...await machinesIn(await localFolder(settings.folder), `brumby-${settings.machine}.json`)] : pulled
 }
 
 /** This machine's records as one document, for `sync pull` on another machine. */
@@ -70,22 +70,22 @@ export async function dumpRecords(): Promise<Shared> {
   return { version: ARCHIVE_VERSION, machine: hostname(), at: Date.now(), records: Object.values((await readArchive()).records) }
 }
 
-/** Reads another machine's records over SSH; agent-viewer must be installed there. */
+/** Reads another machine's records over SSH; brumby must be installed there. */
 export async function pullMachine(host: string): Promise<number> {
   if (!/^[A-Za-z0-9_][A-Za-z0-9._@-]*$/.test(host)) throw new Error('Give a host as name or user@name.')
-  const { stdout } = await run('ssh', ['--', host, 'agent-viewer', 'sync', 'dump'], { timeout: 600_000, maxBuffer: 512 * 1024 * 1024 })
+  const { stdout } = await run('ssh', ['--', host, 'brumby', 'sync', 'dump'], { timeout: 600_000, maxBuffer: 512 * 1024 * 1024 })
   const shared = JSON.parse(stdout) as Shared
   if (shared?.version !== ARCHIVE_VERSION || !Array.isArray(shared.records)) throw new Error(`${host} runs a different version; update both.`)
-  await writeJson(panelPath('pulled', `agent-viewer-${host}.json`), { ...shared, machine: host })
+  await writeJson(panelPath('pulled', `brumby-${host}.json`), { ...shared, machine: host })
   return shared.records.length
 }
 
 const DATABASE_TTL_MS = 60_000
 let database: { url: string; at: number; records: ArchiveRecord[] } | null = null
 
-/** Records a team pushed to the database named by AGENT_VIEWER_ARCHIVE_DATABASE. */
+/** Records a team pushed to the database named by BRUMBY_ARCHIVE_DATABASE. */
 async function databaseRecords(): Promise<ArchiveRecord[]> {
-  const url = process.env.AGENT_VIEWER_ARCHIVE_DATABASE
+  const url = process.env.BRUMBY_ARCHIVE_DATABASE
   if (!url) return []
   if (database?.url === url && Date.now() - database.at < DATABASE_TTL_MS) return database.records
   const records = await readPostgresRecords(url)

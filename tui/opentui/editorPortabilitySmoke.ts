@@ -39,7 +39,7 @@ assert.throws(() => normalizeEditorFilePath('C:\\root', '\\\\server\\share\\esca
 assert.equal(normalizeEditorFilePath('/root', 'a\\b.ts', posix).path, 'a\\b.ts', 'a backslash is a posix filename character')
 
 // --- Search backend path dialects ----------------------------------------
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-portability-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-editor-portability-'))
 try {
   await mkdir(join(cwd, 'sub'), { recursive: true })
   await writeFile(join(cwd, 'sub', 'alpha.ts'), 'const needle = 1\n', 'utf8')

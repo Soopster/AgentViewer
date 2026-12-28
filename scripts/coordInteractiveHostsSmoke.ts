@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 // This pins the manual recovery path: inspection and `r`. Adopting a dead host
 // resumes its teammates by default (coordAutoResumeSmoke), which would start
 // the work these assertions say a read must not. Child processes inherit it.
-process.env.AGENT_VIEWER_COORD_AUTO_RESUME = '0'
+process.env.BRUMBY_COORD_AUTO_RESUME = '0'
 const script = fileURLToPath(import.meta.url)
 const phase = process.argv[2]
 async function until(check: () => boolean) {
@@ -32,7 +32,7 @@ if (!phase) {
   } finally { owner.kill('SIGTERM'); await exited }
 
   // A process that only runs the maintenance sweep — the AHP sidecar that
-  // `agent-viewer web` spawns — must never take ownership. It did: a team is
+  // `brumby web` spawns — must never take ownership. It did: a team is
   // enabled from the TUI, the TUI exits, and the always-running sidecar's sweep
   // resolved the lead identity, which claims the dead owner's team. The
   // restarted TUI then found a live owner and showed "Running in another host".
@@ -95,7 +95,7 @@ if (!phase) {
     const lead = await coord.sessionCoordinatorIdentity('lead-chat', 'codex')
     const task = await coord.createExternalProtocolTask(lead, { assignTo: 'auto', title: 'Inspect fixture', detail: 'Read-only review' })
     await until(() => starts === 1)
-    const worker = globalThis.__agentViewerCoordinatorControllers!.get(lead.runId)!.sdkIdentities.get('agent-1')!
+    const worker = globalThis.__brumbyCoordinatorControllers!.get(lead.runId)!.sdkIdentities.get('agent-1')!
     writeFileSync('ready.json', JSON.stringify({ lead, worker, taskId: task.task!.id }), { mode: 0o600 })
     setInterval(() => {}, 1000)
   } else {
@@ -113,18 +113,18 @@ if (!phase) {
       await assert.rejects(execute({ ...lead, action: 'integrate_result', taskId, reviewToken: 'foreign-review', requestId: 'foreign-integrate' }), /another host/)
 
       const taskInspection = await execute({ ...lead, action: 'read_task', taskId }) as Awaited<ReturnType<typeof coord.readExternalProtocolTask>>
-      await assert.rejects(execute({ ...lead, action: 'cancel_task', taskId, expectedRevision: taskInspection.revision, reason: 'Foreign observer must not cancel', requestId: 'foreign-cancel' }), /another local Agent Viewer host/)
+      await assert.rejects(execute({ ...lead, action: 'cancel_task', taskId, expectedRevision: taskInspection.revision, reason: 'Foreign observer must not cancel', requestId: 'foreign-cancel' }), /another local Brumby host/)
       assert.equal((await coord.readExternalProtocolTask(lead, taskId)).task.status, taskInspection.task.status)
 
       assert.equal(inspected.executions[0]!.canAcknowledge, false)
       assert.equal((await hostOwner())[0]?.owner_pid === process.pid, false, 'MCP inspection never claims the host')
       const reservation = inspected.executions[0]!.reservation!
-      await assert.rejects(execute({ ...lead, action: 'acknowledge_execution', targetAgentId: 'agent-1', expectedTaskId: reservation.taskId, expectedCreatedAt: reservation.createdAt, requestId: 'foreign-host-ack' }), /another local Agent Viewer host/)
+      await assert.rejects(execute({ ...lead, action: 'acknowledge_execution', targetAgentId: 'agent-1', expectedTaskId: reservation.taskId, expectedCreatedAt: reservation.createdAt, requestId: 'foreign-host-ack' }), /another local Brumby host/)
 
       await coord.adoptOrphanedInteractiveHost('lead-chat', 'codex')
       assert.notEqual((await hostOwner())[0]?.owner_pid, process.pid, 'a UI read never displaces a live owner')
-      await assert.rejects(coord.sessionCoordinatorIdentity('lead-chat', 'codex'), /another local Agent Viewer host/)
-      await assert.rejects(coord.stopProtocolRun(lead.runId), /another local Agent Viewer host/)
+      await assert.rejects(coord.sessionCoordinatorIdentity('lead-chat', 'codex'), /another local Brumby host/)
+      await assert.rejects(coord.stopProtocolRun(lead.runId), /another local Brumby host/)
       await assert.rejects(coord.resumeInteractiveAgent(lead, 'agent-1'))
       assert.deepEqual(await coord.readInteractiveRecoveries(lead.runId), [], 'live owner is not a recovery case')
       await coord.reportExternalProtocolProgress(worker, { taskId, status: 'working', summary: 'Original worker credential remains valid' })

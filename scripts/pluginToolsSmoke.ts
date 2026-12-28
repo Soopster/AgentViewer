@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const root = mkdtempSync(join(tmpdir(), 'plugin-tools-'))
-process.env.AGENT_VIEWER_PLUGINS_DIR = join(root, 'plugins'); process.env.AGENT_VIEWER_PLUGIN_SETTINGS = join(root, 'plugins.json'); process.env.AGENT_VIEWER_MODS_WATCH = '0'
+process.env.BRUMBY_PLUGINS_DIR = join(root, 'plugins'); process.env.BRUMBY_PLUGIN_SETTINGS = join(root, 'plugins.json'); process.env.BRUMBY_MODS_WATCH = '0'
 const { validatePluginToolSpecs, validatePluginToolArgs, boundPluginToolResult, pluginToolFullName, PLUGIN_TOOL_LIMITS } = await import('../lib/plugins/pluginTools')
 const { createPluginBehaviorHost } = await import('../lib/plugins/behaviorHost')
 const { applyPluginSettings, DEFAULT_PLUGIN_SETTINGS, withPluginEnabled } = await import('../lib/plugins/enablement')

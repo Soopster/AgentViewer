@@ -15,7 +15,7 @@ export const DESIGN_MAX_ATTEMPTS = 3
 export const DESIGN_DAILY_LIMIT = 20
 
 const SYSTEM = [
-  'You design transcript cards for an agent-viewer app. You reply with ONE JSON object and nothing else: no prose, no code fence.',
+  'You design transcript cards for a brumby app. You reply with ONE JSON object and nothing else: no prose, no code fence.',
   'The object is a card rule: { "id", "status": "draft", "match": { "tool" }, "title", "tone", "blocks" }.',
   vocabularyMarkdown(),
   'Show the few fields a person needs at a glance, not the whole payload.',

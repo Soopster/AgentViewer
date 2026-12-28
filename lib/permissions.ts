@@ -96,7 +96,7 @@ export type PendingPermission = {
 export function permissionMcpServerLabel(permission: PendingPermission): string | null {
   const server = permission.mcpServer
   if (!server) return null
-  const origin = server.source === 'sdk' ? 'agent-viewer (built-in)' : `configured · ${server.source}`
+  const origin = server.source === 'sdk' ? 'brumby (built-in)' : `configured · ${server.source}`
   return `MCP · ${server.name} · ${origin}`
 }
 
@@ -499,7 +499,7 @@ export function extractPiQuestion(payload: unknown): PendingPermission | null {
   if (method === 'interview') {
     const questions = Array.isArray(data.questions) ? data.questions as PendingQuestion[] : []
     if (questions.length === 0) return null
-    return { id, sessionId: stringField(data, 'sessionId'), provider: 'pi', toolName: 'agent_viewer_interview', title, questions, canApproveAlways: false }
+    return { id, sessionId: stringField(data, 'sessionId'), provider: 'pi', toolName: 'brumby_interview', title, questions, canApproveAlways: false }
   }
   const rawOptions = Array.isArray(data.options)
     ? data.options.filter((option): option is string => typeof option === 'string')

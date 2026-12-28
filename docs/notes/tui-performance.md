@@ -89,7 +89,7 @@
   cards around the focus, grown to `READER_CARD_WINDOW` by the ordinary 8-card steps, anchored like
   a slide). An earlier note here said window size did not matter for switching and that growing
   "bought nothing"; once the card pipeline and root were cheap, the cost *was* the mount —
-  `AGENT_VIEWER_READER_WINDOW` 240/120/60 measured 34.6/25.8/18.1ms of render per switch, with
+  `BRUMBY_READER_WINDOW` 240/120/60 measured 34.6/25.8/18.1ms of render per switch, with
   `createInstance` the largest share of samples. With the seed: tab-switch worst render 34.6 → 12.9ms
   and over-budget commits 67 → 8; `NAV_PATTERN=tabs` select-to-paint p50 32-35 → 13-16ms
   (interleaved A/B). More, smaller frames follow while the window grows. `tabReaderPositionSmoke` and

@@ -1,6 +1,6 @@
 # Next features for interactive Coordinator
 
-Source review: September 29, 2026. Agent Viewer `336b424`; local Herdr
+Source review: September 29, 2026. Brumby `336b424`; local Herdr
 `9dc3a1df`. This reviews the requested local checkout, not an assertion about
 the latest published Herdr release. Recommendations below are proposed work.
 

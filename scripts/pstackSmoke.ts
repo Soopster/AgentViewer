@@ -13,7 +13,7 @@ import { createSkillsManager } from '../lib/skills-manager/service'
 import { skillsContext } from '../lib/skills-manager/roots'
 
 const home = mkdtempSync(path.join(tmpdir(), 'pstack-smoke-'))
-process.env.AGENT_VIEWER_PSTACK_CONFIG = path.join(home, 'pstack.json')
+process.env.BRUMBY_PSTACK_CONFIG = path.join(home, 'pstack.json')
 const check = async (seat: { model?: string }) => { if (seat.model === 'nope') throw new Error('Model nope is not advertised') }
 try {
   // Library: every playbook and principle poteto-mode names must be shipped.
@@ -45,10 +45,10 @@ try {
   assert.equal((await readPstack(home, check)).roles['bug-fix'], 'codex gpt-5.4 high', 'a refused save changes nothing')
   assert.equal((await savePstackRole(home, 'arena runners', '', check)).roles['arena runners'], undefined, 'empty clears')
   assert.equal((await validatePstackRoles({}, home, check)).length, 0)
-  writeFileSync(process.env.AGENT_VIEWER_PSTACK_CONFIG, '{ broken')
+  writeFileSync(process.env.BRUMBY_PSTACK_CONFIG, '{ broken')
   await assert.rejects(savePstackRole(home, 'bug-fix', 'codex', check), /Fix/, 'a broken file is never overwritten')
-  assert.equal(readFileSync(process.env.AGENT_VIEWER_PSTACK_CONFIG, 'utf8'), '{ broken')
-  rmSync(process.env.AGENT_VIEWER_PSTACK_CONFIG)
+  assert.equal(readFileSync(process.env.BRUMBY_PSTACK_CONFIG, 'utf8'), '{ broken')
+  rmSync(process.env.BRUMBY_PSTACK_CONFIG)
 
   // The real hook pipeline. No role is set, so no provider catalog is read.
   const target = { provider: 'codex' as const, sessionId: 'pstack-smoke' }

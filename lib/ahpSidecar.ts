@@ -1,4 +1,4 @@
-// The AHP sidecar (bin/agent-viewer-ahp.ts), started by the first client that connects.
+// The AHP sidecar (bin/brumby-ahp.ts), started by the first client that connects.
 //
 // It is a second runtime with the Coordinator loaded, and most web servers never have an AHP client.
 // So the web server holds its port, and a connection starts it and is joined to it.
@@ -6,8 +6,8 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net'
 import { killProcessTree } from './processTree.mjs'
 
-/** How bin/agent-viewer.mjs says what to run. Removed once read: it is not for the agents this server starts. */
-export const AHP_ON_DEMAND = 'AGENT_VIEWER_AHP_ON_DEMAND'
+/** How bin/brumby.mjs says what to run. Removed once read: it is not for the agents this server starts. */
+export const AHP_ON_DEMAND = 'BRUMBY_AHP_ON_DEMAND'
 export type AhpSidecarCommand = { command: string; args: string[]; cwd: string; port: number }
 
 const HOST = '127.0.0.1'
@@ -43,7 +43,7 @@ export function serveAhpSidecar({ command, args, cwd, port }: AhpSidecarCommand)
       stdio: ['ignore', 'inherit', 'inherit'],
       windowsHide: true,
       // The web server fires schedules; and should it be killed outright, the sidecar notices and leaves.
-      env: { ...process.env, AGENT_VIEWER_SCHEDULES: '0', AGENT_VIEWER_PARENT_PID: String(process.pid) },
+      env: { ...process.env, BRUMBY_SCHEDULES: '0', BRUMBY_PARENT_PID: String(process.pid) },
     })
     latest = child
     let gone = false

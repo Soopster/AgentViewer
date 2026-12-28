@@ -27,12 +27,12 @@ metadata are rejected. Loose user mods may still omit version metadata.
 ## Inspect, pin and install
 
 ```sh
-agent-viewer mods inspect ./team-tools
-agent-viewer mods install ./team-tools --sha256 <digest-from-inspect>
-agent-viewer mods list
-agent-viewer mods update team-tools --source ./new-team-tools --sha256 <new-digest>
-agent-viewer mods rollback team-tools
-agent-viewer mods remove team-tools
+brumby mods inspect ./team-tools
+brumby mods install ./team-tools --sha256 <digest-from-inspect>
+brumby mods list
+brumby mods update team-tools --source ./new-team-tools --sha256 <new-digest>
+brumby mods rollback team-tools
+brumby mods remove team-tools
 ```
 
 All successful commands return JSON. Inspect returns the content digest, version,

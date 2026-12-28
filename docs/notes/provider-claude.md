@@ -14,7 +14,7 @@
   `usage-limit:<epoch>` and says when it resets (`lib/liveTurnStatus.ts`). `session_writes_lost` (a full disk) also raises an attention note,
   since the chat it hits may not be on screen. The SDK's history returns system rows without content, so compaction
   sizes and these cards show only for turns watched live.
-- **A change of Coordinator binding respawns too** (`claudeCoordinatorBindingCurrent`). The run-bound `agent-viewer` MCP server and `strictMcpConfig` are spawn-time options, so a session warmed before it became a lead kept the user's own MCP config — whose agent-viewer bridge has no identity — and every `coord_*` call answered "Join, create, or resume" for the rest of the chat. The registry keeps one record per identity (`registerCoordinatorMcpServer` is a no-op for the same run/agent/token), because every lead delivery re-registers and a fresh object per turn would respawn per turn. Pinned in `scripts/coordClaudeBindingSmoke.ts`.
+- **A change of Coordinator binding respawns too** (`claudeCoordinatorBindingCurrent`). The run-bound `brumby` MCP server and `strictMcpConfig` are spawn-time options, so a session warmed before it became a lead kept the user's own MCP config — whose brumby bridge has no identity — and every `coord_*` call answered "Join, create, or resume" for the rest of the chat. The registry keeps one record per identity (`registerCoordinatorMcpServer` is a no-op for the same run/agent/token), because every lead delivery re-registers and a fresh object per turn would respawn per turn. Pinned in `scripts/coordClaudeBindingSmoke.ts`.
 - **A Claude login about to end raises one attention note per login and process** (`loginEndingText`, from a result's
   `credential_expires_at`). The date can be up to 3 days late, so it warns 5 days ahead. API keys carry no date.
 - **`worker_shutting_down`** marks the entry doomed (`pendingRecycleReason`) so `acquire`/`peek` never hand it out for a new turn. An in-turn doomed entry is still reused — recycling it there kills the live turn out from under its SSE stream.
@@ -46,14 +46,14 @@
 - **An MCP ask says which server it came from, and trust keys on `source`, never the name**
   (SDK 0.3.274 `mcpServer`). `sdk` is a server this host registered in-process; anything else —
   including a source value we do not recognise — is configuration, and a configured server can pick
-  any name, `agent-viewer` included. The name is untrusted text, so `readMcpServerProvenance` escapes
+  any name, `brumby` included. The name is untrusted text, so `readMcpServerProvenance` escapes
   it with `revealRuleText` before `permissionMcpServerLabel` puts it on either card. The same `source`
   labels the ⇧D MCP rows. Pinned in `claudeSdkSurfaceSmoke.ts` and `permissionMcpSmoke.tsx`.
 - **Read-only queries declare `permissionPrompts: 'none'`** (`lib/sdkControlQuery.ts`, `lib/claudeModels.ts`). They run no tools and install no `canUseTool`, so a prompt there could only park the control queue on a question with no surface to answer it; rules, hooks and the permission mode still decide, and anything that would prompt is denied with a message saying why.
 - **The model list is cached, and listing starts no MCP servers** (`lib/claudeModels.ts`). It belongs
   to the install, yet it was read on every session opened; each read spawned a Claude CLI that booted
   every configured MCP server. The list is now cached per instance (`CLAUDE_MODELS_CACHE_TTL_MS`, served
-  stale while refreshing, empty answers never cached), in memory and in `.agent-viewer-data/claude-models.json`,
+  stale while refreshing, empty answers never cached), in memory and in `.brumby-data/claude-models.json`,
   and the listing CLI runs with `strictMcpConfig` and no servers (the list is identical). The file replaced a
   warm CLI the web server held from boot (~45MB) so its first reader need not wait. Plugin hooks still run on that
   start — skipping them would mean skipping settings, which can change the list.

@@ -10,7 +10,7 @@ import { parseCrossSessionComposerCommand } from '../lib/crossSessionCommands'
 const windowsName = addressableSessionName({
   sessionId: '12345678-abcd',
   provider: 'codex',
-  cwd: 'C:\\Users\\Ada Lovelace\\agent viewer',
+  cwd: 'C:\\Users\\Ada Lovelace\\Brumby',
   summary: 'Fix https://example.test/a b',
 })
 assert.equal(windowsName, 'Fix-https-example.test-a-b-5678abcd')

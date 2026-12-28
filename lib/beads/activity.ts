@@ -23,11 +23,11 @@ function activity(verb: string, args: readonly string[], output: string, failed:
   return { verb: failed ? `Could not ${verb}` : past, ...(id ? { id } : {}), ...(detail ? { detail: clean(detail) } : {}), failed }
 }
 
-/** The command's words after `agent-viewer beads` (however the launcher was spelled), or null. */
+/** The command's words after `brumby beads` (however the launcher was spelled), or null. */
 function beadsArgs(words: readonly string[]): string[] | null {
   const at = words.indexOf('beads')
   if (at < 1 || at > 3) return null
-  return /(^|\/)agent-viewer(\.mjs)?$/.test(words[at - 1]!) ? words.slice(at + 1) : null
+  return /(^|\/)brumby(\.mjs)?$/.test(words[at - 1]!) ? words.slice(at + 1) : null
 }
 
 export function detectBeadActivities(toolName: string, input: unknown, output: string, failed = false): BeadActivity[] {

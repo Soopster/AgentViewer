@@ -5,8 +5,8 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const root = mkdtempSync(join(tmpdir(), 'adaptive-suggest-'))
-process.env.AGENT_VIEWER_UI_RECIPES_DIR = join(root, 'recipes')
-process.env.AGENT_VIEWER_ADAPTIVE_UI_DIR = join(root, 'state')
+process.env.BRUMBY_UI_RECIPES_DIR = join(root, 'recipes')
+process.env.BRUMBY_ADAPTIVE_UI_DIR = join(root, 'state')
 // tui.json lives under the working directory: run from a scratch one so the real file is never touched.
 process.chdir(root)
 const { suggest, SUGGEST_LIMITS } = await import('../lib/adaptiveUi/suggest')

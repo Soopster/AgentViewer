@@ -1,9 +1,9 @@
 // Session Goals — local persistence.
 //
-// One flat JSON file under .agent-viewer-data/, keyed by provider + instance +
+// One flat JSON file under .brumby-data/, keyed by provider + instance +
 // session so the same native session id can hold independent goals under two
-// configured accounts. Nothing here is provider-specific: a goal is a note the
-// viewer keeps for itself and acts on through sessionBackend.
+// configured accounts. Nothing here is provider-specific: a goal is a note
+// Brumby keeps for itself and acts on through sessionBackend.
 
 import path from 'node:path'
 import { readJson, updateJson } from './panels/jsonFile'
@@ -16,7 +16,7 @@ import {
 } from './sessionGoals'
 import type { AgentProvider } from './types'
 
-const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data')
 const GOALS_FILE = path.join(DATA_DIR, 'session-goals.json')
 
 export type SessionGoalTarget = {

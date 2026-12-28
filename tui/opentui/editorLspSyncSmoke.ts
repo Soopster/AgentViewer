@@ -126,7 +126,7 @@ console.log('Edits around astral characters never send half a surrogate pair.')
 
 // --- end to end against a real client ---------------------------------------
 
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-lsp-sync-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-editor-lsp-sync-'))
 try {
   const serverPath = join(cwd, 'fake-lsp.mjs')
   const sourcePath = join(cwd, 'main.ts')

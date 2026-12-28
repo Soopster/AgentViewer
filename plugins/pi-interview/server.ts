@@ -13,7 +13,7 @@ const parameters = Type.Object({
 })
 
 export const interviewTool: PiToolContribution<typeof parameters> = {
-  name: 'agent_viewer_interview',
+  name: 'brumby_interview',
   label: 'Interview',
   description: 'Ask the user several questions together and wait for a single submission. Use text, single-choice, or multiple-choice questions.',
   parameters,

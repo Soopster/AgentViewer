@@ -44,7 +44,7 @@ try {
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
   const page: Page = await browser.newPage({ viewport: { width: 1200, height: 800 } })
-  await page.addInitScript(() => localStorage.setItem('agentViewer:omniBarLayout', JSON.stringify([{ id: 'spaces', enabled: true }])))
+  await page.addInitScript(() => localStorage.setItem('brumby:omniBarLayout', JSON.stringify([{ id: 'spaces', enabled: true }])))
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(`http://127.0.0.1:${address.port}`)
@@ -142,7 +142,7 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="workspace-bar"] [role="tab"]').length === 1)
 
   // What the terminal app reads: the shared file holds the Web's tabs under web: keys.
-  const stored = JSON.parse(readFileSync(path.join(project, '.agent-viewer-data', 'spaces.json'), 'utf8'))
+  const stored = JSON.parse(readFileSync(path.join(project, '.brumby-data', 'spaces.json'), 'utf8'))
   const review = stored.spaces[0].workspaces.find((workspace: { name: string }) => workspace.name === 'Review')
   assert.deepEqual(review.values['web:tabs'].map((tab: { sessionId: string }) => tab.sessionId), ['s2', 's3'])
   assert.equal(stored.spaces.length, 2)

@@ -13,8 +13,8 @@ import { fileNavigationTarget } from '../plugins/files/domain/navigation'
 import { sessionIdentityKey } from '../lib/sessionIdentity'
 
 const temp = mkdtempSync(path.join(tmpdir(), 'mod-app-smoke-'))
-process.env.AGENT_VIEWER_PLUGINS_DIR = path.join(temp, 'mods')
-process.env.AGENT_VIEWER_INSPECTION_DIR = path.join(temp, 'inspection')
+process.env.BRUMBY_PLUGINS_DIR = path.join(temp, 'mods')
+process.env.BRUMBY_INSPECTION_DIR = path.join(temp, 'inspection')
 const fixture = path.join(temp, 'mods', 'app-fixture')
 mkdirSync(fixture, { recursive: true })
 const raw = { id: 'app-fixture', appServices: ['data', 'navigation'], views: [{ id: 'board', title: 'Board' }], commands: [{ id: 'inspect', label: 'Inspect' }], widgets: [{ id: 'state' }] }
@@ -83,7 +83,7 @@ try {
   assert.equal(readAppInspections().length, 2)
   assert.equal(readAppInspections('web-fixture').length, 1)
   assert.equal(readAppInspections('web-fixture', Date.now() + 16_000)[0].stale, true)
-  const cli = (args: string[]) => spawnSync(process.execPath, ['bin/agent-viewer.mjs', ...args], { cwd: process.cwd(), env: process.env, encoding: 'utf8', timeout: 25_000 })
+  const cli = (args: string[]) => spawnSync(process.execPath, ['bin/brumby.mjs', ...args], { cwd: process.cwd(), env: process.env, encoding: 'utf8', timeout: 25_000 })
   const status = cli(['app', 'status', '--instance', 'tui-fixture', '--json'])
   assert.equal(status.status, 0, status.stderr)
   assert.equal(JSON.parse(status.stdout).instances[0].app.instanceId, 'tui-fixture')

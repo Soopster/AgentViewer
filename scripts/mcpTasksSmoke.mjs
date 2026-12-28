@@ -104,12 +104,12 @@ await once(daemon, 'listening')
 const address = daemon.address()
 if (!address || typeof address === 'string') throw new Error('MCP Tasks smoke daemon did not bind')
 
-const testDir = await mkdtemp(path.join(tmpdir(), 'agent-viewer-mcp-tasks-'))
+const testDir = await mkdtemp(path.join(tmpdir(), 'brumby-mcp-tasks-'))
 const identityFile = path.join(testDir, 'identity.json')
 const taskFile = path.join(testDir, 'tasks.json')
-const launcher = fileURLToPath(new URL('../bin/agent-viewer.mjs', import.meta.url))
+const launcher = fileURLToPath(new URL('../bin/brumby.mjs', import.meta.url))
 const taskCapabilities = { extensions: { 'io.modelcontextprotocol/tasks': {} } }
-const clientInfo = { name: 'agent-viewer-mcp-tasks-smoke', version: '1.0.0' }
+const clientInfo = { name: 'brumby-mcp-tasks-smoke', version: '1.0.0' }
 
 function envelope(capabilities = taskCapabilities) {
   return {
@@ -126,9 +126,9 @@ async function rawClient() {
     stderr: 'pipe',
     env: {
       ...process.env,
-      AGENT_VIEWER_COORD_IDENTITY_FILE: identityFile,
-      AGENT_VIEWER_MCP_TASK_FILE: taskFile,
-      AGENT_VIEWER_COORD_TRANSPORT: 'http',
+      BRUMBY_COORD_IDENTITY_FILE: identityFile,
+      BRUMBY_MCP_TASK_FILE: taskFile,
+      BRUMBY_COORD_TRANSPORT: 'http',
     },
   })
   const pending = new Map()

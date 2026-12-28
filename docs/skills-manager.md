@@ -4,7 +4,7 @@ Open **Skills Manager** from the palette in Web or OpenTUI. It is a repository-p
 plugin available as a panel, window, or overlay.
 
 Browse known user and project skill folders for Claude, Codex, OpenCode, Pi, and
-Copilot, plus shared `.agents/skills` folders and the Agent Viewer skill library.
+Copilot, plus shared `.agents/skills` folders and the Brumby skill library.
 Configured account roots honor `CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
 `OPENCODE_CONFIG_DIR`, `XDG_CONFIG_HOME`, and `PI_CODING_AGENT_DIR`. Accounts pointing
 at the same physical folder appear as consumers of one shared location. No account
@@ -29,7 +29,7 @@ selection before **Apply copies** becomes available. Existing destinations with
 excluded local resources are blocked to prevent losing those files.
 
 Copies are independent directories. A replacement saves its previous bundle under
-`~/.agent-viewer/skills-manager/backups/<request-id>/` before swapping the directory.
+`~/.brumby/skills-manager/backups/<request-id>/` before swapping the directory.
 The operation rechecks the source, destinations, and account paths against the
 preview. Receipts prevent request replay from copying twice and show partial
 results and backup paths. Open **Recent copies** after a connection failure before
@@ -38,8 +38,8 @@ start a new session to use changes.
 
 A process-wide filesystem sync lock serializes copies across Web/TUI processes. If
 a process crashes, inspect its receipt, destination, backups, and any recovery path
-before removing `~/.agent-viewer/skills-manager/sync.lock`. An interrupted receipt
-is not automatically retried. The `AGENT_VIEWER_SKILLS_DATA_DIR` environment
+before removing `~/.brumby/skills-manager/sync.lock`. An interrupted receipt
+is not automatically retried. The `BRUMBY_SKILLS_DATA_DIR` environment
 variable overrides the manager's own state directory for fixtures.
 
 OpenTUI uses a Git-style workspace: compact Locations and Skills lists sit beside
@@ -74,5 +74,5 @@ Source inspiration: [Skillshare](https://github.com/runkids/skillshare), especia
 its target registry, account-root resolution, and separation of preparation,
 backup, and execution (`internal/config/targets.yaml`, `agent_config_dir.go`,
 `internal/sync/prepare_targets.go`, `execute_targets.go`). This feature is an
-independent implementation using Agent Viewer's plugin/service contracts. The
+independent implementation using Brumby's plugin/service contracts. The
 reference source is MIT licensed.

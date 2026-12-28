@@ -3,7 +3,7 @@ import { diagnosticsEnabled, heapSnapshotStream } from '@/lib/telemetry'
 
 // Stream a V8 heap snapshot as a downloadable .heapsnapshot file. Load it in
 // Chrome DevTools → Memory → "Load" to inspect retained objects / detached DOM
-// equivalents on the server heap. Gated behind AGENT_VIEWER_DIAG=1.
+// equivalents on the server heap. Gated behind BRUMBY_DIAG=1.
 //
 // Note: taking a snapshot briefly pauses the process and the file can be large.
 export async function GET() {
@@ -15,7 +15,7 @@ export async function GET() {
     return new Response(heapSnapshotStream(), {
       headers: {
         'Content-Type': 'application/octet-stream',
-        'Content-Disposition': `attachment; filename="agent-viewer-${stamp}.heapsnapshot"`,
+        'Content-Disposition': `attachment; filename="brumby-${stamp}.heapsnapshot"`,
         'Cache-Control': 'no-store',
       },
     })

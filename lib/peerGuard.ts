@@ -10,7 +10,7 @@ import { randomBytes } from 'node:crypto'
 import { isIP } from 'node:net'
 import { PEER_HEADER, PEER_TOKEN_KEY } from './peerHeader'
 
-const INSTALLED = Symbol.for('agentViewer.peerGuardInstalled')
+const INSTALLED = Symbol.for('brumby.peerGuardInstalled')
 
 // Every way node:http hands a request to the application.
 const STAMPED_EVENTS = new Set(['request', 'upgrade', 'connect', 'checkContinue', 'checkExpectation'])

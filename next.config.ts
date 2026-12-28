@@ -25,7 +25,7 @@ const nextConfig: NextConfig = {
     '/api/editor/lsp': [`./node_modules/@typescript/typescript-${process.platform}-${process.arch}/**/*`],
   },
   // Non-packaging directories the tracer otherwise sweeps into the
-  // standalone output: .agent-viewer-data is gitignored runtime state
+  // standalone output: .brumby-data is gitignored runtime state
   // (search index, coord worktrees, tags) whose nested worktree symlinks
   // fail to copy; .git and src-tauri/** are source-control/build-tool
   // metadata, and src-tauri/resources + src-tauri/target/release are this
@@ -35,10 +35,10 @@ const nextConfig: NextConfig = {
   // deep inside a rebuilt src-tauri/resources/next-standalone/.
   // Matched against every route and the instrumentation hook, so `**` rather
   // than `*`. Agent checkouts under .claude hold thousands of files, and
-  // .agent-viewer-data holds the remote-access credential: neither may be
+  // .brumby-data holds the remote-access credential: neither may be
   // traced into the packaged output.
   outputFileTracingExcludes: {
-    '**': ['.agent-viewer-data/**', '.agent-viewer-worktrees/**', '.claude/**', '.opencode/**', '.git/**', '.remember/**', 'src-tauri/**', 'design/**'],
+    '**': ['.brumby-data/**', '.brumby-worktrees/**', '.claude/**', '.opencode/**', '.git/**', '.remember/**', 'src-tauri/**', 'design/**'],
   },
   experimental: {
     optimizePackageImports: ['lucide-react', 'recharts'],
@@ -51,7 +51,7 @@ const nextConfig: NextConfig = {
     turbopackInputSourceMaps: false,
     // Server source maps cost about 270 MiB of dev server memory. Set the
     // variable to debug a server stack trace against its source.
-    serverSourceMaps: process.env.AGENT_VIEWER_SERVER_SOURCE_MAPS === '1',
+    serverSourceMaps: process.env.BRUMBY_SERVER_SOURCE_MAPS === '1',
   },
   logging: {
     browserToTerminal: 'warn',

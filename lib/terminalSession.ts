@@ -9,8 +9,8 @@
 //   close           (DELETE)-> kill the session tree
 //
 // The TUI payload is either Bun running `tui/opentui/main.tsx` (dev, or the
-// browser-only web app with Bun on PATH) or the standalone `agent-viewer-tui`
-// binary shipped as a Tauri sidecar — passed in via `AGENT_VIEWER_TUI_BIN` by
+// browser-only web app with Bun on PATH) or the standalone `brumby-tui`
+// binary shipped as a Tauri sidecar — passed in via `BRUMBY_TUI_BIN` by
 // `lib.rs` in packaged desktop builds.
 
 import { killProcessTree } from './processTree.mjs'
@@ -50,7 +50,7 @@ const DRAIN_TIMEOUT_MS = 60_000
 
 /** Resolve the TUI payload: packaged sidecar binary, or Bun + entrypoint. */
 function resolvePayload(): { exec: string; args: string[] } {
-  const packagedBin = process.env.AGENT_VIEWER_TUI_BIN
+  const packagedBin = process.env.BRUMBY_TUI_BIN
   if (packagedBin && existsSync(packagedBin)) {
     return { exec: packagedBin, args: [] }
   }

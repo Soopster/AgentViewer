@@ -183,7 +183,7 @@ export const piAdapter: SessionAdapter = {
 
   async readSlashCommands() {
     // Pi's SDK catalog includes interactive-only commands such as /settings,
-    // /resume, and /quit. AgentViewer has no matching modal/terminal lifecycle
+    // /resume, and /quit. Brumby has no matching modal/terminal lifecycle
     // for those, so advertise only commands this composer executes natively.
     return PI_SLASH_COMMANDS.map((command) => ({ ...command }))
   },

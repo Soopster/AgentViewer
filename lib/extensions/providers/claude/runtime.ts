@@ -1361,7 +1361,7 @@ export async function createClaudeStreamCold(args: ClaudeStreamColdArgs): Promis
                     ...(resumeDropsTurn ? { resumeDropsTurn } : {}),
                     forkSession: forkSessionOnSend,
                     includePartialMessages: true,
-                    // Interrupt only the foreground turn; Agent Viewer already exposes
+                    // Interrupt only the foreground turn; Brumby already exposes
                     // background agents/workflows through Query.backgroundTasks().
                     perTaskStopAffordance: true,
                     agentProgressSummaries: true,
@@ -1493,7 +1493,7 @@ export async function createClaudeStreamCold(args: ClaudeStreamColdArgs): Promis
                         realizedSessionId = messageSessionId;
                         viewerContext.sessionId = messageSessionId;
                         // The checkpoint was stamped with the id this turn was addressed
-                        // to, but a cold resume realizes its own — and the viewer follows
+                        // to, but a cold resume realizes its own — and Brumby follows
                         // the realized one. Left alone, every turn's snapshot would be
                         // filed under a session that is no longer on screen, and the
                         // session's own turn list would come back empty.

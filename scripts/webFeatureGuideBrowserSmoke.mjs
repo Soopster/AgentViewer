@@ -1,4 +1,4 @@
-// What's new in Agent Viewer on the Web: Try it runs the feature's command and
+// What's new in Brumby on the Web: Try it runs the feature's command and
 // the guide closes without closing what the command opened; a command no view
 // here can run leaves the guide open and says why.
 import assert from 'node:assert/strict'
@@ -31,7 +31,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}`)
   await page.getByRole('button', { name: 'Open guide' }).waitFor()
 
-  const guide = page.getByRole('dialog', { name: "What's new in Agent Viewer" })
+  const guide = page.getByRole('dialog', { name: "What's new in Brumby" })
   const openFeature = async (title) => {
     await page.getByRole('button', { name: 'Open guide' }).click()
     await guide.waitFor()

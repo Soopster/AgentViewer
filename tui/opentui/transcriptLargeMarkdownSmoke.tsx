@@ -11,7 +11,7 @@ import { testRender, act } from './testRender'
 import { summarizeFrameTimes } from './performanceBudget'
 import { STRUCTURED_MARKDOWN_ROWS } from './markdownBlocks'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-reader-window-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-reader-window-')))
 const view = 'conversation'
 const session: Session = {
   sessionId: 'reader-window', provider: 'codex', cwd: process.cwd(), summary: 'Reader window', lastModified: 1700000000000,

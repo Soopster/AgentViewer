@@ -6,7 +6,7 @@ import { SpacesController } from './spacesStore'
 import { workspaceOverview } from './workspaceOverviewData'
 import { applyWorkspaceWindowAction, restoreShelvedWorkspaceWindow, shelveWorkspaceWindow } from './workspaceWindowShelf'
 
-const cwd = mkdtempSync(path.join(tmpdir(), 'av-window-shelf-'))
+const cwd = mkdtempSync(path.join(tmpdir(), 'brumby-window-shelf-'))
 try {
   const controller = new SpacesController(cwd)
   const workspace = controller.activeWorkspace()!

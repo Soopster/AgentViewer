@@ -80,15 +80,15 @@ const threaded = buildThreadedMessages([
   ...toolCall('inbox', 'coord_read_inbox', { value: { request_id: 'r-1' } },
     JSON.stringify([{ type: 'inputText', text: JSON.stringify({ messages: [], acknowledged: [], nextCursor: null }) }])),
   // A conversation that predates its binding calls the session client through the shell.
-  ...toolCall('shell', 'Bash', { command: `/bin/zsh -lc "'/opt/bun/bin/bun.exe' '/repo/.agent-viewer-data/agent-coordination/session-bindings/client.mjs' '/repo/.agent-viewer-data/agent-coordination/session-bindings/ca205186.json' coord_status '{}'"` },
+  ...toolCall('shell', 'Bash', { command: `/bin/zsh -lc "'/opt/bun/bin/bun.exe' '/repo/.brumby-data/agent-coordination/session-bindings/client.mjs' '/repo/.brumby-data/agent-coordination/session-bindings/ca205186.json' coord_status '{}'"` },
     JSON.stringify(DIGEST)),
-  ...toolCall('mcp', 'mcp__agent-viewer__coord_status', {}, [{ type: 'text', text: JSON.stringify(DIGEST) }]),
-  ...toolCall('status-full', 'mcp__agent-viewer__coord_status', {}, [{ type: 'text', text: JSON.stringify(STATUS) }]),
+  ...toolCall('mcp', 'mcp__brumby__coord_status', {}, [{ type: 'text', text: JSON.stringify(DIGEST) }]),
+  ...toolCall('status-full', 'mcp__brumby__coord_status', {}, [{ type: 'text', text: JSON.stringify(STATUS) }]),
   // A shell transport cuts a long result off mid-object.
-  ...toolCall('status-cut', 'mcp__agent-viewer__coord_status', {}, [{ type: 'text', text: JSON.stringify(STATUS).slice(0, 180) }]),
-  ...toolCall('inbox-one', 'mcp__agent-viewer__coord_read_inbox', {}, [{ type: 'text', text: JSON.stringify({ messages: [{ id: 'm-1', fromAgentId: 'a-nova', kind: 'request', priority: 'normal', replyRequired: true, body: 'Which stanza closes it?' }], acknowledged: ['m-1'], nextCursor: null }) }]),
-  ...toolCall('refused', 'mcp__agent-viewer__coord_complete_task', { task_id: 'task-2', summary: 'Done.' }, [{ type: 'text', text: JSON.stringify({ ...DIGEST, accepted: false, reason: 'Changes outside granted paths: lib/x.ts' }) }]),
-  ...toolCall('send', 'mcp__agent-viewer__coord_send_message', { to: 'nova', message: 'Reviewed: keep the guard.', kind: 'response', reply_required: true }, [{ type: 'text', text: JSON.stringify({ ...DIGEST, delivery: [{ name: 'nova', status: 'stale', ageSeconds: 400 }] }) }]),
+  ...toolCall('status-cut', 'mcp__brumby__coord_status', {}, [{ type: 'text', text: JSON.stringify(STATUS).slice(0, 180) }]),
+  ...toolCall('inbox-one', 'mcp__brumby__coord_read_inbox', {}, [{ type: 'text', text: JSON.stringify({ messages: [{ id: 'm-1', fromAgentId: 'a-nova', kind: 'request', priority: 'normal', replyRequired: true, body: 'Which stanza closes it?' }], acknowledged: ['m-1'], nextCursor: null }) }]),
+  ...toolCall('refused', 'mcp__brumby__coord_complete_task', { task_id: 'task-2', summary: 'Done.' }, [{ type: 'text', text: JSON.stringify({ ...DIGEST, accepted: false, reason: 'Changes outside granted paths: lib/x.ts' }) }]),
+  ...toolCall('send', 'mcp__brumby__coord_send_message', { to: 'nova', message: 'Reviewed: keep the guard.', kind: 'response', reply_required: true }, [{ type: 'text', text: JSON.stringify({ ...DIGEST, delivery: [{ name: 'nova', status: 'stale', ageSeconds: 400 }] }) }]),
   ...toolCall('other', 'Bash', { command: 'cat client.mjs binding.json' }, 'plain output'),
 ])
 const blocksOf = (uuid: string) => threaded.find((message) => message.uuid === uuid)!.blocks

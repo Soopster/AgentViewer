@@ -36,8 +36,8 @@ Call `coord_status` and confirm: three tasks exist, A and B are `role: teammate`
 Only now do I bring in Codex and OpenCode. Since these are different provider CLIs, I'd use the bounded supervisor pattern rather than assuming they're already in an interactive session:
 
 ```
-agent-viewer coord worker --join <run-id> --name codex-refactor --provider codex --attach <url>
-agent-viewer coord worker --join <run-id> --name opencode-refactor --provider opencode --attach <url>
+brumby coord worker --join <run-id> --name codex-refactor --provider codex --attach <url>
+brumby coord worker --join <run-id> --name opencode-refactor --provider opencode --attach <url>
 ```
 
 (Or `--join latest` if I don't want to pass the run ID explicitly.) I'd keep the default isolated-checkout behavior (each teammate gets its own checkout) unless there's a specific reason this refactor needs a shared checkout — isolation is the safer default for parallel edits across independent files.
@@ -52,7 +52,7 @@ After both workers join, I call `coord_status` again and check `snapshot.agents[
 2. `coord_create_run` (objective, provider: claude, cwd, participant_limit ≥3, autonomy/acceptanceContract)
 3. `coord_create_task` × 3 — Task A (teammate, lane 1, no deps), Task B (teammate, lane 2, no deps), Task C (lead, depends on A+B)
 4. `coord_status` — verify the graph is seeded correctly, nothing claimed yet
-5. `agent-viewer coord worker --join <run-id> --provider codex ...` and `--provider opencode ...` — bring teammates in only now
+5. `brumby coord worker --join <run-id> --provider codex ...` and `--provider opencode ...` — bring teammates in only now
 6. `coord_status` again — confirm each teammate actually claimed a distinct lane and is `working`, not just `ready`
 
 Only after step 6 confirms real claims would I step back into the lead loop: draining inbox, watching for blockers/locks, and waiting for both lanes to complete before claiming Task C myself for integration.

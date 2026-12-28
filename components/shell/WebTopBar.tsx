@@ -21,16 +21,16 @@ export function WebTopBar(actions: WebShellActions) {
   const overview = useWebShellOverview(actions)
   if (widgets.length === 0) return null
   return (
-    <div className="av-web-header">
-      <div data-plugin-widget-slot="top-bar" className="av-web-header-widgets">
+    <div className="brumby-web-header">
+      <div data-plugin-widget-slot="top-bar" className="brumby-web-header-widgets">
       {widgets.map(({ pluginId, id, view }) => { const Widget = steady(view); return (
         <Boundary key={`${pluginId}:${id}`} id={`${pluginId}:${id}`}>
           <div data-plugin-widget={`${pluginId}:${id}`}><Widget slot="top-bar" services={{ 'shell-overview': overview }} /></div>
         </Boundary>
       ) })}
       </div>
-      <div ref={setHeaderStatusSlot} className="av-header-status" />
-      <div ref={setHeaderToolsSlot} className="av-web-header-tools" />
+      <div ref={setHeaderStatusSlot} className="brumby-header-status" />
+      <div ref={setHeaderToolsSlot} className="brumby-web-header-tools" />
     </div>
   )
 }

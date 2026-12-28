@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
-// OpenTUI popover for the IDE bridge — the third Claude composer flow. agentViewer
-// hosts a Claude Code IDE endpoint (channels/agentviewer-ide.ts) an external
+// OpenTUI popover for the IDE bridge — the third Claude composer flow. brumby
+// hosts a Claude Code IDE endpoint (channels/brumby-ide.ts) an external
 // `claude` connects to. This panel shows the IDE tool calls that session makes
 // (openFile, getDiagnostics, …), lets you accept/reject blocking openDiff
 // requests (^Y / ^N), and pushes @file mentions into the session. Mirrors
@@ -344,7 +344,7 @@ export function IdeBridgePopover({
         <box paddingX={1} paddingTop={1} paddingBottom={1} flexDirection="column" gap={1}>
           {entries.length === 0 ? (
             <text fg={theme.dim} wrapMode="word" width={innerW}>
-              agentViewer is hosting a Claude Code IDE endpoint (start it with `bun run channels/agentviewer-ide.ts`,
+              brumby is hosting a Claude Code IDE endpoint (start it with `bun run channels/brumby-ide.ts`,
               then launch `claude` in the same shell with the printed CLAUDE_CODE_SSE_PORT / ENABLE_IDE_INTEGRATION
               exports). The session's IDE tool calls and diffs appear here. Type `path/to/file.ts:10-20` below to push
               an @mention.

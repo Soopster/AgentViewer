@@ -3,22 +3,22 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-const smokeRoot = mkdtempSync(path.join(tmpdir(), 'agent-viewer-coord-state-smoke-'))
-const outsideLog = path.join(tmpdir(), `agent-viewer-coord-outside-${process.pid}.log`)
-process.env.AGENT_VIEWER_COORD_HOME = smokeRoot
-process.env.AGENT_VIEWER_COORD_WORKER_RETENTION_DAYS = '1'
+const smokeRoot = mkdtempSync(path.join(tmpdir(), 'brumby-coord-state-smoke-'))
+const outsideLog = path.join(tmpdir(), `brumby-coord-outside-${process.pid}.log`)
+process.env.BRUMBY_COORD_HOME = smokeRoot
+process.env.BRUMBY_COORD_WORKER_RETENTION_DAYS = '1'
 
 const {
   listWorkerRecords,
   workerLogPath,
   workerRecordPath,
   writeWorkerRecord,
-} = await import('../bin/agent-viewer-coord-state.mjs')
+} = await import('../bin/brumby-coord-state.mjs')
 
 const identityFile = path.join(smokeRoot, 'identity.json')
 // The marker argument makes this child look like the actual worker command to
 // `ps`, while keeping the smoke hermetic and independent of a running daemon.
-const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1_000)', 'agent-viewer-coord-worker.mjs'], {
+const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1_000)', 'brumby-coord-worker.mjs'], {
   stdio: 'ignore',
 })
 const processInspectionAvailable = process.platform === 'win32'

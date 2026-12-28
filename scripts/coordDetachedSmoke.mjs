@@ -6,11 +6,11 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { launchDetachedWorker } from '../bin/agent-viewer-coord-detached.mjs'
-import { workerRecordPath, processAlive } from '../bin/agent-viewer-coord-state.mjs'
+import { launchDetachedWorker } from '../bin/brumby-coord-detached.mjs'
+import { workerRecordPath, processAlive } from '../bin/brumby-coord-state.mjs'
 
 const root = await mkdtemp(path.join(tmpdir(), 'coord-detached-'))
-process.env.AGENT_VIEWER_COORD_HOME = path.join(root, 'registry')
+process.env.BRUMBY_COORD_HOME = path.join(root, 'registry')
 const cli = path.join(root, 'codex.mjs')
 await writeFile(cli, `#!/usr/bin/env node
 import { existsSync, writeFileSync } from 'node:fs'
@@ -19,7 +19,7 @@ while (!existsSync(process.env.PROVIDER_RELEASE)) await new Promise(resolve => s
 console.log(JSON.stringify({ type: 'thread.started', thread_id: 'detached-smoke' }))
 `)
 await chmod(cli, 0o700)
-const launcher = fileURLToPath(new URL('../bin/agent-viewer.mjs', import.meta.url))
+const launcher = fileURLToPath(new URL('../bin/brumby.mjs', import.meta.url))
 const identities = []
 const providers = []
 const daemon = createServer(async (request, response) => {
@@ -62,7 +62,7 @@ async function launch(name, mode) {
   const child = spawn(process.execPath, [launcher, 'coord', 'worker',
     ...mode, '--detach', '--name', name, '--identity', identity, '--cwd', root,
     '--attach', String(daemon.address().port)], {
-    env: { ...process.env, AGENT_VIEWER_COORD_TRANSPORT: 'http', CODEX_PATH: cli,
+    env: { ...process.env, BRUMBY_COORD_TRANSPORT: 'http', CODEX_PATH: cli,
       PROVIDER_STARTED: started, PROVIDER_RELEASE: release },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -103,7 +103,7 @@ try {
     '--cwd', root, '--attach', String(daemon.address().port),
   ], {
     timeoutMs: 50,
-    env: { ...process.env, AGENT_VIEWER_COORD_TRANSPORT: 'http', CODEX_PATH: cli,
+    env: { ...process.env, BRUMBY_COORD_TRANSPORT: 'http', CODEX_PATH: cli,
       PROVIDER_STARTED: slowStarted, PROVIDER_RELEASE: slowRelease },
   }), /startup is unconfirmed.*before retrying/)
   const slowProvider = Number(await until(() => readFile(slowStarted, 'utf8'), Boolean))

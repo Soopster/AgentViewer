@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Agent Viewer",
+  "productName": "Brumby",
   "version": "0.1.0",
-  "identifier": "dev.agentviewer.desktop",
+  "identifier": "com.soopster.brumby.desktop",
   "build": {
     "beforeBuildCommand": "node scripts/checkPackage.mjs desktop",
     "beforeBundleCommand": "node scripts/checkPackage.mjs desktop",
@@ -12,7 +12,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Agent Viewer",
+        "title": "Brumby",
         "width": 1280,
         "height": 860,
         "minWidth": 720,
@@ -39,8 +39,8 @@
       "resources/next-standalone": "next-standalone"
     },
     "externalBin": [
-      "binaries/agent-viewer-ahp",
-      "binaries/agent-viewer-tui"
+      "binaries/brumby-ahp",
+      "binaries/brumby-tui"
     ],
     "android": {
       "debugApplicationIdSuffix": ".debug"

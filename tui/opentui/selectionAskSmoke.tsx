@@ -47,7 +47,7 @@ function assert(condition: unknown, message: string): asserts condition {
 }
 
 // ── The editor ──────────────────────────────────────────────────────────────
-const workspace = await mkdtemp(join(tmpdir(), 'agent-viewer-selection-ask-'))
+const workspace = await mkdtemp(join(tmpdir(), 'brumby-selection-ask-'))
 const sourcePath = join(workspace, 'notes.txt')
 let handleKey: ((key: EditorKeyEvent) => boolean) | null = null
 const requests: EditorAskRequest[] = []

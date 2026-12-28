@@ -19,15 +19,15 @@ import { PluginSurfaceHost } from './shell/PluginSurfaceHost'
 import { ComposerStatusWidgetHost, PluginWidgetHost } from './shell/PluginWidgetHost'
 import type { TuiPluginKeyHandler } from './shell/pluginTypes'
 
-assert.equal(formatSessionTitle({ sessionId: 'test', summary: 'Hi<agent_viewer_project_memory>Hidden' }), 'Hi')
-assert.equal(formatSessionTitle({ sessionId: 'test', customTitle: 'A chosen title', summary: 'Hi<agent_viewer_project_memory>Hidden' }), 'A chosen title')
+assert.equal(formatSessionTitle({ sessionId: 'test', summary: 'Hi<brumby_project_memory>Hidden' }), 'Hi')
+assert.equal(formatSessionTitle({ sessionId: 'test', customTitle: 'A chosen title', summary: 'Hi<brumby_project_memory>Hidden' }), 'A chosen title')
 
-const originalAttach = process.env.AGENT_VIEWER_ATTACH
-delete process.env.AGENT_VIEWER_ATTACH
+const originalAttach = process.env.BRUMBY_ATTACH
+delete process.env.BRUMBY_ATTACH
 const root = await mkdtemp(path.join(tmpdir(), 'tamagotchi-tui-'))
-process.env.AGENT_VIEWER_TAMAGOTCHI_DIR = root
-process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(root, 'plugins.json')
-process.env.AGENT_VIEWER_PLUGINS_DIR = path.join(root, 'mods')
+process.env.BRUMBY_TAMAGOTCHI_DIR = root
+process.env.BRUMBY_PLUGIN_SETTINGS = path.join(root, 'plugins.json')
+process.env.BRUMBY_PLUGINS_DIR = path.join(root, 'mods')
 let handler: TuiPluginKeyHandler | undefined
 const register = (next: TuiPluginKeyHandler) => { handler = next }
 const width = 105, height = 30
@@ -118,7 +118,7 @@ try {
   await act(async () => { applyPluginSettings(disabled) })
   assert(!setup.captureCharFrame().includes('Tamagotchi'))
 
-  process.env.AGENT_VIEWER_ATTACH = 'https://tamagotchi.test'
+  process.env.BRUMBY_ATTACH = 'https://tamagotchi.test'
   globalThis.fetch = async (input, init) => {
     const request = new Request(input, init)
     assert.equal(request.url, 'https://tamagotchi.test/api/tamagotchi')
@@ -138,13 +138,13 @@ try {
   await until('4 XP')
   await act(async () => {
     modAppStore.publish({ ...EMPTY_MOD_APP, renderer: 'tui', selectedKey: 'sample', sessions: [{
-      key: 'sample', title: 'Hi, companion\n\n<agent_viewer_project_memory>\nInjected context',
+      key: 'sample', title: 'Hi, companion\n\n<brumby_project_memory>\nInjected context',
       cwd: null, activity: 'idle', target: { provider: 'codex', sessionId: 'sample' },
     }] })
   })
   await until('Session · Hi, companion')
   const full = setup.captureCharFrame().split('\n')
-  assert(!full.some(row => /agent_viewer_project_memory|Injected context/.test(row)))
+  assert(!full.some(row => /brumby_project_memory|Injected context/.test(row)))
   const borderY = full.findIndex(row => row.includes('Tamagotchi') && row.includes('window'))
   assert(borderY >= 0, 'the window control stays on the top border')
   const scene = full.slice(borderY + 3, borderY + 12)
@@ -156,7 +156,7 @@ try {
   await until('[Profile]')
   const compact = setup.captureCharFrame()
   assert(compact.includes('[Pat]') && compact.includes('[Mute]') && compact.includes('4 XP'))
-  assert(!compact.includes('agent_viewer_project_memory'))
+  assert(!compact.includes('brumby_project_memory'))
   assert.equal(daemonReads, 1)
   assert.equal(daemonWrites, 1)
   assert.equal((await petStore().read())?.xp, 4)
@@ -164,8 +164,8 @@ try {
 } finally {
   await act(async () => { setup.renderer.destroy() })
   globalThis.fetch = fetchOriginal
-  if (originalAttach === undefined) delete process.env.AGENT_VIEWER_ATTACH
-  else process.env.AGENT_VIEWER_ATTACH = originalAttach
+  if (originalAttach === undefined) delete process.env.BRUMBY_ATTACH
+  else process.env.BRUMBY_ATTACH = originalAttach
   await rm(root, { recursive: true, force: true })
 }
 process.exit(0)

@@ -46,7 +46,7 @@ interface TrustableRequest {
  *  EventSource (used for the SSE session/run-changes streams) can't send
  *  custom headers, so the cookie — not the header — is what makes those
  *  work for a paired remote client; carried automatically once set. */
-export const REMOTE_ACCESS_COOKIE = 'agent_viewer_remote_token'
+export const REMOTE_ACCESS_COOKIE = 'brumby_remote_token'
 
 /** Two scopes, not eight. `read-only` can watch a run but not drive one;
  *  proxy.ts turns that into "no mutating methods". More granular scopes can
@@ -74,7 +74,7 @@ function cookieValue(cookieHeader: string | null, name: string): string | null {
 
 // --- State ----------------------------------------------------------------
 
-const REMOTE_AUTH_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'remote-access.json')
+const REMOTE_AUTH_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'remote-access.json')
 
 /** Minted for a QR code; single-use and short-lived. */
 export interface RemotePairing {
@@ -98,7 +98,7 @@ export interface RemoteDeviceSession {
 }
 
 export interface RemoteAccessState {
-  /** Read at process start by bin/agent-viewer.mjs and src-tauri/src/lib.rs to
+  /** Read at process start by bin/brumby.mjs and src-tauri/src/lib.rs to
    *  decide the bind address, so it must stay a top-level boolean. */
   enabled: boolean
   createdAt: string | null
@@ -209,10 +209,10 @@ async function readState(): Promise<RemoteAccessState> {
  *  leaves unparseable JSON, which readState() treats as "no state", silently
  *  unpairing every device. Writing to a temp file and renaming makes the
  *  replacement atomic; the same shape the coordinator's own records use
- *  (bin/agent-viewer-coord-state.mjs).
+ *  (bin/brumby-coord-state.mjs).
  *
  *  The 0700 on the directory only applies when this call creates it — an
- *  install that already has `.agent-viewer-data` keeps whatever mode it had.
+ *  install that already has `.brumby-data` keeps whatever mode it had.
  *  That is fine: the 0600 on the file is what actually protects the token, and
  *  silently re-permissioning a directory full of the user's other data is not
  *  this function's business. */

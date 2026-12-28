@@ -45,7 +45,7 @@ assert.match(runningInspection.guidance, /not proof of a live process/)
 settle(); await running
 assert.equal((await inspect('in-flight')).state, 'completed')
 const { Database } = await (0, eval)('import("bun:sqlite")')
-const db = new Database('.agent-viewer-data/agent-coordination/coordination.sqlite')
+const db = new Database('.brumby-data/agent-coordination/coordination.sqlite')
 db.query('DELETE FROM protocol_idempotency WHERE run_id = ? AND agent_id = ? AND action = ? AND request_id = ?').run(lead.runId, lead.agentId, 'create_task', 'created-once')
 const expired = await inspect('created-once')
 assert.equal(expired.state, 'completed')

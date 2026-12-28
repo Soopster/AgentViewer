@@ -25,7 +25,7 @@ export const THEME_GROUPS: Array<{ category: ThemeCategory; label: string; theme
 ]
 
 const BUILTIN_IDS: ReadonlySet<string> = new Set(THEMES)
-export const THEME_STYLE_ELEMENT_PREFIX = 'agent-viewer-theme-'
+export const THEME_STYLE_ELEMENT_PREFIX = 'brumby-theme-'
 const STYLE_ELEMENT_PREFIX = THEME_STYLE_ELEMENT_PREFIX
 /** What `css` reads as for a bundled theme in the browser: its rules are in /themes.css (lib/build/strip-theme-payload-loader.cjs). */
 export const SERVER_STYLED_THEME_CSS = '@server'

@@ -137,10 +137,10 @@ export default function BrowserSurface({
         </a>
       </div>
 
-      {current && <div className="av-context-source">
+      {current && <div className="brumby-context-source">
         <button type="button" onClick={() => setInteractive(true)} title="Use an isolated Chrome tab for a local development server">Interactive preview</button>
       </div>}
-      {onAttachContext && current && <div className="av-context-source">
+      {onAttachContext && current && <div className="brumby-context-source">
         <button type="button" onClick={() => setContextOpen(open => !open)}>Attach page context</button>
         {contextOpen && <div>
           <label>Page note<input aria-label="Page note" value={contextNote} onChange={event => setContextNote(event.target.value)} placeholder="What should the agent look at?" /></label>
@@ -183,7 +183,7 @@ export default function BrowserSurface({
                 key={preset}
                 type="button"
                 onClick={() => navigate(preset)}
-                className="av-hover-control"
+                className="brumby-hover-control"
                 style={{
                   height: 26,
                   padding: '0 10px',

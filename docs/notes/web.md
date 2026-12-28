@@ -110,7 +110,7 @@ kept it for good, one per Codex turn. A stream that pushes takes `byteBacklog()`
 
 **Work over every session is not done in the web server** (`lib/ownProcess.ts`). Opening Analytics (the archive scan) and rebuilding the search index read
 every transcript of every provider: ~14s of CPU on the thread that answers every request, up to 1.5GB, and four provider processes left behind.
-Both now run as `agent-viewer report scan|index` and end with what they started; sessions open in 120-260ms meanwhile and the server stays at 115-160MB.
+Both now run as `brumby report scan|index` and end with what they started; sessions open in 120-260ms meanwhile and the server stays at 115-160MB.
 Where the process cannot run, the server does the work itself. The server clears the index, never the child: clearing deletes the file, and the
 other process would go on writing to the deleted one. `archiveSmoke.ts`.
 

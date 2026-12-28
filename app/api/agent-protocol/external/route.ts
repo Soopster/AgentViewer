@@ -10,7 +10,7 @@ export async function POST(request: Request) {
     return NextResponse.json(result, {
       headers: {
         'Cache-Control': 'no-store',
-        'X-Agent-Viewer-Coord-Protocol': String(EXTERNAL_COORD_PROTOCOL_VERSION),
+        'X-Brumby-Coord-Protocol': String(EXTERNAL_COORD_PROTOCOL_VERSION),
       },
     })
   } catch (error) {

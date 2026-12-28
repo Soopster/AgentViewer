@@ -1,4 +1,4 @@
-import type { DashboardTab } from '@/components/viewer-navigation/model'
+import type { DashboardTab } from '@/components/brumby-navigation/model'
 import type { SessionMetadataCallbacks } from '@/components/session-catalog/actions'
 import type { ProviderInstanceSummary, ProviderSelection, Session } from '@/lib/types'
 

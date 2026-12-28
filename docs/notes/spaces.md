@@ -2,7 +2,7 @@
 
 ## Spaces are shared by the TUI and the Web, and both write the file
 
-`.agent-viewer-data/spaces.json` is one list for both apps: the TUI's `SpacesController`
+`.brumby-data/spaces.json` is one list for both apps: the TUI's `SpacesController`
 (`tui/opentui/spacesStore.ts`) and the Web's `/api/spaces` (`app/api/spaces/route.ts`, UI in
 `components/spaces/`). The pure half — types, validation, operations, the merge — is
 `lib/spaces/state.ts`; labels and close warnings both apps draw are `lib/spaces/labels.ts`.
@@ -21,7 +21,7 @@
   (0.3-0.5ms against 0.5ms warm), and the file operations are already asynchronous. Keep what goes in `values` small
   instead; reading positions are capped (`rememberTranscriptWindowPosition`). `spacesSaveSmoke.ts`.
 - **Which space is active is per app.** The file's `activeSpaceId` is the TUI's; the Web keeps its
-  own in `localStorage` (`agentViewer:activeSpace`) and never writes it, so switching in one app
+  own in `localStorage` (`brumby:activeSpace`) and never writes it, so switching in one app
   never moves the other.
 - **Each app keeps its own per-workspace state in `values`**; the Web's keys start with `web:`
   (tabs, pins, location, scope — `lib/spaces/web.ts`) and the route refuses any other key.

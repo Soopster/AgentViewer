@@ -34,19 +34,19 @@ declare global {
   // warm pool. Keep their dispatchers and pending dialog resolvers alongside
   // them so a reload cannot orphan an answerable prompt.
   // eslint-disable-next-line no-var
-  var __agentViewerPiUiHandlers: Map<string, PiUiHandler> | undefined
+  var __brumbyPiUiHandlers: Map<string, PiUiHandler> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerPiUiBoundSessions: WeakSet<object> | undefined
+  var __brumbyPiUiBoundSessions: WeakSet<object> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerPendingPiUiRequests: Map<string, PendingPiUiRequest> | undefined
+  var __brumbyPendingPiUiRequests: Map<string, PendingPiUiRequest> | undefined
 }
 
-const piUiHandlers = globalThis.__agentViewerPiUiHandlers
-  ?? (globalThis.__agentViewerPiUiHandlers = new Map<string, PiUiHandler>())
-const piUiBoundSessions = globalThis.__agentViewerPiUiBoundSessions
-  ?? (globalThis.__agentViewerPiUiBoundSessions = new WeakSet<object>())
-const pendingPiUiRequests = globalThis.__agentViewerPendingPiUiRequests
-  ?? (globalThis.__agentViewerPendingPiUiRequests = new Map<string, PendingPiUiRequest>())
+const piUiHandlers = globalThis.__brumbyPiUiHandlers
+  ?? (globalThis.__brumbyPiUiHandlers = new Map<string, PiUiHandler>())
+const piUiBoundSessions = globalThis.__brumbyPiUiBoundSessions
+  ?? (globalThis.__brumbyPiUiBoundSessions = new WeakSet<object>())
+const pendingPiUiRequests = globalThis.__brumbyPendingPiUiRequests
+  ?? (globalThis.__brumbyPendingPiUiRequests = new Map<string, PendingPiUiRequest>())
 
 function piUiSessionKey(sessionId: string): string {
   return JSON.stringify([currentProviderInstanceId('pi'), sessionId])
@@ -114,7 +114,7 @@ export async function ensurePiExtensionUiBound(session: AgentSession, sessionId:
     theme: {},
     getAllThemes: () => [],
     getTheme: () => undefined,
-    setTheme: () => ({ success: false, error: 'Theme switching is owned by AgentViewer' }),
+    setTheme: () => ({ success: false, error: 'Theme switching is owned by Brumby' }),
     getToolsExpanded: () => false,
     setToolsExpanded: () => {},
   } as unknown as NonNullable<Parameters<AgentSession['bindExtensions']>[0]['uiContext']>

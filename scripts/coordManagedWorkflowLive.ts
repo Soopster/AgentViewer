@@ -21,7 +21,7 @@ const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8' 
 git('init', '-q')
 git('config', 'user.name', 'Smoke')
 git('config', 'user.email', 'smoke@example.test')
-writeFileSync('.gitignore', '.agent-viewer-data/\n')
+writeFileSync('.gitignore', '.brumby-data/\n')
 const codes = [randomUUID().slice(0, 8), randomUUID().slice(0, 8)]
 for (const [index, code] of codes.entries()) writeFileSync(`evidence-${index + 1}.txt`, `Review code: ${code}\n`)
 const name = 'managed-pinned-dependencies'

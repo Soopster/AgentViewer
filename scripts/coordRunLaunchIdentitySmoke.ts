@@ -62,7 +62,7 @@ try {
   for (const providerInstanceId of ['', '   ', 12, null]) assert.equal((await post({ providerInstanceId })).status, 400)
   await assert.rejects(() => coord.startProtocolRun({ prompt: 'Invalid explicit account', baseCwd: cwd, provider: 'codex', providerInstanceId: ' ' }), /non-empty string/)
   assert.equal(creations.length, 0, 'invalid identity is refused before provider sessions')
-  assert.equal(existsSync(path.join(cwd, '.agent-viewer-data/agent-coordination')), false, 'invalid identity is refused before coordinator storage')
+  assert.equal(existsSync(path.join(cwd, '.brumby-data/agent-coordination')), false, 'invalid identity is refused before coordinator storage')
 
   const personalResponse = await post({ providerInstanceId: 'personal', teammateProviders: ['codex', 'claude'], model: 'personal-model', effort: 'high' })
   assert.equal(personalResponse.status, 200, await personalResponse.clone().text())
@@ -104,14 +104,14 @@ try {
   assert.equal(turns.find(turn => turn.sessionId === work.sessions[0]!.sessionId)!.instance, 'work')
 
   const beforeCollision = (await coord.listProtocolRuns()).length
-  const controllerCount = globalThis.__agentViewerCoordinatorControllers!.size
+  const controllerCount = globalThis.__brumbyCoordinatorControllers!.size
   collisionId = personal.sessions[0]!.sessionId
   const collision = await post({ providerInstanceId: 'work' })
   collisionId = undefined
   assert.equal(collision.status, 500)
   assert.match((await collision.json()).error, /ambiguous runtime binding/)
   assert.equal((await coord.listProtocolRuns()).length, beforeCollision, 'native-ID collision cannot persist an aliased run')
-  assert.equal(globalThis.__agentViewerCoordinatorControllers!.size, controllerCount, 'failed launch leaves no active controller')
+  assert.equal(globalThis.__brumbyCoordinatorControllers!.size, controllerCount, 'failed launch leaves no active controller')
   assert.equal(getCoordinatorCodexIdentity(personal.sessions[0]!.sessionId, 'work'), undefined)
 
   const legacy = await instances.withProviderInstance('personal', 'codex', () => coord.startProtocolRun({ prompt: 'Existing SDK binding', baseCwd: cwd, provider: 'codex', useWorktrees: false }))

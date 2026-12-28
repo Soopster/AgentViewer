@@ -4,8 +4,8 @@ import { spawnSync } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
 
-const dir = process.env.AGENT_VIEWER_SCHEDULES_DIR ?? mkdtempSync(path.join(os.tmpdir(), 'schedules-smoke-'))
-process.env.AGENT_VIEWER_SCHEDULES_DIR = dir
+const dir = process.env.BRUMBY_SCHEDULES_DIR ?? mkdtempSync(path.join(os.tmpdir(), 'schedules-smoke-'))
+process.env.BRUMBY_SCHEDULES_DIR = dir
 
 const { acquireScheduleLease, runScheduleTick, setScheduleRunner, SCHEDULE_TICK_MS } = await import('../lib/schedules/engine')
 const { readScheduleState, updateScheduleState } = await import('../lib/schedules/store')
@@ -102,6 +102,6 @@ await settle()
 assert.deepEqual(fired, [], 'and never fires again')
 
 // Kill switch.
-process.env.AGENT_VIEWER_SCHEDULES = '0'
+process.env.BRUMBY_SCHEDULES = '0'
 assert.deepEqual(await runScheduleTick(late + 10 * 60_000), [])
 console.log('scheduleEngineSmoke ok')

@@ -108,7 +108,7 @@ function SessionListInner({
   const [collapsedPanel, setCollapsedPanel] = useState<CollapsedPanel | null>(null)
   const providerSelectClassName = colorTreatment === 'flat'
     ? cn(nativeSelectBaseClassName,
-      'av-hover-control h-8 rounded-md border-transparent bg-[var(--surface-2)] bg-none px-3 text-[12px] font-medium shadow-none')
+      'brumby-hover-control h-8 rounded-md border-transparent bg-[var(--surface-2)] bg-none px-3 text-[12px] font-medium shadow-none')
     : providerNativeSelectClassName
   const providerSelectRef = useRef<HTMLSelectElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -192,8 +192,8 @@ function SessionListInner({
   const [renameKey, setRenameKey] = useState<string | null>(null)
   useEffect(() => {
     try {
-      if (window.localStorage.getItem('agentViewer:sidebarTab') === 'coordinator') setSidebarTabState('coordinator')
-      if (window.localStorage.getItem('agentViewer:sidebarCompact') === '1') setCompactRowsState(true)
+      if (window.localStorage.getItem('brumby:sidebarTab') === 'coordinator') setSidebarTabState('coordinator')
+      if (window.localStorage.getItem('brumby:sidebarCompact') === '1') setCompactRowsState(true)
     } catch { /* ignore storage failures */ }
   }, [])
   useEffect(() => {
@@ -207,7 +207,7 @@ function SessionListInner({
   }, [])
   const setSidebarTab = (tab: 'sessions' | 'coordinator') => {
     setSidebarTabState(tab)
-    try { window.localStorage.setItem('agentViewer:sidebarTab', tab) } catch { /* ignore */ }
+    try { window.localStorage.setItem('brumby:sidebarTab', tab) } catch { /* ignore */ }
   }
   const coordinatorRail = useCoordinatorRail(sidebarTab === 'coordinator' && !collapsed)
   const selectSection = (next: RailSection) => {
@@ -225,7 +225,7 @@ function SessionListInner({
   }, [scrollToSessionRequest, sectionsEnabled])
   const setCompactRows = (value: boolean) => {
     setCompactRowsState(value)
-    try { window.localStorage.setItem('agentViewer:sidebarCompact', value ? '1' : '0') } catch { /* ignore */ }
+    try { window.localStorage.setItem('brumby:sidebarCompact', value ? '1' : '0') } catch { /* ignore */ }
   }
   const windowRows = filteredSessions.length > SESSION_WINDOW_THRESHOLD
   const sidebarRows = useMemo(() => ({
@@ -366,7 +366,7 @@ function SessionListInner({
               onClick={() => setOpen(true)}
               aria-label="Expand sidebar"
               title="Expand sidebar"
-              className="av-hover-control"
+              className="brumby-hover-control"
               style={{
                 width: 24,
                 height: 24,
@@ -390,7 +390,7 @@ function SessionListInner({
               onClick={() => handleCollapsedAction('sessions')}
               aria-label="Show sessions"
               title="Show sessions"
-              className="av-hover-control"
+              className="brumby-hover-control"
               style={collapsedPrimaryButtonStyle}
             >
               <ListTree size={22} strokeWidth={2.3} />
@@ -407,7 +407,7 @@ function SessionListInner({
                   }}
                   aria-label={dashboard.launcherLabel ?? `Open ${dashboard.title}`}
                   title={dashboard.title}
-                  className="av-hover-control"
+                  className="brumby-hover-control"
                   style={collapsedIconButtonStyle(selectedDashboard === dashboard.id)}
                 >
                   <DashboardIcon icon={dashboard.icon} glyph={dashboard.glyph} size={20} />
@@ -418,7 +418,7 @@ function SessionListInner({
                 onClick={() => handleCollapsedAction('provider')}
                 aria-label="Provider controls"
                 title="Provider"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 style={collapsedIconButtonStyle(collapsedPanel === 'provider')}
               >
                 <Bot size={20} strokeWidth={2.2} />
@@ -428,7 +428,7 @@ function SessionListInner({
                 onClick={() => handleCollapsedAction('search')}
                 aria-label="Search"
                 title="Search"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 style={collapsedIconButtonStyle(collapsedPanel === 'search')}
               >
                 <Search size={20} strokeWidth={2.2} />
@@ -438,7 +438,7 @@ function SessionListInner({
                 onClick={() => handleCollapsedAction('project')}
                 aria-label="Project scope"
                 title="Projects"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 style={collapsedIconButtonStyle(collapsedPanel === 'project')}
               >
                 <LayoutDashboard size={20} strokeWidth={2.2} />
@@ -448,7 +448,7 @@ function SessionListInner({
                 onClick={() => handleCollapsedAction('filters')}
                 aria-label="Filters"
                 title="Filters"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 style={collapsedIconButtonStyle(collapsedPanel === 'filters')}
               >
                 <SlidersHorizontal size={20} strokeWidth={2.2} />
@@ -458,7 +458,7 @@ function SessionListInner({
                 onClick={() => handleCollapsedAction('overview')}
                 aria-label="Overview"
                 title="Overview"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 style={collapsedIconButtonStyle(collapsedPanel === 'overview')}
               >
                 <BookOpen size={20} strokeWidth={2.2} />
@@ -518,7 +518,7 @@ function SessionListInner({
                 <button
                   type="button"
                   onClick={() => setCollapsedPanel(null)}
-                  className="av-hover-control"
+                  className="brumby-hover-control"
                   style={{
                     border: '1px solid var(--border)',
                     background: 'var(--surface)',
@@ -603,7 +603,7 @@ function SessionListInner({
                             <div
                               key={entry.key}
                               onClick={() => onSelectProject(entry.projectDir, entry.projectName, entry.projectSessions)}
-                              className={`av-project-header ${isProjectSelected ? 'av-selected' : ''}`}
+                              className={`brumby-project-header ${isProjectSelected ? 'brumby-selected' : ''}`}
                               style={{
                                 display: 'flex',
                                 alignItems: 'center',
@@ -614,7 +614,7 @@ function SessionListInner({
                               }}
                             >
                               <span
-                                className="av-project-name"
+                                className="brumby-project-name"
                                 style={{
                                   fontSize: 12,
                                   fontWeight: 600,
@@ -697,7 +697,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                         value={searchText}
                         onChange={(e) => setSearchText(e.target.value)}
                         placeholder="Search title, tags, path, prompt…"
-                        className="av-hover-control"
+                        className="brumby-hover-control"
                         style={{
                           flex: 1,
                           height: 34,
@@ -718,7 +718,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                           }}
                           variant="outline"
                           size="sm"
-                          className="av-hover-control"
+                          className="brumby-hover-control"
                           style={{
                             height: 34,
                             padding: '0 10px',
@@ -747,7 +747,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                         onClick={() => setSortMode('project')}
                         variant="outline"
                         size="sm"
-                        className={sortMode === 'project' ? 'av-control-btn av-hover-control av-active' : 'av-control-btn av-hover-control'}
+                        className={sortMode === 'project' ? 'brumby-control-btn brumby-hover-control brumby-active' : 'brumby-control-btn brumby-hover-control'}
                         style={{
                           flex: 1,
                           height: 32,
@@ -761,7 +761,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                         onClick={() => setSortMode('time')}
                         variant="outline"
                         size="sm"
-                        className={sortMode === 'time' ? 'av-control-btn av-hover-control av-active' : 'av-control-btn av-hover-control'}
+                        className={sortMode === 'time' ? 'brumby-control-btn brumby-hover-control brumby-active' : 'brumby-control-btn brumby-hover-control'}
                         style={{
                           flex: 1,
                           height: 32,
@@ -777,7 +777,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                         onClick={() => onChangeScope('all')}
                         variant="outline"
                         size="sm"
-                        className={scopeMode === 'all' ? 'av-control-btn av-hover-control av-active' : 'av-control-btn av-hover-control'}
+                        className={scopeMode === 'all' ? 'brumby-control-btn brumby-hover-control brumby-active' : 'brumby-control-btn brumby-hover-control'}
                         style={{
                           flex: 1,
                           height: 32,
@@ -793,7 +793,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                         title={canScopeToProject ? 'Show only sessions for the current project' : 'Select a session or project first'}
                         variant="outline"
                         size="sm"
-                        className={scopeMode === 'project' ? 'av-control-btn av-hover-control av-active' : 'av-control-btn av-hover-control'}
+                        className={scopeMode === 'project' ? 'brumby-control-btn brumby-hover-control brumby-active' : 'brumby-control-btn brumby-hover-control'}
                         style={{
                           flex: 1,
                           height: 32,
@@ -850,7 +850,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                               onClick={() => setActiveTag((prev) => prev?.toLowerCase() === tag.toLowerCase() ? null : tag)}
                               variant="outline"
                               size="sm"
-                              className="av-hover-control"
+                              className="brumby-hover-control"
                               style={{
                                 height: 26,
                                 padding: '0 8px',
@@ -905,7 +905,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                       onClick={() => setOpen(true)}
                       variant="outline"
                       size="sm"
-                      className="av-hover-control"
+                      className="brumby-hover-control"
                       style={{
                         height: 34,
                         borderRadius: 8,
@@ -992,7 +992,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
         }}
       />
       <SidebarHeader>
-        {activitySidebar ? <div className="av-activity-search">
+        {activitySidebar ? <div className="brumby-activity-search">
           <Search size={15} />
           <input ref={searchInputRef} aria-label="Search sessions" placeholder="Search" value={searchText}
             onChange={event => setSearchText(event.target.value)} />
@@ -1011,9 +1011,9 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
           <div className="flex min-w-0 items-center gap-1">
             <div className="mr-auto flex shrink-0 items-center gap-1.5 text-sm font-semibold text-[var(--text)]">
               <img src="/icon.png" alt="" width={16} height={16} className="rounded-sm" />
-              <span>Agent Viewer</span>
+              <span>Brumby</span>
             </div>
-            <button type="button" className="av-compact-sidebar-tools" style={viewStyle.activitySidebar ? { display: 'block' } : undefined} aria-label="Sidebar tools"
+            <button type="button" className="brumby-compact-sidebar-tools" style={viewStyle.activitySidebar ? { display: 'block' } : undefined} aria-label="Sidebar tools"
               title="Sidebar tools" aria-expanded={showSidebarTools} onClick={() => setShowSidebarTools(open => !open)}>···</button>
             <ThemeToggle />
             <SidebarTrigger
@@ -1031,7 +1031,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                     variant="outline"
                     size="sm"
                     aria-label="Start a new agent session"
-                    className="av-hover-control shadow-none"
+                    className="brumby-hover-control shadow-none"
                     style={sidebarHeaderPrimaryActionStyle}
                   >
                     <span aria-hidden="true">{creatingSession ? '…' : '+'}</span>
@@ -1046,7 +1046,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                     size="sm"
                     title="New scratch chat — not tied to a repository"
                     aria-label="Start a scratch chat, not tied to a repository"
-                    className="av-hover-control shadow-none"
+                    className="brumby-hover-control shadow-none"
                     style={sidebarHeaderPrimaryActionStyle}
                   >
                     Scratch
@@ -1060,7 +1060,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                 return (
                   <Button key={dashboard.id} onClick={() => dispatchPluginCommand(dashboard.command)} variant="outline" size="sm"
                     aria-label={label} title={label}
-                    className="av-hover-control shadow-none" style={sidebarHeaderIconActionStyle({ active: selectedDashboard === dashboard.id, accent: 'cyan' })}>
+                    className="brumby-hover-control shadow-none" style={sidebarHeaderIconActionStyle({ active: selectedDashboard === dashboard.id, accent: 'cyan' })}>
                     <DashboardIcon icon={dashboard.icon} glyph={dashboard.glyph} size={15} />
                   </Button>
                 )
@@ -1071,7 +1071,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                 size="sm"
                 aria-label="Open command palette"
                 title="Open command palette"
-                className="av-hover-control shadow-none"
+                className="brumby-hover-control shadow-none"
                 style={sidebarHeaderIconActionStyle()}
               >
                 <Command size={15} strokeWidth={2.2} />
@@ -1083,7 +1083,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                 size="sm"
                 aria-label={canOpenGit ? 'Open git status' : 'Select a session or project to open git status'}
                 title={canOpenGit ? 'Open git status' : 'Select a session or project to open git status'}
-                className="av-hover-control shadow-none"
+                className="brumby-hover-control shadow-none"
                 style={sidebarHeaderIconActionStyle({ disabled: !canOpenGit })}
               >
                 <GitBranch size={15} strokeWidth={2.2} />
@@ -1102,7 +1102,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
               value={searchText}
               onChange={(event) => setSearchText(event.target.value)}
               placeholder="Search sessions…"
-              className="av-hover-control h-8 border-[var(--border)] bg-[var(--surface-2)] pr-8 pl-8 text-xs text-[var(--text)] shadow-none"
+              className="brumby-hover-control h-8 border-[var(--border)] bg-[var(--surface-2)] pr-8 pl-8 text-xs text-[var(--text)] shadow-none"
             />
             {(searchText || activeTag) && (
               <Button
@@ -1150,7 +1150,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
             <Popover>
               <PopoverTrigger asChild>
                 <Button variant="outline" size="sm" aria-label="More filters" title={explorer ? 'Scratch, settled and tags' : 'Sort, scope, scratch, settled and tags'}
-                  className={cn('av-hover-control relative shrink-0 shadow-none', explorer && 'ml-auto')} style={sidebarHeaderIconActionStyle({ active: filtersChanged })}>
+                  className={cn('brumby-hover-control relative shrink-0 shadow-none', explorer && 'ml-auto')} style={sidebarHeaderIconActionStyle({ active: filtersChanged })}>
                   <SlidersHorizontal size={14} strokeWidth={2.2} />
                   {filtersChanged && <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-[var(--violet)]" />}
                 </Button>
@@ -1197,7 +1197,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                         variant="outline"
                         size="sm"
                         aria-pressed={selected}
-                        className="av-hover-control h-5 max-w-full min-w-0 rounded-full border-[var(--border)] bg-[var(--surface-2)] px-2 text-[10px] text-[var(--text-2)] shadow-none aria-pressed:bg-[var(--surface-3)] aria-pressed:text-[var(--violet)]"
+                        className="brumby-hover-control h-5 max-w-full min-w-0 rounded-full border-[var(--border)] bg-[var(--surface-2)] px-2 text-[10px] text-[var(--text-2)] shadow-none aria-pressed:bg-[var(--surface-3)] aria-pressed:text-[var(--violet)]"
                         title={`#${tag} · ${count} session${count === 1 ? '' : 's'}`}
                       >
                         <span className="truncate">#{tag} · {count}</span>
@@ -1219,7 +1219,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
             recentExpanded={!!viewStyle.recentExpanded} settledExpanded={viewStyle.settledExpanded ?? true} entries={filteredSessions} selectedId={selectedId}
             revealKey={scrollToSessionRequest?.sessionKey} searching={!!searchText.trim() || !!activeTag}
             loading={loading} error={error} renderRow={renderSessionRow} /> : <>
-          {(!sectionsEnabled || section === 'spaces') && spacesSlot && <div className="av-sidebar-spaces contents">{spacesSlot}</div>}
+          {(!sectionsEnabled || section === 'spaces') && spacesSlot && <div className="brumby-sidebar-spaces contents">{spacesSlot}</div>}
           {!sectionsEnabled && <div role="tablist" aria-label="Sidebar" className="sticky top-0 z-10 flex gap-1 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
             {(['sessions', 'coordinator'] as const).map((tab) => (
               <button key={tab} type="button" role="tab" aria-selected={sidebarTab === tab} data-testid={`sidebar-tab-${tab}`} onClick={() => setSidebarTab(tab)}
@@ -1309,7 +1309,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                   <div
                     key={entry.key}
                     onClick={() => onSelectProject(entry.projectDir, entry.projectName, entry.projectSessions)}
-                    className={`av-project-header ${isProjectSelected ? 'av-selected' : ''}`}
+                    className={`brumby-project-header ${isProjectSelected ? 'brumby-selected' : ''}`}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -1320,7 +1320,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
                     }}
                   >
                     <span
-                      className="av-project-name"
+                      className="brumby-project-name"
                       style={{
                         fontSize: 12,
                         fontWeight: 600,
@@ -1387,7 +1387,7 @@ className={cn(providerSelectClassName, switchingProvider ? 'cursor-not-allowed o
       {!collapsed && (
         <SidebarFooter>
           {railEdge === 'bottom' && activityBar}
-          {activitySidebar ? viewStyle.sidebarFooter !== 'hidden' && <div className="av-activity-footer">
+          {activitySidebar ? viewStyle.sidebarFooter !== 'hidden' && <div className="brumby-activity-footer">
             <button title="Sidebar settings" aria-label="Sidebar settings" onClick={() => setShowSidebarTools(true)}><Settings size={15} /></button>
             {viewStyle.sidebarFooter !== 'essential' && <><button title="Git status" aria-label="Open git status" disabled={!canOpenGit} onClick={onOpenGit}><GitBranch size={15} /></button>
             <button title="Command palette" aria-label="Open command palette" onClick={onOpenCommandPalette}><Command size={15} /></button>

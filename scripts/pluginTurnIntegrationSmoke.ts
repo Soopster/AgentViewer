@@ -9,9 +9,9 @@ import { createContextAttachment, contextReference, readComposerContext } from '
 import { writePluginSettingsFile } from '../lib/plugins/settingsFile'
 
 const temporary = mkdtempSync(path.join(tmpdir(), 'plugin-turn-'))
-process.env.AGENT_VIEWER_RECOVERY_DIR = path.join(temporary, 'turns')
-const previousSettings = process.env.AGENT_VIEWER_PLUGIN_SETTINGS
-process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(temporary, 'plugins.json')
+process.env.BRUMBY_RECOVERY_DIR = path.join(temporary, 'turns')
+const previousSettings = process.env.BRUMBY_PLUGIN_SETTINGS
+process.env.BRUMBY_PLUGIN_SETTINGS = path.join(temporary, 'plugins.json')
 let submissions = 0
 let checkpoints = 0
 let reopens = 0
@@ -47,7 +47,7 @@ try {
   assert.equal(readComposerContext(String(received.message)).records[0].text, 'all good')
   assert.deepEqual(received.attachments, [])
 
-  const refused = await send({ message: 'Review [missing](av-context://missing)', cwd: temporary })
+  const refused = await send({ message: 'Review [missing](brumby-context://missing)', cwd: temporary })
   assert.equal(refused.status, 400)
   assert.match((await refused.json()).error, /reference is unavailable/)
   assert.equal(submissions, 1)
@@ -74,7 +74,7 @@ try {
   console.log('plugin turn integration: PASS (shared send pipeline, expansion, refusal before side effects, cancellation, re-enable)')
 } finally {
   mock.restore()
-  if (previousSettings === undefined) delete process.env.AGENT_VIEWER_PLUGIN_SETTINGS
-  else process.env.AGENT_VIEWER_PLUGIN_SETTINGS = previousSettings
+  if (previousSettings === undefined) delete process.env.BRUMBY_PLUGIN_SETTINGS
+  else process.env.BRUMBY_PLUGIN_SETTINGS = previousSettings
   rmSync(temporary, { recursive: true, force: true })
 }

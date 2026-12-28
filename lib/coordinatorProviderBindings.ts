@@ -162,7 +162,7 @@ export function dispatchCoordinatorCodexToolCall(threadId: string, toolName: str
 // no per-session tool registration hook (Hooks.tool is one static map for the
 // whole server) — so identity resolution has to happen here, keyed by
 // sessionID, when the plugin's HTTP bridge call for a tool arrives (see
-// lib/coordinatorBridgeServer.ts and lib/opencodePlugin/agentViewerCoordinator.mjs).
+// lib/coordinatorBridgeServer.ts and lib/opencodePlugin/brumbyCoordinator.mjs).
 export const opencodeRegistry = new Map<string, ExternalProtocolIdentity>();
 export function registerCoordinatorOpenCodeTools(sessionId: string, identity: ExternalProtocolIdentity, providerInstanceId?: string): void {
     opencodeRegistry.set(bindingKey('opencode', sessionId, providerInstanceId), identity);

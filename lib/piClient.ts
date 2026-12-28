@@ -46,42 +46,42 @@ declare global {
   // the SDK load, path index, single-flight opens, and warm pool together across
   // Next.js development reloads so a reload cannot orphan or duplicate them.
   // eslint-disable-next-line no-var
-  var __agentViewerPiSdkPromise: Promise<PiSdk> | undefined
+  var __brumbyPiSdkPromise: Promise<PiSdk> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerPiSessionPathCache: Map<string, string> | undefined
+  var __brumbyPiSessionPathCache: Map<string, string> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerPiSessionListCache: Map<string, PiSessionListCacheEntry> | undefined
+  var __brumbyPiSessionListCache: Map<string, PiSessionListCacheEntry> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerPiSessionListInflight: Map<string, Promise<PiSessionInfo[]>> | undefined
+  var __brumbyPiSessionListInflight: Map<string, Promise<PiSessionInfo[]>> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerPiSessionListGeneration: number | undefined
+  var __brumbyPiSessionListGeneration: number | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerPiSessionOperations: Map<string, PiSessionOperationEntry> | undefined
+  var __brumbyPiSessionOperations: Map<string, PiSessionOperationEntry> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerPiSessionEntryCache: Map<string, PiSessionEntryCacheEntry> | undefined
+  var __brumbyPiSessionEntryCache: Map<string, PiSessionEntryCacheEntry> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerPiSessionInflight: Map<string, Promise<AgentSession>> | undefined
+  var __brumbyPiSessionInflight: Map<string, Promise<AgentSession>> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerPiSessionPool: Map<string, PiPoolEntry> | undefined
+  var __brumbyPiSessionPool: Map<string, PiPoolEntry> | undefined
 }
 
 function loadPiSdk(): Promise<PiSdk> {
-  if (!globalThis.__agentViewerPiSdkPromise) {
+  if (!globalThis.__brumbyPiSdkPromise) {
     const sdk = import('@earendil-works/pi-coding-agent').catch((error) => {
-      if (globalThis.__agentViewerPiSdkPromise === sdk) {
-        globalThis.__agentViewerPiSdkPromise = undefined
+      if (globalThis.__brumbyPiSdkPromise === sdk) {
+        globalThis.__brumbyPiSdkPromise = undefined
       }
       throw error
     })
-    globalThis.__agentViewerPiSdkPromise = sdk
+    globalThis.__brumbyPiSdkPromise = sdk
   }
-  return globalThis.__agentViewerPiSdkPromise
+  return globalThis.__brumbyPiSdkPromise
 }
 
 /**
  * Pi <=0.84.2 implicitly writes model/thinking selections to global settings.
  * Current Pi makes those changes session-scoped unless the caller explicitly
- * asks to persist. AgentViewer never requests global-default mutation, so use
+ * asks to persist. Brumby never requests global-default mutation, so use
  * Pi's public settingsManager injection seam to suppress only the two legacy
  * implicit writes while retaining every read and all other settings behavior.
  */
@@ -100,22 +100,22 @@ export function piSessionScopedSettings(settingsManager: SettingsManager): Setti
 // Cache session ID → file path mappings (populated on list, refreshed on miss).
 // SessionManager.listAll() can return every Pi session on the machine, so keep
 // only a recent working set instead of retaining one path string per session
-// for the lifetime of the AgentViewer server.
+// for the lifetime of the Brumby server.
 const PI_SESSION_PATH_CACHE_MAX = 1024
-const sessionPathCache = globalThis.__agentViewerPiSessionPathCache
-  ?? (globalThis.__agentViewerPiSessionPathCache = new Map<string, string>())
+const sessionPathCache = globalThis.__brumbyPiSessionPathCache
+  ?? (globalThis.__brumbyPiSessionPathCache = new Map<string, string>())
 const PI_SESSION_LIST_CACHE_TTL_MS = 1000
 const PI_SESSION_LIST_CACHE_MAX = 16
-const sessionListCache = globalThis.__agentViewerPiSessionListCache
-  ?? (globalThis.__agentViewerPiSessionListCache = new Map<string, PiSessionListCacheEntry>())
-const sessionListInflight = globalThis.__agentViewerPiSessionListInflight
-  ?? (globalThis.__agentViewerPiSessionListInflight = new Map<string, Promise<PiSessionInfo[]>>())
-const piSessionOperations = globalThis.__agentViewerPiSessionOperations
-  ?? (globalThis.__agentViewerPiSessionOperations = new Map<string, PiSessionOperationEntry>())
+const sessionListCache = globalThis.__brumbyPiSessionListCache
+  ?? (globalThis.__brumbyPiSessionListCache = new Map<string, PiSessionListCacheEntry>())
+const sessionListInflight = globalThis.__brumbyPiSessionListInflight
+  ?? (globalThis.__brumbyPiSessionListInflight = new Map<string, Promise<PiSessionInfo[]>>())
+const piSessionOperations = globalThis.__brumbyPiSessionOperations
+  ?? (globalThis.__brumbyPiSessionOperations = new Map<string, PiSessionOperationEntry>())
 const PI_SESSION_ENTRY_CACHE_MAX = 8
 const PI_SESSION_ENTRY_CACHE_MAX_ENTRIES = 20_000
-const piSessionEntryCache = globalThis.__agentViewerPiSessionEntryCache
-  ?? (globalThis.__agentViewerPiSessionEntryCache = new Map<string, PiSessionEntryCacheEntry>())
+const piSessionEntryCache = globalThis.__brumbyPiSessionEntryCache
+  ?? (globalThis.__brumbyPiSessionEntryCache = new Map<string, PiSessionEntryCacheEntry>())
 
 /**
  * Reserve one mutation/turn lane before any asynchronous session setup. This
@@ -181,7 +181,7 @@ function piSessionListKey(cwd?: string): string {
 function clearPiSessionListCache(): void {
   sessionListCache.clear()
   sessionListInflight.clear()
-  globalThis.__agentViewerPiSessionListGeneration = (globalThis.__agentViewerPiSessionListGeneration ?? 0) + 1
+  globalThis.__brumbyPiSessionListGeneration = (globalThis.__brumbyPiSessionListGeneration ?? 0) + 1
 }
 
 function invalidatePiSessionResolution(sessionId: string): void {
@@ -231,7 +231,7 @@ export async function listPiSessions(cwd?: string): Promise<PiSessionListEntry[]
   sessionListCache.delete(key)
   const inflight = sessionListInflight.get(key)
   if (inflight) return inflight
-  const generation = globalThis.__agentViewerPiSessionListGeneration ?? 0
+  const generation = globalThis.__brumbyPiSessionListGeneration ?? 0
   const request = (async () => {
     try {
       const { SessionManager } = await loadPiSdk()
@@ -239,7 +239,7 @@ export async function listPiSessions(cwd?: string): Promise<PiSessionListEntry[]
         ? await SessionManager.list(cwd, process.env.PI_SESSION_DIR)
         : await SessionManager.listAll(process.env.PI_SESSION_DIR)
       rememberPiSessions(sessions)
-      if ((globalThis.__agentViewerPiSessionListGeneration ?? 0) === generation) {
+      if ((globalThis.__brumbyPiSessionListGeneration ?? 0) === generation) {
         cachePiSessionList(key, sessions)
       }
       return sessions
@@ -423,8 +423,8 @@ export async function getPiSessionEntries(sessionId: string): Promise<SessionEnt
 // same id must share one construction: without dedup, a retry racing the first
 // send builds a second AgentSession for the same session and orphans one (the
 // pool keeps only the last), leaking its subscriptions and drifting ids.
-const piSessionInflight = globalThis.__agentViewerPiSessionInflight
-  ?? (globalThis.__agentViewerPiSessionInflight = new Map<string, Promise<AgentSession>>())
+const piSessionInflight = globalThis.__brumbyPiSessionInflight
+  ?? (globalThis.__brumbyPiSessionInflight = new Map<string, Promise<AgentSession>>())
 
 export async function createPiAgentSession(cwd: string, options: { id?: string } = {}): Promise<AgentSession> {
   // Idempotent for a requested id: a prewarm (composer focus) and the first
@@ -506,8 +506,8 @@ export async function createPiAgentSession(cwd: string, options: { id?: string }
 // after `PI_SESSION_TTL_MS` of inactivity to bound memory.
 const PI_SESSION_TTL_MS = 5 * 60 * 1000
 const PI_SESSION_POOL_MAX = 3
-const piSessionPool = globalThis.__agentViewerPiSessionPool
-  ?? (globalThis.__agentViewerPiSessionPool = new Map<string, PiPoolEntry>())
+const piSessionPool = globalThis.__brumbyPiSessionPool
+  ?? (globalThis.__brumbyPiSessionPool = new Map<string, PiPoolEntry>())
 
 type PiPoolSnapshotEntry = { sessionId: string; lastUsed: number; isStreaming: boolean }
 
@@ -683,7 +683,7 @@ export async function evictPiAgentSession(sessionId: string): Promise<void> {
   disposePiEntry(entry)
 }
 
-/** Persist the display name in Pi's native session graph, not only Viewer metadata. */
+/** Persist the display name in Pi's native session graph, not only Brumby metadata. */
 export async function setPiSessionName(sessionId: string, name: string): Promise<void> {
   assertPiSessionOpenAllowed(sessionId)
   await piSessionInflight.get(sessionId)?.catch(() => {})
@@ -715,13 +715,13 @@ export async function compactPiSession(sessionId: string, instructions?: string)
 
 export async function refreshPiSessionCache(cwd?: string): Promise<void> {
   clearPiSessionListCache()
-  const generation = globalThis.__agentViewerPiSessionListGeneration ?? 0
+  const generation = globalThis.__brumbyPiSessionListGeneration ?? 0
   const { SessionManager } = await loadPiSdk()
   const sessions = cwd
     ? await SessionManager.list(cwd, process.env.PI_SESSION_DIR)
     : await SessionManager.listAll(process.env.PI_SESSION_DIR)
   rememberPiSessions(sessions)
-  if ((globalThis.__agentViewerPiSessionListGeneration ?? 0) === generation) {
+  if ((globalThis.__brumbyPiSessionListGeneration ?? 0) === generation) {
     cachePiSessionList(piSessionListKey(cwd), sessions)
   }
 }

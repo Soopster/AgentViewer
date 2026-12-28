@@ -69,7 +69,7 @@ function runClipboardCommand(command: string, args: readonly string[] = [], time
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
         ...process.env,
-        CLANG_MODULE_CACHE_PATH: process.env.CLANG_MODULE_CACHE_PATH || '/tmp/agent-viewer-clang-module-cache',
+        CLANG_MODULE_CACHE_PATH: process.env.CLANG_MODULE_CACHE_PATH || '/tmp/brumby-clang-module-cache',
       },
     })
 
@@ -125,7 +125,7 @@ export async function readClipboardText(): Promise<string> {
 }
 
 async function readMacClipboardImageWithAppleScript(): Promise<ClipboardImage | null> {
-  const tmpfile = join(tmpdir(), `agent-viewer-clipboard-${process.pid}.png`)
+  const tmpfile = join(tmpdir(), `brumby-clipboard-${process.pid}.png`)
   try {
     await runClipboardCommand('osascript', [
       '-e',

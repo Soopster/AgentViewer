@@ -11,7 +11,7 @@ import type { ArchiveRecord } from '../lib/archive/types'
 import type { SessionMessage } from '../lib/types'
 
 const root = mkdtempSync(path.join(tmpdir(), 'archive-tools-'))
-process.env.AGENT_VIEWER_ARCHIVE_DIR = path.join(root, 'archive')
+process.env.BRUMBY_ARCHIVE_DIR = path.join(root, 'archive')
 const { extractEntries, readEntries, recall, recallBrief } = await import('../lib/panels/recall')
 const { ocrImage, sessionImages } = await import('../lib/panels/imageSearch')
 const { archiveSync, withOtherMachines } = await import('../lib/panels/archiveSync')
@@ -50,8 +50,8 @@ const record = (key: string, title: string) => ({ key, provider: 'claude', sessi
 const shared = path.join(root, 'shared')
 await archiveSync.act({ panel: 'archive-sync', action: 'configure', value: shared })
 const { ARCHIVE_VERSION } = await import('../lib/archive/store')
-writeFileSync(path.join(shared, 'agent-viewer-laptop.json'), JSON.stringify({ version: ARCHIVE_VERSION, machine: 'laptop', at: 1, records: [record('a', 'theirs'), record('b', 'theirs')] }))
-writeFileSync(path.join(shared, 'agent-viewer-old.json'), JSON.stringify({ version: -1, records: [record('c', 'stale')] }))
+writeFileSync(path.join(shared, 'brumby-laptop.json'), JSON.stringify({ version: ARCHIVE_VERSION, machine: 'laptop', at: 1, records: [record('a', 'theirs'), record('b', 'theirs')] }))
+writeFileSync(path.join(shared, 'brumby-old.json'), JSON.stringify({ version: -1, records: [record('c', 'stale')] }))
 assert.deepEqual((await withOtherMachines([record('a', 'ours')])).map((r) => r.title), ['ours', 'theirs'])
 
 // Replicas: quoting holds, and ClickHouse credentials travel as headers.
@@ -124,7 +124,7 @@ writeFileSync(path.join(shim, 'gh'), `#!/bin/sh\necho "$@" >> '${root}/gh.log'\n
 chmodSync(path.join(shim, 'gh'), 0o755)
 process.env.PATH = `${shim}:${process.env.PATH}`
 const hit = { ...record('f', 'Fix'), cwd: repo, modified: 1, friction: [{ at: 1, kind: 'correction', text: 'not like that', uuid: 'm' }] } as unknown as ArchiveRecord
-await writeJson(path.join(process.env.AGENT_VIEWER_ARCHIVE_DIR!, 'records.json'), { version: ARCHIVE_VERSION, records: { f: hit } })
+await writeJson(path.join(process.env.BRUMBY_ARCHIVE_DIR!, 'records.json'), { version: ARCHIVE_VERSION, records: { f: hit } })
 const [pattern] = frictionPatterns([hit])
 const filed = await frictionIssues.act({ panel: 'friction-issues', action: 'file', id: pattern.id })
 assert.match(filed, /issues\/7/)
@@ -186,7 +186,7 @@ const { sharedChat, postgresTranscriptSql } = await import('../lib/archive/repli
 const chat = sharedChat(record('a', secret), [message('1', 'user', `key ${secret}`), message('2', 'assistant', [{ type: 'tool_use', name: 'Bash' }, { type: 'text', text: 'done' }])])
 assert.ok(!JSON.stringify(chat).includes(secret))
 assert.equal(chat.messages.length, 2)
-assert.match(postgresTranscriptSql([chat]), /agent_viewer_transcripts/)
+assert.match(postgresTranscriptSql([chat]), /brumby_transcripts/)
 
 console.log('Archive tools smoke: PASS')
 process.exit(0)

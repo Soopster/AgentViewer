@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { codexReviewNotice, reportCodexDecision } from '../lib/codexApprovalReviews'
-import { dismissViewerAttention, listViewerAttention } from '../lib/viewerAttention'
+import { dismissBrumbyAttention, listBrumbyAttention } from '../lib/brumbyAttention'
 import type { CodexNotification } from '../lib/codexProtocol'
 import type { ItemGuardianApprovalReviewCompletedNotification } from '../lib/codex-schema/v2'
 
@@ -24,8 +24,8 @@ assert.equal(send('item/autoApprovalReview/completed', review('approved', comman
 assert.equal(send('item/completed', {}), false)
 assert.equal(send('item/autoApprovalReview/completed', review('denied', command)), true)
 assert.equal(send('model/rerouted', { threadId: sessionId, turnId: 'turn', fromModel: 'big', toModel: 'small', reason: 'x' }), true)
-const notes = listViewerAttention().filter((note) => note.sessionId === sessionId)
+const notes = listBrumbyAttention().filter((note) => note.sessionId === sessionId)
 assert.deepEqual(notes.map((note) => note.title).sort(), ['Codex answered with small', 'Codex’s reviewer refused an action'])
 assert.ok(notes.every((note) => note.provider === 'codex'))
-for (const note of notes) dismissViewerAttention(note.id)
+for (const note of notes) dismissBrumbyAttention(note.id)
 console.log('Codex approval reviews passed: refusals and reroutes noted, approvals quiet')

@@ -27,10 +27,10 @@ const SubagentSidebarRow = memo(function SubagentSidebarRow({
   return (
     <div
       onClick={() => onSelect(session)}
-      className="av-session-row av-hover-control"
+      className="brumby-session-row brumby-hover-control"
       title={summary.taskDescription || summary.agentId}
       style={{
-        padding: explorer ? '1px 12px 1px calc(var(--av-explorer-indent, 12px) + 16px)' : '7px 16px 7px 44px',
+        padding: explorer ? '1px 12px 1px calc(var(--brumby-explorer-indent, 12px) + 16px)' : '7px 16px 7px 44px',
         borderBottom: explorer ? undefined : '1px solid var(--border)',
         cursor: 'pointer',
         display: 'flex',
@@ -67,7 +67,7 @@ function SubagentDisclosure({ explorer, expanded, onToggle }: {
   const label = expanded ? 'Collapse subagents' : 'Expand subagents'
   if (explorer) return (
     <button type="button" aria-label={label} aria-expanded={expanded} title={label} onClick={onToggle}
-      className="av-hover-control grid size-4 place-items-center rounded text-[var(--text-3)]">
+      className="brumby-hover-control grid size-4 place-items-center rounded text-[var(--text-3)]">
       <ChevronRight size={12} aria-hidden="true" className={expanded ? 'rotate-90' : undefined} />
     </button>
   )
@@ -131,7 +131,7 @@ export const SessionRowGroup = memo(function SessionRowGroup({
           {subagentCount > 0 && (
             <div
               style={{
-                padding: explorer ? '1px 12px 1px calc(var(--av-explorer-indent, 12px) + 16px)' : '4px 16px 4px 32px',
+                padding: explorer ? '1px 12px 1px calc(var(--brumby-explorer-indent, 12px) + 16px)' : '4px 16px 4px 32px',
                 fontSize: 11,
                 color: 'var(--text-3)',
               }}

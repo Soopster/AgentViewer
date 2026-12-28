@@ -1,4 +1,4 @@
-// Pins `agent-viewer coord <verb>` against a daemon that records what it is
+// Pins `brumby coord <verb>` against a daemon that records what it is
 // sent: the binding a run leaves behind, that the token is saved and never
 // printed, each verb's wire shape, the wait loop and its exit code, and the
 // usage errors a script would otherwise discover as a server rejection.
@@ -10,9 +10,9 @@ import os from 'node:os'
 import path from 'node:path'
 
 const home = await mkdtemp(path.join(os.tmpdir(), 'coord-cli-'))
-process.env.AGENT_VIEWER_COORD_HOME = path.join(home, 'state')
-for (const key of ['AGENT_VIEWER_ATTACH', 'AGENT_VIEWER_COORD_IDENTITY_FILE', 'AGENT_VIEWER_COORD_RUN_ID', 'AGENT_VIEWER_COORD_AGENT_ID', 'AGENT_VIEWER_COORD_TOKEN', 'AGENT_VIEWER_CALLER_PROVIDER', 'CLAUDECODE', 'CODEX_THREAD_ID']) delete process.env[key]
-const { runCoordCli, COORD_CLI_VERBS, parseCoordCliArgs } = await import('../bin/agent-viewer-coord-cli.mjs')
+process.env.BRUMBY_COORD_HOME = path.join(home, 'state')
+for (const key of ['BRUMBY_ATTACH', 'BRUMBY_COORD_IDENTITY_FILE', 'BRUMBY_COORD_RUN_ID', 'BRUMBY_COORD_AGENT_ID', 'BRUMBY_COORD_TOKEN', 'BRUMBY_CALLER_PROVIDER', 'CLAUDECODE', 'CODEX_THREAD_ID']) delete process.env[key]
+const { runCoordCli, COORD_CLI_VERBS, parseCoordCliArgs } = await import('../bin/brumby-coord-cli.mjs')
 
 const seen = []
 let waitsUntilChange = 0
@@ -43,7 +43,7 @@ const last = () => seen.at(-1)
 const usage = async (argv, pattern) => assert.rejects(() => cli(...argv), (error) => error.constructor.name === 'UsageError' && pattern.test(error.message), `expected a usage error for: ${argv.join(' ')}`)
 
 try {
-  const launcher = readFileSync(new URL('../bin/agent-viewer.mjs', import.meta.url), 'utf8')
+  const launcher = readFileSync(new URL('../bin/brumby.mjs', import.meta.url), 'utf8')
   assert.deepEqual(JSON.parse(launcher.match(/const COORD_CLI_VERBS = (\[[^\]]+\])/)[1].replace(/'/g, '"')), COORD_CLI_VERBS, 'the launcher routes a different verb list than the CLI implements')
   assert.deepEqual(parseCoordCliArgs(['a', '--wait-ms', '5', '--peek', 'b', '--x=1'], new Set(['peek'])), { positionals: ['a', 'b'], flags: { wait_ms: '5', peek: true, x: '1' } })
 
@@ -62,11 +62,11 @@ try {
 
   // The launcher scrubs Claude Code's markers before spawning the CLI and hands
   // the caller's provider on instead; without it a Claude agent joined as codex.
-  process.env.AGENT_VIEWER_CALLER_PROVIDER = 'claude'
+  process.env.BRUMBY_CALLER_PROVIDER = 'claude'
   // Joined from its own directory, naming the lead's checkout as --cwd.
   const helperDir = path.join(home, 'helper')
   await runCoordCli(['join', 'run-1', '--name', 'helper', '--cwd', cwd, '--attach', attach], { cwd: helperDir })
-  delete process.env.AGENT_VIEWER_CALLER_PROVIDER
+  delete process.env.BRUMBY_CALLER_PROVIDER
   assert.deepEqual([last().action, last().provider, last().cwd], ['join_run', 'claude', cwd], 'the calling agent\'s provider was not inferred')
   assert.equal((await runCoordCli(['whoami'], { cwd })).json.agentId, 'agent-1', 'a join naming the lead\'s checkout took the lead\'s directory binding')
   assert.equal((await runCoordCli(['whoami'], { cwd: helperDir })).json.agentId, 'agent-2', 'the joiner is not bound where it ran')
@@ -118,7 +118,7 @@ try {
   await usage(['run', 'x', '--provider', 'gemini'], /--provider must be one of/)
   await usage(['status', 'extra'], /Unexpected argument/)
   await assert.rejects(() => cli('call', 'publish_finding', '--kind', 'finding', '--summary', 's'), /detail too long/, 'a server rejection was swallowed')
-  await assert.rejects(() => runCoordCli(['runs', '--attach', '1'], { cwd }), /Could not reach an agent-viewer daemon/)
+  await assert.rejects(() => runCoordCli(['runs', '--attach', '1'], { cwd }), /Could not reach a brumby daemon/)
 
   const joined = await runCoordCli(['join', 'run-1', '--name', 'second', '--attach', attach], { cwd: path.join(home, 'other') })
   assert.equal(joined.json.participant.agentId, 'agent-2')

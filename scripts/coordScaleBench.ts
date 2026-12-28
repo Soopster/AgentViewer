@@ -10,7 +10,7 @@ const TASKS = Number(process.env.TASKS) || 300
 const EVENTS = Number(process.env.EVENTS) || 6000
 const root = mkdtempSync(path.join(tmpdir(), 'coord-scale-'))
 process.chdir(root)
-process.env.AGENT_VIEWER_COORD_MAX_OPEN_TASKS = String(TASKS + 50) // the board cap is a guard, not what is being measured
+process.env.BRUMBY_COORD_MAX_OPEN_TASKS = String(TASKS + 50) // the board cap is a guard, not what is being measured
 const coord = await import('../lib/agentCoordination')
 const { AGENT_PROTOCOL_VERSION } = await import('../lib/agentProtocol')
 

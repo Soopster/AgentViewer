@@ -15,12 +15,12 @@ const args = new Map(rawArgs.flatMap((arg) => {
 if (rawArgs.includes('--help')) {
   console.log([
     'Usage: npm run composer:benchmark:compare -- \\',
-    '  --agentviewer=/tmp/agentviewer.jsonl --native=/tmp/native.jsonl',
+    '  --brumby=/tmp/brumby.jsonl --native=/tmp/native.jsonl',
     '',
     'Default parity limits:',
     '  first-event p95 <= native * 1.15 + 50ms',
     '  completion p95  <= native * 1.10 + 100ms',
-    '  AgentViewer success rate >= native CLI success rate',
+    '  Brumby success rate >= native CLI success rate',
     '',
     'Override with --first-event-ratio, --first-event-slack-ms,',
     '--completion-ratio, or --completion-slack-ms.',
@@ -36,9 +36,9 @@ function numericArg(name: string, fallback: number): number {
   return value
 }
 
-const agentViewerPath = args.get('agentviewer')
+const brumbyPath = args.get('brumby')
 const nativePath = args.get('native')
-if (!agentViewerPath || !nativePath) throw new Error('Pass --agentviewer=<jsonl> and --native=<jsonl>')
+if (!brumbyPath || !nativePath) throw new Error('Pass --brumby=<jsonl> and --native=<jsonl>')
 
 const thresholds = {
   firstEventRatio: numericArg('first-event-ratio', DEFAULT_COMPOSER_BENCHMARK_THRESHOLDS.firstEventRatio),
@@ -47,8 +47,8 @@ const thresholds = {
   completionSlackMs: numericArg('completion-slack-ms', DEFAULT_COMPOSER_BENCHMARK_THRESHOLDS.completionSlackMs),
 }
 const comparisons = compareComposerBenchmarks(
-  parseComposerBenchmarkSummaries(readFileSync(agentViewerPath, 'utf8'))
-    .filter((summary) => summary.surface === 'agentviewer'),
+  parseComposerBenchmarkSummaries(readFileSync(brumbyPath, 'utf8'))
+    .filter((summary) => summary.surface === 'brumby'),
   parseComposerBenchmarkSummaries(readFileSync(nativePath, 'utf8'))
     .filter((summary) => summary.surface === 'native-cli'),
   thresholds,

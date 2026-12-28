@@ -153,7 +153,7 @@ export function TimelineBody(props: TimelineBodyProps) {
       {maximized && onToggleMaximized ? (
         <button
           type="button"
-          className="av-hover-control"
+          className="brumby-hover-control"
           onClick={onToggleMaximized}
           title="Restore app chrome (Esc)"
           aria-label="Restore app chrome"
@@ -228,8 +228,8 @@ export function TimelineBody(props: TimelineBodyProps) {
         ) : (
           <>
             {!maximized && !loading && hasLiveTimeline && (filtersOpen || hasTranscriptFocus) && (
-              <div className="av-transcript-filter-panel">
-                <label className="av-session-viz-search">
+              <div className="brumby-transcript-filter-panel">
+                <label className="brumby-session-viz-search">
                   <Search aria-hidden="true" />
                   <input
                     aria-label="Search transcript"
@@ -242,14 +242,14 @@ export function TimelineBody(props: TimelineBodyProps) {
                     placeholder="Search turns, tools, paths, commands…"
                   />
                 </label>
-                <div className="av-session-viz-filterbar" aria-label="Transcript filters">
+                <div className="brumby-session-viz-filterbar" aria-label="Transcript filters">
                   <Filter aria-hidden="true" />
                   {TRANSCRIPT_FILTERS.map((filter) => (
                     <button
                       key={filter.key}
                       type="button"
                       aria-pressed={filter.key === 'all' ? transcriptFilters.length === 0 : transcriptFilters.includes(filter.key)}
-                      className={cn('av-hover-control', (filter.key === 'all' ? transcriptFilters.length === 0 : transcriptFilters.includes(filter.key)) && 'av-active')}
+                      className={cn('brumby-hover-control', (filter.key === 'all' ? transcriptFilters.length === 0 : transcriptFilters.includes(filter.key)) && 'brumby-active')}
                       onClick={() => {
                         if (filter.key === 'all') {
                           setTranscriptFilters([])
@@ -270,26 +270,26 @@ export function TimelineBody(props: TimelineBodyProps) {
                     type="button"
                     aria-pressed={bookmarksOnly}
                     disabled={bookmarkIds.size === 0 && !bookmarksOnly}
-                    className={cn('av-hover-control', 'av-session-viz-bookmark-filter', bookmarksOnly && 'av-active')}
+                    className={cn('brumby-hover-control', 'brumby-session-viz-bookmark-filter', bookmarksOnly && 'brumby-active')}
                     title={bookmarkIds.size === 0 ? 'No bookmarks in this session yet' : 'Show only bookmarked messages'}
                     onClick={() => setBookmarksOnly((value) => !value)}
                   >
                     {bookmarksOnly ? '★' : '☆'} Bookmarks{bookmarkIds.size > 0 ? ` (${bookmarkIds.size})` : ''}
                   </button>
                 </div>
-                <div className="av-session-viz-result-count">
+                <div className="brumby-session-viz-result-count">
                   {renderedTimelineRows.length} shown
                 </div>
                 {hasTranscriptFocus && (
-                  <div className="av-session-viz-focusbar">
-                    <span className="av-session-viz-focus-count">
+                  <div className="brumby-session-viz-focusbar">
+                    <span className="brumby-session-viz-focus-count">
                       {renderedTimelineRows.length} of {timelineRows.length} turns
                     </span>
                     {transcriptFilters.map((filter) => (
                       <button
                         key={filter}
                         type="button"
-                        className="av-session-viz-focus-chip av-hover-control"
+                        className="brumby-session-viz-focus-chip brumby-hover-control"
                         onClick={() => {
                           setTranscriptFilters((current) => current.filter((activeFilter) => activeFilter !== filter))
                         }}
@@ -301,7 +301,7 @@ export function TimelineBody(props: TimelineBodyProps) {
                     {transcriptSearch.trim() && (
                       <button
                         type="button"
-                        className="av-session-viz-focus-chip av-hover-control"
+                        className="brumby-session-viz-focus-chip brumby-hover-control"
                         onClick={() => setTranscriptSearch('')}
                       >
                         Search: {transcriptSearch.trim()}
@@ -311,7 +311,7 @@ export function TimelineBody(props: TimelineBodyProps) {
                     {bookmarksOnly && (
                       <button
                         type="button"
-                        className="av-session-viz-focus-chip av-hover-control"
+                        className="brumby-session-viz-focus-chip brumby-hover-control"
                         onClick={() => setBookmarksOnly(false)}
                       >
                         ★ Bookmarks only
@@ -320,7 +320,7 @@ export function TimelineBody(props: TimelineBodyProps) {
                     )}
                     <button
                       type="button"
-                      className="av-session-viz-clear-focus av-hover-control"
+                      className="brumby-session-viz-clear-focus brumby-hover-control"
                       onClick={() => {
                         setTranscriptFilters([])
                         setTranscriptSearch('')
@@ -352,7 +352,7 @@ export function TimelineBody(props: TimelineBodyProps) {
                 ref={attachTimeline}
                 tabIndex={0}
                 onScroll={handleTimelineScroll}
-                className={cn('av-timeline-scroll', viewMode === 'stream' && 'av-stream-timeline-scroll')}
+                className={cn('brumby-timeline-scroll', viewMode === 'stream' && 'brumby-stream-timeline-scroll')}
                 style={{
                   height: '100%',
                   minHeight: 0,
@@ -364,7 +364,7 @@ export function TimelineBody(props: TimelineBodyProps) {
 
         {!loading && !hasLiveTimeline && (
           session ? (
-            <div className="av-session-welcome"
+            <div className="brumby-session-welcome"
               style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -410,7 +410,7 @@ export function TimelineBody(props: TimelineBodyProps) {
                   <button
                     key={bullet}
                     type="button"
-                    className="av-hover-control"
+                    className="brumby-hover-control"
                     onClick={() => handleReusePrompt(bullet)}
                     style={{
                       display: 'flex',
@@ -447,7 +447,7 @@ export function TimelineBody(props: TimelineBodyProps) {
           )
         )}
         {!loading && hasLiveTimeline && !hasTranscriptTimeline && (
-          <div className="av-transcript-no-results">
+          <div className="brumby-transcript-no-results">
             No messages match the current filter.
           </div>
         )}
@@ -483,7 +483,7 @@ export function TimelineBody(props: TimelineBodyProps) {
             />
             )}
             <div
-              className="av-timeline-content"
+              className="brumby-timeline-content"
               ref={timelineContentRef}
               style={{
                 position: 'relative',
@@ -566,8 +566,8 @@ export function TimelineBody(props: TimelineBodyProps) {
           </>
         )}
         {showRunningStatus ? (
-          <div className="av-running-turn" role="status">
-            {workingAnimation !== 'status-text' && <span className="av-running-turn-marker" aria-hidden="true">✦</span>}
+          <div className="brumby-running-turn" role="status">
+            {workingAnimation !== 'status-text' && <span className="brumby-running-turn-marker" aria-hidden="true">✦</span>}
             {runningTurnLabel}
           </div>
         ) : !runningTurnLabel && !isProject ? <WaitingForAgents session={session} messages={messages} /> : null}
@@ -602,7 +602,7 @@ function StickyPrompt({ timelineRef, renderedTimelineRows, rowLayout, handleJump
   return (
     <button
       type="button"
-      className="av-hover-control"
+      className="brumby-hover-control"
       onClick={() => handleJumpToMessage(stickyMessage.uuid)}
       title="Jump to this prompt"
       style={{

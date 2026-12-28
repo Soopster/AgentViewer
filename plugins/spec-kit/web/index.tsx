@@ -11,20 +11,20 @@ import { tabRows, type SpecRow } from '../rows'
 import { useSpecKit, type SpecKitView } from '../useSpecKit'
 import './styles.css'
 
-const Document = ({ content }: { content: string }) => <div className="av-speckit-doc"><ReactMarkdown remarkPlugins={[remarkGfm]}>{content.replace(/<!--[\s\S]*?(?:-->|$)/g, '')}</ReactMarkdown></div>
+const Document = ({ content }: { content: string }) => <div className="brumby-speckit-doc"><ReactMarkdown remarkPlugins={[remarkGfm]}>{content.replace(/<!--[\s\S]*?(?:-->|$)/g, '')}</ReactMarkdown></div>
 
 function Editor({ view }: { view: SpecKitView }) {
   const draft = view.draft!
   const stale = view.artifact && view.artifact.sha256 !== draft.sha256
-  return <div className="av-speckit-editor" onKeyDown={event => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); void view.save() } if (event.key === 'Escape') { event.stopPropagation(); view.closeEditor() } }}>
-    <div className="av-speckit-toolbar">
+  return <div className="brumby-speckit-editor" onKeyDown={event => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); void view.save() } if (event.key === 'Escape') { event.stopPropagation(); view.closeEditor() } }}>
+    <div className="brumby-speckit-toolbar">
       <span>{draft.path}{stale ? ' · changed on disk since you started' : ''}</span>
       <button type="button" disabled={view.busy} onClick={() => { void view.save() }}>Save</button>
       <button type="button" disabled={view.busy} onClick={() => { void view.reload() }}>Reload from disk</button>
       <button type="button" onClick={view.closeEditor}>Keep draft</button>
       <button type="button" onClick={view.discard}>Discard</button>
     </div>
-    <div className="av-speckit-split">
+    <div className="brumby-speckit-split">
       <textarea aria-label={`Edit ${draft.path}`} autoFocus spellCheck={false} value={draft.text} onChange={event => view.write(event.target.value)} />
       <Document content={draft.text} />
     </div>
@@ -33,7 +33,7 @@ function Editor({ view }: { view: SpecKitView }) {
 
 function Clarification({ row, view }: { row: SpecRow; view: SpecKitView }) {
   const [answer, setAnswer] = useState('')
-  return <form className="av-speckit-clarify" onSubmit={event => { event.preventDefault(); if (answer.trim()) void view.clarify(row.clarification!, answer) }}>
+  return <form className="brumby-speckit-clarify" onSubmit={event => { event.preventDefault(); if (answer.trim()) void view.clarify(row.clarification!, answer) }}>
     <span>{row.text}</span>
     <input aria-label={row.text} value={answer} placeholder="Your answer" onChange={event => setAnswer(event.target.value)} />
     <button type="submit" disabled={view.busy || !view.ready || !answer.trim()}>Answer</button>
@@ -41,7 +41,7 @@ function Clarification({ row, view }: { row: SpecRow; view: SpecKitView }) {
 }
 
 function Rows({ rows, view, insert }: { rows: SpecRow[]; view: SpecKitView; insert?: (text: string) => void }) {
-  return <ul className="av-speckit-rows">{rows.map(row => <li key={row.id} data-tone={row.tone} style={{ paddingLeft: (row.indent ?? 0) * 12 }}>
+  return <ul className="brumby-speckit-rows">{rows.map(row => <li key={row.id} data-tone={row.tone} style={{ paddingLeft: (row.indent ?? 0) * 12 }}>
     {row.clarification !== undefined ? <Clarification key={row.text} row={row} view={view} />
       : row.box ? <>
         <label><input type="checkbox" checked={row.box.done} disabled={view.busy || !view.ready} onChange={() => { void view.toggle(row.box!.line, !row.box!.done) }} /> <span>{row.text}</span></label>
@@ -70,7 +70,7 @@ function SpecKitPanel({ services, useState: useViewState, close, placement }: We
   const action = pipelineAction(pipeline)
   const listed = ['spec', 'tasks', 'checklists'].includes(tab) && !document
 
-  return <div role="dialog" aria-label="Spec Kit" className="av-speckit">
+  return <div role="dialog" aria-label="Spec Kit" className="brumby-speckit">
     <header>
       <strong>▤ Spec Kit</strong>
       {state && state.features.length ? <select aria-label="Feature" value={active?.id ?? ''} onChange={event => { void view.select(event.target.value) }}>
@@ -78,50 +78,50 @@ function SpecKitPanel({ services, useState: useViewState, close, placement }: We
         {state.features.map(feature => <option key={feature.id} value={feature.id}>{feature.id} · {STAGE_INFO[feature.stage].label}{feature.total ? ` ${feature.done}/${feature.total}` : ''}</option>)}
       </select> : <span>{state ? 'No features yet' : 'Loading…'}</span>}
       {active?.total ? <progress aria-label="Tasks done" max={active.total} value={active.done} /> : null}
-      <span className="av-speckit-grow" />
+      <span className="brumby-speckit-grow" />
       {state && !state.initialized ? <button type="button" disabled={view.busy} onClick={() => { void view.initialize() }}>Initialize repository</button> : null}
       <button type="button" onClick={close}>Close</button>
     </header>
     <nav role="tablist">{TABS.map(item => <button key={item} type="button" role="tab" aria-selected={item === tab} onClick={() => view.setTab(item)}>{TAB_LABELS[item]}</button>)}</nav>
-    {pipeline ? <div className="av-speckit-pipeline" data-status={pipeline.status}>
+    {pipeline ? <div className="brumby-speckit-pipeline" data-status={pipeline.status}>
       <span>{pipelineLine(pipeline)}</span>
       {action && insert ? <button type="button" onClick={() => insert(action.command)}>{action.label}</button> : null}
       {pipeline.status === 'gate' && insert ? <button type="button" onClick={() => insert('/speckit /revise ')}>Revise</button> : null}
       <button type="button" onClick={() => { void view.stopPipeline() }}>Stop</button>
     </div> : null}
-    {view.notice ? <p role="status" className="av-speckit-notice">{view.notice}</p> : null}
+    {view.notice ? <p role="status" className="brumby-speckit-notice">{view.notice}</p> : null}
     <main>
       {!state ? <p>Reading the repository…</p> : view.team ? <section>
         <h3>Team run · {view.team.name} · up to {view.team.maxAgents} agents, one worktree each</h3>
         {view.team.phases.map(phase => <div key={phase.title}><h4>{phase.title}</h4><ul>{phase.tasks.map(task => <li key={task.key}><details><summary>{task.role} · {task.title}</summary><pre>{task.detail}</pre></details></li>)}</ul></div>)}
         <p>Commit specs/ first so teammates&apos; worktrees can see the design documents.</p>
-        <div className="av-speckit-toolbar">
+        <div className="brumby-speckit-toolbar">
           <button type="button" disabled={view.busy} onClick={() => { void view.saveTeam() }}>Save playbook</button>
           <button type="button" disabled={view.busy} onClick={() => { if (!armed) return setArmed(true); setArmed(false); void view.launchTeam() }}>{armed ? 'Click again to start agents' : 'Launch team'}</button>
           <button type="button" onClick={view.cancelTeam}>Back</button>
         </div>
-      </section> : view.editing ? <Editor view={view} /> : tab === 'overview' ? <div className="av-speckit-overview">
+      </section> : view.editing ? <Editor view={view} /> : tab === 'overview' ? <div className="brumby-speckit-overview">
         <section>
           <h3>Stages</h3>
-          <ol className="av-speckit-rail">{rail(state).map(step => <li key={step.stage} data-state={step.state}>
+          <ol className="brumby-speckit-rail">{rail(state).map(step => <li key={step.stage} data-state={step.state}>
             <span>{STAGE_MARK[step.state]} <b>{step.label}</b> {STAGE_INFO[step.stage].summary}</span>
             {insert ? <button type="button" onClick={() => insert(command(step.stage))}>Compose</button> : null}
           </li>)}</ol>
         </section>
         <section>
-          {active ? <><h3>Next</h3><p>{active.next.reason}</p>{insert ? <button type="button" className="av-speckit-primary" onClick={() => insert(active.next.command)}>{active.next.command.trim()}</button> : <p>Type {active.next.command.trim()} in a chat.</p>}</> : null}
+          {active ? <><h3>Next</h3><p>{active.next.reason}</p>{insert ? <button type="button" className="brumby-speckit-primary" onClick={() => insert(active.next.command)}>{active.next.command.trim()}</button> : <p>Type {active.next.command.trim()} in a chat.</p>}</> : null}
           <h3>New feature</h3>
-          {insert ? <form className="av-speckit-new" onSubmit={event => event.preventDefault()}>
+          {insert ? <form className="brumby-speckit-new" onSubmit={event => event.preventDefault()}>
             <textarea aria-label="Describe the feature" rows={3} value={idea} placeholder="What do you want to build, and why?" onChange={event => setIdea(event.target.value)} />
             <button type="button" disabled={!idea.trim()} onClick={() => insert(`/speckit ${idea.trim()}`)}>Specify</button>
             <button type="button" disabled={!idea.trim()} onClick={() => insert(`/speckit /run ${idea.trim()}`)}>Run gated pipeline</button>
           </form> : <p>Type /speckit &lt;what to build&gt; in a chat.</p>}
           <h3>Health</h3>
           <ul>{healthLines(state).map(line => <li key={line.text} data-tone={line.warn ? 'warn' : undefined}>{line.warn ? '▲' : '✓'} {line.text}</li>)}</ul>
-          <p className="av-speckit-note">Spec Kit {state.version} templates and commands (MIT, GitHub). Presets and workflow files are not applied.</p>
+          <p className="brumby-speckit-note">Spec Kit {state.version} templates and commands (MIT, GitHub). Presets and workflow files are not applied.</p>
         </section>
       </div> : <>
-        <div className="av-speckit-toolbar">
+        <div className="brumby-speckit-toolbar">
           {view.artifacts.length > 1 ? <select aria-label="File" value={view.path ?? ''} onChange={event => view.pick(event.target.value)}>{view.artifacts.map(item => <option key={item.path} value={item.path}>{item.label}</option>)}</select> : <span>{view.path}</span>}
           {['spec', 'tasks', 'checklists'].includes(tab) ? <button type="button" aria-pressed={document} onClick={() => setDocument(!document)}>Document</button> : null}
           {tab === 'tasks' && active?.spec?.stories.length ? <select aria-label="Story" value={story} onChange={event => setStory(event.target.value)}><option value="">All stories</option>{active.spec.stories.map(item => <option key={item.id} value={item.id}>{item.id} {item.title}</option>)}</select> : null}

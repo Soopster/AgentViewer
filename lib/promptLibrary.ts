@@ -7,11 +7,11 @@ import { extractPlaceholders } from './promptTemplate'
 export { extractPlaceholders, applyPlaceholders } from './promptTemplate'
 
 // Prompt library entries are local-only state stored as markdown files (YAML
-// frontmatter + body) under .agent-viewer-data/prompts/ — one file per prompt,
+// frontmatter + body) under .brumby-data/prompts/ — one file per prompt,
 // keyed by slug. This mirrors how tags/title overrides/bookmarks are mirrored
 // locally, but uses plain markdown so prompts are easy to read, edit, and sync
 // outside the app (e.g. via git or a notes tool).
-const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data')
 const PROMPTS_DIR = path.join(DATA_DIR, 'prompts')
 
 export type PromptMeta = {

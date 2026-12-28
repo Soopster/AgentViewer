@@ -9,7 +9,7 @@ export function ReaderPluginMenu({ binding, onRun }: { binding: ReaderPluginBind
   const disabled = useDisabledPlugins()
   return <>{commands.filter(command => !disabled.has(command.pluginId)).map(command => {
     const presentation = binding.controller.presentation(command.webReader!)
-    return <button key={command.id} type="button" className="av-hover-control" onClick={() => { dispatchPluginCommand(command.id); onRun() }}
+    return <button key={command.id} type="button" className="brumby-hover-control" onClick={() => { dispatchPluginCommand(command.id); onRun() }}
       style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: presentation?.visible ? 'var(--amber)' : 'var(--text-2)', fontSize: 12, textAlign: 'left' }}>
       {command.webViewMenuLabel}{presentation?.count ? ` · ${presentation.count}` : ''}
     </button>

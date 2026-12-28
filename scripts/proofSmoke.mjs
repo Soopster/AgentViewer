@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import * as engine from '../lib/proof/engine.mjs'
 const exec = promisify(execFile), tmp = await realpath(await mkdtemp(path.join(os.tmpdir(), 'proof-smoke-')))
 const root = path.join(tmp, 'repo'), worker = path.resolve('lib/proof/worker.mjs'), rpc = path.resolve('lib/proof/rpc.mjs')
-process.env.AGENT_VIEWER_PROOF_DIR = path.join(tmp, 'data')
+process.env.BRUMBY_PROOF_DIR = path.join(tmp, 'data')
 const git = (...args) => exec('git', ['-C', root, ...args])
 const check = (id, script, timeoutMs = 5000) => ({ id, label: id, executable: process.execPath, args: ['-e', script], cwd: '.', timeoutMs })
 const call = async (action, payload) => {

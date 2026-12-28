@@ -7,7 +7,7 @@ export function createHerdrHttpService(fetcher: typeof fetch = (...args) => fetc
       body: JSON.stringify(request), signal, cache: 'no-store',
     })
     const payload = await response.json().catch(() => null)
-    if (!payload) throw new Error('The local Agent Viewer daemon does not expose the Herdr plugin. Restart it with this version.')
+    if (!payload) throw new Error('The local Brumby daemon does not expose the Herdr plugin. Restart it with this version.')
     if (!response.ok) throw new Error(payload.error || `Herdr request failed (${response.status}).`)
     return payload.data
   }

@@ -29,7 +29,7 @@ assert.equal(fake('127.0.0.1', '127.0.0.1', { host: 'evil.example:3000' }), fals
 assert.equal(fake('127.0.0.1', '127.0.0.1', { forwarded: 'for=192.168.1.20' }), false)
 
 // No guard installed: a request claiming to be local is not believed.
-const claim = new NextRequest('http://localhost/api/sessions', { headers: { 'x-agent-viewer-peer': 'undefined local' } })
+const claim = new NextRequest('http://localhost/api/sessions', { headers: { 'x-brumby-peer': 'undefined local' } })
 assert.equal((await proxy(claim)).status, 403)
 
 installPeerGuard()

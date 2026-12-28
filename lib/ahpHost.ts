@@ -60,9 +60,9 @@ import { AhpTerminalError, AhpTerminalManager } from './ahpTerminals'
 // implements. In particular, never advertise the unreleased 0.7 draft merely
 // because it appears on the main-branch documentation site.
 export const AHP_PROTOCOL_VERSIONS = SUPPORTED_PROTOCOL_VERSIONS
-export const AHP_COORDINATOR_REQUEST_METHOD = 'agent-viewer/coordinator'
+export const AHP_COORDINATOR_REQUEST_METHOD = 'brumby/coordinator'
 const REPLAY_LIMIT = 1_000
-const AHP_STATE_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'agent-coordination')
+const AHP_STATE_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'agent-coordination')
 const AHP_CLIENTS_FILE = path.join(AHP_STATE_DIR, 'ahp-clients.json')
 
 type JsonRpcId = number
@@ -789,9 +789,9 @@ export class CoordinatorAhpConnection {
       protocolVersion: selected,
       serverSeq: this.host.currentSeq(),
       serverInfo: {
-        name: 'agent-viewer',
+        name: 'brumby',
         version: '0.1.0',
-        title: 'Agent Viewer Coordinator',
+        title: 'Brumby Coordinator',
       },
       defaultDirectory: pathToFileURL(process.cwd()).href,
       snapshots,
@@ -1008,7 +1008,7 @@ export class CoordinatorAhpConnection {
     }
     const provider = text(params.provider)
     if (!isAgentProvider(provider)) {
-      throw new AhpRpcError(AhpErrorCodes.ProviderNotFound, `No Agent Viewer provider: ${provider || '(missing)'}`)
+      throw new AhpRpcError(AhpErrorCodes.ProviderNotFound, `No Brumby provider: ${provider || '(missing)'}`)
     }
     if (params.fork) {
       throw new AhpRpcError(JsonRpcErrorCodes.InvalidParams, 'Coordinator sessions do not advertise session forking')

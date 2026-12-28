@@ -14,7 +14,7 @@ import {
   type SharedSidebarPreferences, type SidebarActivity, type SidebarLiveState,
 } from '@/lib/sessionSidebarModel'
 
-const ACTIVITY_KEY = 'agentViewer:sidebarActivity'
+const ACTIVITY_KEY = 'brumby:sidebarActivity'
 
 export function useSessionListModel(sessions: Session[], selectedKey?: string | null, keyOf?: (session: Session) => string, openSessions: readonly Session[] = [], { explorer = false, searchEnabled = true, liftActivity = true, includeSettled = false } = {}) {
   const startup = useWebStartup()
@@ -23,7 +23,7 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
   const [sortMode, setSortMode] = useState<'project' | 'time'>('project')
   useEffect(() => {
     try {
-      const stored = window.localStorage.getItem('agentViewer:sessionSort')
+      const stored = window.localStorage.getItem('brumby:sessionSort')
       if (stored === 'time' || stored === 'project') {
         setSortMode(stored)
       }
@@ -33,7 +33,7 @@ export function useSessionListModel(sessions: Session[], selectedKey?: string | 
   }, [])
   useEffect(() => {
     if (typeof window === 'undefined') return
-    window.localStorage.setItem('agentViewer:sessionSort', sortMode)
+    window.localStorage.setItem('brumby:sessionSort', sortMode)
   }, [sortMode])
   // Sort, scratch hiding and settled visibility are shared with the TUI (tui.json).
   const [hideScratch, setHideScratchState] = useState(false)

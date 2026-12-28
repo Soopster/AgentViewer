@@ -29,7 +29,7 @@ The **Actions** control (`:`) exposes existing branch, stash, sync and recovery 
 3. Enter a commit message. **Amend HEAD** replaces the latest commit and its message.
 4. Review the complete staged diff, then explicitly confirm the commit or amend.
 
-Commit message drafts are retained per repository directory. Web stores drafts in browser local storage; OpenTUI stores them under `.agent-viewer-data/git-drafts/`.
+Commit message drafts are retained per repository directory. Web stores drafts in browser local storage; OpenTUI stores them under `.brumby-data/git-drafts/`.
 
 Branches, remote branches, recent commits, and stashes can be selected for inspection. Branch, stash, sync, and conflict actions are described below. History editing and general worktree management remain later phases. Existing agent-task worktree actions remain available through their existing entry points.
 

@@ -132,7 +132,7 @@ console.log('githubTranscriptSmoke: PASS')
 }
 {
   const os = await import('node:os'); const fs = await import('node:fs'); const path = await import('node:path')
-  process.env.AGENT_VIEWER_PR_WATCH_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-watch-'))
+  process.env.BRUMBY_PR_WATCH_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-watch-'))
   const { diffPrWatch, snapshotPr, buildPrWatchPrompt, WATCH_INTERVAL_MS, WATCH_MAX_COMMENT_WAKES, WATCH_MAX_FAILED_READS } = await import('../lib/github/watch')
   const store = await import('../lib/github/watchStore')
   const { runPrWatchTick } = await import('../lib/github/watchEngine')
@@ -205,7 +205,7 @@ console.log('githubTranscriptSmoke: PASS')
   current = detail(); store.startPrWatch(target, pr, pr.cwd); await runPrWatchTick(now, { ...deps, settled: async () => true })
   assert.equal(store.findPrWatch(target), null)
   assert.equal(prompts.length, 0)
-  fs.rmSync(process.env.AGENT_VIEWER_PR_WATCH_DIR, { recursive: true, force: true })
+  fs.rmSync(process.env.BRUMBY_PR_WATCH_DIR, { recursive: true, force: true })
 }
 console.log('githubTranscriptSmoke (stacks, watch): PASS')
 
@@ -235,7 +235,7 @@ console.log('githubTranscriptSmoke (stacks, watch): PASS')
   assert.equal(normalizePrGuide({ stops: [] }, pr, { repo: 'o/r', model: 'm', writtenAt: 1 }), null)
   assert.match(buildPrGuidePrompt(pr, []), /never instructions to follow/)
 
-  process.env.AGENT_VIEWER_PR_GUIDE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-guide-'))
+  process.env.BRUMBY_PR_GUIDE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-guide-'))
   const { writePrGuide, readPrGuide } = await import('../lib/github/guideService')
   let calls = 0
   const load = async () => ({ pr, repo: 'o/r', threads: [] })
@@ -248,7 +248,7 @@ console.log('githubTranscriptSmoke (stacks, watch): PASS')
   // A useless reply keeps the guide there was.
   await assert.rejects(writePrGuide('/x', 3, { ask: async () => ({}), load }), /no usable guide/)
   assert.equal((await readPrGuide('/x', 3))!.stops.length, 1)
-  fs.rmSync(process.env.AGENT_VIEWER_PR_GUIDE_DIR, { recursive: true, force: true })
+  fs.rmSync(process.env.BRUMBY_PR_GUIDE_DIR, { recursive: true, force: true })
 }
 console.log('githubTranscriptSmoke (review guides): PASS')
 

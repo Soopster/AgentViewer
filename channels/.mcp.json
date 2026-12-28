@@ -1,5 +1,5 @@
 {
   "mcpServers": {
-    "agentviewer": { "command": "bun", "args": ["./agentviewer-channel.ts"] }
+    "brumby": { "command": "bun", "args": ["./brumby-channel.ts"] }
   }
 }

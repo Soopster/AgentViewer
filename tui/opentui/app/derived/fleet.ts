@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import type { RefObject } from 'react'
 import type { WaitingSession } from '../../../../lib/sessionRuntime'
-import type { ViewerAttentionNote } from '../../../../lib/viewerAttention'
+import type { BrumbyAttentionNote } from '../../../../lib/brumbyAttention'
 import React from 'react'
 import { formatSessionTitle } from '../../../format'
 import { type AgentProvider, type RunningSessionRef, type Session } from '../../../../lib/types'
@@ -13,13 +13,13 @@ export type FleetEntriesContext = {
   runningSessions: RunningSessionRef[]
   sessionsByKeyRef: React.RefObject<Map<string, Session>>
   waitingSessions: WaitingSession[]
-  viewerAttentionNotes: ViewerAttentionNote[]
+  brumbyAttentionNotes: BrumbyAttentionNote[]
   attentionDone: { key: string; sessionId: string; provider: AgentProvider; sessionKey: string; title: string; createdAt: number; }[]
 }
 
 export function runFleetEntries(ctx: FleetEntriesContext) {
   const {
-    attentionItems, runningSessions, sessionsByKeyRef, waitingSessions, viewerAttentionNotes,
+    attentionItems, runningSessions, sessionsByKeyRef, waitingSessions, brumbyAttentionNotes,
     attentionDone,
   } = ctx
   const needsInputKeys = new Set(
@@ -56,7 +56,7 @@ export function runFleetEntries(ctx: FleetEntriesContext) {
     })
     liveKeys.add(key)
   }
-  for (const note of viewerAttentionNotes) {
+  for (const note of brumbyAttentionNotes) {
     const key = sessionKey(note)
     if (liveKeys.has(key)) continue
     const session = sessionsByKeyRef.current.get(key)

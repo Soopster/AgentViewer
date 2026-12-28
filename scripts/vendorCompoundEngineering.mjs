@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Copies EveryInc/compound-engineering-plugin (MIT) skills into plugins/compound-engineering/vendor,
-// without their scripts: what Agent Viewer needs of those is lib/compound. File contents are not
+// without their scripts: what Brumby needs of those is lib/compound. File contents are not
 // changed. Rerun against a fresh clone to update: node scripts/vendorCompoundEngineering.mjs <clone>
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'

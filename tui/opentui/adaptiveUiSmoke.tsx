@@ -7,8 +7,8 @@ import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const root = mkdtempSync(join(tmpdir(), 'adaptive-tui-'))
-process.env.AGENT_VIEWER_UI_RECIPES_DIR = join(root, 'recipes')
-process.env.AGENT_VIEWER_ADAPTIVE_UI_DIR = join(root, 'state')
+process.env.BRUMBY_UI_RECIPES_DIR = join(root, 'recipes')
+process.env.BRUMBY_ADAPTIVE_UI_DIR = join(root, 'state')
 const { testRender, act } = await import('./testRender')
 const { DARK_THEME } = await import('../theme')
 const { module } = await import('../../plugins/adaptive-ui/tui')

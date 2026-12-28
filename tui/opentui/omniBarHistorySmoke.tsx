@@ -10,10 +10,10 @@ import path from 'node:path'
 import type { Session } from '../../lib/types'
 import type { TuiTranscriptCard } from '../format'
 
-const CWD = mkdtempSync(path.join(tmpdir(), 'agent-viewer-omni-history-smoke-'))
+const CWD = mkdtempSync(path.join(tmpdir(), 'brumby-omni-history-smoke-'))
 process.chdir(CWD)
-mkdirSync('.agent-viewer-data', { recursive: true })
-writeFileSync('.agent-viewer-data/omni-bar.json', JSON.stringify([{ id: 'history', enabled: true }, { id: 'search-box', enabled: true }]))
+mkdirSync('.brumby-data', { recursive: true })
+writeFileSync('.brumby-data/omni-bar.json', JSON.stringify([{ id: 'history', enabled: true }, { id: 'search-box', enabled: true }]))
 execFileSync('git', ['init', '-q'])
 writeFileSync('README.md', 'fixture\n')
 execFileSync('git', ['add', '.'])

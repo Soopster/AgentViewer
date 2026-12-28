@@ -67,7 +67,7 @@ export function RecapsSurface({ onClose }: { onClose: () => void }) {
           for the session list, plus a suggested next message when the next step is obvious.
         </p>
         <p style={{ margin: '8px 0 0', fontSize: 12, lineHeight: 1.5, color: 'var(--text-3)' }}>
-          This sends recent transcript text to the model (Claude Haiku by default, or AGENT_VIEWER_RECAP_MODEL).
+          This sends recent transcript text to the model (Claude Haiku by default, or BRUMBY_RECAP_MODEL).
           Sessions with a live goal, and subagent sessions, are skipped.
         </p>
         {error ? <p role="alert" style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--red, #f87171)' }}>{error}</p> : null}

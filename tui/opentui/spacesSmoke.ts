@@ -7,7 +7,7 @@ import { workspaceStorageKey } from './workspaceContext'
 import { addProcess, getProcesses, startProcess, resetProcessesForTest } from './processStore'
 import { closeWorkspaceResources } from './workspaceResources'
 
-const root = mkdtempSync(path.join(tmpdir(), 'agent-viewer-spaces-'))
+const root = mkdtempSync(path.join(tmpdir(), 'brumby-spaces-'))
 const controller = new SpacesController(root)
 const firstSpace = controller.activeSpace()!
 const first = controller.activeWorkspace()!

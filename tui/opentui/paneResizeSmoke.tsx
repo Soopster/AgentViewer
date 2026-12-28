@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { TuiTranscriptCard } from '../format'
 
-const fixtureDirectory = path.join(mkdtempSync(path.join(tmpdir(), 'agent-viewer-pane-resize-')), 'agentViewer')
+const fixtureDirectory = path.join(mkdtempSync(path.join(tmpdir(), 'brumby-pane-resize-')), 'brumby')
 mkdirSync(fixtureDirectory)
 process.chdir(fixtureDirectory)
 const { spawnSync: runFixture } = await import('node:child_process')

@@ -1,17 +1,20 @@
 import type { ComposerContextKind, SendAttachment } from './types'
 
 export type ComposerContextRecord = { id: string; kind: ComposerContextKind; label: string; text?: string; path?: string }
-export const CONTEXT_CLIPBOARD_TYPE = 'application/x-agent-viewer-context+json'
+export const CONTEXT_CLIPBOARD_TYPE = 'application/x-brumby-context+json'
 const KINDS = new Set(['file', 'image', 'terminal', 'diff', 'browser'])
 const ID = /^[a-zA-Z0-9_-]{1,160}$/
-const REFERENCE = /\[([^\]\n]{1,200})\]\(av-context:\/\/([a-zA-Z0-9_-]{1,160})\)/g
-const OPEN = '\n\n<agent_viewer_context version="1">\n'
-const CLOSE = '\n</agent_viewer_context>'
+/** Any app prefix: saved conversations keep the links they were written with. */
+const REFERENCE = /\[([^\]\n]{1,200})\]\([a-z]{2,8}-context:\/\/([a-zA-Z0-9_-]{1,160})\)/g
+const OPEN = '\n\n<brumby_context version="1">\n'
+const CLOSE = '\n</brumby_context>'
+/** Any app prefix: saved conversations keep the tag they were written with. */
+const WRITTEN = /\n\n<([a-z_]{4,14}_context) version="1">\n/g
 
 export function contextReference(attachment: SendAttachment): string {
   const label = (attachment.displayName || attachment.path?.split(/[\\/]/).pop() || attachment.contextKind || 'Context')
     .replace(/[\[\]\r\n]/g, ' ').slice(0, 200) || 'Context'
-  return `[${label}](av-context://${attachment.id})`
+  return `[${label}](brumby-context://${attachment.id})`
 }
 
 export function contextReferences(text: string): Array<{ raw: string; id: string; label: string; start: number; end: number }> {
@@ -72,11 +75,15 @@ export function encodeContextText(text: string, records: ComposerContextRecord[]
 }
 
 export function readComposerContext(text: string): { text: string; records: ComposerContextRecord[] } {
-  const start = text.lastIndexOf(OPEN)
-  const end = start < 0 ? -1 : text.indexOf(CLOSE, start + OPEN.length)
-  if (start < 0 || end < 0) return { text, records: [] }
+  const open = [...text.matchAll(WRITTEN)].at(-1)
+  if (!open) return { text, records: [] }
+  const start = open.index
+  const body = start + open[0].length
+  const close = `\n</${open[1]}>`
+  const end = text.indexOf(close, body)
+  if (end < 0) return { text, records: [] }
   try {
-    const parsed = JSON.parse(text.slice(start + OPEN.length, end)) as { records?: unknown }
+    const parsed = JSON.parse(text.slice(body, end)) as { records?: unknown }
     if (!Array.isArray(parsed.records) || parsed.records.length > 100) return { text, records: [] }
     const records: ComposerContextRecord[] = []
     for (const raw of parsed.records) {
@@ -84,7 +91,7 @@ export function readComposerContext(text: string): { text: string; records: Comp
       const record = contextRecord({ id: raw.id, type: 'file', contextKind: raw.kind, displayName: raw.label, text: raw.text, path: raw.path })
       if (record) records.push(record)
     }
-    return { text: text.slice(0, start) + text.slice(end + CLOSE.length), records }
+    return { text: text.slice(0, start) + text.slice(end + close.length), records }
   } catch { return { text, records: [] } }
 }
 

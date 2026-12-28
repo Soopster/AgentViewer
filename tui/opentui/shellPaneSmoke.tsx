@@ -40,7 +40,7 @@ function assert(condition: unknown, message: string): asserts condition {
   console.log('Keys are re-encoded as the legacy sequences a shell reads, whatever the TUI received.')
 }
 
-const workspace = await realpath(await mkdtemp(join(tmpdir(), 'agent-viewer-shell-pane-')))
+const workspace = await realpath(await mkdtemp(join(tmpdir(), 'brumby-shell-pane-')))
 const previousShell = process.env.SHELL
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 try {

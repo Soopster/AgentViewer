@@ -5,20 +5,20 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-const testCwd = mkdtempSync(path.join(tmpdir(), 'agent-viewer-external-coord-'))
+const testCwd = mkdtempSync(path.join(tmpdir(), 'brumby-external-coord-'))
 process.chdir(testCwd)
 execFileSync('git', ['init', '-q'], { cwd: testCwd })
 execFileSync('git', ['config', 'user.email', 'coord-smoke@example.test'], { cwd: testCwd })
 execFileSync('git', ['config', 'user.name', 'Coordinator Smoke'], { cwd: testCwd })
 writeFileSync(path.join(testCwd, 'README.md'), 'baseline\n')
-writeFileSync(path.join(testCwd, '.gitignore'), '.agent-viewer-data/\n')
+writeFileSync(path.join(testCwd, '.gitignore'), '.brumby-data/\n')
 execFileSync('git', ['add', 'README.md', '.gitignore'], { cwd: testCwd })
 execFileSync('git', ['commit', '-qm', 'baseline'], { cwd: testCwd })
 writeFileSync(path.join(testCwd, 'README.md'), 'pre-existing dirty change\n')
 
 // Seed the two tables changed by schema v8 in their v7 shape. Opening the
 // Coordinator must migrate real pre-existing rows, not only pass on a fresh DB.
-const coordinationDir = path.join(testCwd, '.agent-viewer-data', 'agent-coordination')
+const coordinationDir = path.join(testCwd, '.brumby-data', 'agent-coordination')
 mkdirSync(coordinationDir, { recursive: true })
 const { Database } = await (0, eval)('import("bun:sqlite")') as {
   Database: new (file: string) => {
@@ -53,13 +53,13 @@ legacyDb.exec(`
 `)
 legacyDb.close()
 
-process.env.AGENT_VIEWER_COORD_SESSION_INTERRUPT_TIMEOUT_MS = '150'
-process.env.AGENT_VIEWER_COORD_IDEMPOTENCY_WINDOW = '8'
-process.env.AGENT_VIEWER_COORD_LIVE_NOISE_WINDOW = '8'
-process.env.AGENT_VIEWER_COORD_RETENTION_DAYS = '1'
-process.env.AGENT_VIEWER_COORD_PRUNE_INTERVAL_MS = '100'
-process.env.AGENT_VIEWER_COORD_DB_BUSY_TIMEOUT_MS = '1000'
-process.env.AGENT_VIEWER_COORD_TEAM_IDLE_GRACE_MS = '100'
+process.env.BRUMBY_COORD_SESSION_INTERRUPT_TIMEOUT_MS = '150'
+process.env.BRUMBY_COORD_IDEMPOTENCY_WINDOW = '8'
+process.env.BRUMBY_COORD_LIVE_NOISE_WINDOW = '8'
+process.env.BRUMBY_COORD_RETENTION_DAYS = '1'
+process.env.BRUMBY_COORD_PRUNE_INTERVAL_MS = '100'
+process.env.BRUMBY_COORD_DB_BUSY_TIMEOUT_MS = '1000'
+process.env.BRUMBY_COORD_TEAM_IDLE_GRACE_MS = '100'
 const coordination = await import('../../lib/agentCoordination')
 const externalActions = await import('../../lib/agentCoordinationExternal')
 const sessionRuntime = await import('../../lib/sessionRuntime')
@@ -82,7 +82,7 @@ assert.deepEqual(lead.capabilities, {})
 assert.match(leadResult.instructions, /You are the lead: decompose the objective/)
 assert.doesNotMatch(leadResult.instructions, /claim one unblocked teammate task/)
 
-// Another Agent Viewer process can briefly hold the WAL writer lock. Normal
+// Another Brumby process can briefly hold the WAL writer lock. Normal
 // multi-process contention must wait for that writer instead of immediately
 // failing the Coordinator mutation with SQLITE_BUSY.
 const lockHolder = spawn(process.execPath, ['-e', `
@@ -1601,7 +1601,7 @@ assert.equal(
 // If another actor commits that exact pre-existing content while the task is
 // running, the file becomes clean and moves into the HEAD range. That must not
 // be misattributed to this task by the outside-paths completion gate.
-const baselineCwd = mkdtempSync(path.join(tmpdir(), 'agent-viewer-coord-baseline-'))
+const baselineCwd = mkdtempSync(path.join(tmpdir(), 'brumby-coord-baseline-'))
 execFileSync('git', ['init', '-q'], { cwd: baselineCwd })
 execFileSync('git', ['config', 'user.email', 'coord-smoke@example.test'], { cwd: baselineCwd })
 execFileSync('git', ['config', 'user.name', 'Coordinator Smoke'], { cwd: baselineCwd })

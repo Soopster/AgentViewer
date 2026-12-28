@@ -26,7 +26,7 @@ const QUIET_POLLS = 3
 const QUIET_INTERVAL_MS = 14_000
 const LIST_CACHE_MAX = 8
 const SNAPSHOT_WRITE_INTERVAL_MS = 60_000
-const SNAPSHOT_FILE = join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'claude-session-list.json')
+const SNAPSHOT_FILE = join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'claude-session-list.json')
 const SNAPSHOT_VERSION = 2
 
 /** What a list entry is made of, as far as this cache needs to know. */
@@ -44,7 +44,7 @@ type Page = {
 }
 
 // On globalThis: the route that deletes a session and the one that lists them can be separate module instances.
-const state = ((globalThis as { __agentViewerClaudeList?: { pages: Map<string, Page>; loaded: boolean } }).__agentViewerClaudeList
+const state = ((globalThis as { __brumbyClaudeList?: { pages: Map<string, Page>; loaded: boolean } }).__brumbyClaudeList
   ??= { pages: new Map(), loaded: false })
 
 export function claudeListCacheKey(params: { limit?: number; offset?: number; dir?: string; includeWorktrees?: boolean }): string {

@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createEditorFile, deleteEditorFile, renameEditorFile } from '../../plugins/editor/tui/editorFileOperations'
 
-const root = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-files-'))
-const outside = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-outside-'))
+const root = await mkdtemp(join(tmpdir(), 'brumby-editor-files-'))
+const outside = await mkdtemp(join(tmpdir(), 'brumby-editor-outside-'))
 try {
   const created = await createEditorFile(root, 'nested/new.ts')
   if (created !== 'nested/new.ts' || await readFile(join(root, created), 'utf8') !== '') throw new Error('Create file failed')

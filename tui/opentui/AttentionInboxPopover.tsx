@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 // Cross-session attention inbox: everything blocked on a human, in one list —
 // tool permissions / AskUserQuestion / plan approvals from any running turn,
-// plus Stop-hook background-work pauses, explicit viewer attention requests,
+// plus Stop-hook background-work pauses, explicit Brumby attention requests,
 // and turns that finished while the user was elsewhere. Single-key triage:
 // answer permissions inline, jump to a session, dismiss notes/completions.
 import { PopoverDetachButton, popoverFrameCells, popoverRootProps } from './dockedPopover'
@@ -12,7 +12,7 @@ import type { AgentProvider } from '../../lib/types'
 import type { PendingPermission } from '../../lib/permissions'
 import { KeyHints, keyFromLabel, rowMouse } from './mouseKeys'
 
-export type AttentionItemKind = 'permission' | 'question' | 'plan' | 'waiting' | 'viewer-note' | 'turn-done'
+export type AttentionItemKind = 'permission' | 'question' | 'plan' | 'waiting' | 'brumby-note' | 'turn-done'
 
 export type AttentionItem = {
   key: string
@@ -54,12 +54,12 @@ const KIND_GLYPH: Record<AttentionItemKind, string> = {
   question: '?',
   plan: '◆',
   waiting: '◌',
-  'viewer-note': '!',
+  'brumby-note': '!',
   'turn-done': '✓',
 }
 
 export function attentionItemNeedsInput(item: AttentionItem): boolean {
-  return item.kind === 'permission' || item.kind === 'question' || item.kind === 'plan' || item.kind === 'viewer-note'
+  return item.kind === 'permission' || item.kind === 'question' || item.kind === 'plan' || item.kind === 'brumby-note'
 }
 
 function kindColor(kind: AttentionItemKind, theme: TuiThemePalette): string {
@@ -68,7 +68,7 @@ function kindColor(kind: AttentionItemKind, theme: TuiThemePalette): string {
     case 'question': return theme.cyan
     case 'plan': return theme.violet
     case 'waiting': return theme.cyan
-    case 'viewer-note': return theme.amber
+    case 'brumby-note': return theme.amber
     case 'turn-done': return theme.green
   }
 }
@@ -79,7 +79,7 @@ function kindLabel(kind: AttentionItemKind): string {
     case 'question': return 'has a question'
     case 'plan': return 'plan ready'
     case 'waiting': return 'background work pending'
-    case 'viewer-note': return 'requested attention'
+    case 'brumby-note': return 'requested attention'
     case 'turn-done': return 'turn finished'
   }
 }
@@ -152,7 +152,7 @@ export function AttentionInboxPopover({
       onRespond(item, 'reject')
       return
     }
-    if (key.name === 'x' && (item.kind === 'turn-done' || item.kind === 'viewer-note')) {
+    if (key.name === 'x' && (item.kind === 'turn-done' || item.kind === 'brumby-note')) {
       onDismiss(item)
       return
     }
@@ -172,7 +172,7 @@ export function AttentionInboxPopover({
 
   const footerHint = selected?.kind === 'permission'
     ? '⏎ open session · y allow · n deny · j/k move · esc close'
-    : selected?.kind === 'turn-done' || selected?.kind === 'viewer-note'
+    : selected?.kind === 'turn-done' || selected?.kind === 'brumby-note'
     ? '⏎ open session · x dismiss · j/k move · esc close'
     : '⏎ open session · j/k move · esc close'
 

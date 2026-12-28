@@ -85,7 +85,7 @@ export function normalizeAdvisorConfig(value: unknown): AdvisorConfig {
   }
 }
 
-export const defaultAdvisorDirectory = (): string => process.env.AGENT_VIEWER_ADVISOR_DIR || path.join(homedir(), '.agent-viewer', 'advisor')
+export const defaultAdvisorDirectory = (): string => process.env.BRUMBY_ADVISOR_DIR || path.join(homedir(), '.brumby', 'advisor')
 const configFile = (directory: string) => path.join(directory, 'advisor.json')
 
 export async function readAdvisorConfig(directory = defaultAdvisorDirectory()): Promise<AdvisorConfig> {

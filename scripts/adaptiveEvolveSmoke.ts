@@ -8,8 +8,8 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 const root = mkdtempSync(join(tmpdir(), 'adaptive-evolve-'))
 const dir = join(root, 'recipes')
-process.env.AGENT_VIEWER_UI_RECIPES_DIR = dir
-process.env.AGENT_VIEWER_ADAPTIVE_UI_DIR = join(root, 'state')
+process.env.BRUMBY_UI_RECIPES_DIR = dir
+process.env.BRUMBY_ADAPTIVE_UI_DIR = join(root, 'state')
 const { writeCardRule, patchCardRule, setCardRuleStatus, deleteCardRule, loadCardRules } = await import('../lib/adaptiveUi/store')
 const { applyCardPatch, parseCardPatch, PatchConflictError, PATCH_MAX_OPERATIONS } = await import('../lib/adaptiveUi/patch')
 const { readCardHistory, appendCardHistory, preferenceHint, PREFERENCE_MIN_SIGNALS } = await import('../lib/adaptiveUi/history')
@@ -90,8 +90,8 @@ await assert.rejects(refineCardWithModel(loadCardRules(dir).rules[0]!, 'x', asyn
 await assert.rejects(refineCardWithModel(current, '   ', async () => ''), /what to change/)
 
 // The command line: the words an agent reads, and an exit code that says "conflict".
-const env = { ...process.env, AGENT_VIEWER_UI_RECIPES_DIR: dir }
-const cli = (args: string[], input?: string) => { const r = spawnSync(process.execPath, ['run', fileURLToPath(new URL('../bin/agent-viewer-cards.ts', import.meta.url)), ...args], { env, encoding: 'utf8', input }); return { code: r.status, out: r.stdout, err: r.stderr } }
+const env = { ...process.env, BRUMBY_UI_RECIPES_DIR: dir }
+const cli = (args: string[], input?: string) => { const r = spawnSync(process.execPath, ['run', fileURLToPath(new URL('../bin/brumby-cards.ts', import.meta.url)), ...args], { env, encoding: 'utf8', input }); return { code: r.status, out: r.stdout, err: r.stderr } }
 const shown = JSON.parse(cli(['show', 'linear.get_issue']).out); assert.ok(shown.revision >= 1)
 const okPatch = cli(['patch', 'linear.get_issue', '-'], JSON.stringify({ baseRevision: shown.revision, operations: [{ op: 'set-title', title: 'by cli' }] }))
 assert.equal(okPatch.code, 0, okPatch.err); assert.ok(okPatch.out.includes('a draft'))

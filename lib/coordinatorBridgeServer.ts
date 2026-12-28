@@ -1,6 +1,6 @@
 /**
  * Minimal local HTTP bridge so the OpenCode server's coordinator plugin
- * (lib/opencodePlugin/agentViewerCoordinator.mjs) can reach `coord_*` actions.
+ * (lib/opencodePlugin/brumbyCoordinator.mjs) can reach `coord_*` actions.
  *
  * Every other in-process provider registers tools that call
  * `executeExternalCoordinatorAction` directly, same-process, no network hop
@@ -22,7 +22,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto'
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerCoordinatorBridgePromise: Promise<{ url: string; secret: string; server: Server }> | undefined
+  var __brumbyCoordinatorBridgePromise: Promise<{ url: string; secret: string; server: Server }> | undefined
 }
 
 async function readBody(req: import('node:http').IncomingMessage): Promise<string> {
@@ -120,13 +120,13 @@ async function startBridgeServer(): Promise<{ url: string; secret: string; serve
 }
 
 function ensureBridgeStarted(): Promise<{ url: string; secret: string; server: Server }> {
-  if (!globalThis.__agentViewerCoordinatorBridgePromise) {
-    globalThis.__agentViewerCoordinatorBridgePromise = startBridgeServer().catch((error) => {
-      globalThis.__agentViewerCoordinatorBridgePromise = undefined
+  if (!globalThis.__brumbyCoordinatorBridgePromise) {
+    globalThis.__brumbyCoordinatorBridgePromise = startBridgeServer().catch((error) => {
+      globalThis.__brumbyCoordinatorBridgePromise = undefined
       throw error
     })
   }
-  return globalThis.__agentViewerCoordinatorBridgePromise
+  return globalThis.__brumbyCoordinatorBridgePromise
 }
 
 /** Base URL of the local coordinator bridge, starting it on first call. */

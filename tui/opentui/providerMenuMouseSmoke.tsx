@@ -10,7 +10,7 @@ import path from 'node:path'
 import type { Session } from '../../lib/types'
 import type { TuiTranscriptCard } from '../format'
 
-const CWD = mkdtempSync(path.join(tmpdir(), 'agent-viewer-provider-menu-smoke-'))
+const CWD = mkdtempSync(path.join(tmpdir(), 'brumby-provider-menu-smoke-'))
 process.chdir(CWD)
 execFileSync('git', ['init', '-q'])
 writeFileSync('README.md', 'fixture\n')

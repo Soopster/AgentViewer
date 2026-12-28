@@ -11,14 +11,14 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { AhpClient } from '@microsoft/agent-host-protocol/client'
 import { SUPPORTED_PROTOCOL_VERSIONS } from '@microsoft/agent-host-protocol'
 import { WebSocketTransport } from '@microsoft/agent-host-protocol/ws'
-import { COORDINATOR_MCP_TOOL_NAMES } from '../bin/agent-viewer-coordinator-tools.mjs'
+import { COORDINATOR_MCP_TOOL_NAMES } from '../bin/brumby-coordinator-tools.mjs'
 
 const repoRoot = process.cwd()
-const testCwd = await mkdtemp(path.join(tmpdir(), 'agent-viewer-mcp-ahp-'))
-const launcher = fileURLToPath(new URL('../bin/agent-viewer.mjs', import.meta.url))
-const ahpEntrypoint = fileURLToPath(new URL('../bin/agent-viewer-ahp.ts', import.meta.url))
-const workerEntrypoint = fileURLToPath(new URL('../bin/agent-viewer-coord-worker.mjs', import.meta.url))
-const currentRunResource = 'coord://agent-viewer/current-run'
+const testCwd = await mkdtemp(path.join(tmpdir(), 'brumby-mcp-ahp-'))
+const launcher = fileURLToPath(new URL('../bin/brumby.mjs', import.meta.url))
+const ahpEntrypoint = fileURLToPath(new URL('../bin/brumby-ahp.ts', import.meta.url))
+const workerEntrypoint = fileURLToPath(new URL('../bin/brumby-coord-worker.mjs', import.meta.url))
+const currentRunResource = 'coord://brumby/current-run'
 const bun = process.env.BUN_PATH || 'bun'
 const fakeCodex = path.join(testCwd, 'fake-codex.mjs')
 
@@ -28,7 +28,7 @@ console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_messag
 `)
 await chmod(fakeCodex, 0o700)
 
-await writeFile(path.join(testCwd, '.gitignore'), '.agent-viewer-data/\n')
+await writeFile(path.join(testCwd, '.gitignore'), '.brumby-data/\n')
 await writeFile(path.join(testCwd, 'README.md'), 'MCP over AHP smoke\n')
 await new Promise((resolve, reject) => {
   const child = spawn('git', ['init', '-q'], { cwd: testCwd })
@@ -337,7 +337,7 @@ try {
   // Supervisor shutdown must be different from an accidental transport loss:
   // closing a long-poll socket after abort may not trigger the safe-wait retry
   // and reconnect for another 55 seconds.
-  const { CoordinatorAhpClient } = await import('../bin/agent-viewer-ahp-client.mjs')
+  const { CoordinatorAhpClient } = await import('../bin/brumby-ahp-client.mjs')
   const shutdownClient = new CoordinatorAhpClient({
     attachUrl: `http://127.0.0.1:${attachPort}`,
     clientId: 'shutdown-abort-smoke',
@@ -359,7 +359,7 @@ try {
   let dropResponseId
   let rememberAttempts = 0
   shutdownClient.sendRequest = (method, params, timeoutMs) => {
-    if (method === 'agent-viewer/coordinator' && params.action === 'remember') {
+    if (method === 'brumby/coordinator' && params.action === 'remember') {
       rememberAttempts += 1
       if (rememberAttempts === 1) dropResponseId = shutdownClient.nextId + 1
       assert.equal(params.payload.requestId, 'remember-lost-response')
@@ -381,7 +381,7 @@ try {
     requestId: 'remember-lost-response',
   })
   assert.equal(rememberAttempts, 2, 'lost mutation response must reconnect and retry once')
-  const memory = await readFile(path.join(testCwd, '.agent-viewer', 'memory.md'), 'utf8')
+  const memory = await readFile(path.join(testCwd, '.brumby', 'memory.md'), 'utf8')
   assert.equal(memory.split('Lost-response recovery marker').length - 1, 1,
     'replayed mutation must not append duplicate durable memory')
   shutdownClient.sendRequest = originalSend

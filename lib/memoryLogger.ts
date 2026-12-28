@@ -1,5 +1,5 @@
-// Opt-in server memory logger. Enable with AGENT_VIEWER_MEM_LOG=1 (interval in
-// seconds via AGENT_VIEWER_MEM_LOG_INTERVAL, default 30). Logs process RSS/heap
+// Opt-in server memory logger. Enable with BRUMBY_MEM_LOG=1 (interval in
+// seconds via BRUMBY_MEM_LOG_INTERVAL, default 30). Logs process RSS/heap
 // plus the live sizes of the per-session caches and warm provider pools, so a
 // growing RSS can be attributed to a specific structure rather than guessed at.
 //
@@ -14,12 +14,12 @@ function mb(bytes: number): string {
 
 export function startMemoryLogger(): void {
   if (started) return
-  if (process.env.AGENT_VIEWER_MEM_LOG !== '1') return
+  if (process.env.BRUMBY_MEM_LOG !== '1') return
   started = true
 
   const intervalSec = Math.max(
     5,
-    Number.parseInt(process.env.AGENT_VIEWER_MEM_LOG_INTERVAL ?? '', 10) || 30,
+    Number.parseInt(process.env.BRUMBY_MEM_LOG_INTERVAL ?? '', 10) || 30,
   )
   const startedAt = Date.now()
 
@@ -41,7 +41,7 @@ export function startMemoryLogger(): void {
     } catch {
       /* diagnostics unavailable (e.g. module init race) — RSS line is still useful */
     }
-    // Event-loop delay + GC pressure (only populated when AGENT_VIEWER_DIAG=1
+    // Event-loop delay + GC pressure (only populated when BRUMBY_DIAG=1
     // started the monitors). High loop delay = main-thread blocking; heavy major
     // GC totals = memory pressure.
     let loopGc = ''
@@ -63,7 +63,7 @@ export function startMemoryLogger(): void {
       + `arrayBuffers=${mb(m.arrayBuffers)}${diag}${loopGc}`,
     )
 
-    // Perf rollup (only populated when AGENT_VIEWER_PERF_LOG=1). Top entries by
+    // Perf rollup (only populated when BRUMBY_PERF_LOG=1). Top entries by
     // cumulative time, so the dominant server cost surfaces alongside memory.
     try {
       const { getServerPerfStats } = await import('./perfLog')

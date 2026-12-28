@@ -1,8 +1,8 @@
-import { postViewerAttention } from './viewerAttention'
+import { postBrumbyAttention } from './brumbyAttention'
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerCopilotWarnings: Set<string> | undefined
+  var __brumbyCopilotWarnings: Set<string> | undefined
 }
 
 /**
@@ -13,12 +13,12 @@ export function reportCopilotWarning(sessionId: string, event: { type: string; d
   if (event.type !== 'session.warning') return false
   const { message, url, originatingMessageId } = (event.data ?? {}) as Record<string, unknown>
   if (typeof message !== 'string' || !message.trim()) return false
-  const said = (globalThis.__agentViewerCopilotWarnings ??= new Set())
+  const said = (globalThis.__brumbyCopilotWarnings ??= new Set())
   // A warning about one prompt is news each time a prompt is refused.
   const key = JSON.stringify([sessionId, message, originatingMessageId ?? null])
   if (said.has(key)) return false
   if (said.size >= 500) said.clear()
   said.add(key)
-  postViewerAttention({ sessionId, provider: 'copilot', title: 'Copilot warning', detail: typeof url === 'string' && url ? `${message}\n${url}` : message })
+  postBrumbyAttention({ sessionId, provider: 'copilot', title: 'Copilot warning', detail: typeof url === 'string' && url ? `${message}\n${url}` : message })
   return true
 }

@@ -16,8 +16,8 @@ if (!address || typeof address === 'string') throw new Error('port probe did not
 const port = address.port
 await new Promise<void>((resolve, reject) => portProbe.close((err) => err ? reject(err) : resolve()))
 
-const stateDir = await mkdtemp(path.join(tmpdir(), 'agentviewer-channel-smoke-'))
-const channelPath = fileURLToPath(new URL('../channels/agentviewer-channel.ts', import.meta.url))
+const stateDir = await mkdtemp(path.join(tmpdir(), 'brumby-channel-smoke-'))
+const channelPath = fileURLToPath(new URL('../channels/brumby-channel.ts', import.meta.url))
 const baseUrl = `http://127.0.0.1:${port}`
 const targetSessionId = 'claude-channel-smoke-session'
 
@@ -32,12 +32,12 @@ function createClient() {
     stderr: 'pipe',
     env: {
       ...process.env,
-      AGENTVIEWER_CHANNEL_PORT: String(port),
-      AGENTVIEWER_CHANNEL_SESSION_ID: targetSessionId,
-      AGENTVIEWER_CHANNEL_STATE_DIR: stateDir,
+      BRUMBY_CHANNEL_PORT: String(port),
+      BRUMBY_CHANNEL_SESSION_ID: targetSessionId,
+      BRUMBY_CHANNEL_STATE_DIR: stateDir,
     },
   })
-  const client = new Client({ name: 'agentviewer-channel-smoke', version: '1.0.0' })
+  const client = new Client({ name: 'brumby-channel-smoke', version: '1.0.0' })
   return { client, transport }
 }
 

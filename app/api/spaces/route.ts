@@ -7,7 +7,7 @@ import {
 import { workspaceCloseWarnings } from '@/lib/spaces/labels'
 import { webStateToValues, webWorkspaceState, type SpacesAction, type WebSpacesSnapshot } from '@/lib/spaces/web'
 
-// Spaces and workspaces, shared with the terminal app (.agent-viewer-data/spaces.json).
+// Spaces and workspaces, shared with the terminal app (.brumby-data/spaces.json).
 // Which one is active stays per app: the Web keeps its own in the browser and never
 // writes the file's active ids. A running TUI merges these writes into its own state.
 

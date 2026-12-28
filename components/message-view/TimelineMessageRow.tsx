@@ -211,7 +211,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
             {row.previewBadge}
           </span>
           {row.onCancelQueued && (
-            <button type="button" className="av-hover-control" onClick={row.onCancelQueued} title="Cancel this queued message" aria-label="Cancel this queued message"
+            <button type="button" className="brumby-hover-control" onClick={row.onCancelQueued} title="Cancel this queued message" aria-label="Cancel this queued message"
               style={{ border: 'none', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer', padding: '0 4px', fontSize: 12, lineHeight: 1 }}>
               ×
             </button>
@@ -219,14 +219,14 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
         </div>
       )}
       {streamMode && row.streamTurnHint !== undefined ? (
-        <div className="av-stream-turn-rule">{turnLabel(row.streamTurnHint)}{row.streamTurnHint && completedTime}</div>
+        <div className="brumby-stream-turn-rule">{turnLabel(row.streamTurnHint)}{row.streamTurnHint && completedTime}</div>
       ) : null}
       {showActions && (
         <div className="timeline-row-actions">
           {canBookmark && (
             <button
               type="button"
-              className={`timeline-row-action av-hover-control timeline-row-action--bookmark${bookmarked ? ' timeline-row-action--bookmark-active' : ''}`}
+              className={`timeline-row-action brumby-hover-control timeline-row-action--bookmark${bookmarked ? ' timeline-row-action--bookmark-active' : ''}`}
               onClick={handleBookmark}
               title={bookmarked ? 'Remove bookmark' : 'Bookmark this message'}
             >
@@ -236,7 +236,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
           {row.showForkControls && row.allowFork && (
             <button
               type="button"
-              className="timeline-row-action av-hover-control timeline-row-action--fork"
+              className="timeline-row-action brumby-hover-control timeline-row-action--fork"
               onClick={() => onForkFromMessage(row.message.providerMessageId ?? row.message.uuid)}
               disabled={forking}
             >
@@ -246,7 +246,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
           {row.showForkControls && row.allowResume && (
             <button
               type="button"
-              className={`timeline-row-action av-hover-control timeline-row-action--resume${resumeTarget ? ' timeline-row-action--resume-active' : ''}`}
+              className={`timeline-row-action brumby-hover-control timeline-row-action--resume${resumeTarget ? ' timeline-row-action--resume-active' : ''}`}
               onClick={() => onToggleResume(row.message.uuid)}
             >
               {resumeTarget ? 'Resume target' : 'Resume here'}
@@ -255,7 +255,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
           {canRewindFiles && (
             <button
               type="button"
-              className="timeline-row-action av-hover-control timeline-row-action--resume"
+              className="timeline-row-action brumby-hover-control timeline-row-action--resume"
               onClick={() => onRewindFiles?.(row.message.uuid)}
               title="Preview restoring files to how they were before this prompt"
             >
@@ -265,7 +265,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
           {canEdit && (
             <button
               type="button"
-              className="timeline-row-action av-hover-control timeline-row-action--resume"
+              className="timeline-row-action brumby-hover-control timeline-row-action--resume"
               onClick={handleEdit}
               title="Edit this prompt and resend — replaces from this point"
             >
@@ -275,7 +275,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
           {canReuse && (
             <button
               type="button"
-              className="timeline-row-action av-hover-control timeline-row-action--copy"
+              className="timeline-row-action brumby-hover-control timeline-row-action--copy"
               onClick={handleReuse}
               title="Load this prompt into the composer"
             >
@@ -285,7 +285,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
           {canQuote && (
             <button
               type="button"
-              className="timeline-row-action av-hover-control timeline-row-action--copy"
+              className="timeline-row-action brumby-hover-control timeline-row-action--copy"
               onClick={handleQuote}
               title="Quote selection (or this message) in the composer"
             >
@@ -295,7 +295,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
           {canReply && (
             <button
               type="button"
-              className="timeline-row-action av-hover-control timeline-row-action--copy"
+              className="timeline-row-action brumby-hover-control timeline-row-action--copy"
               onClick={handleReply}
               title="Reply to this message in the composer"
             >
@@ -305,7 +305,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
           {canCopy && (
             <button
               type="button"
-              className={`timeline-row-action av-hover-control timeline-row-action--copy${copied ? ' timeline-row-action--copy-active' : ''}`}
+              className={`timeline-row-action brumby-hover-control timeline-row-action--copy${copied ? ' timeline-row-action--copy-active' : ''}`}
               onClick={handleCopy}
               title="Copy message text"
             >
@@ -315,7 +315,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
           {canCopyRaw && (
             <button
               type="button"
-              className="timeline-row-action av-hover-control timeline-row-action--copy"
+              className="timeline-row-action brumby-hover-control timeline-row-action--copy"
               onClick={handleCopyRaw}
               title="Copy the provider's original frame for this message"
             >
@@ -329,7 +329,7 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
       )}
       <MessageItem message={row.message} showSession={row.showSession} />
       {streamMode && row.streamTurnFooterHint ? (
-        <div className="av-stream-turn-footer">{turnLabel(row.streamTurnFooterHint)}{completedTime}</div>
+        <div className="brumby-stream-turn-footer">{turnLabel(row.streamTurnFooterHint)}{completedTime}</div>
       ) : null}
     </div>
   )

@@ -169,5 +169,5 @@ export function createPetStore(file: string, now = Date.now) {
 }
 
 export function petStore() {
-  return createPetStore(path.join(process.env.AGENT_VIEWER_TAMAGOTCHI_DIR || path.join(homedir(), '.agent-viewer', 'tamagotchi'), 'pet.json'))
+  return createPetStore(path.join(process.env.BRUMBY_TAMAGOTCHI_DIR || path.join(homedir(), '.brumby', 'tamagotchi'), 'pet.json'))
 }

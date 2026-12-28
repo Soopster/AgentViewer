@@ -10,10 +10,10 @@ import {
 } from '../lib/claudeDynamicMcp'
 import { deleteClaudeHookEvents, listClaudeHookEvents } from '../lib/claudeHookEvents'
 import { claudeResultHasQueuedTurns, sequenceClaudePoolConfiguration } from '../lib/claudePool'
-import { createClaudeViewerQueryExtensions, reportClaudeLoginEnding, reportClaudePluginLoadFailures } from '../lib/claudeViewerIntegration'
+import { createClaudeBrumbyQueryExtensions, reportClaudeLoginEnding, reportClaudePluginLoadFailures } from '../lib/claudeBrumbyIntegration'
 import { loginEndingText } from '../lib/claudeSystemNotices'
 import { claudePluginLoadFailures } from '../lib/claudeSdkFeatures'
-import { dismissViewerAttention, listViewerAttention } from '../lib/viewerAttention'
+import { dismissBrumbyAttention, listBrumbyAttention } from '../lib/brumbyAttention'
 
 assert.deepEqual(claudePluginLoadFailures({ type: 'system', subtype: 'init' }), [])
 assert.deepEqual(claudePluginLoadFailures({
@@ -33,10 +33,10 @@ const pluginFailureFrame = {
 const reportedPluginFailures = new Set<string>()
 assert.equal(reportClaudePluginLoadFailures(pluginFailureSession, pluginFailureFrame, reportedPluginFailures), 1)
 assert.equal(reportClaudePluginLoadFailures(pluginFailureSession, pluginFailureFrame, reportedPluginFailures), 0)
-const pluginAttention = listViewerAttention().filter((note) => note.sessionId === pluginFailureSession)
+const pluginAttention = listBrumbyAttention().filter((note) => note.sessionId === pluginFailureSession)
 assert.equal(pluginAttention.length, 1)
 assert.match(pluginAttention[0]!.detail ?? '', /Dependency missing/)
-for (const note of pluginAttention) dismissViewerAttention(note.id)
+for (const note of pluginAttention) dismissBrumbyAttention(note.id)
 
 const DAY = 24 * 60 * 60 * 1000
 const loginResult = (days: number) => ({ type: 'result', credential_expires_at: new Date(Date.now() + days * DAY).toISOString() })
@@ -51,9 +51,9 @@ assert.equal(reportClaudeLoginEnding(loginSession, { ...endingLogin, type: 'assi
 assert.equal(reportClaudeLoginEnding(loginSession, endingLogin), true)
 assert.equal(reportClaudeLoginEnding(loginSession, endingLogin), false, 'each result repeats the date')
 assert.equal(reportClaudeLoginEnding(loginSession, loginResult(3)), true, 'a new login is a new date')
-const loginNotes = listViewerAttention().filter((note) => note.sessionId === loginSession)
+const loginNotes = listBrumbyAttention().filter((note) => note.sessionId === loginSession)
 assert.equal(loginNotes.length, 2)
-for (const note of loginNotes) dismissViewerAttention(note.id)
+for (const note of loginNotes) dismissBrumbyAttention(note.id)
 
 assert.equal(claudeResultHasQueuedTurns({ type: 'result', queued_turn_count: 2 } as never), true)
 assert.equal(claudeResultHasQueuedTurns({ type: 'result', queued_turn_count: 0 } as never), false)
@@ -99,7 +99,7 @@ assert.deepEqual(servers.docs.type === 'http' ? servers.docs.tools : undefined, 
 ])
 assert.equal(servers.local.type, 'stdio')
 assert.throws(() => parseClaudeDynamicMcpServers({ bad: { type: 'file', url: 'file:///tmp/mcp' } }))
-assert.throws(() => parseClaudeDynamicMcpServers({ 'agent-viewer': { type: 'http', url: 'https://example.test/mcp' } }), /reserved/)
+assert.throws(() => parseClaudeDynamicMcpServers({ 'brumby': { type: 'http', url: 'https://example.test/mcp' } }), /reserved/)
 setClaudeDynamicMcpServers('smoke-session', servers)
 assert.deepEqual(Object.keys(getClaudeDynamicMcpServers('smoke-session')).sort(), ['docs', 'local'])
 setClaudeDynamicMcpServers('smoke-session', {})
@@ -130,7 +130,7 @@ assert.doesNotMatch(invocation.command, /must-not-leak/)
 
 const sessionId = `smoke-${Date.now()}`
 try {
-  const extensions = createClaudeViewerQueryExtensions({
+  const extensions = createClaudeBrumbyQueryExtensions({
     getSessionId: () => sessionId,
     getCwd: () => process.cwd(),
   })

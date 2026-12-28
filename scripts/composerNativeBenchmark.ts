@@ -22,7 +22,7 @@ const args = new Map(rawArgs.flatMap((arg) => {
 
 if (rawArgs.includes('--help')) {
   console.log([
-    'Usage: AGENT_VIEWER_ALLOW_LIVE_BENCHMARK=1 npm run composer:benchmark:native -- \\',
+    'Usage: BRUMBY_ALLOW_LIVE_BENCHMARK=1 npm run composer:benchmark:native -- \\',
     '  --runs=3 --cwd=/tmp --claude=<session-id> [--codex=<session-id> ...]',
     '',
     'Runs the same synthetic no-tools prompt through installed native CLIs.',
@@ -31,8 +31,8 @@ if (rawArgs.includes('--help')) {
   process.exit(0)
 }
 
-if (process.env.AGENT_VIEWER_ALLOW_LIVE_BENCHMARK !== '1') {
-  throw new Error('Set AGENT_VIEWER_ALLOW_LIVE_BENCHMARK=1 to acknowledge that this sends synthetic prompts to configured providers.')
+if (process.env.BRUMBY_ALLOW_LIVE_BENCHMARK !== '1') {
+  throw new Error('Set BRUMBY_ALLOW_LIVE_BENCHMARK=1 to acknowledge that this sends synthetic prompts to configured providers.')
 }
 
 const runs = Math.max(1, Math.min(20, Number.parseInt(args.get('runs') ?? '3', 10) || 3))
@@ -123,7 +123,7 @@ async function runSample(target: Target, run: number): Promise<Sample> {
     // startup chatter. Claude's stream-json opens with session/init and hook
     // lifecycle lines (and SessionStart hooks can emit several), which land
     // almost immediately and would flatter the native number against the
-    // AgentViewer side, whose isProviderEvent filter already skips its
+    // Brumby side, whose isProviderEvent filter already skips its
     // equivalents. Lines that aren't JSON fall back to first-byte timing.
     let stdoutBuffer = ''
     const isStartupChatter = (rawLine: string): boolean =>

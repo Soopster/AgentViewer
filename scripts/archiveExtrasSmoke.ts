@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 const root = mkdtempSync(path.join(tmpdir(), 'extras-'))
-process.env.AGENT_VIEWER_ARCHIVE_DIR = path.join(root, 'archive')
+process.env.BRUMBY_ARCHIVE_DIR = path.join(root, 'archive')
 const { labelSession, setParent, readAnnotations } = await import('../lib/sessionAnnotations.mjs')
 const { importCursorUsage, importXaiCsv, importedUsageRecords } = await import('../lib/panels/usageImport')
 const { periodDocuments } = await import('../lib/archive/periodExport')
@@ -58,14 +58,14 @@ mkdirSync(bin)
 mkdirSync(bucket)
 const dump = { ...await sync.dumpRecords(), records: [{ ...records[0], key: 'remote:1' }] }
 writeFileSync(path.join(root, 'dump.json'), JSON.stringify(dump))
-writeFileSync(path.join(bin, 'ssh'), `#!/bin/sh\n[ "$1 $2 $3 $4 $5" = "-- me@box agent-viewer sync dump" ] && cat "${root}/dump.json"\n`)
+writeFileSync(path.join(bin, 'ssh'), `#!/bin/sh\n[ "$1 $2 $3 $4 $5" = "-- me@box brumby sync dump" ] && cat "${root}/dump.json"\n`)
 writeFileSync(path.join(bin, 'aws'), `#!/bin/sh\nif [ "$2" = cp ]; then cp "$3" "${bucket}/$(basename "$4")"; else cp "${bucket}"/*.json "$4"/ 2>/dev/null; true; fi\n`)
 chmodSync(path.join(bin, 'ssh'), 0o755)
 chmodSync(path.join(bin, 'aws'), 0o755)
 process.env.PATH = `${bin}:${process.env.PATH}`
 assert.equal(await sync.pullMachine('me@box'), 1)
 await assert.rejects(sync.pullMachine('-oProxyCommand=x'), /host/)
-writeFileSync(path.join(bucket, 'agent-viewer-other.json'), JSON.stringify({ ...dump, machine: 'other', records: [{ ...records[1], key: 'bucket:1' }] }))
+writeFileSync(path.join(bucket, 'brumby-other.json'), JSON.stringify({ ...dump, machine: 'other', records: [{ ...records[1], key: 'bucket:1' }] }))
 await sync.configureSync('s3://team/archive/')
 await sync.publishRecords()
 assert.deepEqual((await sync.readOtherMachines()).map((machine) => machine.machine).sort(), ['me@box', 'other'])

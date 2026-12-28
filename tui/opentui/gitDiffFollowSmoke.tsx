@@ -32,9 +32,9 @@ check(unquoteGitPath('"tab\\there \\"q\\" back\\\\slash"') === 'tab\there "q" ba
 const renamed = parseStatusEntries(['R  "old name.ts" -> "new name.ts"'])
 check(renamed[0]!.path === 'new name.ts' && renamed[0]!.previousPath === 'old name.ts', `quoted rename misparsed: ${JSON.stringify(renamed)}`)
 
-const root = await realpath(await mkdtemp(join(tmpdir(), 'agent-viewer-git-follow-')))
-const reviewDir = await mkdtemp(join(tmpdir(), 'agent-viewer-review-state-'))
-process.env.AGENT_VIEWER_REVIEW_DIR = reviewDir
+const root = await realpath(await mkdtemp(join(tmpdir(), 'brumby-git-follow-')))
+const reviewDir = await mkdtemp(join(tmpdir(), 'brumby-review-state-'))
+process.env.BRUMBY_REVIEW_DIR = reviewDir
 type Key = { name: string; ctrl: boolean; shift: boolean; sequence: string }
 let handleKey: ((key: Key) => void) | null = null
 const press = (name: string, sequence = name): Key => ({ name, ctrl: false, shift: false, sequence })
@@ -50,8 +50,8 @@ async function flush(delay = 300) {
 try {
   const git = (...args: string[]) => execFileAsync('git', args, { cwd: root })
   await git('init', '-q', '-b', 'main')
-  await git('config', 'user.email', 'agent-viewer@example.invalid')
-  await git('config', 'user.name', 'Agent Viewer')
+  await git('config', 'user.email', 'brumby@example.invalid')
+  await git('config', 'user.name', 'Brumby')
   const lines = (prefix: string, count: number) => Array.from({ length: count }, (_, index) => `${prefix} ${index}`).join('\n') + '\n'
   await mkdir(join(root, 'My Dir'))
   await writeFile(join(root, 'My Dir', 'a file.ts'), lines('alpha', 40))

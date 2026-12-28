@@ -14,7 +14,7 @@ const worker = (await coord.joinExternalProtocolRun({ runId: lead.runId, provide
 const task = (await coord.createExternalProtocolTask(lead, { title: 'one', detail: 'one' })).task!
 await coord.claimExternalProtocolTask(worker, task.id)
 
-const db = new Database(path.join(root, '.agent-viewer-data/agent-coordination/coordination.sqlite'))
+const db = new Database(path.join(root, '.brumby-data/agent-coordination/coordination.sqlite'))
 db.exec('PRAGMA busy_timeout = 5000')
 const reminders = () => (db.query("SELECT COUNT(*) AS n FROM protocol_messages WHERE body LIKE 'Supervision checkpoint:%'").get() as { n: number }).n
 const pastCooldown = () => db.exec("UPDATE protocol_messages SET created_at = '2026-01-01T00:00:00.000Z' WHERE body LIKE 'Supervision checkpoint:%'")

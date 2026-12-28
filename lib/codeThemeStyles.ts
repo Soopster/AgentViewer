@@ -94,7 +94,7 @@ export function codeStyleToHighlightsTheme(style: CodeThemeStyle): Theme {
     }
   }
   const root = style['pre[class*="language-"]'] ?? style['code[class*="language-"]'] ?? {}
-  const theme: Theme = { name: 'Agent Viewer code palette', appearance: 'dark', style: {
+  const theme: Theme = { name: 'Brumby code palette', appearance: 'dark', style: {
     'editor.foreground': highlightColor(root.color) ?? '#cccccc',
     'editor.background': highlightColor(root.background),
     syntax,

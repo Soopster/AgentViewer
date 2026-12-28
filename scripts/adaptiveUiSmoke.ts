@@ -7,11 +7,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const root = mkdtempSync(join(tmpdir(), 'adaptive-ui-'))
-process.env.AGENT_VIEWER_UI_RECIPES_DIR = join(root, 'recipes')
-process.env.AGENT_VIEWER_ADAPTIVE_UI_DIR = join(root, 'state')
-process.env.AGENT_VIEWER_PLUGINS_DIR = join(root, 'plugins')
-process.env.AGENT_VIEWER_MODS_WATCH = '0'
-process.env.AGENT_VIEWER_PLUGIN_SETTINGS = join(root, 'plugins.json')
+process.env.BRUMBY_UI_RECIPES_DIR = join(root, 'recipes')
+process.env.BRUMBY_ADAPTIVE_UI_DIR = join(root, 'state')
+process.env.BRUMBY_PLUGINS_DIR = join(root, 'plugins')
+process.env.BRUMBY_MODS_WATCH = '0'
+process.env.BRUMBY_PLUGIN_SETTINGS = join(root, 'plugins.json')
 
 const { applyPluginSettings, DEFAULT_PLUGIN_SETTINGS } = await import('../lib/plugins/enablement')
 const { annotatePluginToolCards, clearPluginToolCardCache } = await import('../lib/plugins/toolCards')
@@ -60,7 +60,7 @@ assert.ok(!adaptiveUiSnapshot().shapes.some(s => s.tool === 'Bash'))
 const prompt = await nativeAdaptiveUi.designPrompt(shape.key)
 assert.ok(prompt.includes(join(root, 'recipes')) && prompt.includes('linear.get_issue.json') && prompt.includes('"status": "draft"') && prompt.includes('ENG-'))
 assert.ok(!prompt.includes(SECRET))
-assert.ok(prompt.includes('agent-viewer cards check') && prompt.includes('Do not enable the rule'), 'the request tells the agent how to validate and not to enable')
+assert.ok(prompt.includes('brumby cards check') && prompt.includes('Do not enable the rule'), 'the request tells the agent how to validate and not to enable')
 
 // The same call seen again (another instance key, an evicted cache) is still one call.
 clearPluginToolCardCache()

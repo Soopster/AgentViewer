@@ -9,7 +9,7 @@ import type { AcpMcpServer } from './acpClientPool'
 // Every other in-process provider is handed its tools as objects. An ACP agent
 // is a separate process that only accepts MCP servers, declared once in
 // `session/new` — so its tools are a stdio MCP server it spawns itself. The
-// full bridge (bin/agent-viewer-mcp.mjs) talks to the web API, which does not
+// full bridge (bin/brumby-mcp.mjs) talks to the web API, which does not
 // exist when the TUI hosts the run; this one talks to the local Coordinator
 // bridge (lib/coordinatorBridgeServer.ts), which always does.
 //
@@ -52,7 +52,7 @@ for await (const line of createInterface({ input: process.stdin })) {
   try { message = JSON.parse(line); } catch { continue; }
   const { id, method, params } = message;
   if (id === undefined || id === null) continue;
-  if (method === 'initialize') send({ id, result: { protocolVersion: params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'agent-viewer', version: '1.0.0' } } });
+  if (method === 'initialize') send({ id, result: { protocolVersion: params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'brumby', version: '1.0.0' } } });
   else if (method === 'ping') send({ id, result: {} });
   else if (method === 'tools/list') send({ id, result: { tools } });
   else if (method === 'tools/call') void call(String(params?.name ?? ''), params?.arguments && typeof params.arguments === 'object' ? params.arguments : {}).then((result) => send({ id, result }));
@@ -82,5 +82,5 @@ export async function writeCoordinatorAcpMcpServer(
   await writePrivate(server, SERVER_SOURCE)
   await writePrivate(toolList, JSON.stringify(tools))
   await writePrivate(binding, JSON.stringify({ url, ...identity }))
-  return { name: 'agent-viewer', command: process.execPath, args: [server, binding, toolList], env: [] }
+  return { name: 'brumby', command: process.execPath, args: [server, binding, toolList], env: [] }
 }

@@ -54,7 +54,7 @@ output, and allocator arenas.
   did not have (one continued from another removes the other), this process's own delete, and every 5 minutes. A delete by
   another process can therefore show for up to 5 minutes. After three polls with no change the TUI's poll asks every
   ~15s, so a session started elsewhere can take that long to appear. The last page is kept in
-  `.agent-viewer-data/claude-session-list.json`: a new process opens on it plus a head, and lists in full within 30s.
+  `.brumby-data/claude-session-list.json`: a new process opens on it plus a head, and lists in full within 30s.
   `claudeListHeadSmoke.ts` compares every step with the SDK's own listing.
 - **A transcript read made on the render thread is answered by the worker** (`lib/sessionReadDelegate.ts`,
   installed by `tui/opentui/workerSessionReads.ts`; the web daemon installs none). Any code reaching
@@ -63,8 +63,8 @@ output, and allocator arenas.
   loaded its runtime, because live turns are kept where they run. A window over `DELEGATED_WINDOW_MAX` stays
   local, since one scan would hold the serial worker against an open. The caller's provider instance travels with
   the read. Browsing 40 sessions: ~9.1s → ~7.8s of CPU. `scripts/sessionReadDelegateSmoke.ts`.
-- **`AGENT_VIEWER_TUI_MEM_RAW=1` measures churn; `AGENT_VIEWER_TUI_MEM=1` measures retention.** Both
-  live in `tui/opentui/workerHeapProbe.ts` and both write to `AGENT_VIEWER_TUI_MEM_LOG`. The
+- **`BRUMBY_TUI_MEM_RAW=1` measures churn; `BRUMBY_TUI_MEM=1` measures retention.** Both
+  live in `tui/opentui/workerHeapProbe.ts` and both write to `BRUMBY_TUI_MEM_LOG`. The
   retention probe collects before reading, so it can look perfectly flat while resident size climbs
   all night; the raw sampler does not, so a repeating step of the same size in its `objs` column is
   one periodic job, which is how the list cache's expiry was caught.
@@ -79,7 +79,7 @@ output, and allocator arenas.
   runs. `npm run tui:memrun` reports `vmmap`'s physical footprint, sampled throughout the run
   (a single reading lands wherever the collector happened to leave the heap and varies ~2x).
   `npm run tui:memperf` reports the same split under the test renderer, plus per-isolate JS heap;
-  `AGENT_VIEWER_TUI_MEM=1` turns on `tui/opentui/workerHeapProbe.ts`, which is the only way to
+  `BRUMBY_TUI_MEM=1` turns on `tui/opentui/workerHeapProbe.ts`, which is the only way to
   attribute memory to a specific VM.
 - **The scenario decides what you measure.** Sidebar navigation alone never fetches session
   metadata; you have to Tab into the reader (`KEYS=$'j\t'`) before that path runs at all. A memory
@@ -128,7 +128,7 @@ output, and allocator arenas.
 - **Measure memory A/B on a frozen store, interleaved, against a worktree of HEAD.** The live corpus
   changes under you (other agents create sessions, the open one grows), and run-to-run noise was
   ±40MB — larger than most changes. Copy `~/.claude/projects` (plus `settings.json`) somewhere, point
-  `CLAUDE_CONFIG_DIR` at it, reset the cwd's `.agent-viewer-data` from a fixture before each run, and
+  `CLAUDE_CONFIG_DIR` at it, reset the cwd's `.brumby-data` from a fixture before each run, and
   alternate base/new. On that setup this round measured settled footprint 236-244MB → 180-192MB.
 - **A footprint reading is only comparable when `vmmap -summary` shows nothing swapped.** Under system memory
   pressure macOS compresses pages the allocator had already given up; they then count towards footprint and leave
@@ -140,7 +140,7 @@ output, and allocator arenas.
   275-281 → 211-221MB, browse 242-251 → 187-192MB, git 270-285 → 214-225MB, settled 259-267 →
   211-215MB, and the analytics-close spike (290MB) gone.
 - **Freed memory the allocators keep is the largest cost, and only the launcher can stop it** (`lib/tuiAllocatorEnv.mjs`). Both
-  settings are read when the process starts, so every launcher sets them (`bin/agent-viewer.mjs`, which `npm run tui` goes through, and
+  settings are read when the process starts, so every launcher sets them (`bin/brumby.mjs`, which `npm run tui` goes through, and
   `lib/terminalSession.ts`) and `main.tsx` then drops them, so shells and agents keep the user's environment.
   `MIMALLOC_PURGE_DELAY=0`: Bun's allocator returns freed pages at once (settled 174-184 → 131-136MB when it was added).
   `MallocLargeCache=0`: macOS keeps freed large blocks mapped for good, and reading one big transcript left 50MB there
@@ -162,13 +162,13 @@ output, and allocator arenas.
   puts a getter where the base64 text was, in the message, the threaded message and the card. A new place that keeps image text must go through it, or
   every screenshot is in memory three times. The page store is an unlinked temporary file (`transcriptPageStore.ts`); the SQLite database it replaced cost 4MB.
 - **What a session showed is kept on disk and shown again while the provider reports the same revision**
-  (`lib/preparedTranscripts.ts`, `.agent-viewer-data/prepared-transcripts`, 0600, 192MB in all). The revision is the SDK's own size and
+  (`lib/preparedTranscripts.ts`, `.brumby-data/prepared-transcripts`, 0600, 192MB in all). The revision is the SDK's own size and
   mtime plus sub-agents and artifacts (`readTranscriptRevision`; Claude only so far), the provider instance, the tool-card rules
   (`toolCardsRevision`, null when a mod draws cards) and the build. The TUI keeps the worker's whole delivery
   (`preparedDelivery.ts`), so its memory budget is 4MB rather than 32MB; the production web server keeps the last 2,000 messages
   (`lib/preparedWindows.ts`) and answers windows from them (`windowFromTail` must equal `windowForParams`). An unknown revision is always a
   full read. **Written only after the search index has the transcript**, since a kept one skips the sync. Off in dev and from source, and with
-  `AGENT_VIEWER_PREPARED_TRANSCRIPTS=0`. `preparedTranscriptSmoke.ts`, `preparedWindowsSmoke.ts`, `tuiBundleSmoke.ts`.
+  `BRUMBY_PREPARED_TRANSCRIPTS=0`. `preparedTranscriptSmoke.ts`, `preparedWindowsSmoke.ts`, `tuiBundleSmoke.ts`.
 - **A long session (16MB or more) is kept as first shown, without its shell diffs** (`provisional`), and the kept copy is replaced once it has been on
   screen 1.2s and they are known. Until then a repeat request is answered `unchanged`. A kept copy's key names the default instance: the first session
   after a launch carries none, and was read from scratch for ever.
@@ -197,10 +197,10 @@ output, and allocator arenas.
   tree-sitter grammars (~12MB), but Bun documents `BUN_JSC_*` as an unstable debugging API.
 - **Do not set `NODE_ENV` for the TUI.** Bun leaves it unset, which costs React's development
   build — an `Error` allocated per JSX element for owner stacks, ~6,000 per session opened — and
-  defaulting the spawn in `bin/agent-viewer.mjs` to `NODE_ENV=production` did buy that back
+  defaulting the spawn in `bin/brumby.mjs` to `NODE_ENV=production` did buy that back
   (~27MB peak / ~60MB settled, plus the churn). It also broke running the TUI, because `NODE_ENV`
   is not a React flag: every other module the app and its dependencies load reads it too. It has
-  been removed from both `bin/agent-viewer.mjs` and `npm run tui`. **React's production build is
+  been removed from both `bin/brumby.mjs` and `npm run tui`. **React's production build is
   now reclaimed by a mechanism scoped to React alone:** `tui/opentui/reactProduction.ts` is a Bun
   runtime plugin that rewrites only the `react`, `react-reconciler` and `scheduler` entry shims to
   their production builds, and maps `jsxDEV` (which Bun emits, and React's production dev-runtime
@@ -208,7 +208,7 @@ output, and allocator arenas.
   `main.tsx` installs it and then dynamically imports `start.tsx`. Measured on real sessions:
   boot footprint −27 to −63MB, browse −30 to −60MB, main-isolate heap peak ~120MB → ~80MB.
   Test-renderer smokes and harnesses import `App.tsx` directly and stay on the development build —
-  `act()` does not exist in production React. `AGENT_VIEWER_TUI_REACT_DEV=1` opts out.
+  `act()` does not exist in production React. `BRUMBY_TUI_REACT_DEV=1` opts out.
 - **A provider's turn loads that provider's packages and no others.** `agentCoordination.ts` is on every turn path and used to import the
   converters that turn `coord_*` tools into each SDK's own form, so any turn loaded the Claude, OpenCode and ACP SDKs, zod and TypeBox, and the
   review store brought `@pierre/diffs`. The Coordinator now records only who a session is (`coordinatorProviderBindings.ts`), and
@@ -264,7 +264,7 @@ output, and allocator arenas.
   poll loaded the whole send path within seconds of startup, so a read-only
   session paid the composer's footprint anyway and the `sendPath()` deferral
   bought nothing. It now answers from `lib/sessionRuntime.ts` and
-  `lib/viewerAttention.ts` alone; `sessionBackend` registers a reader for the
+  `lib/brumbyAttention.ts` alone; `sessionBackend` registers a reader for the
   pending-prompt/permission payloads, which are its own state, and until it does
   there are none — exact, not approximate, because nothing can be pending before
   a turn has run. Browsing now never loads the send path at all (verified by

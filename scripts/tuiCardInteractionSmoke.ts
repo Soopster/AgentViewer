@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-process.env.AGENT_VIEWER_PLUGIN_SETTINGS = join(mkdtempSync(join(tmpdir(), 'tui-card-')), 'plugins.json')
+process.env.BRUMBY_PLUGIN_SETTINGS = join(mkdtempSync(join(tmpdir(), 'tui-card-')), 'plugins.json')
 const { buildThreadedMessages } = await import('../lib/threading')
 const { formatTranscriptCards } = await import('../tui/format')
 const { reportCardToolInteraction } = await import('../tui/opentui/app/reportCardInteraction')

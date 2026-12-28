@@ -5,7 +5,7 @@
 // /permissions lists — every rule with its source and whether it is editable)
 // and `get_hooks_listing` (what /hooks renders). Both are the missing half of
 // session diagnostics: the transcript shows that a tool was denied, and until
-// now nothing in Agent Viewer could say which rule denied it or where that rule
+// now nothing in Brumby could say which rule denied it or where that rule
 // came from.
 //
 // Both are reached through methods the SDK implements but does NOT declare in

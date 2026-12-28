@@ -37,7 +37,7 @@ if (childMode) {
 
 const root = await mkdtemp(path.join(tmpdir(), 'coord-idempotency-'))
 process.chdir(root)
-process.env.AGENT_VIEWER_COORD_IDEMPOTENCY_WINDOW = '8'
+process.env.BRUMBY_COORD_IDEMPOTENCY_WINDOW = '8'
 const coordination = await import('../lib/agentCoordination')
 const identity = (await coordination.createExternalProtocolRun({
   prompt: 'Verify durable operation reservations', provider: 'codex', baseCwd: root,
@@ -129,7 +129,7 @@ assert.equal(effects, 'crashed\nconcurrent\n')
 // Reopen an actual v18-shaped ledger, retaining its cached results. Migration
 // must populate tombstones before any of those old results are evicted.
 const { DatabaseSync } = await import('node:sqlite')
-const db = new DatabaseSync(path.join(root, '.agent-viewer-data', 'agent-coordination', 'coordination.sqlite'))
+const db = new DatabaseSync(path.join(root, '.brumby-data', 'agent-coordination', 'coordination.sqlite'))
 db.exec('DROP TABLE protocol_operation_attempts')
 db.prepare("UPDATE meta SET value = '18' WHERE key = 'schema_version'").run()
 db.prepare(`INSERT INTO protocol_idempotency

@@ -8,8 +8,8 @@ import { queryPersistedSessions } from '../lib/session-index/search'
 const originalCwd = process.cwd()
 const scratch = await mkdtemp(path.join(tmpdir(), 'session-index-queries-'))
 process.chdir(scratch)
-process.env.AGENT_VIEWER_DISABLE_SQLITE_WORKER = '1'
-delete process.env.AGENT_VIEWER_DISABLE_SESSION_INDEX
+process.env.BRUMBY_DISABLE_SQLITE_WORKER = '1'
+delete process.env.BRUMBY_DISABLE_SESSION_INDEX
 const index = await import('../lib/sessionPersistence')
 const start = Date.parse('2026-10-28T00:00:00Z')
 const message = (sessionId: string, uuid: string, seconds: number, payload: ApiMessage): SessionMessage => ({
@@ -68,15 +68,15 @@ try {
   assert.equal(activity.edits.length, 2)
   assert.deepEqual((await index.readPersistedActivity(start + 4000, start + 5000)).prompts.map(prompt => prompt.text), ['quasar_name answer'])
   assert.deepEqual(await index.readPersistedActivity(start + 10000, start + 20000), { sessions: [], prompts: [], edits: [] })
-  process.env.AGENT_VIEWER_DISABLE_SESSION_INDEX = '1'
+  process.env.BRUMBY_DISABLE_SESSION_INDEX = '1'
   assert.equal((await index.searchPersistedSessions({ query: 'quasar' })).total, 0)
   assert.equal((await index.readPersistedIndexStats()).sessions, 0)
   assert.deepEqual(await index.readFileEditsForSession('claude', 'a'), [])
   assert.deepEqual(await index.readPersistedActivity(start, start + 5000), { sessions: [], prompts: [], edits: [] })
-  delete process.env.AGENT_VIEWER_DISABLE_SESSION_INDEX
+  delete process.env.BRUMBY_DISABLE_SESSION_INDEX
   assert.equal((await index.readPersistedIndexStats()).messages, 6)
 } finally {
-  delete process.env.AGENT_VIEWER_DISABLE_SESSION_INDEX
+  delete process.env.BRUMBY_DISABLE_SESSION_INDEX
   await index.clearPersistedSessionIndex()
   process.chdir(originalCwd)
   await rm(scratch, { recursive: true, force: true })

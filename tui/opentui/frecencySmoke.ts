@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 // The store resolves its file from process.cwd() at import time, so chdir first.
-const cwd = mkdtempSync(path.join(tmpdir(), 'agent-viewer-frecency-'))
+const cwd = mkdtempSync(path.join(tmpdir(), 'brumby-frecency-'))
 process.chdir(cwd)
 
 const {
@@ -19,7 +19,7 @@ const {
 } = await import('../../lib/tuiFrecency')
 const { filterComposerMentionEntries } = await import('./composerMentionRanking')
 
-const FILE = path.join(cwd, '.agent-viewer-data', 'frecency.jsonl')
+const FILE = path.join(cwd, '.brumby-data', 'frecency.jsonl')
 const DAY = 86_400_000
 
 // ── scoring ────────────────────────────────────────────────────────────────

@@ -9,7 +9,7 @@ import {
   type EditorRecoverySnapshot,
 } from '../../plugins/editor/tui/editorRecovery'
 
-const root = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-recovery-'))
+const root = await mkdtemp(join(tmpdir(), 'brumby-editor-recovery-'))
 const firstPath = join(root, 'first.ts')
 const conflictPath = join(root, 'conflict.ts')
 

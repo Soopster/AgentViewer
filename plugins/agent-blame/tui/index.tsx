@@ -44,7 +44,7 @@ function AgentBlame({ services, theme, accent, width, height, placement, registe
       {...(docked ? {} : { border: true, borderStyle: 'single' as const, borderColor: theme.border2 })}
       backgroundColor={theme.surface} flexDirection="column" title={docked ? undefined : ' Agent blame in your editor '} titleColor={accent}>
       <box paddingX={1} backgroundColor={theme.surface2}>
-        <text fg={accent} wrapMode="none">{fitText(`Hovers and lenses from \`${AGENT_BLAME_COMMAND}\` · needs Agent Viewer running (agent-viewer --daemon)`, innerW)}</text>
+        <text fg={accent} wrapMode="none">{fitText(`Hovers and lenses from \`${AGENT_BLAME_COMMAND}\` · needs Brumby running (brumby --daemon)`, innerW)}</text>
       </box>
       <box flexDirection="row" height={bodyRows} paddingX={1}>
         <box flexDirection="column" width={listW}>

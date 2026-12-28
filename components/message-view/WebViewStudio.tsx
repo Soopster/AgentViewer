@@ -162,7 +162,7 @@ export function WebViewStudio({ library, apply, onClose }: Props) {
       ) : !draft ? (
         <div style={{ overflowY: 'auto', padding: '8px 0' }}>
           {rows.map((row) => (
-            <div key={row.ref.kind === 'builtin' ? row.ref.view : row.ref.id} className="av-hover-control"
+            <div key={row.ref.kind === 'builtin' ? row.ref.view : row.ref.id} className="brumby-hover-control"
               style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '5px 14px', background: isActive(row.ref) ? 'rgba(139,92,246,0.1)' : 'transparent' }}>
               <button type="button" onClick={() => choose(row.ref)} style={{ flex: 1, textAlign: 'left', background: 'transparent', border: 0, cursor: 'pointer', fontSize: 12, color: isActive(row.ref) ? 'var(--violet)' : 'var(--text-1)' }}>
                 {row.label}{row.edited ? ' •' : ''}{isActive(row.ref) ? ' ✓' : ''}

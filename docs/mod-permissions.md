@@ -48,7 +48,7 @@ Run `bun scripts/pluginPermissionPolicySmoke.ts` for policy precedence, errors,
 explicit ask, automatic approvals, disablement, redaction and target filtering.
 
 Inspection snapshots publish the same redacted receipts and per-provider runtime
-capabilities. Use `agent-viewer mods status --instance <id> --json`; Web also
+capabilities. Use `brumby mods status --instance <id> --json`; Web also
 exposes history through `GET /api/plugins/inspection`. Published history belongs
 to the serving process (Web tabs may share it), carries qualified session IDs,
 and is bounded rather than durable. Stale snapshots are labeled as such.

@@ -144,5 +144,5 @@ function coverage(records: ArchiveRecord[], from: number, fromDay: string, toDay
     kind: 'table', title: 'Agent coverage', empty: 'No sessions in this range.',
     columns: [{ label: 'Agent', grow: true }, { label: 'Sessions', align: 'right' }, { label: 'With usage', align: 'right' }, { label: 'Coverage', align: 'right' }, { label: 'Tokens', align: 'right' }, { label: 'Priced', align: 'right' }, { label: 'Cost', align: 'right' }],
     rows,
-  }, { kind: 'note', tone: 'dim', text: 'Totals come from the token counts each agent records. Codex keeps none in its history, so only turns sent from Agent Viewer are counted. Cost is an estimate at list price; tokens of a model with no listed price are counted but not priced. Sessions without usage still appear in the other reports.' }]
+  }, { kind: 'note', tone: 'dim', text: 'Totals come from the token counts each agent records. Codex keeps none in its history, so only turns sent from Brumby are counted. Cost is an estimate at list price; tokens of a model with no listed price are counted but not priced. Sessions without usage still appear in the other reports.' }]
 }

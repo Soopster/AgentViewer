@@ -228,7 +228,7 @@ assert.deepEqual(
 )
 
 // --- 8. MCP server rows carry their source (SDK 0.3.274) -------------------
-assert.equal(formatClaudeMcpServerStatus({ name: 'agent-viewer', status: 'connected', source: 'sdk' }, false), 'agent-viewer · connected · built-in')
+assert.equal(formatClaudeMcpServerStatus({ name: 'brumby', status: 'connected', source: 'sdk' }, false), 'brumby · connected · built-in')
 assert.equal(formatClaudeMcpServerStatus({ name: 'github', status: 'failed', source: 'project' }, false), 'github · failed · project')
 // An older CLI sends no source; the row must not grow an empty segment.
 assert.equal(formatClaudeMcpServerStatus({ name: 'github', status: 'connected' }, false), 'github · connected')

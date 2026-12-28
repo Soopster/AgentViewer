@@ -31,7 +31,7 @@ export function LongText({ text, height }: { text: string; height: number }) {
       dataSource={rows} renderers={renderers} estimatedItemSize={200}
       contentPadding={{ top: 10, bottom: 10 }}
       layout={{ height: Math.min(height, guess), flex: 0 }}
-      style={{ background: theme.screen, cornerRadius: 10 }}
+      style={{ background: theme.card, cornerRadius: 16 }}
     />
   )
 }

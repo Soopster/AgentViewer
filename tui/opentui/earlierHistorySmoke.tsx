@@ -14,7 +14,7 @@ import { buildDisplayRows } from './transcriptDisplay'
 import { TranscriptPages } from './transcriptPages'
 import { testRender, act } from './testRender'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-earlier-history-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-earlier-history-')))
 const session: Session = { sessionId: 'earlier-history', provider: 'claude', cwd: process.cwd(), summary: 'Compacted', lastModified: 1700000000000 }
 const row = (uuid: string, type: 'user' | 'assistant', content: unknown) => ({
   type, uuid, session_id: session.sessionId, parent_tool_use_id: null, message: { role: type, content },

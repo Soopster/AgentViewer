@@ -5,7 +5,7 @@ import { mock } from 'bun:test'
 import { buildInputPerfMessages } from './inputPerfFixture'
 
 // Never forward synthetic reads to an inherited daemon through a subprocess.
-delete process.env.AGENT_VIEWER_ATTACH
+delete process.env.BRUMBY_ATTACH
 const editLines = Number(process.env.TUI_MEMORY_EDIT_LINES ?? 14)
 if (!Number.isSafeInteger(editLines) || editLines < 2) throw new Error('TUI_MEMORY_EDIT_LINES must be an integer of at least 2')
 const scope = globalThis as unknown as { onmessage: (event: MessageEvent) => void }

@@ -116,8 +116,8 @@ export default function BranchSwitcher({ cwd, currentBranch, open, onOpenChange,
   if (!open) return null
 
   return (
-    <div ref={shellRef} className="av-web-branch-switcher" role="dialog" aria-label="Switch Git branch">
-      <div className="av-web-branch-switcher-search">
+    <div ref={shellRef} className="brumby-web-branch-switcher" role="dialog" aria-label="Switch Git branch">
+      <div className="brumby-web-branch-switcher-search">
         <Search aria-hidden size={16} />
         <input
           autoFocus
@@ -145,11 +145,11 @@ export default function BranchSwitcher({ cwd, currentBranch, open, onOpenChange,
           </button>
         ) : null}
       </div>
-      <div className="av-web-branch-switcher-list" role="listbox" aria-label="Local branches">
+      <div className="brumby-web-branch-switcher-list" role="listbox" aria-label="Local branches">
         {loading ? (
-          <div className="av-web-branch-switcher-empty"><LoaderCircle className="av-spin" size={15} /> Loading branches…</div>
+          <div className="brumby-web-branch-switcher-empty"><LoaderCircle className="brumby-spin" size={15} /> Loading branches…</div>
         ) : filteredBranches.length === 0 ? (
-          <div className="av-web-branch-switcher-empty">No matching local branches</div>
+          <div className="brumby-web-branch-switcher-empty">No matching local branches</div>
         ) : filteredBranches.map((branch, index) => {
           const occupiedElsewhere = Boolean(branch.worktreePath && !branch.current)
           return (
@@ -165,16 +165,16 @@ export default function BranchSwitcher({ cwd, currentBranch, open, onOpenChange,
               onClick={() => { void switchBranch(branch) }}
             >
               <GitBranch aria-hidden size={14} />
-              <span className="av-web-branch-switcher-name">{branch.name}</span>
-              {switchingBranch === branch.name ? <LoaderCircle className="av-spin" aria-label="Switching" size={14} /> : null}
-              {branch.current ? <span className="av-web-branch-switcher-badge"><Check aria-hidden size={11} /> current</span> : null}
-              {occupiedElsewhere ? <span className="av-web-branch-switcher-badge">worktree</span> : null}
+              <span className="brumby-web-branch-switcher-name">{branch.name}</span>
+              {switchingBranch === branch.name ? <LoaderCircle className="brumby-spin" aria-label="Switching" size={14} /> : null}
+              {branch.current ? <span className="brumby-web-branch-switcher-badge"><Check aria-hidden size={11} /> current</span> : null}
+              {occupiedElsewhere ? <span className="brumby-web-branch-switcher-badge">worktree</span> : null}
             </button>
           )
         })}
       </div>
-      {error ? <div className="av-web-branch-switcher-error" role="alert">{error}</div> : null}
-      <div className="av-web-branch-switcher-hint">↑↓ navigate · enter switch · esc close</div>
+      {error ? <div className="brumby-web-branch-switcher-error" role="alert">{error}</div> : null}
+      <div className="brumby-web-branch-switcher-hint">↑↓ navigate · enter switch · esc close</div>
     </div>
   )
 }

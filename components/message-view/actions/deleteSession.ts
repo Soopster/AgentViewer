@@ -20,7 +20,7 @@ export async function runHandleDeleteSession(ctx: HandleDeleteSessionContext) {
     setSessionActionNotice, onDelete,
   } = ctx
   if (!session || deleting || !sessionCapabilities?.deleteSession) return
-  const confirmed = window.confirm('Delete this session? This cannot be undone from Agent Viewer.')
+  const confirmed = window.confirm('Delete this session? This cannot be undone from Brumby.')
   if (!confirmed) return
   setDeleting(true)
   setSessionActionError(null)

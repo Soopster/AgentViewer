@@ -49,16 +49,16 @@ type GoalEngineState = {
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerSessionGoalEngineState: GoalEngineState | undefined
+  var __brumbySessionGoalEngineState: GoalEngineState | undefined
 }
 
 function engineState(): GoalEngineState {
-  globalThis.__agentViewerSessionGoalEngineState ??= {
+  globalThis.__brumbySessionGoalEngineState ??= {
     installed: false,
     timers: new Map(),
     evaluating: new Set(),
   }
-  return globalThis.__agentViewerSessionGoalEngineState
+  return globalThis.__brumbySessionGoalEngineState
 }
 
 /**
@@ -124,7 +124,7 @@ async function runGoalEvaluation(event: TurnSettledEvent): Promise<void> {
 }
 
 function auditModel(): string {
-  const configured = process.env.AGENT_VIEWER_GOAL_MODEL?.trim()
+  const configured = process.env.BRUMBY_GOAL_MODEL?.trim()
   return configured || AUDIT_DEFAULT_MODEL
 }
 

@@ -202,7 +202,7 @@ function AgentProtocolCard({ codeString }: { codeString: string }) {
     }}>
       <button
         type="button"
-        className="av-hover-control"
+        className="brumby-hover-control"
         onClick={() => setOpen((value) => !value)}
         style={{
           display: 'flex',
@@ -649,7 +649,7 @@ function DiffStyleToggle({ diffStyle, onToggle }: { diffStyle: PierreDiffStyle; 
   return (
     <button
       type="button"
-      className="av-hover-control"
+      className="brumby-hover-control"
       onClick={(event) => {
         event.stopPropagation()
         onToggle()
@@ -687,7 +687,7 @@ function DiffCommentButton({
   return (
     <button
       type="button"
-      className="av-hover-control"
+      className="brumby-hover-control"
       onClick={(event) => {
         event.stopPropagation()
         onOpenComment()
@@ -825,7 +825,7 @@ function EditToolCard({ thread }: { thread: ToolThread }) {
           onClick={() => setOpen(v => !v)}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
-          className="av-tool-header"
+          className="brumby-tool-header"
           style={{
             display: 'flex', alignItems: 'center', gap: 8,
             padding: '8px 14px',
@@ -903,7 +903,7 @@ function WriteToolCard({ thread }: { thread: ToolThread }) {
           onClick={() => setOpen(v => !v)}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
-          className="av-tool-header"
+          className="brumby-tool-header"
           style={{
             display: 'flex', alignItems: 'center', gap: 8,
             padding: '8px 14px',
@@ -963,7 +963,7 @@ function FileChangeCard({ thread }: { thread: ToolThread }) {
           onClick={() => setOpen(v => !v)}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
-          className="av-tool-header"
+          className="brumby-tool-header"
           style={{
             display: 'flex', alignItems: 'center', gap: 8,
             padding: '8px 14px',
@@ -1125,7 +1125,7 @@ function GenericToolCard({ thread }: { thread: ToolThread }) {
           onClick={() => { reportUiInteraction(open ? 'fold' : 'expand', toolUse.name, sessionTarget); setOpen(v => !v) }}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
-          className="av-tool-header"
+          className="brumby-tool-header"
           style={{
             display: 'flex', alignItems: 'center', gap: 8,
             padding: '8px 14px',
@@ -1232,7 +1232,7 @@ function McpToolCard({ thread }: { thread: ToolThread }) {
         onClick={() => { reportUiInteraction(open ? 'fold' : 'expand', toolUse.name, sessionTarget); setOpen(v => !v) }}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
-        className="av-tool-header"
+        className="brumby-tool-header"
         style={{
           display: 'flex', alignItems: 'center', gap: 8,
           padding: '8px 14px',
@@ -1439,7 +1439,7 @@ function McpResultSection({ result }: { result: ToolResultBlock }) {
         </ReactMarkdown>
       </div>
       {collapsible && (
-        <button type="button" className="av-hover-control" onClick={() => setExpanded(v => !v)} style={EXPAND_BTN}>
+        <button type="button" className="brumby-hover-control" onClick={() => setExpanded(v => !v)} style={EXPAND_BTN}>
           {expanded ? '▲ collapse' : `▼ ${lineCount - APPROX_LINE_LIMIT} more lines`}
         </button>
       )}
@@ -1791,7 +1791,7 @@ function ShellFileChangeRegions({ changes, accentColor }: { changes: ShellFileCh
   return (
     <div style={{ borderTop: '1px solid var(--border)', background: 'var(--surface)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 12px' }}>
-        <button type="button" className="av-hover-control" aria-expanded={open} onClick={() => setOpen(value => !value)}
+        <button type="button" className="brumby-hover-control" aria-expanded={open} onClick={() => setOpen(value => !value)}
           style={{ flex: 1, textAlign: 'left', border: 0, background: 'transparent', color: accentColor, cursor: 'pointer', font: 'inherit' }}>
           {open ? '▾' : '▸'} {total} {total === 1 ? 'file' : 'files'} changed · +{added} −{removed}
         </button>
@@ -2284,7 +2284,7 @@ function AgentCard({ thread }: { thread: ToolThread }) {
         <div style={{ borderTop: '1px solid var(--border)', background: 'var(--surface)' }}>
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={handleTranscriptToggle}
             style={{
               display: 'flex', alignItems: 'center', gap: 6,
@@ -2571,7 +2571,7 @@ function OpenCodeTaskCard({ thread }: { thread: ToolThread }) {
         <div style={{ borderTop: '1px solid var(--border)', background: 'var(--surface)' }}>
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={handleTranscriptToggle}
             style={{
               display: 'flex', alignItems: 'center', gap: 6,
@@ -2760,7 +2760,7 @@ function MultiEditCard({ thread }: { thread: ToolThread }) {
           onClick={() => setOpen(v => !v)}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
-          className="av-tool-header"
+          className="brumby-tool-header"
           style={{
             display: 'flex', alignItems: 'center', gap: 8,
             padding: '8px 14px',
@@ -2987,7 +2987,7 @@ function WebSearchCard({ thread }: { thread: ToolThread }) {
               ))}
             </div>
             {results.length > PREVIEW && (
-              <button type="button" className="av-hover-control" onClick={() => setExpanded(v => !v)} style={EXPAND_BTN}>
+              <button type="button" className="brumby-hover-control" onClick={() => setExpanded(v => !v)} style={EXPAND_BTN}>
                 {expanded ? '▲ collapse' : `▼ ${results.length - PREVIEW} more result${results.length - PREVIEW !== 1 ? 's' : ''}`}
               </button>
             )}
@@ -3656,7 +3656,7 @@ function CronCard({ thread }: { thread: ToolThread }) {
               </div>
             ))}
             {(hidden > 0 || expanded) && (
-              <button type="button" className="av-hover-control" onClick={() => setExpanded(v => !v)} style={EXPAND_BTN}>
+              <button type="button" className="brumby-hover-control" onClick={() => setExpanded(v => !v)} style={EXPAND_BTN}>
                 {expanded ? '▲ collapse' : `▼ ${hidden} more`}
               </button>
             )}
@@ -3915,7 +3915,7 @@ function explainToolResult(result: ToolResultBlock, toolName: string, raw: strin
       headline: 'Read output was normalized into a file preview.',
       details: [
         `The result matched ${resultId} and contains ${outputShape}.`,
-        `Read metadata identified ${formatClaudeReadKind(readSummary)} content, so the viewer renders it with file-oriented formatting instead of a generic log block.`,
+        `Read metadata identified ${formatClaudeReadKind(readSummary)} content, so Brumby renders it with file-oriented formatting instead of a generic log block.`,
         ...metaDetails,
       ],
     }
@@ -3925,7 +3925,7 @@ function explainToolResult(result: ToolResultBlock, toolName: string, raw: strin
     headline: `${toolLabel} completed successfully.`,
     details: [
       `The result matched ${resultId} and was not marked as an error.`,
-      hasImage ? 'The payload includes an image content block, so the viewer renders media instead of text.' : `The payload contains ${outputShape}.`,
+      hasImage ? 'The payload includes an image content block, so Brumby renders media instead of text.' : `The payload contains ${outputShape}.`,
       ...metaDetails,
     ],
   }
@@ -3933,7 +3933,7 @@ function explainToolResult(result: ToolResultBlock, toolName: string, raw: strin
 
 function ToolResultWhyDisclosure({ why }: { why: ToolResultWhy }) {
   return (
-    <details className="av-tool-result-why">
+    <details className="brumby-tool-result-why">
       <summary>
         <CircleHelp aria-hidden="true" />
         Why?
@@ -4034,7 +4034,7 @@ function ReadResultSection({ raw, filePath, summary }: { raw: string; filePath?:
             : null
       )}
       {totalLines > LIMIT && (
-        <button type="button" className="av-hover-control" onClick={() => setExpanded(v => !v)} style={EXPAND_BTN}>
+        <button type="button" className="brumby-hover-control" onClick={() => setExpanded(v => !v)} style={EXPAND_BTN}>
           {expanded ? '▲ collapse' : `▼ ${hidden} more lines`}
         </button>
       )}
@@ -4114,7 +4114,7 @@ function GenericResultSection({ raw, isError = false, note }: { raw: string; isE
       )}
 
       {totalTextLines > LIMIT && (
-        <button type="button" className="av-hover-control" onClick={() => setExpanded(v => !v)} style={EXPAND_BTN}>
+        <button type="button" className="brumby-hover-control" onClick={() => setExpanded(v => !v)} style={EXPAND_BTN}>
           {expanded ? '▲ collapse' : `▼ ${hidden} more lines`}
         </button>
       )}
@@ -4317,7 +4317,7 @@ function MarkdownBody({ text }: { text: string }) {
   const [project] = useState(createMarkdownProjector)
   const blocks = useMemo(() => project(text), [project, text])
   return (
-    <div className="av-message-prose" style={{ fontSize: 15, wordBreak: 'break-word', lineHeight: 1.75 }}>
+    <div className="brumby-message-prose" style={{ fontSize: 15, wordBreak: 'break-word', lineHeight: 1.75 }}>
       {blocks.map((block, i) => (
         // Keyed by position: a block's index is stable while it is being
         // written, and its content is the memo's own input. Keying by content
@@ -4365,21 +4365,21 @@ function RenderThinking({ block }: { block: ThinkingBlock }) {
   const [open, setOpen] = useState(false)
   if (viewStyle.compactTools && !block.reasoning) {
     if (!block.thinking.trim()) return null
-    return <details className="av-compact-thought">
+    return <details className="brumby-compact-thought">
       <summary>Thinking</summary>
       <MarkdownBody text={block.thinking} />
     </details>
   }
   if (viewStyle.thinking === 'duration') {
-    return <div className="av-thinking">
-      <button className="av-duration-preview" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+    return <div className="brumby-thinking">
+      <button className="brumby-duration-preview" type="button" aria-expanded={open} onClick={() => setOpen(value => !value)}>
         ○ {block.reasoning ? <ReasoningStatus block={block} /> : 'Thought'}{!open && block.thinking.trim() ? ` (${block.thinking.trim()})` : ''}
       </button>
       {open && <MarkdownBody text={[block.thinking, block.reasoningText].filter(Boolean).join('\n\n')} />}
     </div>
   }
   // A wrapper the shown view can hide or restyle (app/view-style.css).
-  return <div className="av-thinking">{block.reasoning ? <ThinkingSummary block={block} /> : <LegacyThinking block={block} />}</div>
+  return <div className="brumby-thinking">{block.reasoning ? <ThinkingSummary block={block} /> : <LegacyThinking block={block} />}</div>
 }
 
 function LegacyThinking({ block }: { block: ThinkingBlock }) {
@@ -4854,7 +4854,7 @@ function BashOutputCard({ block }: { block: BashOutputBlock }) {
 }
 
 function renderBlock(block: ThreadedBlock, i: number): React.ReactNode {
-  if (block.type === 'tool_thread') return <div key={i} className="av-tool-thread">{renderPlainBlock(block, i)}</div>
+  if (block.type === 'tool_thread') return <div key={i} className="brumby-tool-thread">{renderPlainBlock(block, i)}</div>
   return renderPlainBlock(block, i)
 }
 
@@ -4948,7 +4948,7 @@ function AgentsToolRow({ thread }: { thread: ToolThread }) {
     }}>
 <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={() => setOpen((value) => !value)}
             style={{
           width: '100%',
@@ -5048,8 +5048,8 @@ function StreamToolRow({
   const outputSummary = compactActivity ? streamToolOutputSummary(thread) : null
   if (open) {
     return (
-      <div className="av-stream-expanded-tool">
-        <button type="button" className="av-stream-collapse av-hover-control" onClick={() => setOpen(false)}>‹ collapse details</button>
+      <div className="brumby-stream-expanded-tool">
+        <button type="button" className="brumby-stream-collapse brumby-hover-control" onClick={() => setOpen(false)}>‹ collapse details</button>
         <ToolThreadCard thread={thread} />
       </div>
     )
@@ -5064,7 +5064,7 @@ function StreamToolRow({
       <div>
         <button
           type="button"
-          className="av-stream-tool-row av-hover-control"
+          className="brumby-stream-tool-row brumby-hover-control"
           onClick={() => setOpen(true)}
           aria-expanded={open}
           style={{
@@ -5102,7 +5102,7 @@ function StreamToolRow({
       <button
         type="button"
         data-status={status.marker}
-        className={`av-stream-tool-row av-hover-control${treePosition ? ` av-stream-tool-row--nested av-stream-tool-row--${treePosition}` : ''}`}
+        className={`brumby-stream-tool-row brumby-hover-control${treePosition ? ` brumby-stream-tool-row--nested brumby-stream-tool-row--${treePosition}` : ''}`}
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         style={{
@@ -5121,17 +5121,17 @@ function StreamToolRow({
           fontFamily: "'IBM Plex Mono', monospace",
         }}
       >
-        <span className="av-stream-tool-connector" style={{ color: treePosition ? 'var(--text-3)' : status.color }}>
+        <span className="brumby-stream-tool-connector" style={{ color: treePosition ? 'var(--text-3)' : status.color }}>
           {treePosition ? '' : viewStyle.toolRows === 'command-previews' && viewStyle.mutedTools && status.rank < 2 ? '▸' : status.marker}
         </span>
-        <span className="av-stream-tool-label" style={{ color }}>{label}</span>
-        <span className="av-stream-tool-command">
+        <span className="brumby-stream-tool-label" style={{ color }}>{label}</span>
+        <span className="brumby-stream-tool-command">
           {summary}
         </span>
-        <span className="av-stream-tool-disclosure" aria-hidden="true">›</span>
+        <span className="brumby-stream-tool-disclosure" aria-hidden="true">›</span>
       </button>
       {outputSummary ? (
-        <div className="av-stream-single-activity-output">
+        <div className="brumby-stream-single-activity-output">
           <span aria-hidden="true">└</span>
           <span>{outputSummary}</span>
         </div>
@@ -5148,13 +5148,13 @@ function StreamActivitySummaryRow({ threads }: { threads: ToolThread[] }) {
   }, { marker: '•' as const, color: 'var(--text-3)', rank: -1 })
   return (
     <div
-      className="av-stream-activity"
+      className="brumby-stream-activity"
       style={{ padding: `${spacing.toolRowPaddingY}px ${spacing.paddingX}px`, cursor: 'default' }}
     >
       <span aria-hidden="true" style={{ color: status.color, width: 12 }}>{status.marker}</span>
       <span>
         <strong>Activity</strong>
-        <span className="av-stream-activity-counts">  ·  {streamActivitySummary(threads)}</span>
+        <span className="brumby-stream-activity-counts">  ·  {streamActivitySummary(threads)}</span>
       </span>
     </div>
   )
@@ -5183,8 +5183,8 @@ function StreamFileUpdateRow({ thread }: { thread: ToolThread }) {
   if (!data) return <StreamToolRow thread={thread} />
   if (open) {
     return (
-      <div className="av-stream-expanded-tool">
-        <button type="button" className="av-stream-collapse av-hover-control" onClick={() => setOpen(false)}>‹ collapse diff</button>
+      <div className="brumby-stream-expanded-tool">
+        <button type="button" className="brumby-stream-collapse brumby-hover-control" onClick={() => setOpen(false)}>‹ collapse diff</button>
         <ToolThreadCard thread={thread} />
       </div>
     )
@@ -5195,8 +5195,8 @@ function StreamFileUpdateRow({ thread }: { thread: ToolThread }) {
     data.deletions > 0 ? `${data.additions > 0 ? 'removed' : 'Removed'} ${data.deletions} ${data.deletions === 1 ? 'line' : 'lines'}` : '',
   ].filter(Boolean).join(', ')
   return (
-    <button type="button" className="av-stream-file-update av-hover-control" onClick={() => setOpen(true)} aria-expanded={false}>
-      <span className="av-stream-file-heading">
+    <button type="button" className="brumby-stream-file-update brumby-hover-control" onClick={() => setOpen(true)} aria-expanded={false}>
+      <span className="brumby-stream-file-heading">
         {inlineStats ? <>
           <span aria-hidden="true" style={{ color: 'var(--text-3)', paddingLeft: '2ch' }}>└</span>
           <span>{data.operation}d</span>
@@ -5207,20 +5207,20 @@ function StreamFileUpdateRow({ thread }: { thread: ToolThread }) {
           <span aria-hidden="true" style={{ color: status.color }}>{detailedEdits ? '●' : status.marker}</span>
           <strong>{data.operation}{detailedEdits ? <span style={{ fontWeight: 400 }}>({data.path})</span> : `(${data.path})`}</strong>
         </>}
-        <span className="av-stream-details">details</span>
+        <span className="brumby-stream-details">details</span>
       </span>
-      {!inlineStats && changes ? <span className="av-stream-change-summary"><span aria-hidden="true">└</span> {changes}</span> : null}
+      {!inlineStats && changes ? <span className="brumby-stream-change-summary"><span aria-hidden="true">└</span> {changes}</span> : null}
       {data.preview.length > 0 ? (
-        <span className="av-stream-diff-preview">
+        <span className="brumby-stream-diff-preview">
           {data.preview.map((line, index) => (
-            <span key={line.key} className={`av-stream-diff-line av-stream-diff-line--${line.tone}`}>
-              <span className="av-stream-diff-gutter">{line.newLine ?? line.oldLine ?? ''} {line.tone === 'addition' ? '+' : line.tone === 'deletion' ? '-' : ' '}</span>
+            <span key={line.key} className={`brumby-stream-diff-line brumby-stream-diff-line--${line.tone}`}>
+              <span className="brumby-stream-diff-gutter">{line.newLine ?? line.oldLine ?? ''} {line.tone === 'addition' ? '+' : line.tone === 'deletion' ? '-' : ' '}</span>
               <code>{line.text && tokens?.[index]?.length
                 ? tokens[index].map((token, i) => <span key={i} data-token={token.scope?.split('.')[0]}>{token.content}</span>)
                 : line.text || ' '}</code>
             </span>
           ))}
-          {data.hiddenLines > 0 ? <span className="av-stream-diff-more">{detailedEdits ? `… +${data.hiddenLines} lines` : `… ${data.hiddenLines} more lines`}</span> : null}
+          {data.hiddenLines > 0 ? <span className="brumby-stream-diff-more">{detailedEdits ? `… +${data.hiddenLines} lines` : `… ${data.hiddenLines} more lines`}</span> : null}
         </span>
       ) : null}
     </button>
@@ -5259,7 +5259,7 @@ function StreamMessageItem({ message }: { message: ThreadedMessage }) {
   const turnDurations = use(TurnDurationContext)
   const hydrated = use(HydrationContext)
   const notice = viewStyle.noticeMarkers ? backgroundNotice(message) : undefined
-  if (notice) return <div className="av-stream-message" style={{ display: 'flex', gap: '1ch' }}>
+  if (notice) return <div className="brumby-stream-message" style={{ display: 'flex', gap: '1ch' }}>
     <span aria-hidden="true" style={{ color: notice.tone === 'dim' ? 'var(--text-3)' : `var(--${notice.tone})` }}>●</span>
     <span>{notice.text}</span>
   </div>
@@ -5287,32 +5287,32 @@ function StreamMessageItem({ message }: { message: ThreadedMessage }) {
         {thoughts.map((block, index) => renderBlock(block, index + textBlocks.length))}
         {textBlocks.length > 0 && (
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 7, minWidth: 0 }}>
-            <span aria-hidden="true" className="av-stream-marker" style={{ color: markerColor, flexShrink: 0, fontFamily: "'IBM Plex Mono', monospace" }}>{marker}</span>
+            <span aria-hidden="true" className="brumby-stream-marker" style={{ color: markerColor, flexShrink: 0, fontFamily: "'IBM Plex Mono', monospace" }}>{marker}</span>
             <div style={{ display: 'flex', flex: 1, minWidth: 0, flexDirection: 'column', gap: spacing.blockGap }}>
               {textBlocks.map((block, index) => renderBlock(
                 viewStyle.attachmentLabels && isUserMessage && block.type === 'text' ? { ...block, text: labelPromptImages(block.text) } : block, index,
               ))}
             </div>
             {showTime && message.timestamp ? (
-              <span className="av-stream-time">{hydrated ? formatLocalMessageTime(message.timestamp) : formatStableMessageTime(message.timestamp)}</span>
+              <span className="brumby-stream-time">{hydrated ? formatLocalMessageTime(message.timestamp) : formatStableMessageTime(message.timestamp)}</span>
             ) : null}
           </div>
         )}
         {toolThreads.length > 0 && (
-          <div className={activityThreads.length > 0 ? 'av-stream-activity-group' : undefined} style={{
+          <div className={activityThreads.length > 0 ? 'brumby-stream-activity-group' : undefined} style={{
             display: 'flex',
             flexDirection: 'column',
             gap: 0,
             marginTop: textBlocks.length > 0 ? spacing.toolListMarginTop : 0,
           }}>
             {collapseCommands && activityLog ? (
-              <button className="av-activity-log" type="button" aria-expanded={showCommands} onClick={() => setShowCommands(open => !open)}>
+              <button className="brumby-activity-log" type="button" aria-expanded={showCommands} onClick={() => setShowCommands(open => !open)}>
                 {activityLogBatches(activityThreads).map(({ verb, label }, i) => (
                   <span key={i}><span style={{ color: 'var(--green)' }}>● </span><b>{verb}</b>{label}</span>
                 ))}
               </button>
             ) : collapseCommands ? (
-              <button className="av-command-summary" type="button" aria-expanded={showCommands} onClick={() => setShowCommands(open => !open)}>
+              <button className="brumby-command-summary" type="button" aria-expanded={showCommands} onClick={() => setShowCommands(open => !open)}>
                 {digest ? <>{showCommands ? '▾' : '▸'} {digest}</> : counts
                   ? <>{summary.split(/(\d+)/).map((part, i) => i % 2 ? <strong key={i}>{part}</strong> : part)}
                     {failures > 0 && <> · <span style={{ color: 'var(--red)' }}>{failures} failed</span></>}</>
@@ -5335,7 +5335,7 @@ function StreamMessageItem({ message }: { message: ThreadedMessage }) {
   )
   return (
     <SessionContext.Provider value={message.sessionId}>
-      <div className={isUserMessage ? 'av-stream-message av-stream-message--user' : 'av-stream-message'} data-subagent={spawnPath.length > 0 || undefined} style={{
+      <div className={isUserMessage ? 'brumby-stream-message brumby-stream-message--user' : 'brumby-stream-message'} data-subagent={spawnPath.length > 0 || undefined} style={{
         display: 'flex',
         flexDirection: 'column',
         gap: spacing.blockGap,
@@ -5360,7 +5360,7 @@ function StreamMessageItem({ message }: { message: ThreadedMessage }) {
           </div>
         ) : body}
         {turnMs ? (
-          <div className="av-stream-time">{`${message.provider ? `${getAssistantDisplayName(message.provider)} · ` : ''}${formatDurationShort(turnMs)}`}</div>
+          <div className="brumby-stream-time">{`${message.provider ? `${getAssistantDisplayName(message.provider)} · ` : ''}${formatDurationShort(turnMs)}`}</div>
         ) : null}
       </div>
     </SessionContext.Provider>
@@ -5615,7 +5615,7 @@ function activityBlocks(blocks: ThreadedBlock[], group: boolean, toolsOpen: bool
     if (threads.length === 1) nodes.push(rows[0])
     else {
       const commands = threads.every(thread => canonicalToolName(thread.toolUse.name) === 'Bash')
-      nodes.push(<details className="av-activity-summary" open={toolsOpen} key={block.toolUse.id}>
+      nodes.push(<details className="brumby-activity-summary" open={toolsOpen} key={block.toolUse.id}>
         <summary>{commands ? `Ran ${threads.length} commands` : `Completed ${threads.length} tool calls`}</summary>
         {rows}
       </details>)

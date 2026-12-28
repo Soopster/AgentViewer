@@ -1283,7 +1283,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
         try {
           renderer.triggerNotification(
             toBmpSafe(preview),
-            toBmpSafe(`agent-viewer · ${formatSessionTitle(targetSession)}`),
+            toBmpSafe(`brumby · ${formatSessionTitle(targetSession)}`),
           )
         } catch {
           // terminal doesn't support OSC notifications — silently ignore

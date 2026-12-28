@@ -65,7 +65,7 @@ export type DailySummaryRepoInput = {
 export type DailySummaryWaitingInput = {
   provider: AgentProvider
   sessionId: string
-  kind: 'permission' | 'question' | 'plan' | 'waiting' | 'viewer-note' | 'turn-done'
+  kind: 'permission' | 'question' | 'plan' | 'waiting' | 'brumby-note' | 'turn-done'
   text: string
 }
 
@@ -142,7 +142,7 @@ const WAITING_WORDS: Record<DailySummaryWaitingInput['kind'], string> = {
   question: 'question',
   plan: 'plan to review',
   waiting: 'waiting for you',
-  'viewer-note': 'note',
+  'brumby-note': 'note',
   'turn-done': 'finished, unread',
 }
 

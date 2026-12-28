@@ -97,7 +97,7 @@ try {
   pass('mining: queue, extract, cluster, two-session activation')
 
   const injected = await turn('s4', 'write tests for the database layer')
-  assert(injected?.includes('<agent_viewer_corrections>') && injected.includes('Never mock the database'), 'an active rule is shown')
+  assert(injected?.includes('<brumby_corrections>') && injected.includes('Never mock the database'), 'an active rule is shown')
   assert.equal(await turn('s4', 'more tests for the database please'), null, 'a session is shown a rule once')
   assert.equal(await turn('s4', injected!), null, 'a message already carrying the block is left alone')
   assert.equal((await corrections.store.read()).rules[0]!.injections, 1)

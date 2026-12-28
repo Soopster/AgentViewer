@@ -426,8 +426,8 @@ for (const { tabStyle, hover } of connectedHoverCases) {
   }
 }
 // Middle truncation keeps a title's last words.
-assert.equal(fitTextMiddle('agentViewer · Add agent viewer plugin skill', 21), 'agentViewe…ugin skill')
-assert.equal(tabStripName('agentViewer · Add agent viewer plugin skill', 25, '', true, 'middle'), 'agentViewe…ugin skill ×')
+assert.equal(fitTextMiddle('brumby · Add Brumby plugin skill', 21), 'brumby · A…ugin skill')
+assert.equal(tabStripName('brumby · Add Brumby plugin skill', 25, '', true, 'middle'), 'brumby · A…ugin skill ×')
 assert.equal(fitTextMiddle('short', 8), 'short   ')
 console.log('Tab strip passed: connected and segmented styles, hover colors and bold text, Bubbles gaps and hover-to-close, provider initials, truncation, scrolling and row bounds')
 process.exit(0)

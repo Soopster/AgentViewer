@@ -9,7 +9,7 @@ import path from 'node:path'
 import type { Session } from '../../lib/types'
 import type { TuiTranscriptCard } from '../format'
 
-const CWD = mkdtempSync(path.join(tmpdir(), 'agent-viewer-window-usability-'))
+const CWD = mkdtempSync(path.join(tmpdir(), 'brumby-window-usability-'))
 process.env.SHELL = '/bin/sh'
 process.chdir(CWD)
 execFileSync('git', ['init', '-q'])

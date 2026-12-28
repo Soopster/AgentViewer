@@ -1,4 +1,4 @@
-// TUI preferences share one file (.agent-viewer-data/tui.json). Both defects
+// TUI preferences share one file (.brumby-data/tui.json). Both defects
 // pinned here were silent: two quick toggles erased one another, and a torn
 // write read back as `{}` so the next save wiped every preference.
 import assert from 'node:assert/strict'
@@ -11,7 +11,7 @@ const originalCwd = process.cwd()
 process.chdir(root)
 try {
   const tui = await import('../lib/tuiState')
-  const dir = path.join(root, '.agent-viewer-data')
+  const dir = path.join(root, '.brumby-data')
 
   // Different preferences written back to back, unawaited, as key handlers do.
   await Promise.all([

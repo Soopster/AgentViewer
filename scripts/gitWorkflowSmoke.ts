@@ -146,9 +146,9 @@ try {
   state = await ok({ kind: 'operation', operation: 'rebase', action: 'continue' }); assert.equal(state.operation, null)
   await ok({ kind: 'push', remote: 'origin', branch: 'main', setUpstream: false, lease: null })
   // App operation leases reject active owners and recover a dead owner.
-  const leaseFile = join(root, '.git', 'agent-viewer-operation.lock')
+  const leaseFile = join(root, '.git', 'brumby-operation.lock')
   await writeFile(leaseFile, JSON.stringify({ pid: process.pid, token: 'active-fixture' }))
-  await assert.rejects(act({ kind: 'fetch', remote: 'origin' }), /Another Agent Viewer Git operation/)
+  await assert.rejects(act({ kind: 'fetch', remote: 'origin' }), /Another Brumby Git operation/)
   await rm(leaseFile)
   const deadPid = Number((await exec(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'])).stdout)
   await writeFile(leaseFile, JSON.stringify({ pid: deadPid, token: 'dead-fixture' }))

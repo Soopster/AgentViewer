@@ -9,7 +9,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-process.env.AGENT_VIEWER_SSE_STALL_MS = '300'
+process.env.BRUMBY_SSE_STALL_MS = '300'
 process.chdir(mkdtempSync(path.join(tmpdir(), 'coord-changes-')))
 const { GET } = await import('../app/api/agent-protocol/runs/changes/route')
 const { notifyRunChangedForSmoke } = await import('../lib/agentCoordination') as unknown as { notifyRunChangedForSmoke: (runId: string) => void }

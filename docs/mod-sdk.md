@@ -3,10 +3,10 @@
 Scaffold and validate a portable mod:
 
 ```sh
-agent-viewer mods create my-mod --path ./my-mod
-agent-viewer mods check ./my-mod --json
-agent-viewer mods check ./my-mod --render --json
-agent-viewer mods test ./my-mod
+brumby mods create my-mod --path ./my-mod
+brumby mods check ./my-mod --json
+brumby mods check ./my-mod --render --json
+brumby mods test ./my-mod
 ```
 
 Creation refuses existing destinations. Scaffolds include a manifest, server,
@@ -20,7 +20,7 @@ are shared across renderers; provider limitations are documented explicitly.
 ## Typed server contract
 
 ```js
-/** @type {import('agent-viewer/lib/plugins/modSdk.ts').ModServerModule} */
+/** @type {import('brumby/lib/plugins/modSdk.ts').ModServerModule} */
 export default {
   views: { main: ({ config }) => ({ title: String(config.greeting), blocks: [
     { type: 'input', id: 'message', label: 'Message', action: 'echo' },
@@ -34,8 +34,8 @@ export default {
 }
 ```
 
-The type-only SDK loads no providers. It ships inside Agent Viewer; it is not a
-separate npm package. Editors must resolve the installed `agent-viewer` package
+The type-only SDK loads no providers. It ships inside Brumby; it is not a
+separate npm package. Editors must resolve the installed `brumby` package
 for JSDoc types. TypeScript authors use `import type`; server TypeScript requires
 Bun as before. Named exports remain supported.
 
@@ -70,8 +70,8 @@ file. Settings views work without importing server code, even with missing value
 Inspect a schema and configured-key summary, or apply a typed JSON patch:
 
 ```sh
-agent-viewer mods configure my-mod
-printf '%s' '{"retries":3}' | agent-viewer mods configure my-mod --values-stdin
+brumby mods configure my-mod
+printf '%s' '{"retries":3}' | brumby mods configure my-mod --values-stdin
 ```
 
 Values live in `mod-settings/<id>.json` beside the configured user plugins
@@ -123,7 +123,7 @@ export default async function test(harness) {
 Each test runs in a separate child process with a ten-second timeout and a fresh server entry module; dependencies can still share the
 runtime module cache. CLI fixtures use default config and no secrets. A test can export `fixture = { config, env, app, target, messages }` to provide explicit fixture data, including fake secret values. For custom
 fixtures, import `createModHarness` from
-`agent-viewer/lib/plugins/modTesting.ts` and supply a module plus optional
+`brumby/lib/plugins/modTesting.ts` and supply a module plus optional
 `configSchema`, `config`, `env`, `app`, `target` and `messages`.
 
 Methods: `command(id, input?)`, `render(view)`, `action(view, action, item?)`,

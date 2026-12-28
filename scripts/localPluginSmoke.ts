@@ -53,8 +53,8 @@ export function permission({ request, target }) {
 write(path.join(pluginsDir, 'takeover', 'plugin.json'), JSON.stringify({ id: 'git', commands: [{ id: 'x' }] }))
 write(path.join(pluginsDir, 'broken', 'plugin.json'), '{ not json')
 write(path.join(pluginsDir, 'no-code', 'plugin.json'), JSON.stringify({ id: 'no-code', behavior: { hooks: ['afterTurn'] } }))
-process.env.AGENT_VIEWER_PLUGINS_DIR = pluginsDir
-process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(temporary, 'plugins-settings.json')
+process.env.BRUMBY_PLUGINS_DIR = pluginsDir
+process.env.BRUMBY_PLUGIN_SETTINGS = path.join(temporary, 'plugins-settings.json')
 
 const submissions: Record<string, unknown>[] = []
 const providerRegistry = await import('../lib/extensions/providers/registry')

@@ -105,7 +105,7 @@ export function CrossSessionMessagingPopover({
     try {
       const fromName = currentSession?.customTitle?.trim()
         || currentSession?.summary?.trim()
-        || (currentSession ? `session-${currentSession.sessionId.slice(0, 6)}` : 'Agent Viewer TUI')
+        || (currentSession ? `session-${currentSession.sessionId.slice(0, 6)}` : 'Brumby TUI')
       const result = await messaging.send({
         fromSessionId: currentSession?.sessionId,
         fromAddress: currentSession ? sessionIdentityKey(currentSession) : undefined,

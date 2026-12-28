@@ -5,7 +5,7 @@ import { REPORTS_MESSAGE } from './context'
 import type { ProjectConversation, ProjectEntry, ProjectSessionRef, ProjectTask } from './model'
 
 /** Blocks plugins add to a message for the agent, ours included. */
-const BRIEFING = /<(agent_viewer_[a-z_]+|[a-z_]+_context|system-reminder)\b[^>]*>[\s\S]*?<\/\1>/g
+const BRIEFING = /<(brumby_[a-z_]+|[a-z_]+_context|system-reminder)\b[^>]*>[\s\S]*?<\/\1>/g
 /** What the project's own operations answer, so a tool call reads as what happened. */
 const EVENTS: readonly [RegExp, NonNullable<ProjectEntry['event']>][] = [
   [/^Starting thread \[([a-z0-9]+)\] (.+?) on [a-z-]+(?:\.|$)/m, 'started'],

@@ -16,7 +16,7 @@ const sessions = Array.from({ length: 25 }, (_, i) => ({
   summary: i === 0 ? 'Improve image functionality' : `Session ${i}`, lastModified: Date.now() - (i + 1) * 3600_000,
 }))
 const entries: SidebarEntry[] = [
-  { type: 'project', key: 'project:viewer', projectName: 'AGENTVIEWER', count: 25, collapsible: true },
+  { type: 'project', key: 'project:brumby', projectName: 'BRUMBY', count: 25, collapsible: true },
   { type: 'project', key: 'date:today', projectName: 'Today', count: 25, dateGroup: true },
   ...sessions.map((session, absoluteIndex) => ({ type: 'session' as const, key: sessionKey(session), session, absoluteIndex, indented: true })),
 ]
@@ -105,7 +105,7 @@ for (const theme of [DARK_THEME, LIGHT_THEME]) {
     assert.equal(nextRow.y - row.y, density === 'comfortable' ? 3 : 1, `${density}: session spacing`)
     assert.equal(setup.renderer.root.findDescendantById('sidebar-new-session')!.height, 1, `${density}: button height`)
     assert.equal(setup.renderer.root.findDescendantById('sidebar-new-session')!.y, setup.renderer.root.findDescendantById('sidebar-tabs')!.y, `${density}: New shares the tabs row`)
-    const group = setup.renderer.root.findDescendantById('sidebar:project:viewer')!
+    const group = setup.renderer.root.findDescendantById('sidebar:project:brumby')!
     const date = setup.renderer.root.findDescendantById('sidebar:date:today')!
     assert.equal(date.y - group.y, 1, `${density}: a date header sits right under its project`)
     const click = async (id: string) => {

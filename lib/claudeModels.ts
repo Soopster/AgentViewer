@@ -26,7 +26,7 @@ function delay(ms: number): Promise<void> {
 }
 
 export function claudeFallbackModelChain(): string | undefined {
-  const value = process.env.AGENT_VIEWER_CLAUDE_FALLBACK_MODELS
+  const value = process.env.BRUMBY_CLAUDE_FALLBACK_MODELS
     ?? process.env.CLAUDE_FALLBACK_MODELS
     ?? process.env.CLAUDE_FALLBACK_MODEL
   if (!value) return undefined
@@ -103,7 +103,7 @@ async function readClaudeSupportedModelsWithRetry(): Promise<SessionModelInfo[]>
 // whole idle CLI from boot (~45MB) so that its first reader would not wait for one.
 export const CLAUDE_MODELS_CACHE_TTL_MS = 10 * 60_000
 const claudeModelsCache = new Map<string, { models: SessionModelInfo[]; at: number }>()
-const CLAUDE_MODELS_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'claude-models.json')
+const CLAUDE_MODELS_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'claude-models.json')
 type SavedModels = Record<string, { models: SessionModelInfo[]; at: number }>
 
 function readSavedModels(): SavedModels {

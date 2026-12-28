@@ -9,7 +9,7 @@ import { RUNNING_DEFAULT, type Project, type ProjectThread } from './model'
 
 const PROJECT_ID = /^[a-z0-9][a-z0-9-]{0,63}$/
 
-export const projectsDirectory = () => process.env.AGENT_VIEWER_PROJECTS_DIR || path.join(homedir(), '.agent-viewer', 'projects')
+export const projectsDirectory = () => process.env.BRUMBY_PROJECTS_DIR || path.join(homedir(), '.brumby', 'projects')
 
 export function projectDirectory(id: string): string {
   if (!PROJECT_ID.test(id)) throw new Error(`Not a project id: ${id.slice(0, 80)}`)

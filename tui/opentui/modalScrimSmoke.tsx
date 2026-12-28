@@ -8,9 +8,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-const cwd = mkdtempSync(path.join(tmpdir(), 'agent-viewer-modal-scrim-smoke-'))
-mkdirSync(path.join(cwd, '.agent-viewer-data'))
-writeFileSync(path.join(cwd, '.agent-viewer-data', 'tui.json'), JSON.stringify({ theme: 'dark' }))
+const cwd = mkdtempSync(path.join(tmpdir(), 'brumby-modal-scrim-smoke-'))
+mkdirSync(path.join(cwd, '.brumby-data'))
+writeFileSync(path.join(cwd, '.brumby-data', 'tui.json'), JSON.stringify({ theme: 'dark' }))
 process.chdir(cwd)
 
 const { getThemePalette } = await import('../theme')
@@ -47,7 +47,7 @@ act(() => { setup.mockInput.pressEnter() })
 await settle(1500)
 const guideFrame = setup.captureCharFrame()
 // The guide's entries change with every feature; its footer does not.
-if (!guideFrame.includes('o try it')) fail(`the palette did not open What's new in Agent Viewer:\n${guideFrame}`)
+if (!guideFrame.includes('o try it')) fail(`the palette did not open What's new in Brumby:\n${guideFrame}`)
 // The scrim's colour pass does not run under the test renderer, so the order is asserted, not the pixels.
 const { MODAL_SCRIM_Z_INDEX } = await import('./layers')
 const guideFrameBox = setup.renderer.root.findDescendantById('plugin-overlay-frame:feature-guide')

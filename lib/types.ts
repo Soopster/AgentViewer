@@ -217,7 +217,7 @@ export type SessionMessage = {
    */
   resumeReason?: string
   /**
-   * True when Agent Viewer is surfacing an in-memory live overlay before the
+   * True when Brumby is surfacing an in-memory live overlay before the
    * provider has flushed the message into its durable session history.
    */
   ephemeral?: boolean

@@ -1,16 +1,16 @@
 'use client'
 
-// Popover that makes agentViewer behave like a Claude Code IDE for a live
+// Popover that makes brumby behave like a Claude Code IDE for a live
 // `claude` CLI session — the third Claude composer flow alongside the SDK flow
-// and the channel bridge. agentViewer hosts a WebSocket MCP server (the IDE
-// host, channels/agentviewer-ide.ts); an external `claude` launched with the
+// and the channel bridge. brumby hosts a WebSocket MCP server (the IDE
+// host, channels/brumby-ide.ts); an external `claude` launched with the
 // printed env vars connects to it. From here you push at-mentions into that
 // session and watch the IDE tool calls it makes (openFile, openDiff, …),
 // approving or rejecting blocking diffs inline.
 //
 // Connection, config, log, and the "route composer through IDE" binding are
 // owned by the shared useIdeBridge hook. This component is the presentational
-// surface. See channels/agentviewer-ide.ts and lib/ideBridge.ts. Mirrors
+// surface. See channels/brumby-ide.ts and lib/ideBridge.ts. Mirrors
 // plugins/bridges/web/ChannelBridgePanel.tsx.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
@@ -243,7 +243,7 @@ export default function IdeBridgePanel({
         <div style={{ flex: 1 }} />
         <button
           type="button"
-          className="av-hover-control"
+          className="brumby-hover-control"
           onClick={() => setConfigOpen((o) => !o)}
           style={{ ...iconButtonStyle, color: configOpen ? accentColor : 'var(--text-3)' }}
           title="Connection settings"
@@ -251,14 +251,14 @@ export default function IdeBridgePanel({
         >
           <Settings2 size={14} />
         </button>
-        <button type="button" className="av-hover-control" onClick={onClose} style={iconButtonStyle} title="Close (esc)" aria-label="Close">
+        <button type="button" className="brumby-hover-control" onClick={onClose} style={iconButtonStyle} title="Close (esc)" aria-label="Close">
           <X size={14} />
         </button>
       </div>
 
       <button
         type="button"
-        className="av-hover-control"
+        className="brumby-hover-control"
         onClick={() => setRouteComposer(!routeComposer)}
         title="When on, lines typed in the main composer are pushed as at-mentions into the connected `claude` session instead of going to the active provider."
         aria-pressed={routeComposer}
@@ -330,7 +330,7 @@ export default function IdeBridgePanel({
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
             <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.04em', color: 'var(--text-3)', textTransform: 'capitalize' }}>
-              Token (optional — AGENTVIEWER_IDE_CONTROL_TOKEN)
+              Token (optional — BRUMBY_IDE_CONTROL_TOKEN)
             </span>
             <input
               type="password"
@@ -341,7 +341,7 @@ export default function IdeBridgePanel({
             />
           </label>
           <span style={{ fontSize: 10, color: 'var(--text-3)', lineHeight: 1.5 }}>
-            Run <code>bun run channels/agentviewer-ide.ts</code> in a terminal, then launch{' '}
+            Run <code>bun run channels/brumby-ide.ts</code> in a terminal, then launch{' '}
             <code>claude</code> in the same shell using the printed{' '}
             <code>CLAUDE_CODE_SSE_PORT</code> / <code>ENABLE_IDE_INTEGRATION</code> exports. It connects automatically.
           </span>
@@ -351,7 +351,7 @@ export default function IdeBridgePanel({
       <div ref={logRef} style={{ flex: 1, minHeight: 160, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, padding: '10px' }}>
         {entries.length === 0 ? (
           <div style={{ margin: 'auto', textAlign: 'center', maxWidth: 300, color: 'var(--text-3)', fontSize: 11, lineHeight: 1.6 }}>
-            agentViewer is hosting a Claude Code IDE endpoint. Connect a <code>claude</code> session and its IDE tool
+            brumby is hosting a Claude Code IDE endpoint. Connect a <code>claude</code> session and its IDE tool
             calls (file opens, diffs, diagnostics) appear here. Type <code>path/to/file.ts:10-20</code> below to push an
             @mention into the session.
           </div>
@@ -449,7 +449,7 @@ export default function IdeBridgePanel({
                   <>
                   <button
                     type="button"
-                    className="av-hover-control"
+                    className="brumby-hover-control"
                     onClick={() => setReviewingId(entry.id)}
                     style={{
                       display: 'flex',
@@ -471,7 +471,7 @@ export default function IdeBridgePanel({
                   <div style={{ display: 'flex', gap: 6 }}>
                     <button
                       type="button"
-                      className="av-hover-control"
+                      className="brumby-hover-control"
                       onClick={() => handleVerdict(entry, 'accept')}
                       style={{
                         flex: 1,
@@ -489,7 +489,7 @@ export default function IdeBridgePanel({
                     </button>
                     <button
                       type="button"
-                      className="av-hover-control"
+                      className="brumby-hover-control"
                       onClick={() => handleVerdict(entry, 'reject')}
                       style={{
                         flex: 1,
@@ -520,7 +520,7 @@ export default function IdeBridgePanel({
       {(actionError || sendError) && (
         <div style={{ padding: '6px 10px', fontSize: 11, color: 'rgba(248,113,113,0.85)', borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 8 }}>
           <span role="alert" style={{ flex: 1 }}>{actionError || sendError}</span>
-          <button type="button" className="av-hover-control" onClick={() => { setActionError(null); setSendError(null) }} style={{ ...iconButtonStyle, width: 18, height: 18 }} aria-label="Dismiss error">
+          <button type="button" className="brumby-hover-control" onClick={() => { setActionError(null); setSendError(null) }} style={{ ...iconButtonStyle, width: 18, height: 18 }} aria-label="Dismiss error">
             <X size={12} />
           </button>
         </div>
@@ -552,7 +552,7 @@ export default function IdeBridgePanel({
         />
         <button
           type="button"
-          className="av-hover-control"
+          className="brumby-hover-control"
           onClick={() => {
             void handleSend()
           }}

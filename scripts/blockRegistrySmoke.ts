@@ -49,8 +49,8 @@ const memoryManifests = [projectMemory, corrections, memoryManifest]
 const settings = readPluginSettings()
 const prompt = [
   'Review the changes.',
-  '<agent_viewer_project_memory>\nProject memory notes.\n\n### Check the relevant smoke\nNote body.\n</agent_viewer_project_memory>',
-  '<agent_viewer_corrections>\nPrior corrections.\n- Check both renderers.\n</agent_viewer_corrections>',
+  '<brumby_project_memory>\nProject memory notes.\n\n### Check the relevant smoke\nNote body.\n</brumby_project_memory>',
+  '<brumby_corrections>\nPrior corrections.\n- Check both renderers.\n</brumby_corrections>',
 ].join('\n\n')
 const messages = [message('user', [{ type: 'text', text: prompt }]), message('assistant', [{ type: 'text', text: 'Reviewing.' }])]
 const cards = () => buildThreadedMessages(messages)[0]!.blocks.flatMap(block => block.type === 'plugin_block' ? [block.card] : [])

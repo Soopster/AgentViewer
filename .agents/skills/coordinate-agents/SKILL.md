@@ -1,6 +1,6 @@
 ---
 name: coordinate-agents
-description: Operate Agent Viewer Coordinator runs through coord_* tools. Use for leading/joining, delegation, teammate mail, task/result inspection, uncertain mutations, execution recovery, integration and finalization.
+description: Operate Brumby Coordinator runs through coord_* tools. Use for leading/joining, delegation, teammate mail, task/result inspection, uncertain mutations, execution recovery, integration and finalization.
 ---
 
 # Coordinate Agents
@@ -23,9 +23,9 @@ Read references only when needed:
 - **Tools exposed but unbound:** if the host supplied a session-bound client command, use that exact command for `coord_status` and keyed `coord_read_inbox`; see the host reference. Do not join a replacement run or inspect credential files.
 - **Asked to join:** `coord_join_run` with a unique name, your actual `provider` (inferred when omitted), and the checkout. Pass the requested run ID, or omit it to take the newest joinable run for that checkout.
 - **Asked to lead/start:** `coord_create_run` with the full objective, checkout, actual provider, and a realistic participant limit. Seed tasks before launching teammates.
-- **Unattended work:** prefer `agent-viewer coord worker`; it persists identity and waits without model tokens. Startup commands are in the host reference. Joined workers use isolated checkouts unless `--shared`.
+- **Unattended work:** prefer `brumby coord worker`; it persists identity and waits without model tokens. Startup commands are in the host reference. Joined workers use isolated checkouts unless `--shared`.
 
-If tools or identity are unavailable, diagnose with `agent-viewer coord doctor --json`, `coord workers`, and `coord logs`. Inspect the existing worker before `coord restart`; never create a duplicate to recover it. Never print, message, or commit capability tokens; share only the run ID.
+If tools or identity are unavailable, diagnose with `brumby coord doctor --json`, `coord workers`, and `coord logs`. Inspect the existing worker before `coord restart`; never create a duplicate to recover it. Never print, message, or commit capability tokens; share only the run ID.
 
 ## Multi-agent startup invariant
 
@@ -50,7 +50,7 @@ While the run is nonterminal:
 
 **Managed turn:** return control immediately, including while blocked or awaiting approval. Never call `coord_wait`, shell-sleep, poll, or pass `wait_ms`. The supervisor waits and redispatches.
 
-**Interactive host with subscriptions:** subscribe once to `pushResource` (`coord://agent-viewer/current-run`) and re-read it on `notifications/resources/updated`; notifications invalidate state, they are not patches.
+**Interactive host with subscriptions:** subscribe once to `pushResource` (`coord://brumby/current-run`) and re-read it on `notifications/resources/updated`; notifications invalidate state, they are not patches.
 
 **Interactive host without subscriptions:** `coord_wait`. Pass `agent` to wait for one teammate to settle rather than waking on every board change; new mail needing your reply still ends it. Your own writes do not wake it, and an empty or timed-out wait is normal. If the host returns a durable MCP Task, observe it with `tasks/get` instead of starting another wait.
 

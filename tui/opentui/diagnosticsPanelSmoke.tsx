@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { SessionDiagnosticSection } from '../../lib/types'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-diagnostics-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-diagnostics-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
 const { mock } = await import(bunTestSpecifier) as {

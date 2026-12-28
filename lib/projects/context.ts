@@ -1,7 +1,7 @@
 // What a project's sessions are told: the coordinator its role, board and reports, a thread its task.
 import { describeThread, threadGroup, type Project, type ProjectReport, type ProjectThread } from './model'
 
-export const PROJECT_CONTEXT_TAG = 'agent_viewer_project'
+export const PROJECT_CONTEXT_TAG = 'brumby_project'
 export const REPORTS_MESSAGE = 'Project threads have reported. Read their reports below, then act: answer what they need, start or message threads, resolve finished ones, or tell the user what needs them.'
 
 export const EXPLORE_MESSAGE = 'Look this project over before any work starts. If it has a repository, start one thread that explores it without changing anything and proposes next steps; otherwise ask me what the work is. Recommend a setup I can apply (repositories the work needs, schedules worth having, instructions every thread should follow) and suggest the threads you would start. Do not start other work yet.'
@@ -17,8 +17,8 @@ export function pickUpMessage(from: { provider: string; sessionId: string; title
 }
 
 export function projectsCommand(env: NodeJS.ProcessEnv = process.env): string {
-  const entry = env.AGENT_VIEWER_BIN
-  return entry ? `node ${/^[\w./:-]+$/.test(entry) ? entry : JSON.stringify(entry)} project` : 'agent-viewer project'
+  const entry = env.BRUMBY_BIN
+  return entry ? `node ${/^[\w./:-]+$/.test(entry) ? entry : JSON.stringify(entry)} project` : 'brumby project'
 }
 
 const WORD = `(?:[\\w./:@=+,%-]+|'[^']*'|"[^"$\`\\\\!]*")`

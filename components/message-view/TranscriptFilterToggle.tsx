@@ -6,7 +6,7 @@ import { Search } from 'lucide-react'
 export function TranscriptFilterToggle({ open, active, onToggle }: { open: boolean; active: boolean; onToggle: () => void }) {
   const label = active ? 'Transcript filters are on' : open ? 'Hide transcript search and filters' : 'Search and filter this transcript'
   return (
-    <button type="button" className="av-tab-row-filter av-hover-control" data-active={active || undefined}
+    <button type="button" className="brumby-tab-row-filter brumby-hover-control" data-active={active || undefined}
       aria-label={label} title={label} aria-expanded={open || active} disabled={active} onClick={onToggle}>
       <Search size={14} aria-hidden="true" />
     </button>

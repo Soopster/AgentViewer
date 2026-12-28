@@ -13,7 +13,7 @@ import path from 'node:path'
 import type { Session } from '../../lib/types'
 import type { TuiTranscriptCard } from '../format'
 
-const CWD = mkdtempSync(path.join(tmpdir(), 'agent-viewer-popover-windows-'))
+const CWD = mkdtempSync(path.join(tmpdir(), 'brumby-popover-windows-'))
 process.env.SHELL = '/bin/sh'
 process.chdir(CWD)
 execFileSync('git', ['init', '-q'])
@@ -31,7 +31,7 @@ const SESSIONS: Session[] = NAMES.map((name, index) => ({
 const detailReads: string[] = []
 const broadcastSends: Array<{ session: Session; body: Record<string, unknown> }> = []
 const failedWindowSessions = new Set<string>()
-const viewerNotes: Array<{ id: string; sessionId: string; provider: 'claude'; title: string; createdAt: number }> = []
+const brumbyNotes: Array<{ id: string; sessionId: string; provider: 'claude'; title: string; createdAt: number }> = []
 const marker = (session: Session | string) => `${(typeof session === 'string' ? session : session.sessionId).toUpperCase()}-BODY`
 const card = (session: Session): TuiTranscriptCard => ({
   key: `${session.sessionId}-card`, role: 'assistant', provider: 'claude', label: 'Assistant', category: 'conversation', autoFold: false,
@@ -63,7 +63,7 @@ mock.module('../../lib/tui/service', () => ({
   readTuiSessions: async () => SESSIONS.map((session) => ({ ...session })),
   readTuiSessionDetail: async (session: Session) => detailFor(session),
   readTuiSessionMetadata: async () => ({ models: [], currentModel: null, contextUsage: null }),
-  readTuiRuntimeActivity: async () => ({ running: [], waiting: [], attention: [...viewerNotes] }),
+  readTuiRuntimeActivity: async () => ({ running: [], waiting: [], attention: [...brumbyNotes] }),
   listTuiRunningSessions: async () => [],
   prewarmTuiSession: async () => {},
   streamTuiSessionTurn: async (session: Session, body: Record<string, unknown>) => {

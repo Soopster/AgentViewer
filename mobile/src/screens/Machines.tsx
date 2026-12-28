@@ -1,11 +1,15 @@
-import { useNavigation, type StackNavigationProp } from 'nitro-ui-navigation'
-import { Keyboard, List, Text, TextInput, useKeyboardInset, useSafeAreaInsets, View, type ListItem, type ListRenderers, type TextInputRef } from 'nitro-ui-renderer'
+import { useNavigation, useRoute, type StackNavigationProp } from 'nitro-ui-navigation'
+import { Keyboard, List, Text, TextInput, useSafeAreaInsets, View, type ListItem, type ListRenderers, type TextInputRef } from 'nitro-ui-renderer'
 import { useMemo, useRef, useState } from 'react'
 import { parsePairingLink, type Machine } from '../api/pairing'
 import type { Routes } from '../routes'
 import { addMachine, machines, offeredLink, removeMachine, selectMachine } from '../state/machines'
 import { useStore } from '../state/store'
 import { Button, Pressable } from '../ui/Button'
+import { Header } from '../ui/Header'
+import { GlassButton } from '../ui/Glass'
+import { Icon } from '../ui/Icon'
+import { Sheet } from '../ui/Sheet'
 import { Notice } from '../ui/Notice'
 import { useTheme } from '../ui/theme'
 import { useRows } from '../ui/useRows'
@@ -16,10 +20,14 @@ type Rows = { machine: MachineRow }
 function Item({ row }: { row: MachineRow }) {
   const theme = useTheme()
   return (
-    <View layout={{ marginHorizontal: 12, marginBottom: 8, padding: 14, gap: 10, borderWidth: 1 }} style={{ background: theme.card, cornerRadius: 14, borderColor: row.active ? theme.accent : theme.border }}>
-      <Pressable onPress={row.choose} layout={{ gap: 4 }}>
-        <Text fontSize={17} fontWeight="semibold" color={theme.text}>{row.machine.name}</Text>
-        <Text fontSize={13} color={theme.muted}>{`${row.machine.origin} · ${row.machine.scope === 'full' ? 'Full control' : 'Read-only'}`}</Text>
+    <View layout={{ marginHorizontal: 16, marginBottom: 10, padding: 18, gap: 14 }} style={{ background: theme.card, cornerRadius: 26 }}>
+      <Pressable onPress={row.choose} layout={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <Icon name="computer" size={24} color={theme.text} />
+        <View layout={{ flex: 1, gap: 2 }}>
+          <Text fontSize={17} fontWeight="semibold" color={theme.text}>{row.machine.name}</Text>
+          <Text fontSize={13} color={theme.muted}>{`${row.machine.origin} · ${row.machine.scope === 'full' ? 'Full control' : 'Read-only'}`}</Text>
+        </View>
+        {row.active ? <Icon name="check" size={20} color={theme.accent} /> : null}
       </Pressable>
       {row.removing
         ? <Button label="Tap again to remove" tone="danger" onPress={row.remove} />
@@ -32,12 +40,13 @@ const renderers: ListRenderers<Rows> = { machine: ({ item }) => <Item row={item.
 export function Machines() {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
-  const keyboard = useKeyboardInset()
+  const { params } = useRoute() as { params: Routes['Machines'] }
   const navigation = useNavigation<StackNavigationProp<Routes>>()
   const state = useStore(machines)
   const offered = useStore(offeredLink)
   const input = useRef<TextInputRef>(null)
   const [link, setLink] = useState('')
+  const [pairing, setPairing] = useState(params?.pairing === true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
@@ -74,25 +83,29 @@ export function Machines() {
   const rows = useRows<Rows>(items, ['machine'])
 
   return (
-    <View layout={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom + keyboard }} style={{ background: theme.screen }}>
+    <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
+      <Header title="Computers" onBack={() => navigation.goBack()}><GlassButton icon="link" onPress={() => setPairing(true)} /></Header>
       {state.problem ? <Notice text={state.problem} tone="bad" /> : null}
-      {error ? <Notice text={error} tone="bad" /> : null}
-      <List dataSource={rows} renderers={renderers} estimatedItemSize={130} layout={{ flex: 1 }} contentPadding={{ top: 12 }} />
+      {error && !pairing ? <Notice text={error} tone="bad" /> : null}
+      <List dataSource={rows} renderers={renderers} estimatedItemSize={130} layout={{ flex: 1 }} contentPadding={{ top: 8, bottom: insets.bottom + 16 }} />
       {offer ? (
-        <View layout={{ padding: 16, gap: 10 }} style={{ background: theme.card }}>
-          <Text fontSize={16} color={'host' in offer ? theme.text : theme.bad}>{'host' in offer ? `Pair this phone with ${offer.host}? Only accept a link you just made yourself.` : offer.problem}</Text>
-          <View layout={{ flexDirection: 'row', gap: 10 }}>
-            <Button label="Cancel" grow onPress={() => offeredLink.set(null)} />
-            {'host' in offer ? <Button label={busy ? 'Pairing…' : 'Pair'} tone="primary" grow disabled={busy} onPress={() => connect(offered!)} /> : null}
-          </View>
-        </View>
-      ) : (
-        <View layout={{ padding: 16, gap: 10 }} style={{ background: theme.card }}>
-          <Text fontSize={15} color={theme.muted}>On your computer open Remote access, choose Phone app, and scan the code with this phone's camera. Or paste the pairing link here.</Text>
-          <TextInput ref={input} placeholder="https://…/pair#token=…" onTextChanged={change => setLink(change.text)} layout={{ minHeight: 44, padding: 12 }} style={{ background: theme.raised, cornerRadius: 10 }} />
+        <Sheet
+          title="Pair this phone?" onClose={() => { if (!busy) offeredLink.set(null) }}
+          text={'host' in offer ? `This gives the phone access to ${offer.host}. Only accept a link you just made yourself.` : offer.problem}
+        >
+          {'host' in offer ? <Button label={busy ? 'Pairing…' : 'Pair'} tone="primary" disabled={busy} onPress={() => connect(offered!)} /> : null}
+          <Button label="Cancel" disabled={busy} onPress={() => offeredLink.set(null)} />
+        </Sheet>
+      ) : pairing ? (
+        <Sheet
+          title="Pair a computer" onClose={() => { if (!busy) setPairing(false) }}
+          text="On your computer open Remote access, choose Phone app, and scan the code with this phone's camera. Or paste the link."
+        >
+          <TextInput ref={input} placeholder="https://…/pair#token=…" onTextChanged={change => setLink(change.text)} layout={{ height: 50, paddingHorizontal: 20 }} style={{ background: theme.card, cornerRadius: 25 }} />
+          {error ? <Text fontSize={14} color={theme.bad} textAlign="center">{error}</Text> : null}
           <Button label={busy ? 'Pairing…' : 'Pair'} tone="primary" disabled={busy || !link.trim()} onPress={() => connect(link)} />
-        </View>
-      )}
+        </Sheet>
+      ) : null}
     </View>
   )
 }

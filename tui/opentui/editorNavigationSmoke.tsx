@@ -54,11 +54,11 @@ import {
   console.log('Jump list moves both ways and forgets deleted paths.')
 }
 
-const workspace = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-nav-'))
+const workspace = await mkdtemp(join(tmpdir(), 'brumby-editor-nav-'))
 const alphaPath = join(workspace, 'alpha.ts')
 const betaPath = join(workspace, 'beta.ts')
 const serverPath = join(workspace, 'fake-lsp')
-const originalServer = process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
+const originalServer = process.env.BRUMBY_TYPESCRIPT_LSP_BIN
 let handleKey: ((key: EditorKeyEvent) => boolean) | null = null
 const syntaxStyleDefinitions = { default: { fg: RGBA.fromHex(DARK_THEME.text) } }
 let syntaxStyle!: SyntaxStyle
@@ -95,7 +95,7 @@ process.stdin.on('data', (chunk) => {
 })
 `, 'utf8')
   await chmod(serverPath, 0o755)
-  process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = serverPath
+  process.env.BRUMBY_TYPESCRIPT_LSP_BIN = serverPath
   await writeFile(alphaPath, ALPHA, 'utf8')
   await writeFile(betaPath, BETA, 'utf8')
 
@@ -256,8 +256,8 @@ process.stdin.on('data', (chunk) => {
     act(() => setup.renderer.destroy())
   }
 } finally {
-  if (originalServer == null) delete process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
-  else process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = originalServer
+  if (originalServer == null) delete process.env.BRUMBY_TYPESCRIPT_LSP_BIN
+  else process.env.BRUMBY_TYPESCRIPT_LSP_BIN = originalServer
   syntaxStyle.destroy()
   await rm(workspace, { recursive: true, force: true })
 }

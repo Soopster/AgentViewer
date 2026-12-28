@@ -23,7 +23,7 @@ HTTP does not imply that a provider-side session was undone.
 
 ```sh
 node scripts/webSessionCreationBrowserSmoke.mjs
-node scripts/webViewerNavigationBrowserSmoke.mjs
+node scripts/webBrumbyNavigationBrowserSmoke.mjs
 npx tsc --noEmit
 npm run build
 node scripts/webProductionCompositionBrowserSmoke.mjs

@@ -8,8 +8,8 @@ import { remotePairingUrl } from '../lib/plugins/remoteAccess'
 import config from '../next.config'
 
 const cwd = process.cwd()
-const originalOrigin = process.env.AGENT_VIEWER_REMOTE_ORIGIN
-const root = await mkdtemp(join(tmpdir(), 'av-security-'))
+const originalOrigin = process.env.BRUMBY_REMOTE_ORIGIN
+const root = await mkdtemp(join(tmpdir(), 'brumby-security-'))
 process.chdir(root)
 try {
   const { localPeerHeaders } = await import('../lib/peerGuard')
@@ -41,13 +41,13 @@ try {
   assert.throws(() => machineHeaders({ baseUrl: insecure, credential: 'test' }), /HTTPS/)
   assert.equal(parsePairingUrl('http://127.0.0.1:3000/pair#token=test').token, 'test')
   const lan = { id: 'lan', kind: 'lan' as const, source: 'test', https: false, host: '192.168.1.20', label: 'LAN' }
-  delete process.env.AGENT_VIEWER_REMOTE_ORIGIN
+  delete process.env.BRUMBY_REMOTE_ORIGIN
   assert.deepEqual((await listAdvertisedEndpoints([lan])).endpoints, [])
   const view = { enabled: true, pairing, sessions: [], endpoints: [lan], defaultId: lan.id, port: 3000 }
   assert.equal(remotePairingUrl(view), null)
-  process.env.AGENT_VIEWER_REMOTE_ORIGIN = 'https://av.test:8443'
+  process.env.BRUMBY_REMOTE_ORIGIN = 'https://av.test:8443'
   assert.ok(remotePairingUrl({ ...view, ...await listAdvertisedEndpoints([lan]) })?.startsWith('https://av.test:8443/pair#'))
-  process.env.AGENT_VIEWER_REMOTE_ORIGIN = insecure
+  process.env.BRUMBY_REMOTE_ORIGIN = insecure
   await assert.rejects(listAdvertisedEndpoints(), /HTTPS/)
 
   const policy = async () => (await request('/pair')).headers.get('Content-Security-Policy')!
@@ -62,8 +62,8 @@ try {
   }
   console.log('Security checks passed: HTTPS, one-time pairing, device scope, revocation, CSP and headers')
 } finally {
-  if (originalOrigin === undefined) delete process.env.AGENT_VIEWER_REMOTE_ORIGIN
-  else process.env.AGENT_VIEWER_REMOTE_ORIGIN = originalOrigin
+  if (originalOrigin === undefined) delete process.env.BRUMBY_REMOTE_ORIGIN
+  else process.env.BRUMBY_REMOTE_ORIGIN = originalOrigin
   process.chdir(cwd)
   await rm(root, { recursive: true, force: true })
 }

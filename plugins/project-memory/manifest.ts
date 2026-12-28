@@ -15,7 +15,7 @@ export const manifest = {
   tools: TOOLS,
   // Drawn as cards instead of raw tags. The recalled block comes first so the protocol text inside it is folded away with it.
   blocks: [
-    { kind: 'recalled', pattern: '<agent_viewer_project_memory>[\\s\\S]{0,30000}?</agent_viewer_project_memory>', title: 'Project memory recalled', tone: 'info' },
+    { kind: 'recalled', pattern: '<[a-z_]{4,14}_project_memory>[\\s\\S]{0,30000}?</[a-z_]{4,14}_project_memory>', title: 'Project memory recalled', tone: 'info' },
     { kind: 'remembered', pattern: '<memory\\s+title="([^"\\n]{1,200})"[^>\\n]{0,40}>([\\s\\S]{0,4000}?)</memory>', title: 'Remembered: {1}', lines: ['{2}'], tone: 'success' },
     { kind: 'forgot', pattern: '<forget\\s+title="([^"\\n]{1,200})"\\s*/?>(?:</forget>)?', title: 'Forgot: {1}', tone: 'info' },
   ],

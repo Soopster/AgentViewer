@@ -38,7 +38,7 @@ const server = createServer((request, response) => {
   })
 })
 await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
-process.env.AGENT_VIEWER_DAEMON_URL = `http://127.0.0.1:${(server.address() as { port: number }).port}`
+process.env.BRUMBY_DAEMON_URL = `http://127.0.0.1:${(server.address() as { port: number }).port}`
 
 const { default: OpenTuiApp } = await import('./App')
 const setup = await testRender(<OpenTuiApp />, { width: 150, height: 44, kittyKeyboard: true })

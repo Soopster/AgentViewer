@@ -16,7 +16,7 @@ function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
 }
 
-const workspace = realpathSync(mkdtempSync(path.join(tmpdir(), 'agent-viewer-surface-mouse-')))
+const workspace = realpathSync(mkdtempSync(path.join(tmpdir(), 'brumby-surface-mouse-')))
 process.chdir(workspace)
 process.env.SHELL = '/bin/sh'
 const { default: OpenTuiApp } = await import('./App')

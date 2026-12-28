@@ -2,12 +2,12 @@ import type { Presence, SessionComment } from './model'
 import type { PluginMultiplayerService } from '../plugins/multiplayer'
 
 // One identity per browser tab (sessionStorage), under a name kept per browser.
-const NAME_KEY = 'agentViewer:multiplayerName'
+const NAME_KEY = 'brumby:multiplayerName'
 
 function clientId(): string {
   if (typeof window === 'undefined') return 'web-server'
-  let id = window.sessionStorage.getItem('agentViewer:multiplayerClient')
-  if (!id) { id = `web-${Math.random().toString(36).slice(2, 10)}`; window.sessionStorage.setItem('agentViewer:multiplayerClient', id) }
+  let id = window.sessionStorage.getItem('brumby:multiplayerClient')
+  if (!id) { id = `web-${Math.random().toString(36).slice(2, 10)}`; window.sessionStorage.setItem('brumby:multiplayerClient', id) }
   return id
 }
 

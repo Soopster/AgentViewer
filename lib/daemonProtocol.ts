@@ -1,6 +1,6 @@
 // What an attached client and a daemon agree on, and how they find out.
 //
-// `agent-viewer --attach` routes every backend call through a running daemon
+// `brumby --attach` routes every backend call through a running daemon
 // that may be older than the client: herdr's skill puts this plainly — "client
 // and server versions can differ after an update. Check `herdr status` before
 // relying on new server features. A missing method is not permission to stop or
@@ -27,7 +27,7 @@ export const DAEMON_FEATURES = [
 export type DaemonFeature = (typeof DAEMON_FEATURES)[number]
 
 export type DaemonStatus = {
-  name: 'agent-viewer'
+  name: 'brumby'
   version: string
   protocol: number
   features: string[]
@@ -39,11 +39,11 @@ export type DaemonStatus = {
  * knows about, and unknown response fields are ignored by construction.
  */
 export function daemonCompatibilityWarning(status: DaemonStatus | null, required: readonly DaemonFeature[] = DAEMON_FEATURES): string | null {
-  if (!status) return 'This daemon is older than the TUI: it does not report its version. Restart it with the current agent-viewer to use Coordinator controls.'
+  if (!status) return 'This daemon is older than the TUI: it does not report its version. Restart it with the current brumby to use Coordinator controls.'
   if (status.protocol < DAEMON_PROTOCOL) {
-    return `This daemon speaks protocol ${status.protocol}; the TUI expects ${DAEMON_PROTOCOL}. Restart the daemon with the current agent-viewer.`
+    return `This daemon speaks protocol ${status.protocol}; the TUI expects ${DAEMON_PROTOCOL}. Restart the daemon with the current brumby.`
   }
   const missing = required.filter(feature => !status.features.includes(feature))
-  if (missing.length > 0) return `This daemon (${status.version}) is missing: ${missing.join(', ')}. Restart it with the current agent-viewer.`
+  if (missing.length > 0) return `This daemon (${status.version}) is missing: ${missing.join(', ')}. Restart it with the current brumby.`
   return null
 }

@@ -1,6 +1,6 @@
-// Remote attach transport. When AGENT_VIEWER_ATTACH is set (`agent-viewer
+// Remote attach transport. When BRUMBY_ATTACH is set (`brumby
 // --attach <url>`), the TUI stops running the provider backend in-process and
-// routes every backend call through a running agent-viewer web server — the
+// routes every backend call through a running brumby web server — the
 // daemon. Turns then live in the daemon process: they survive TUI restarts
 // and detaches, and the running-turn registry is shared with the web UI and
 // any other attached TUI.
@@ -17,7 +17,7 @@ import { allowsCredentials } from '../secureTransport.mjs'
 import type { DaemonStatus } from '../daemonProtocol'
 
 export function getAttachBaseUrl(): string | null {
-  const raw = process.env.AGENT_VIEWER_ATTACH
+  const raw = process.env.BRUMBY_ATTACH
   if (!raw || !raw.trim()) return null
   if (!allowsCredentials(raw.trim())) throw new Error('Remote attach requires HTTPS')
   return raw.trim().replace(/\/+$/, '')
@@ -108,7 +108,7 @@ function extractError(payload: unknown, status: number): string {
   // there is no error to quote. Say what that most likely means rather than
   // reporting a bare status the user cannot act on (herdr: a missing method is
   // not permission to restart somebody else's server).
-  if (status === 404) return 'Daemon request failed (HTTP 404). This daemon may be older than the TUI — restart it with the current agent-viewer.'
+  if (status === 404) return 'Daemon request failed (HTTP 404). This daemon may be older than the TUI — restart it with the current brumby.'
   return `Daemon request failed (HTTP ${status})`
 }
 
@@ -120,8 +120,8 @@ export async function readDaemonStatus(): Promise<DaemonStatus | null> {
     const response = await fetch(`${base}/api/version`, { headers: { Accept: 'application/json' } })
     if (!response.ok) return null
     const payload = await response.json() as Partial<DaemonStatus>
-    if (payload?.name !== 'agent-viewer' || typeof payload.protocol !== 'number' || !Array.isArray(payload.features)) return null
-    return { name: 'agent-viewer', version: String(payload.version ?? 'unknown'), protocol: payload.protocol, features: payload.features.map(String) }
+    if (payload?.name !== 'brumby' || typeof payload.protocol !== 'number' || !Array.isArray(payload.features)) return null
+    return { name: 'brumby', version: String(payload.version ?? 'unknown'), protocol: payload.protocol, features: payload.features.map(String) }
   } catch {
     return null
   }
@@ -142,7 +142,7 @@ export async function remoteValidatedJson<T>(path: string, etag?: string, resume
 
 async function remoteResponse(path: string, init?: RequestInit, conditional = false) {
   const base = getAttachBaseUrl()
-  if (!base) throw new Error('Not attached to a daemon (AGENT_VIEWER_ATTACH is unset)')
+  if (!base) throw new Error('Not attached to a daemon (BRUMBY_ATTACH is unset)')
   const response = await fetch(`${base}${path}`, {
     ...init,
     redirect: 'error',
@@ -161,7 +161,7 @@ async function remoteResponse(path: string, init?: RequestInit, conditional = fa
  */
 export async function remoteStream(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
   const base = getAttachBaseUrl()
-  if (!base) throw new Error('Not attached to a daemon (AGENT_VIEWER_ATTACH is unset)')
+  if (!base) throw new Error('Not attached to a daemon (BRUMBY_ATTACH is unset)')
   return fetch(`${base}${path}`, {
     method: 'POST',
     redirect: 'error',

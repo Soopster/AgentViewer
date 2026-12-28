@@ -14,13 +14,13 @@ import { mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 import { setRunningSession, clearRunningSession, clearWaitingSession, setWaitingSession } from '../../lib/sessionRuntime'
-import { postViewerAttention } from '../../lib/viewerAttention'
+import { postBrumbyAttention } from '../../lib/brumbyAttention'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-fleet-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-fleet-smoke-')))
 // Coordinator workers and attached TUI shells inherit this variable. The
 // smoke injects the in-process registry deliberately, so a remote attachment
 // would make it observe the daemon's unrelated registry instead.
-delete process.env.AGENT_VIEWER_ATTACH
+delete process.env.BRUMBY_ATTACH
 const { default: OpenTuiApp } = await import('./App')
 
 const setup = await testRender(<OpenTuiApp />, { width: 160, height: 42, kittyKeyboard: true })
@@ -189,10 +189,10 @@ if (waitingFleetLine.includes('✓')) {
 // Explicit MCP attention is higher priority than passive background work: the
 // needs-input cell must sort first while the waiting cell remains visible.
 act(() => {
-  postViewerAttention({ sessionId: 'fleet-smoke-attention', provider: 'claude', title: 'Review the generated plan' })
+  postBrumbyAttention({ sessionId: 'fleet-smoke-attention', provider: 'claude', title: 'Review the generated plan' })
 })
 frame = await waitForFrame(
-  'Fleet strip did not prioritize explicit viewer attention over background work',
+  'Fleet strip did not prioritize explicit Brumby attention over background work',
   (candidate) => {
     const line = fleetLine(candidate)
     return line.includes('1 ⚠') && line.includes('2 ◌') && line.indexOf('1 ⚠') < line.indexOf('2 ◌')

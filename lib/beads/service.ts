@@ -53,7 +53,7 @@ function sendDetached(repoRoot: string, id: string, session: BeadsSessionRef, bo
   })().catch(async error => {
     const reason = error instanceof Error ? error.message : String(error)
     await applyToRepo(repoRoot, { type: 'comment', id, text: `The chat started on this issue failed: ${reason}`.slice(0, 1000) }, 'beads').catch(() => {})
-    ;(await import('../viewerAttention')).postViewerAttention({ sessionId: session.sessionId, title: `Beads ${id}: the chat failed`, detail: reason })
+    ;(await import('../brumbyAttention')).postBrumbyAttention({ sessionId: session.sessionId, title: `Beads ${id}: the chat failed`, detail: reason })
   })
 }
 
@@ -170,8 +170,8 @@ export async function checkGates(cwd: string): Promise<BeadsMutation> {
 
 /** How an agent runs the tracker from its shell. */
 export function beadsCommand(env: NodeJS.ProcessEnv = process.env): string {
-  const entry = env.AGENT_VIEWER_BIN
-  return entry ? `node ${/^[\w./:-]+$/.test(entry) ? entry : JSON.stringify(entry)} beads` : 'agent-viewer beads'
+  const entry = env.BRUMBY_BIN
+  return entry ? `node ${/^[\w./:-]+$/.test(entry) ? entry : JSON.stringify(entry)} beads` : 'brumby beads'
 }
 
 export const nativeBeads: PluginBeadsService = {

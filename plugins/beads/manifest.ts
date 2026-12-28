@@ -1,8 +1,8 @@
 import { PLUGIN_API_VERSION, type PluginManifest } from '../../lib/plugins/types'
 
-// A dependency-aware issue tracker for agents, native to Agent Viewer and modelled on
+// A dependency-aware issue tracker for agents, native to Brumby and modelled on
 // gastownhall/beads. Agents in any program use the tools below through the MCP bridge;
-// in-app sessions are briefed by beforeTurn and use `agent-viewer beads`.
+// in-app sessions are briefed by beforeTurn and use `brumby beads`.
 const project = { t: 'string', min: 1, max: 4096, optional: true, description: 'Absolute path of the repository, when it is not the directory you were started in' } as const
 const id = { t: 'string', min: 1, max: 80, description: 'Issue id, such as bd-a1b2 or bd-a1b2.3' } as const
 const as = { t: 'string', max: 60, optional: true, description: 'Your name, recorded on the change' } as const
@@ -31,5 +31,5 @@ export const manifest = {
   behavior: { hooks: ['beforeTurn', 'afterTurn'], order: 55 },
   inAppTools: true,
   tools: TOOLS,
-  blocks: [{ kind: 'primed', pattern: '<agent_viewer_beads>[\\s\\S]{0,12000}?</agent_viewer_beads>', title: 'Beads briefing', tone: 'info' }],
+  blocks: [{ kind: 'primed', pattern: '<[a-z_]{4,14}_beads>[\\s\\S]{0,12000}?</[a-z_]{4,14}_beads>', title: 'Beads briefing', tone: 'info' }],
 } as const satisfies PluginManifest

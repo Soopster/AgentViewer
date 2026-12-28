@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-codex-touch-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-codex-touch-')))
 const { recordCodexResumeTouch, codexActivityUpdatedAt } = await import('../lib/codexResumeTouch')
 
 const fail = (message: string): never => { throw new Error(message) }
@@ -19,7 +19,7 @@ if (codexActivityUpdatedAt('codex:t2', thread) !== 2_000) fail('a touch must not
 if (codexActivityUpdatedAt('codex:t1', { updatedAt: 2_000, recencyAt: null }) !== 2_000) fail('with no last turn to report, keep updatedAt')
 
 // Another isolate or process records into the same file; this one must see it.
-const file = path.join(process.cwd(), '.agent-viewer-data', 'codex-resume-touches.json')
+const file = path.join(process.cwd(), '.brumby-data', 'codex-resume-touches.json')
 mkdirSync(path.dirname(file), { recursive: true })
 await new Promise((resolve) => setTimeout(resolve, 20))
 writeFileSync(file, JSON.stringify({ version: 1, entries: { 'codex:t1': 2_000, 'codex:t3': 9_000 } }))

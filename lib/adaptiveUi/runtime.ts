@@ -24,9 +24,9 @@ type Usage = { completed: number; failed: number }
 type State = { autoBackground: boolean; autoAsk: ModelAsk | null; autoDraft: boolean; auto: { day: string; count: number }; autoFailed: Map<string, number>; autoRunning: boolean; corpus: Corpus | null; learning: Promise<string> | null; interactions: Map<string, InteractionCounts>; dismissed: Set<string>; model: { day: string; count: number }; fileStamp: number; book: ShapeBook; usage: Map<string, Usage>; dirty: boolean; timer: ReturnType<typeof setTimeout> | null; loaded: boolean }
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerAdaptiveUi: State | undefined
+  var __brumbyAdaptiveUi: State | undefined
 }
-const stateFile = () => join(process.env.AGENT_VIEWER_ADAPTIVE_UI_DIR || join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'adaptive-ui'), 'state.json')
+const stateFile = () => join(process.env.BRUMBY_ADAPTIVE_UI_DIR || join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'adaptive-ui'), 'state.json')
 const USAGE_TOOLS_MAX = 300
 export const AUTO_DRAFT_AFTER = 5
 /** Automatic drafts per day, however many tools qualify: a model call each, so a ceiling the person can read. */
@@ -34,7 +34,7 @@ export const AUTO_DRAFT_DAILY = 3
 const AUTO_FAILURE_COOLDOWN_MS = 60 * 60_000
 
 function state(): State {
-  const s = globalThis.__agentViewerAdaptiveUi ??= { autoBackground: true, autoAsk: null, autoDraft: false, auto: { day: '', count: 0 }, autoFailed: new Map(), autoRunning: false, corpus: null, learning: null, interactions: new Map(), dismissed: new Set(), model: { day: '', count: 0 }, fileStamp: 0, book: new ShapeBook(), usage: new Map(), dirty: false, timer: null, loaded: false }
+  const s = globalThis.__brumbyAdaptiveUi ??= { autoBackground: true, autoAsk: null, autoDraft: false, auto: { day: '', count: 0 }, autoFailed: new Map(), autoRunning: false, corpus: null, learning: null, interactions: new Map(), dismissed: new Set(), model: { day: '', count: 0 }, fileStamp: 0, book: new ShapeBook(), usage: new Map(), dirty: false, timer: null, loaded: false }
   if (!s.loaded) {
     s.loaded = true
     readShapesFromDisk(s)

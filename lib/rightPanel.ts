@@ -70,7 +70,7 @@ export function rightPanelMaxWidth(viewportWidth: number, containerWidth?: numbe
   return Math.max(RIGHT_PANEL_MIN_WIDTH, Math.min(fractionCap, containerCap))
 }
 
-export const RIGHT_PANEL_STORAGE_KEY = 'agent-viewer:right-panel'
+export const RIGHT_PANEL_STORAGE_KEY = 'brumby:right-panel'
 
 export const EMPTY_RIGHT_PANEL_STATE: RightPanelState = {
   open: false,

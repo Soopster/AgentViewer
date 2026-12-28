@@ -3,7 +3,7 @@
 ## Session lifecycle and linked pull requests
 
 `lib/sessionInbox.ts` owns `pin | unpin | settle | reopen | snooze | unsnooze` plus
-`link-pr | unlink-pr`, stored in `.agent-viewer-data/session-inbox.json`. A session linked to a pull
+`link-pr | unlink-pr`, stored in `.brumby-data/session-inbox.json`. A session linked to a pull
 request settles itself when that PR merges, so finished work leaves the active list on its own.
 
 `lib/linkedPullRequests.ts` runs that sweep: throttled process-wide, batched per repo, and
@@ -63,7 +63,7 @@ behind "command & output"), the TUI card (`tui/format/github.ts`) and PR auto-li
   Handoffs only fill the composer, with GitHub text quoted and labelled as data. TUI: window bottom border (`SessionPrStrip`), session menu, palette.
 
 - **Watching a PR wakes the agent** (`lib/github/watch.ts` rules, `watchStore.ts`, `watchEngine.ts`). It runs from the schedules
-  engine's tick, so only the lease holder wakes anyone and `AGENT_VIEWER_SCHEDULES=0` turns it off. The first read is a baseline.
+  engine's tick, so only the lease holder wakes anyone and `BRUMBY_SCHEDULES=0` turns it off. The first read is a baseline.
   The viewer's own comments never wake (the agent writes as that account), and **with no readable viewer nobody's do**. News waits while
   the session is busy; it is cleared and counted before the turn starts, so a crash cannot replay it. Ends on merge/close, settle,
   10 comment-only wakes in a row or 8 failed reads (a rate limit does not count). The wake prompt forbids merging and replying.
@@ -71,7 +71,7 @@ behind "command & output"), the TUI card (`tui/format/github.ts`) and PR auto-li
   are never layers, and a fork in the chain ends it. **Only the bottom layer is offered Merge** — merging higher merges into the layer below.
 
 - **Review guides** (`lib/github/guide.ts`, `guideService.ts`; the PR view's Guide tab, `t` in the TUI's). One tool-less model call over the
-  diff (`AGENT_VIEWER_GUIDE_MODEL`). **Excerpts are cut from the real patch**: invented files and ranges are dropped, a stop with none left is
+  diff (`BRUMBY_GUIDE_MODEL`). **Excerpts are cut from the real patch**: invented files and ranges are dropped, a stop with none left is
   dropped, and every changed file the tour misses is listed. Kept per checkout and number, stale once the head moves, single-flight, and a
   useless reply never replaces a guide. It spends model usage, so it only runs on request (two presses in the TUI).
 - **An unattended turn fails inside a 200 stream** (`lib/schedules/turnOutcome.ts`); schedules used to report every such turn as `ok`.

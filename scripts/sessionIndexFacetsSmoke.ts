@@ -8,8 +8,8 @@ import type { ApiMessage, SessionMessage } from '../lib/types'
 
 const scratch = await mkdtemp(path.join(tmpdir(), 'session-index-facets-'))
 process.chdir(scratch)
-process.env.AGENT_VIEWER_DISABLE_SQLITE_WORKER = '1'
-delete process.env.AGENT_VIEWER_DISABLE_SESSION_INDEX
+process.env.BRUMBY_DISABLE_SQLITE_WORKER = '1'
+delete process.env.BRUMBY_DISABLE_SESSION_INDEX
 const index = await import('../lib/sessionPersistence')
 const day = 86_400_000
 const start = Date.parse('2026-10-20T00:00:00Z')

@@ -62,7 +62,7 @@ export async function openTranscriptInPager(
 ): Promise<{ ok: true; command: string } | { ok: false; command: string; error: string }> {
   const platform = options.platform ?? process.platform
   const command = transcriptPagerCommand(options.env, platform)
-  const dir = await mkdtemp(path.join(tmpdir(), 'agent-viewer-transcript-'))
+  const dir = await mkdtemp(path.join(tmpdir(), 'brumby-transcript-'))
   const file = path.join(dir, 'transcript.txt')
   try {
     await writeFile(file, text, { mode: 0o600 })
@@ -87,7 +87,7 @@ export async function editTextInEditor(
   const env = options.env ?? process.env
   const platform = options.platform ?? process.platform
   const command = env.VISUAL?.trim() || env.EDITOR?.trim() || (platform === 'win32' ? 'notepad' : 'vi')
-  const dir = await mkdtemp(path.join(tmpdir(), 'agent-viewer-prompt-'))
+  const dir = await mkdtemp(path.join(tmpdir(), 'brumby-prompt-'))
   const file = path.join(dir, 'prompt.md')
   try {
     await writeFile(file, text, { mode: 0o600 })

@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-// What's new in Agent Viewer: the guide's entries point at things that exist
+// What's new in Brumby: the guide's entries point at things that exist
 // (plugins, palette commands), and the TUI view lists, searches, filters, copies
 // and runs a feature's command.
 import React from 'react'

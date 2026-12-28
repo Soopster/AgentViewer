@@ -61,7 +61,7 @@ if (!phase) {
   assert.equal(executionCooldown([{ ...attempt, retryAt: null }], { sessionId: attempt.sessionId, provider: attempt.provider, taskId: attempt.taskId })!.resetKnown, false)
   await assert.rejects(coord.resumeInteractiveAgent(lead, agentId, false, execution.recoveryClaim!), /cooldown remains active/)
   if (phase === 'reject') {
-    const worker = globalThis.__agentViewerCoordinatorControllers!.get(lead.runId)!.sdkIdentities.get(agentId)!
+    const worker = globalThis.__brumbyCoordinatorControllers!.get(lead.runId)!.sdkIdentities.get(agentId)!
     await assert.rejects(coord.inspectExternalProtocolRecovery(worker), /Only the Coordinator lead/)
   }
   assert.equal(starts, phase === 'reject' ? 1 : 0, 'recovery inspection and cooldown refusal never replay')

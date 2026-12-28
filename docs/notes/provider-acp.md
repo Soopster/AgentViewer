@@ -2,13 +2,13 @@
 
 ## ACP-transport providers (`claude-acp`, `codex-acp`, `acp`)
 
-Sibling provider ids that drive `claude-agent-acp`/`codex-acp` over the Agent Client Protocol (`session/new → session/prompt → session/update`) as an alternate transport for the same two SDKs — not a `transport` flag on `'claude'`/`'codex'`, and not something OpenCode/Copilot/Pi get (no upstream ACP agent exists for them). `lib/acpAgentSpawn.ts` resolves the subprocess command (env override `CLAUDE_AGENT_ACP_PATH`/`CODEX_ACP_PATH`, else bare command on `PATH`) — the coordinator's `bin/agent-viewer-acp-client.mjs` hand-duplicates this table rather than importing it, since it runs under vanilla `node` with no TS loader. `lib/acpClientPool.ts` is the singleton subprocess/session pool (modeled on `lib/claudePool.ts`): buffers push-based `session/update` notifications into a monotonically indexed array so `lib/sessionBackend.ts`'s poll+offset message model can slice it, queues `session/request_permission`/`elicitation/create` for a real UI round-trip, and reaps idle/stalled subprocesses. `lib/acpMapper.ts` maps buffered ACP updates to `SessionMessage`. `lib/permissions.ts` bridges the pool's pending-request queue into the same `PendingPermission` UI every other provider uses.
+Sibling provider ids that drive `claude-agent-acp`/`codex-acp` over the Agent Client Protocol (`session/new → session/prompt → session/update`) as an alternate transport for the same two SDKs — not a `transport` flag on `'claude'`/`'codex'`, and not something OpenCode/Copilot/Pi get (no upstream ACP agent exists for them). `lib/acpAgentSpawn.ts` resolves the subprocess command (env override `CLAUDE_AGENT_ACP_PATH`/`CODEX_ACP_PATH`, else bare command on `PATH`) — the coordinator's `bin/brumby-acp-client.mjs` hand-duplicates this table rather than importing it, since it runs under vanilla `node` with no TS loader. `lib/acpClientPool.ts` is the singleton subprocess/session pool (modeled on `lib/claudePool.ts`): buffers push-based `session/update` notifications into a monotonically indexed array so `lib/sessionBackend.ts`'s poll+offset message model can slice it, queues `session/request_permission`/`elicitation/create` for a real UI round-trip, and reaps idle/stalled subprocesses. `lib/acpMapper.ts` maps buffered ACP updates to `SessionMessage`. `lib/permissions.ts` bridges the pool's pending-request queue into the same `PendingPermission` UI every other provider uses.
 
 **`acp` is the third ACP id: whatever agent the user configured a command for** (Gemini CLI, Goose,
 …). It is the same adapter, pool and mapper as the two built-in transports — nothing in them knows
 which agent it is talking to — with the command resolved in `lib/acpAgentSpawn.ts` instead of from a
-table. The default instance reads `AGENT_VIEWER_ACP_COMMAND`; further agents are provider instances
-(`.agent-viewer-data/provider-instances.json`, `provider: "acp"` with the command as `executable`),
+table. The default instance reads `BRUMBY_ACP_COMMAND`; further agents are provider instances
+(`.brumby-data/provider-instances.json`, `provider: "acp"` with the command as `executable`),
 which is why `acp` joins Claude and Codex as a provider that may have more than one instance.
 
 - **Caches and pooled subprocesses are keyed by `acpAgentKey`, not by agent kind.** Two instances
@@ -71,7 +71,7 @@ with no approval reaching a person in any of the three. It leaves its sessions i
 
 ## Provider instances in the TUI
 
-A provider may have further instances (`.agent-viewer-data/provider-instances.json`): a second
+A provider may have further instances (`.brumby-data/provider-instances.json`): a second
 Claude or Codex account, each configured ACP agent. The TUI's provider menu (`p`) lists each under
 its provider. **The bare provider row means all of its instances** (`everyInstance` on the listing;
 rows are then labelled by instance), an instance row only that one, and a new chat goes to the

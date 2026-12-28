@@ -43,7 +43,7 @@ async function replay(provider, { reveal = 'live', joins = '' } = {}) {
   const errors = []
   page.on('pageerror', error => errors.push(String(error)))
   await page.addInitScript(({ history, sessionId, provider, reveal, asked }) => {
-    if (reveal !== 'live') localStorage.setItem('agentViewer:viewStyle', JSON.stringify({ streamReveal: reveal }))
+    if (reveal !== 'live') localStorage.setItem('brumby:viewStyle', JSON.stringify({ streamReveal: reveal }))
     let transcript = history
     const readers = new Set()
     const show = reader => reader.dispatchEvent(new MessageEvent('messages', { data: JSON.stringify({ sessionId, provider, messages: transcript, offset: 0, total: transcript.length, replace: true, initialTail: true }) }))
@@ -109,7 +109,7 @@ async function replay(provider, { reveal = 'live', joins = '' } = {}) {
       if (window.__paused) { requestAnimationFrame(look); return }
       const rows = [...document.querySelectorAll('[data-timeline-key]')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map(row => row.innerText.replace(/\s+/g, ' ')).filter(text => !text.includes(asked.slice(0, 40)))
       for (const thought of thoughts) if (rows.filter(text => text.includes(thought)).length > 1) window.__faults.push(`thought "${thought}" is drawn twice`)
-      const prompts = document.querySelector('.av-timeline-scroll').innerText.split(asked.slice(0, 40)).length - 1
+      const prompts = document.querySelector('.brumby-timeline-scroll').innerText.split(asked.slice(0, 40)).length - 1
       if (prompts !== 1) window.__faults.push(`the prompt is drawn ${prompts} times`)
       endings.forEach((ending, at) => { if (rows.some(text => text.includes(marks[at]) && !text.includes(ending))) window.__faults.push(`part of reply "${marks[at]}" is drawn`) })
       const order = []

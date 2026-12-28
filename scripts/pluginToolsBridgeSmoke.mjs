@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
-const launcher = fileURLToPath(new URL('../bin/agent-viewer.mjs', import.meta.url))
+const launcher = fileURLToPath(new URL('../bin/brumby.mjs', import.meta.url))
 
 let tools = [
   { pluginId: 'demo', name: 'demo_echo', description: 'Echo a word', scope: 'read', fields: { word: { t: 'string', min: 1, max: 20 }, times: { t: 'number', int: true, min: 1, max: 3, optional: true }, mood: { t: 'enum', values: ['calm', 'wild'], optional: true } } },
@@ -29,7 +29,7 @@ const daemon = createServer(async (request, response) => {
 })
 daemon.listen(0, '127.0.0.1'); await once(daemon, 'listening')
 const port = daemon.address().port
-const transport = new StdioClientTransport({ command: process.execPath, args: [launcher, 'mcp', '--attach', String(port)], stderr: 'pipe', env: { ...process.env, AGENT_VIEWER_COORD_TRANSPORT: 'http', AGENT_VIEWER_PLUGIN_TOOL_SYNC_MS: '250' } })
+const transport = new StdioClientTransport({ command: process.execPath, args: [launcher, 'mcp', '--attach', String(port)], stderr: 'pipe', env: { ...process.env, BRUMBY_COORD_TRANSPORT: 'http', BRUMBY_PLUGIN_TOOL_SYNC_MS: '250' } })
 const client = new Client({ name: 'plugin-tools-smoke', version: '1.0.0' })
 const until = async (label, test, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await test()) return; await new Promise(r => setTimeout(r, 100)) } assert.fail(label) }
 try {
@@ -58,7 +58,7 @@ try {
   // The app going away is a result to read, not a crash.
   daemon.close(); daemon.closeAllConnections()
   const down = await client.callTool({ name: 'demo_other', arguments: {} })
-  assert.equal(down.isError, true); assert.match(down.content[0].text, /Cannot reach Agent Viewer|did not respond/)
+  assert.equal(down.isError, true); assert.match(down.content[0].text, /Cannot reach Brumby|did not respond/)
   assert.ok((await names()).includes('coord_status'), 'the bridge survives it')
   console.log('pluginToolsBridgeSmoke: ok')
 } finally { await client.close().catch(() => {}); daemon.close() }

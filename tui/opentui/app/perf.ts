@@ -3,17 +3,17 @@ import { join } from 'node:path'
 import { tuiMetricsEnabled, cardProfileEnabled } from '../metricsLogger'
 import { TUI_FRAME_BUDGET_MS } from '../performanceBudget'
 
-// ── Optional render-frame timing (set AGENT_VIEWER_PERF=1) ───────────────────
+// ── Optional render-frame timing (set BRUMBY_PERF=1) ───────────────────
 // A fullscreen TUI can't log to stdout/stderr without corrupting the render, so
 // frame timings are appended to a file. Each render stamps the start time in the
 // component body; a post-commit effect measures the render→commit duration and,
 // once per second, appends a summary line: commits observed, how many blew the
 // 120fps (8.33ms) budget, and the slowest. Zero runtime cost unless enabled.
-export const PERF_LOG = process.env.AGENT_VIEWER_PERF === '1'
-export const PERF_LOG_PATH = process.env.AGENT_VIEWER_PERF_LOG
-  ?? join(process.cwd(), '.agent-viewer-data', 'tui-perf.log')
+export const PERF_LOG = process.env.BRUMBY_PERF === '1'
+export const PERF_LOG_PATH = process.env.BRUMBY_PERF_LOG
+  ?? join(process.cwd(), '.brumby-data', 'tui-perf.log')
 // Either sink wants a render-start stamp; check both so enabling just
-// AGENT_VIEWER_TUI_METRICS (without AGENT_VIEWER_PERF) still times frames.
+// BRUMBY_TUI_METRICS (without BRUMBY_PERF) still times frames.
 export const FRAME_TIMING_NEEDED = PERF_LOG || tuiMetricsEnabled()
 // Targeted live-streaming render profiling — see metricsLogger.ts. Read once
 // at module scope (matches PERF_LOG) so the hot-path memos below pay nothing

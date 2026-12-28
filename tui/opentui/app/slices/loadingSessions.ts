@@ -47,8 +47,8 @@ export function useLoadingSessionsGroup(ctx: UseLoadingSessionsGroupContext) {
   // web "route composer through bridge" toggle).
   const [routeComposerToBridge, setRouteComposerToBridge] = useDistinctState(false)
   const routeComposerToBridgeRef = useRef(false)
-  // IDE bridge — third Claude composer flow (agentViewer hosts a Claude Code IDE
-  // endpoint a `claude` CLI connects to; see channels/agentviewer-ide.ts).
+  // IDE bridge — third Claude composer flow (brumby hosts a Claude Code IDE
+  // endpoint a `claude` CLI connects to; see channels/brumby-ide.ts).
   // When on, the main composer pushes its line as an @file mention into the
   // connected `claude` session instead of sending a provider turn.
   const [routeComposerToIde, setRouteComposerToIde] = useDistinctState(false)

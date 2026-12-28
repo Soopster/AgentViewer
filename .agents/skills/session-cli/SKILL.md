@@ -1,11 +1,11 @@
 ---
 name: session-cli
-description: Drive ordinary Agent Viewer chats from a shell — list, read, prompt and wait on sessions, and report the state of an agent that is not an SDK provider. Use when a script or another agent must send a prompt to a session and wait for it, or wait until a session is blocked or idle.
+description: Drive ordinary Brumby chats from a shell — list, read, prompt and wait on sessions, and report the state of an agent that is not an SDK provider. Use when a script or another agent must send a prompt to a session and wait for it, or wait until a session is blocked or idle.
 ---
 
-# `agent-viewer session`
+# `brumby session`
 
-Needs a running daemon (`agent-viewer daemon start`); `--attach <url|port>` or `AGENT_VIEWER_ATTACH` picks it. JSON on stdout; exit 1 on error, 2 on usage, 3 when a wait or a `prompt --wait` timed out.
+Needs a running daemon (`brumby daemon start`); `--attach <url|port>` or `BRUMBY_ATTACH` picks it. JSON on stdout; exit 1 on error, 2 on usage, 3 when a wait or a `prompt --wait` timed out.
 
 - `session list [--provider p] [--limit n]`
 - `session get <id>` — `state` is `working`, `blocked` (a question or approval is pending; `waitingOn` says which) or `idle`.
@@ -16,9 +16,9 @@ Needs a running daemon (`agent-viewer daemon start`); `--attach <url|port>` or `
 - `session report --state working|blocked|idle --source <name> [--session id] [--seq n] [--ttl ms]` — for an agent with no SDK integration; call it from that agent's hooks. A report lapses after `--ttl` (default 10 minutes) so a dead agent does not read as working forever, and a lower `--seq` never overwrites a newer one.
 - `session explain --file <screen.txt|-> [--agent claude|codex]` — offline: why a saved terminal screen reads as working, blocked or idle.
 
-`<id>` may be `current` when `AGENT_VIEWER_SESSION_ID` is set.
+`<id>` may be `current` when `BRUMBY_SESSION_ID` is set.
 
-# `agent-viewer terminal`
+# `brumby terminal`
 
 Drives the terminals a **running TUI** holds (not the daemon). Ids come from `terminal list`; `--pid` picks a TUI when several run.
 

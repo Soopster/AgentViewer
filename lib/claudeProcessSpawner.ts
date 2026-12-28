@@ -34,18 +34,18 @@ export type ClaudeProcessTransportStatus = {
 }
 
 function registry(): Registry {
-  const root = globalThis as typeof globalThis & { __agentViewerClaudeProcessSpawner?: Registry }
-  return root.__agentViewerClaudeProcessSpawner ??= { spawner: null }
+  const root = globalThis as typeof globalThis & { __brumbyClaudeProcessSpawner?: Registry }
+  return root.__brumbyClaudeProcessSpawner ??= { spawner: null }
 }
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerClaudeTransportStatus: ClaudeProcessTransportStatus | undefined
+  var __brumbyClaudeTransportStatus: ClaudeProcessTransportStatus | undefined
 }
 
 function transportStatus(): ClaudeProcessTransportStatus {
-  return globalThis.__agentViewerClaudeTransportStatus
-    ?? (globalThis.__agentViewerClaudeTransportStatus = { kind: 'local', healthy: true, active: 0 })
+  return globalThis.__brumbyClaudeTransportStatus
+    ?? (globalThis.__brumbyClaudeTransportStatus = { kind: 'local', healthy: true, active: 0 })
 }
 
 function shellQuote(value: string): string {
@@ -57,7 +57,7 @@ function mappedRemoteCwd(cwd: string | undefined, config: ClaudeSshSpawnerConfig
   if (!cwd) return undefined
   if (!config.localRoot || !config.remoteRoot) return config.remoteRoot
   const relative = path.relative(config.localRoot, cwd)
-  if (relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('Claude SSH cwd is outside AGENT_VIEWER_CLAUDE_SSH_LOCAL_ROOT')
+  if (relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('Claude SSH cwd is outside BRUMBY_CLAUDE_SSH_LOCAL_ROOT')
   return path.posix.join(config.remoteRoot.replaceAll('\\', '/'), relative.replaceAll('\\', '/'))
 }
 
@@ -68,7 +68,7 @@ export function buildClaudeSshInvocation(options: SpawnOptions, config: ClaudeSs
   const host = config.host.trim()
   const remoteCommand = config.remoteCommand.trim()
   if (!host || host.startsWith('-') || /[\s\0]/.test(host)) throw new Error('Invalid Claude SSH host')
-  if (!remoteCommand) throw new Error('AGENT_VIEWER_CLAUDE_SSH_COMMAND is required')
+  if (!remoteCommand) throw new Error('BRUMBY_CLAUDE_SSH_COMMAND is required')
   const target = config.user ? `${config.user}@${host}` : host
   if (config.user && (!/^[A-Za-z0-9._-]+$/.test(config.user) || config.user.startsWith('-'))) throw new Error('Invalid Claude SSH user')
   const args = [
@@ -133,23 +133,23 @@ export function createClaudeSshProcessSpawner(config: ClaudeSshSpawnerConfig): C
 }
 
 function sshConfigFromEnv(): ClaudeSshSpawnerConfig | undefined {
-  const host = process.env.AGENT_VIEWER_CLAUDE_SSH_HOST?.trim()
+  const host = process.env.BRUMBY_CLAUDE_SSH_HOST?.trim()
   if (!host) return undefined
-  const remoteCommand = process.env.AGENT_VIEWER_CLAUDE_SSH_COMMAND?.trim()
-  if (!remoteCommand) throw new Error('AGENT_VIEWER_CLAUDE_SSH_COMMAND is required when AGENT_VIEWER_CLAUDE_SSH_HOST is set')
-  const rawPort = process.env.AGENT_VIEWER_CLAUDE_SSH_PORT
+  const remoteCommand = process.env.BRUMBY_CLAUDE_SSH_COMMAND?.trim()
+  if (!remoteCommand) throw new Error('BRUMBY_CLAUDE_SSH_COMMAND is required when BRUMBY_CLAUDE_SSH_HOST is set')
+  const rawPort = process.env.BRUMBY_CLAUDE_SSH_PORT
   const port = rawPort ? Number(rawPort) : undefined
-  if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) throw new Error('AGENT_VIEWER_CLAUDE_SSH_PORT must be 1-65535')
+  if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) throw new Error('BRUMBY_CLAUDE_SSH_PORT must be 1-65535')
   return {
     host,
-    user: process.env.AGENT_VIEWER_CLAUDE_SSH_USER,
+    user: process.env.BRUMBY_CLAUDE_SSH_USER,
     port,
-    identityFile: process.env.AGENT_VIEWER_CLAUDE_SSH_IDENTITY_FILE,
-    knownHostsFile: process.env.AGENT_VIEWER_CLAUDE_SSH_KNOWN_HOSTS_FILE,
+    identityFile: process.env.BRUMBY_CLAUDE_SSH_IDENTITY_FILE,
+    knownHostsFile: process.env.BRUMBY_CLAUDE_SSH_KNOWN_HOSTS_FILE,
     remoteCommand,
-    localRoot: process.env.AGENT_VIEWER_CLAUDE_SSH_LOCAL_ROOT,
-    remoteRoot: process.env.AGENT_VIEWER_CLAUDE_SSH_REMOTE_ROOT,
-    forwardSecrets: process.env.AGENT_VIEWER_CLAUDE_SSH_FORWARD_SECRETS === '1',
+    localRoot: process.env.BRUMBY_CLAUDE_SSH_LOCAL_ROOT,
+    remoteRoot: process.env.BRUMBY_CLAUDE_SSH_REMOTE_ROOT,
+    forwardSecrets: process.env.BRUMBY_CLAUDE_SSH_FORWARD_SECRETS === '1',
   }
 }
 
@@ -182,7 +182,7 @@ function assertSpawnedProcess(process: SpawnedProcess): SpawnedProcess {
  * It must forward SpawnOptions.signal to its transport: the SDK only aborts
  * that signal after its stdin-EOF grace period, preserving graceful shutdown.
  * Explicit registrations take precedence over the opt-in SSH transport
- * configured by AGENT_VIEWER_CLAUDE_SSH_* environment variables.
+ * configured by BRUMBY_CLAUDE_SSH_* environment variables.
  */
 export function registerClaudeProcessSpawner(spawner: ClaudeProcessSpawner): () => void {
   if (typeof spawner !== 'function') throw new Error('Claude process spawner must be a function')

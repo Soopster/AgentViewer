@@ -11,9 +11,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-const cwd = mkdtempSync(path.join(tmpdir(), 'agent-viewer-terminal-palette-smoke-'))
-mkdirSync(path.join(cwd, '.agent-viewer-data'))
-writeFileSync(path.join(cwd, '.agent-viewer-data', 'tui.json'), JSON.stringify({ theme: 'terminal-palette' }))
+const cwd = mkdtempSync(path.join(tmpdir(), 'brumby-terminal-palette-smoke-'))
+mkdirSync(path.join(cwd, '.brumby-data'))
+writeFileSync(path.join(cwd, '.brumby-data', 'tui.json'), JSON.stringify({ theme: 'terminal-palette' }))
 process.chdir(cwd)
 
 const bunTestSpecifier = 'bun:test'

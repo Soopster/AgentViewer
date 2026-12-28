@@ -308,8 +308,8 @@ export function useDiffComments(
             style={{ ...TEXTAREA_STYLE, minHeight: 84 }}
           />
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button type="button" className="av-hover-control" onClick={cancelDraft} style={GHOST_BUTTON_STYLE}>Cancel</button>
-            <button type="button" className="av-hover-control" onClick={saveDraft} style={SAVE_BUTTON_STYLE}>Save comment</button>
+            <button type="button" className="brumby-hover-control" onClick={cancelDraft} style={GHOST_BUTTON_STYLE}>Cancel</button>
+            <button type="button" className="brumby-hover-control" onClick={saveDraft} style={SAVE_BUTTON_STYLE}>Save comment</button>
           </div>
         </div>
       )
@@ -356,26 +356,26 @@ export function useDiffComments(
               style={TEXTAREA_STYLE}
             />
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <button type="button" className="av-hover-control" onClick={cancelDraft} style={GHOST_BUTTON_STYLE}>Cancel</button>
-              <button type="button" className="av-hover-control" onClick={saveDraft} style={SAVE_BUTTON_STYLE}>Save reply</button>
+              <button type="button" className="brumby-hover-control" onClick={cancelDraft} style={GHOST_BUTTON_STYLE}>Cancel</button>
+              <button type="button" className="brumby-hover-control" onClick={saveDraft} style={SAVE_BUTTON_STYLE}>Save reply</button>
             </div>
           </div>
         ) : null}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', paddingLeft: 38 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-            <button type="button" className="av-hover-control" onClick={() => openReplyDraft(thread)} style={linkButton('var(--cyan)')}>
+            <button type="button" className="brumby-hover-control" onClick={() => openReplyDraft(thread)} style={linkButton('var(--cyan)')}>
               <span aria-hidden>↳</span> Add reply…
             </button>
-            <button type="button" className="av-hover-control" onClick={() => toggleResolved(threadKey)} style={linkButton('var(--cyan)')}>
+            <button type="button" className="brumby-hover-control" onClick={() => toggleResolved(threadKey)} style={linkButton('var(--cyan)')}>
               {thread.resolved ? 'Reopen' : 'Resolve'}
             </button>
             {onSendToComposer ? (
-              <button type="button" className="av-hover-control" onClick={() => onSendToComposer(thread)} style={linkButton('var(--green)')}>
+              <button type="button" className="brumby-hover-control" onClick={() => onSendToComposer(thread)} style={linkButton('var(--green)')}>
                 Send to composer
               </button>
             ) : null}
           </div>
-          <button type="button" className="av-hover-control" onClick={() => deleteComment(threadKey)} style={{ ...linkButton('var(--text-3)'), fontSize: 11 }}>
+          <button type="button" className="brumby-hover-control" onClick={() => deleteComment(threadKey)} style={{ ...linkButton('var(--text-3)'), fontSize: 11 }}>
             Delete
           </button>
         </div>

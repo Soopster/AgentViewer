@@ -65,7 +65,7 @@ function readCopilotTelemetry(): TelemetryConfig | undefined {
   return {
     ...(filePath ? { filePath, exporterType: 'file' } : {}),
     ...(otlpEndpoint ? { otlpEndpoint, exporterType: 'otlp-http' } : {}),
-    sourceName: 'agent-viewer.copilot',
+    sourceName: 'brumby.copilot',
     captureContent: isEnvFlagEnabled(process.env.COPILOT_OTEL_CAPTURE_CONTENT),
   }
 }
@@ -204,29 +204,29 @@ declare global {
   // permission dispatch closures. Preserve the complete runtime across Next.js
   // reloads so new routes keep controlling the same live provider objects.
   // eslint-disable-next-line no-var
-  var __agentViewerCopilotPermissionHandlers: Map<string, PermissionHandler> | undefined
+  var __brumbyCopilotPermissionHandlers: Map<string, PermissionHandler> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerCopilotElicitationHandlers: Map<string, ElicitationHandler> | undefined
+  var __brumbyCopilotElicitationHandlers: Map<string, ElicitationHandler> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerCopilotClientPromise: Promise<CopilotClient> | undefined
+  var __brumbyCopilotClientPromise: Promise<CopilotClient> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerCopilotSessionPool: Map<string, CopilotPoolEntry> | undefined
+  var __brumbyCopilotSessionPool: Map<string, CopilotPoolEntry> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerCopilotSessionInflight: Map<string, Promise<CopilotSession>> | undefined
+  var __brumbyCopilotSessionInflight: Map<string, Promise<CopilotSession>> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerCopilotLastStopReason: Map<string, string> | undefined
+  var __brumbyCopilotLastStopReason: Map<string, string> | undefined
 }
 
-const copilotPermissionHandlers = globalThis.__agentViewerCopilotPermissionHandlers
-  ?? (globalThis.__agentViewerCopilotPermissionHandlers = new Map<string, PermissionHandler>())
-const copilotElicitationHandlers = globalThis.__agentViewerCopilotElicitationHandlers
-  ?? (globalThis.__agentViewerCopilotElicitationHandlers = new Map<string, ElicitationHandler>())
+const copilotPermissionHandlers = globalThis.__brumbyCopilotPermissionHandlers
+  ?? (globalThis.__brumbyCopilotPermissionHandlers = new Map<string, PermissionHandler>())
+const copilotElicitationHandlers = globalThis.__brumbyCopilotElicitationHandlers
+  ?? (globalThis.__brumbyCopilotElicitationHandlers = new Map<string, ElicitationHandler>())
 // AgentStop fires once per turn when the top-level agent reaches a natural
 // terminal stop (not aborted, not blocked by a rejected tool) — a definitive
 // completion signal the event stream's turn_end doesn't distinguish from an
 // interrupted/errored end. Last reason per session, surfaced in diagnostics.
-const copilotLastStopReason = globalThis.__agentViewerCopilotLastStopReason
-  ?? (globalThis.__agentViewerCopilotLastStopReason = new Map<string, string>())
+const copilotLastStopReason = globalThis.__brumbyCopilotLastStopReason
+  ?? (globalThis.__brumbyCopilotLastStopReason = new Map<string, string>())
 
 export function getCopilotLastStopReason(sessionId: string): string | undefined {
   return copilotLastStopReason.get(sessionId)
@@ -251,7 +251,7 @@ export function clearCopilotElicitationHandler(sessionId: string): void {
 /**
  * Inject text into Copilot's current agentic loop. `immediate` is the SDK's
  * native steering mode; the default `enqueue` would start a separate run after
- * the current one and duplicate AgentViewer's own durable follow-up queue.
+ * the current one and duplicate Brumby's own durable follow-up queue.
  */
 export async function steerCopilotSession(
   session: Pick<CopilotSession, 'send'>,
@@ -277,16 +277,16 @@ async function createClient(): Promise<CopilotClient> {
 }
 
 export async function getCopilotClient(): Promise<CopilotClient> {
-  if (!globalThis.__agentViewerCopilotClientPromise) {
+  if (!globalThis.__brumbyCopilotClientPromise) {
     const client = createClient().catch((error) => {
-      if (globalThis.__agentViewerCopilotClientPromise === client) {
-        globalThis.__agentViewerCopilotClientPromise = undefined
+      if (globalThis.__brumbyCopilotClientPromise === client) {
+        globalThis.__brumbyCopilotClientPromise = undefined
       }
       throw error
     })
-    globalThis.__agentViewerCopilotClientPromise = client
+    globalThis.__brumbyCopilotClientPromise = client
   }
-  return globalThis.__agentViewerCopilotClientPromise
+  return globalThis.__brumbyCopilotClientPromise
 }
 
 type CopilotRewindSession = Pick<CopilotSession, 'rpc'>
@@ -407,10 +407,10 @@ async function resumeCopilotSession(sessionId: string): Promise<CopilotSession> 
 // session's native `on()` API per turn. Evicted after TTL to bound memory.
 const COPILOT_SESSION_TTL_MS = 5 * 60 * 1000
 const COPILOT_SESSION_POOL_MAX = 8
-const copilotSessionPool = globalThis.__agentViewerCopilotSessionPool
-  ?? (globalThis.__agentViewerCopilotSessionPool = new Map<string, CopilotPoolEntry>())
-const copilotSessionInflight = globalThis.__agentViewerCopilotSessionInflight
-  ?? (globalThis.__agentViewerCopilotSessionInflight = new Map<string, Promise<CopilotSession>>())
+const copilotSessionPool = globalThis.__brumbyCopilotSessionPool
+  ?? (globalThis.__brumbyCopilotSessionPool = new Map<string, CopilotPoolEntry>())
+const copilotSessionInflight = globalThis.__brumbyCopilotSessionInflight
+  ?? (globalThis.__brumbyCopilotSessionInflight = new Map<string, Promise<CopilotSession>>())
 
 /** Number of warm Copilot sessions currently pooled. Diagnostics only. */
 export function copilotPoolSize(): number {

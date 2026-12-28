@@ -25,27 +25,27 @@ try {
     const endpoint = createHash('sha256').update(socket).digest('hex').slice(0, 24)
     const intent = JSON.stringify({ endpoint, pane: paneId ?? '', terminal, view })
     execFileSync(herdr, [
-      'plugin', 'pane', 'open', '--plugin', 'agent-viewer.herdr', '--entrypoint', 'viewer',
-      '--env', `AGENT_VIEWER_HERDR_INTENT=${intent}`,
+      'plugin', 'pane', 'open', '--plugin', 'brumby.herdr', '--entrypoint', 'brumby',
+      '--env', `BRUMBY_HERDR_INTENT=${intent}`,
     ], { stdio: 'inherit', timeout: 5000 })
   } else if (mode === 'view') {
-    const executable = (process.env.PATH ?? '').split(delimiter).map(directory => resolve(directory, 'agent-viewer')).find(candidate => {
+    const executable = (process.env.PATH ?? '').split(delimiter).map(directory => resolve(directory, 'brumby')).find(candidate => {
       try { accessSync(candidate, constants.X_OK); return true } catch { return false }
     })
-    if (!executable) throw new Error('Put the agent-viewer executable on Herdr’s PATH, then reopen this pane.')
+    if (!executable) throw new Error('Put the brumby executable on Herdr’s PATH, then reopen this pane.')
     const packageRoot = dirname(dirname(realpathSync(executable)))
-    const cwd = process.env.AGENT_VIEWER_HERDR_ROOT || (existsSync(join(packageRoot, 'tui', 'opentui', 'main.tsx')) ? packageRoot : undefined)
-    if (!cwd) throw new Error('Set AGENT_VIEWER_HERDR_ROOT to the Agent Viewer installation directory.')
-    const env = { ...process.env, AGENT_VIEWER_START_COMMAND: 'herdr' }
-    delete env.AGENT_VIEWER_ATTACH
+    const cwd = process.env.BRUMBY_HERDR_ROOT || (existsSync(join(packageRoot, 'tui', 'opentui', 'main.tsx')) ? packageRoot : undefined)
+    if (!cwd) throw new Error('Set BRUMBY_HERDR_ROOT to the Brumby installation directory.')
+    const env = { ...process.env, BRUMBY_START_COMMAND: 'herdr' }
+    delete env.BRUMBY_ATTACH
     const child = spawn(executable, ['--daemon'], { cwd, stdio: 'inherit', env })
     child.once('error', error => {
-      console.error(error.code === 'ENOENT' ? 'Put the agent-viewer executable on Herdr’s PATH, then reopen this pane.' : error.message)
+      console.error(error.code === 'ENOENT' ? 'Put the brumby executable on Herdr’s PATH, then reopen this pane.' : error.message)
       process.exitCode = 1
     })
     child.once('exit', (code, signal) => { process.exitCode = code ?? (signal ? 1 : 0) })
   } else {
-    throw new Error('Open Agent Viewer through the Herdr plugin actions.')
+    throw new Error('Open Brumby through the Herdr plugin actions.')
   }
 } catch (error) {
   console.error(error.message)

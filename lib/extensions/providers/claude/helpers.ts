@@ -17,10 +17,10 @@ export type PendingClaudePermission = {
 };
 declare global {
     // eslint-disable-next-line no-var
-    var __agentViewerPendingClaudePermissions: Map<string, PendingClaudePermission> | undefined;
+    var __brumbyPendingClaudePermissions: Map<string, PendingClaudePermission> | undefined;
 }
-export const pendingClaudePermissions = globalThis.__agentViewerPendingClaudePermissions
-    ?? (globalThis.__agentViewerPendingClaudePermissions = new Map<string, PendingClaudePermission>());
+export const pendingClaudePermissions = globalThis.__brumbyPendingClaudePermissions
+    ?? (globalThis.__brumbyPendingClaudePermissions = new Map<string, PendingClaudePermission>());
 export type PendingClaudeElicitation = {
     resolve: (result: ClaudeElicitationResult) => void;
     requestData: Record<string, unknown>;
@@ -28,10 +28,10 @@ export type PendingClaudeElicitation = {
 };
 declare global {
     // eslint-disable-next-line no-var
-    var __agentViewerPendingClaudeElicitations: Map<string, PendingClaudeElicitation> | undefined;
+    var __brumbyPendingClaudeElicitations: Map<string, PendingClaudeElicitation> | undefined;
 }
-export const pendingClaudeElicitations = globalThis.__agentViewerPendingClaudeElicitations
-    ?? (globalThis.__agentViewerPendingClaudeElicitations = new Map<string, PendingClaudeElicitation>());
+export const pendingClaudeElicitations = globalThis.__brumbyPendingClaudeElicitations
+    ?? (globalThis.__brumbyPendingClaudeElicitations = new Map<string, PendingClaudeElicitation>());
 export type PendingClaudeDialog = {
     resolve: (result: {
         behavior: 'completed';
@@ -43,10 +43,10 @@ export type PendingClaudeDialog = {
 };
 declare global {
     // eslint-disable-next-line no-var
-    var __agentViewerPendingClaudeDialogs: Map<string, PendingClaudeDialog> | undefined;
+    var __brumbyPendingClaudeDialogs: Map<string, PendingClaudeDialog> | undefined;
 }
-export const pendingClaudeDialogs = globalThis.__agentViewerPendingClaudeDialogs
-    ?? (globalThis.__agentViewerPendingClaudeDialogs = new Map<string, PendingClaudeDialog>());
+export const pendingClaudeDialogs = globalThis.__brumbyPendingClaudeDialogs
+    ?? (globalThis.__brumbyPendingClaudeDialogs = new Map<string, PendingClaudeDialog>());
 // Pending Claude prompts (tool permissions + AskUserQuestion) still awaiting a
 // response for this session, as permission.requested `data` payloads. Lets a
 // reconnecting client re-arm in-flight prompts instead of leaving the turn
@@ -100,7 +100,7 @@ export function claudePermissionDecision(response: string, pending: Pick<Pending
         ...(updatedPermissions.length ? { updatedPermissions } : {}),
     };
 }
-// Native SDK dialogs are distinct from MCP elicitation, but Agent Viewer can
+// Native SDK dialogs are distinct from MCP elicitation, but Brumby can
 // render them through the same durable prompt surface. Only dialog kinds the
 // UI explicitly supports are declared on query startup; unknown kinds fail
 // closed rather than being guessed at.

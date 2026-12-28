@@ -30,7 +30,7 @@ export const EVIDENCE_LIMIT = 12
 
 export const emptyCorrectionsState = (): CorrectionsState => ({ version: 1, sequence: 0, rules: [], pending: [], examined: [], indexCursor: 0, injected: {} })
 
-export const defaultCorrectionsDirectory = (): string => process.env.AGENT_VIEWER_CORRECTIONS_DIR || path.join(homedir(), '.agent-viewer', 'corrections')
+export const defaultCorrectionsDirectory = (): string => process.env.BRUMBY_CORRECTIONS_DIR || path.join(homedir(), '.brumby', 'corrections')
 
 export function correctionsStore(directory: () => string = defaultCorrectionsDirectory) {
   const file = () => path.join(directory(), 'store.json')

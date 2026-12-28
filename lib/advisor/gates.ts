@@ -5,7 +5,7 @@ import type { SessionMessage } from '../types'
 export type GateTrigger = 'plan' | 'failure' | 'completion'
 export const FAILURE_STREAK = 3
 const PLAN_TOOLS = new Set(['ExitPlanMode', 'exit_plan_mode'])
-// No leading \b: an MCP tool is named `mcp__agent-viewer__advisor_ask`, where `_` is a word character.
+// No leading \b: an MCP tool is named `mcp__brumby__advisor_ask`, where `_` is a word character.
 const CONSULT_CALL = /advisor[_ ]ask\b/
 const DONE_CLAIM = /\b(?:all done|i(?:'ve| have) (?:finished|completed|implemented|fixed)|(?:is|are|now) (?:complete|done|fixed|implemented|ready)|implementation (?:is )?complete|ready (?:for|to) (?:review|merge)|that should (?:do it|fix it|be it))\b/i
 
@@ -68,4 +68,4 @@ export function detectGate(messages: readonly SessionMessage[], settings: GateSe
 }
 
 export const loopReason = (toolName: string, count: number, blocking: boolean): string =>
-  `This exact ${toolName} call has now been made ${count} times in a row. Repeating it is unlikely to change the result: ask the advisor for a different approach (advisor_ask, or \`agent-viewer advisor ask\`) or change what you are doing.${blocking ? '' : ' If you are certain, retry the same call and it will go through.'}`
+  `This exact ${toolName} call has now been made ${count} times in a row. Repeating it is unlikely to change the result: ask the advisor for a different approach (advisor_ask, or \`brumby advisor ask\`) or change what you are doing.${blocking ? '' : ' If you are certain, retry the same call and it will go through.'}`

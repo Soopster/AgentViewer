@@ -32,7 +32,7 @@ assert.equal(host.currentState().runs.length, seen + 1)
 
 const other = spawnSync('bun', ['-e', `
   const { Database } = require('bun:sqlite')
-  const db = new Database('.agent-viewer-data/agent-coordination/coordination.sqlite')
+  const db = new Database('.brumby-data/agent-coordination/coordination.sqlite')
   db.exec("PRAGMA busy_timeout = 5000; UPDATE protocol_runs SET prompt = 'written by another process'")`], { cwd: root })
 assert.equal(other.status, 0, other.stderr.toString())
 await host.poll()

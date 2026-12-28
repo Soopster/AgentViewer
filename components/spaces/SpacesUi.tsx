@@ -73,7 +73,7 @@ export function SidebarSpaces({ spaces, badges, onManage }: { spaces: SpacesMode
           <button key={space.id} type="button" data-testid={`space-row:${space.id}`} aria-current={active || undefined} title={space.cwd}
             onClick={() => spaces.activate(space.id)}
             onContextMenu={event => { event.preventDefault(); onManage({ initialId: space.id }) }}
-            className="av-hover-control"
+            className="brumby-hover-control"
             style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', padding: '3px 12px', border: 'none', cursor: 'pointer', textAlign: 'left',
               background: active ? 'var(--surface-3)' : 'transparent', color: active ? 'var(--cyan)' : 'var(--text-3)', fontFamily: MONO, fontSize: 12 }}>
             <span aria-hidden style={{ width: 10, color: 'var(--cyan)' }}>{active ? '›' : ''}</span>
@@ -92,26 +92,26 @@ export function WorkspaceBar({ spaces, badges, onManage }: { spaces: SpacesModel
   const { workspaceSwitcher } = useWebViewStyle()
   if (!spaces.loaded || !space || !spaces.workspacesEnabled || workspaceSwitcher === false) return null
   return (
-    <div role="tablist" aria-label="Workspaces" data-testid="workspace-bar" className="av-workspace-bar scrollbar-none"
+    <div role="tablist" aria-label="Workspaces" data-testid="workspace-bar" className="brumby-workspace-bar scrollbar-none"
       style={{ display: 'flex', alignItems: 'stretch', height: 26, flexShrink: 0, overflowX: 'auto', background: 'var(--surface)', borderBottom: '1px solid var(--border)', fontFamily: MONO, fontSize: 12 }}>
       {space.workspaces.map(workspace => {
         const active = workspace.id === spaces.activeWorkspace?.id
         const badge = badges.get(workspace.id) ?? ''
         return (
-          <div key={workspace.id} role="tab" aria-selected={active} data-testid={`workspace-tab:${workspace.id}`} title={workspace.name} className="av-hover-control"
+          <div key={workspace.id} role="tab" aria-selected={active} data-testid={`workspace-tab:${workspace.id}`} title={workspace.name} className="brumby-hover-control"
             onClick={() => spaces.activate(space.id, workspace.id)}
             onContextMenu={event => { event.preventDefault(); onManage({ initialId: workspace.id }) }}
             style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 72, maxWidth: 160, padding: '0 4px 0 10px', cursor: 'pointer', borderRight: '1px solid var(--border)',
               background: active ? 'var(--surface-3)' : 'transparent', color: active ? 'var(--cyan)' : 'var(--text-3)', boxShadow: active ? 'inset 0 -2px 0 var(--cyan)' : undefined }}>
             {badge ? <span data-workspace-badge={badge} style={{ color: badgeColor(badge), fontSize: 10 }}>{badge}</span> : null}
             <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{workspace.name}</span>
-            <button type="button" aria-label={`Close workspace ${workspace.name}`} data-testid={`workspace-close:${workspace.id}`} className="av-hover-control av-ghost" style={{ ...iconButton, width: 16, height: 16, fontSize: 13 }}
+            <button type="button" aria-label={`Close workspace ${workspace.name}`} data-testid={`workspace-close:${workspace.id}`} className="brumby-hover-control brumby-ghost" style={{ ...iconButton, width: 16, height: 16, fontSize: 13 }}
               onClick={event => { event.stopPropagation(); onManage({ closeId: workspace.id }) }}>×</button>
           </div>
         )
       })}
-      <button type="button" aria-label="New workspace" title="New workspace" data-testid="workspace-add" className="av-hover-control" style={{ ...iconButton, width: 26, height: 'auto' }} onClick={() => { void spaces.addWorkspace(space.id).catch(() => {}) }}><Plus size={13} /></button>
-      <button type="button" data-testid="workspace-menu" className="av-hover-control" onClick={() => onManage({})} style={{ ...iconButton, width: 'auto', height: 'auto', padding: '0 10px', gap: 4, fontFamily: MONO, fontSize: 12 }}><LayoutGrid size={12} /> menu</button>
+      <button type="button" aria-label="New workspace" title="New workspace" data-testid="workspace-add" className="brumby-hover-control" style={{ ...iconButton, width: 26, height: 'auto' }} onClick={() => { void spaces.addWorkspace(space.id).catch(() => {}) }}><Plus size={13} /></button>
+      <button type="button" data-testid="workspace-menu" className="brumby-hover-control" onClick={() => onManage({})} style={{ ...iconButton, width: 'auto', height: 'auto', padding: '0 10px', gap: 4, fontFamily: MONO, fontSize: 12 }}><LayoutGrid size={12} /> menu</button>
     </div>
   )
 }
@@ -209,7 +209,7 @@ export function SpacesManager({ spaces, request, projectDirs, onClose }: { space
           background: 'var(--surface)', border: '1px solid var(--cyan)', borderRadius: 8, boxShadow: '0 20px 60px rgba(0,0,0,0.45)', fontFamily: MONO, fontSize: 13 }}>
         <div style={{ color: 'var(--cyan)', display: 'flex', alignItems: 'center', gap: 6 }}>
           <LayoutGrid size={14} /> {title}
-          {switchOnly && <button type="button" className="av-hover-control av-hover-fill" onClick={manageSpaces}
+          {switchOnly && <button type="button" className="brumby-hover-control brumby-hover-fill" onClick={manageSpaces}
             style={{ marginLeft: 'auto', color: 'var(--text-2)', borderRadius: 4, padding: '2px 6px' }}>Manage Spaces</button>}
         </div>
         {edit ? <>

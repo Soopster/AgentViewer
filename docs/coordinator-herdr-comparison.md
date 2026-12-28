@@ -149,7 +149,7 @@ resource interactions have not been exercised in this pass.
 ## Reusable workflows in chat, October 10, 2026
 
 Herdr's local `agent-automation.mdx` makes named helpers and scriptable recipes
-composable from the current terminal. Agent Viewer already had typed playbooks,
+composable from the current terminal. Brumby already had typed playbooks,
 but starting one created a separate lead session. Ordinary web conversations now
 have **Start a saved team workflow**; the TUI teammate panel exposes the same
 flow with **f**. Both keep the current conversation as human-driven lead.
@@ -198,7 +198,7 @@ These fixture results do not establish real-provider superiority over Herdr.
 
 Herdr's local `connecting-machines.mdx` describes one window whose selected
 machine supplies input and visible content, while other machines keep updating
-independently. Agent Viewer's combined Coordinator roster previously displayed
+independently. Brumby's combined Coordinator roster previously displayed
 remote attention but its Enter handler only said to open the agent elsewhere.
 
 Enter on a remote roster agent now opens an inspector in the same TUI. It shows
@@ -571,10 +571,10 @@ difference decides most of the verdicts below.
 | Every agent's terminal is on screen at once — the pane is the agent (README, layouts) | `o`/`O` in the Teammates panel open the selected teammate, or the team in attention order, in split panes beside the lead's chat | Adopted (September 26) |
 | State rolls up: a blocked agent marks its pane, tab and workspace; a done one stays marked until viewed (agents.mdx "State rollups") | TUI session rows now carry `!n` / `✓n` for their conversation's team, like the web rows; both subtract reviewed results | Adopted (September 26) — the TUI had only a badge for observed chats, and the web's `✓ n` never cleared |
 | Named agents, unique, validated; `agent start <name>` names an agent by its job (SKILL.md) | Protocol names, delegation requires exactly one active match; **a new teammate can now be named** — `name` on `coord_delegate`, `@name` in a TUI draft, a field in the web panel — under herdr's `[a-z][a-z0-9_-]{0,31}` rule | Adopted this pass (naming) |
-| Detach without stopping work (README) | `agent-viewer web` daemon + `--attach`; turns run server-side | Present |
+| Detach without stopping work (README) | `brumby web` daemon + `--attach`; turns run server-side | Present |
 | Resume supported agent sessions after restart (`agent_resume.rs`) | Provider sessions are durable by id; interrupted teammate execution waits for explicit recovery rather than auto-resuming | Present, deliberately stricter |
 | Worktrees per agent (`worktree.rs`) | Per-teammate worktrees, baselines, path locks, completion gate | Present, stronger (locks and gate) |
-| Several machines, one combined agent list (`--machine`) | `agent-viewer machines add` pairs this TUI with another machine's daemon (read-only); the coordinator rail lists each machine's teams under its heading with the same states and filter | Adopted (September 26), read-only |
+| Several machines, one combined agent list (`--machine`) | `brumby machines add` pairs this TUI with another machine's daemon (read-only); the coordinator rail lists each machine's teams under its heading with the same states and filter | Adopted (September 26), read-only |
 | Sounds per state (`sound.rs`) | OSC notifications; the terminal or OS decides whether they sound | Not adopted: bundled audio players are platform surface with no Coordinator value |
 | Terminal output classifier / detection manifests (`detect/`) | Structured SDK events and the live-turn registry | Not needed: state is reported, not inferred |
 | `pane wait-output`, `send-keys`, read sources (SKILL.md) | Transcript APIs and `coord_wait` / resource subscriptions | Not needed for structured transports |
@@ -711,7 +711,7 @@ old writer to confirm it fails.
 
 A user report while this was in progress found the same shape of problem in
 host ownership. The maintenance sweep runs in every process that loads the
-coordination module, including the AHP sidecar `agent-viewer web` spawns, and
+coordination module, including the AHP sidecar `brumby web` spawns, and
 it resolved lead identities, which claims. A team enabled from the TUI was
 taken over by the sidecar once that TUI exited; the restarted TUI and the web
 then showed "Running in another host" for nine teams owned by a process with
@@ -743,7 +743,7 @@ untouched here.
 
 ### The attach handshake
 
-`agent-viewer --attach` routes every backend call through a daemon that can be
+`brumby --attach` routes every backend call through a daemon that can be
 older than the client — the daemon is long-lived by design, and today's session
 found one three and a half hours old. There was no handshake: a route the
 daemon lacks answers 404 with Next's HTML page, so the client reported
@@ -819,7 +819,7 @@ roster shows it. Three mutations were verified to fail.
 
 Everything above was fixture-driven until this pass. Two scenarios were run
 against a real Claude teammate, each in its own throwaway git repository with
-its own `.agent-viewer-data`, shared checkout, no worktrees:
+its own `.brumby-data`, shared checkout, no worktrees:
 
 1. **Delegate → result.** A task to report a word from README. Observed, in 12
    seconds: `Starting · awaiting provider activity` → `Working · live turn`
@@ -922,7 +922,7 @@ the client here spoke OpenCode 1's HTTP API, which produced two breaks:
 The Coordinator needed one thing of its own: a 1.x plugin is a file exporting a
 hook factory and a 2.x plugin is a directory default-exporting `{ id, setup }`,
 so each major refuses the other's shape and a 2.x server loaded no `coord_*`
-tools at all. `lib/opencodePlugin/agentViewerCoordinator2/` is the 2.x build.
+tools at all. `lib/opencodePlugin/brumbyCoordinator2/` is the 2.x build.
 
 Verified live end to end against `opencode` 2.0.8 in an isolated git repo: an
 OpenCode-led chat delegated "read README.md and report the secret word" through
@@ -1144,12 +1144,12 @@ same way it would fail an agent. Dropping `wait_ms`, `name`, or the `agent`/
 first survived because the reviewer was the only teammate, so an idle decoy
 teammate now joins first and an unnamed delegation would go to it.
 
-### A teammate is not the session that launched Agent Viewer
+### A teammate is not the session that launched Brumby
 
 Herdr #4461 (September 22) removes inherited agent-session and outer-terminal
 markers from every new pane, so a pane cannot claim the session that started
 the server. The same leak existed here, on the paths people actually use: the
-TUI started from a Claude Code shell, and `agent-viewer coord worker` started by
+TUI started from a Claude Code shell, and `brumby coord worker` started by
 a lead's Bash tool — which exports `CLAUDECODE`, `CLAUDE_CODE_SESSION_ID`,
 `CLAUDE_CODE_CHILD_SESSION`, `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_EFFORT` and the
 messaging socket to its tools. Every teammate and pooled session inherited them,
@@ -1165,12 +1165,12 @@ visibly failed.
 
 `lib/inheritedIdentityEnv.mjs` holds the list (Claude Code's per-tool exports,
 Codex's `CODEX_THREAD_ID`, OMP's marker). Every process entry scrubs its own
-environment once — `bin/agent-viewer.mjs`, the coord worker, `npm run tui`'s
+environment once — `bin/brumby.mjs`, the coord worker, `npm run tui`'s
 `main.tsx`, and the Next server's `instrumentation.ts` for the packaged app —
 which covers every spawn below it, SDK defaults included, rather than chasing
 fifteen call sites. The embedded terminals additionally drop the outer
 terminal's markers (iTerm2, tmux, WezTerm, Kitty, Zellij…) and identify as
-`TERM_PROGRAM=agent-viewer`; our own process keeps those, since OpenTUI reads
+`TERM_PROGRAM=brumby`; our own process keeps those, since OpenTUI reads
 them to talk to the user's real terminal. `coordWorkerSmoke.mjs` launches a
 worker carrying a lead's identity and asserts the teammate it spawns sees none
 of it while ordinary variables survive (verified to fail with the scrub
@@ -1297,8 +1297,8 @@ all three panel sizes.
 ### One list across machines
 
 Herdr's `--machine` gives one agent list spanning machines; `--attach` here
-targets one daemon. `agent-viewer machines add <name> <url>` now pairs this TUI
-with another machine's daemon using a pairing URL from `agent-viewer pair
+targets one daemon. `brumby machines add <name> <url>` now pairs this TUI
+with another machine's daemon using a pairing URL from `brumby pair
 --scope read-only` run there — the same single-use exchange a phone makes, so
 the other machine lists the TUI among its paired devices and can revoke it. The
 coordinator rail then shows that machine's teams under a `⌂ NAME` heading, with

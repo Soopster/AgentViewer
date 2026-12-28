@@ -21,9 +21,9 @@
     "mobile/**",
     "public/**",
     ".next/**",
-    ".agent-viewer-worktrees/**",
+    ".brumby-worktrees/**",
     ".claude/**",
-    ".agent-viewer-data/**"
+    ".brumby-data/**"
   ],
   "rules": {
     "no-unreachable": "error",

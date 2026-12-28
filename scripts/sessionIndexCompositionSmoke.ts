@@ -10,8 +10,8 @@ import type { SessionMessage } from '../lib/types'
 const originalCwd = process.cwd()
 const scratch = await mkdtemp(path.join(tmpdir(), 'session-index-composition-'))
 process.chdir(scratch)
-process.env.AGENT_VIEWER_DISABLE_SQLITE_WORKER = '1'
-delete process.env.AGENT_VIEWER_DISABLE_SESSION_INDEX
+process.env.BRUMBY_DISABLE_SQLITE_WORKER = '1'
+delete process.env.BRUMBY_DISABLE_SESSION_INDEX
 const index = await import('../lib/sessionPersistence')
 try {
   const sessionId = 'composition-smoke'

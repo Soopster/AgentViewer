@@ -59,13 +59,13 @@ try {
   assert.equal(await value(), 'Not a long prompt\nnext')
   await page.keyboard.press('ControlOrMeta+z')
   assert.equal(await editor.innerText(), 'Not a long prompt\nnex')
-  await page.evaluate(() => window.setValue('see [a.ts](av-context://one)'))
-  await page.locator('.av-context-chip').waitFor()
+  await page.evaluate(() => window.setValue('see [a.ts](brumby-context://one)'))
+  await page.locator('.brumby-context-chip').waitFor()
   await editor.focus()
   await page.evaluate(() => { const range = document.createRange(); range.selectNodeContents(document.querySelector('[role=textbox]')); range.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(range) })
   await page.keyboard.type(' now')
-  assert.equal(await value(), 'see [a.ts](av-context://one) now')
-  assert.equal(await page.locator('.av-context-chip').count(), 1)
+  assert.equal(await value(), 'see [a.ts](brumby-context://one) now')
+  assert.equal(await page.locator('.brumby-context-chip').count(), 1)
 
   // The mark stays until its last holder goes.
   const marked = () => page.evaluate(() => document.documentElement.hasAttribute('data-page-sample'))

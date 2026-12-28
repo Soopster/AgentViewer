@@ -63,7 +63,7 @@ try {
   assert.equal(await submitButton.isDisabled(), true)
   await brief().fill('Retain complete settings')
   assert.equal(await submitButton.isEnabled(), true)
-  await page.locator('.av-coord-launch-summary button').filter({ hasText: 'Agent limit' }).click()
+  await page.locator('.brumby-coord-launch-summary button').filter({ hasText: 'Agent limit' }).click()
   assert.equal(await page.getByLabel('Agent limit', { exact: true }).evaluate(input => input === document.activeElement), true)
   await page.getByLabel('Token budget', { exact: false }).fill('0')
   assert.equal(await submitButton.isDisabled(), true)

@@ -6,7 +6,7 @@ import packageJson from '@/package.json'
  *  client has to be able to ask an unknown daemon what it is. */
 export async function GET() {
   const status: DaemonStatus = {
-    name: 'agent-viewer',
+    name: 'brumby',
     version: packageJson.version,
     protocol: DAEMON_PROTOCOL,
     features: [...DAEMON_FEATURES],

@@ -1,5 +1,5 @@
 // The card vocabulary, described once. A card rule is built from these blocks, bindings and formatters;
-// this table is what the design request, `agent-viewer cards schema` and the docs are generated from, and
+// this table is what the design request, `brumby cards schema` and the docs are generated from, and
 // scripts/adaptiveVocabularySmoke.ts checks it against the validator in both directions, so the words an
 // agent is taught and the rules the host enforces cannot drift apart. Each entry says what a thing is for
 // (`useWhen`), not only what it accepts, so a designer can choose between them.

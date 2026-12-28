@@ -30,10 +30,10 @@ if (normalizeEditorNewlines(`a${CRLF}b${CR}c\n`) !== 'a\nb\nc\n') throw new Erro
 if (applyEditorLineEnding('a\nb\n', CRLF) !== `a${CRLF}b${CRLF}`) throw new Error('LF content must be written back as CRLF')
 if (applyEditorLineEnding('a\nb\n', '\n') !== 'a\nb\n') throw new Error('LF content must be written back unchanged')
 
-const workspace = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-line-ending-'))
+const workspace = await mkdtemp(join(tmpdir(), 'brumby-editor-line-ending-'))
 const sourcePath = join(workspace, 'main.ts')
-const originalServer = process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
-process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = join(workspace, 'absent-language-server')
+const originalServer = process.env.BRUMBY_TYPESCRIPT_LSP_BIN
+process.env.BRUMBY_TYPESCRIPT_LSP_BIN = join(workspace, 'absent-language-server')
 const syntaxStyleDefinitions = { default: { fg: RGBA.fromHex(DARK_THEME.text) } }
 let syntaxStyle!: SyntaxStyle
 let handleKey: ((key: EditorKeyEvent) => boolean) | null = null
@@ -118,8 +118,8 @@ try {
     act(() => setup.renderer.destroy())
   }
 } finally {
-  if (originalServer == null) delete process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
-  else process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = originalServer
+  if (originalServer == null) delete process.env.BRUMBY_TYPESCRIPT_LSP_BIN
+  else process.env.BRUMBY_TYPESCRIPT_LSP_BIN = originalServer
   syntaxStyle.destroy()
   await rm(workspace, { recursive: true, force: true })
 }

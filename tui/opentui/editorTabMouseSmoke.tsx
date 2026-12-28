@@ -16,7 +16,7 @@ registerExtraTreeSitterParsers()
 // whole tab to its close glyph makes the tab bar actively hostile: every
 // attempt to switch buffers throws one away instead.
 
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-tab-mouse-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-editor-tab-mouse-'))
 const firstPath = join(cwd, 'first.ts')
 const secondPath = join(cwd, 'second.ts')
 
@@ -34,7 +34,7 @@ try {
   await writeFile(secondPath, 'export const second = 2\n', 'utf8')
   // The editor must not try to reach a language server here: it has nothing to
   // do with the tab bar and would only add seconds of startup.
-  process.env.AGENT_VIEWER_LSP_IDLE_MS = '0'
+  process.env.BRUMBY_LSP_IDLE_MS = '0'
 
   const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<EditorPopover
       cwd={cwd}

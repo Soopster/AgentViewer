@@ -51,11 +51,11 @@ function SessionCardFooter({ session, selected }: { session: Session; selected: 
   const host = typeof window === 'undefined' ? '' : window.location.hostname
   const machine = typeof session.machineName === 'string' ? session.machineName
     : ['localhost', '127.0.0.1', '[::1]'].includes(host) ? 'Local' : host
-  return <div ref={footer} className="av-session-card-footer">
+  return <div ref={footer} className="brumby-session-card-footer">
     <span title={session.cwd}><Laptop size={13} /><span>{machine}</span></span>
-    {refName && <span className="av-card-branch" title={refName}><GitBranch size={12} /><span>{refName}</span></span>}
-    {pr && <span title={pr.repo} className="av-session-card-pr"><GitPullRequest size={12} />#{pr.number}</span>}
-    {session.provider && <span className="av-session-card-provider" title={session.providerDisplayName || providerLabel(session.provider)}>
+    {refName && <span className="brumby-card-branch" title={refName}><GitBranch size={12} /><span>{refName}</span></span>}
+    {pr && <span title={pr.repo} className="brumby-session-card-pr"><GitPullRequest size={12} />#{pr.number}</span>}
+    {session.provider && <span className="brumby-session-card-provider" title={session.providerDisplayName || providerLabel(session.provider)}>
       <ProviderIcon provider={session.provider} size={14} /><span className={providerIcons ? "sr-only" : undefined}>{session.providerDisplayName || providerLabel(session.provider)}</span>
     </span>}
   </div>
@@ -120,7 +120,7 @@ export const SessionRow = memo(function SessionRow({
       }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className={`av-session-row ${rows.explorer ? 'av-explorer-row ' : ''}${selected ? 'av-selected' : ''}`}
+      className={`brumby-session-row ${rows.explorer ? 'brumby-explorer-row ' : ''}${selected ? 'brumby-selected' : ''}`}
       data-session-key={sessionTabKey(session)}
       data-row-kind={card ? 'card' : rows.sessionCards ? 'history' : undefined}
       tabIndex={rows.sessionCards && !editing ? 0 : undefined}
@@ -133,7 +133,7 @@ export const SessionRow = memo(function SessionRow({
       }}
       style={{
         // Compact rows are one line, the TUI's outside comfortable density.
-        padding: rows.explorer ? '1px 12px 1px var(--av-explorer-indent, 12px)' : rows.compact ? '4px 12px 4px 24px' : '6px 12px 6px 24px',
+        padding: rows.explorer ? '1px 12px 1px var(--brumby-explorer-indent, 12px)' : rows.compact ? '4px 12px 4px 24px' : '6px 12px 6px 24px',
         // Windowed lists already bound the mounted rows. Measure their real
         // height on mount so they don't resize again near the viewport.
         contentVisibility: rows.windowRows ? undefined : 'auto',
@@ -141,14 +141,14 @@ export const SessionRow = memo(function SessionRow({
         containIntrinsicSize: rows.compact ? 'auto 26px' : 'auto 58px',
       }}
     >
-      {card && <div className="av-compact-session-project">
+      {card && <div className="brumby-compact-session-project">
         <img src="/icon.png" alt="" width={16} height={16} />
         <span title={session.cwd}>{pathBasename(session.cwd?.replace(/[\\/]+$/, '')) || 'Session'}</span>
         {limited ? <small style={{ color: 'var(--amber)' }}><CircleAlert size={13} />Limited</small>
           : live ? <small style={{ color: live.mark }}><live.Icon size={12} />{live.label}</small>
           : <small title={activityTitle}>{age === '0m' ? 'now' : age}</small>}
       </div>}
-      {!card && rows.sessionCards && <SquareTerminal className="av-history-icon" size={13} aria-hidden />}
+      {!card && rows.sessionCards && <SquareTerminal className="brumby-history-icon" size={13} aria-hidden />}
       <div style={{ display: 'flex', alignItems: rows.explorer ? 'center' : 'baseline', gap: 8 }}>
         {rows.explorer && disclosure && <span className="-mr-1 grid size-4 shrink-0 place-items-center">{disclosure}</span>}
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -177,7 +177,7 @@ export const SessionRow = memo(function SessionRow({
           <div
             onDoubleClick={startEdit('title', sessionTitle)}
             title="Double-click to rename title"
-            className="av-session-title"
+            className="brumby-session-title"
             style={{
               fontSize: 13,
               fontWeight: rows.explorer ? 400 : 600,
@@ -238,7 +238,7 @@ export const SessionRow = memo(function SessionRow({
 
       {!rows.compact && sessionPreview && editing !== 'title' && (
         <div
-          className="av-session-preview" title={sessionPreview}
+          className="brumby-session-preview" title={sessionPreview}
           style={{
             marginTop: 2,
             fontSize: 12,
@@ -254,7 +254,7 @@ export const SessionRow = memo(function SessionRow({
 
       {!rows.compact && session.recap && editing !== 'title' && (
         <div
-          className="av-session-recap" title={`Recap: ${session.recap.text}`}
+          className="brumby-session-recap" title={`Recap: ${session.recap.text}`}
           style={{
             marginTop: 2,
             fontSize: 11,

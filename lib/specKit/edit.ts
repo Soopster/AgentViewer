@@ -12,7 +12,7 @@ const AREAS: ArtifactAreas = { label: 'Spec Kit', directories: ['specs', path.jo
 export const readArtifact = (root: string, relative: string): Promise<SpecArtifact> => readPackArtifact(root, relative, AREAS)
 
 const update = (root: string, relative: string, expected: string, change: (content: string) => string): Promise<SpecArtifact> =>
-  updatePackArtifact(root, relative, expected, AREAS, path.join(root, '.specify', 'agent-viewer-edit'), change)
+  updatePackArtifact(root, relative, expected, AREAS, path.join(root, '.specify', 'brumby-edit'), change)
 
 export const saveArtifact = (root: string, relative: string, content: string, sha256: string) => update(root, relative, sha256, keepLineEndings(content))
 export const toggleCheckbox = (root: string, relative: string, line: number, done: boolean, sha256: string) => update(root, relative, sha256, content => setCheckbox(content, line, done))

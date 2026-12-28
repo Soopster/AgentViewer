@@ -8,7 +8,7 @@ import { mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-stream-batch-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-stream-batch-')))
 
 // `bun:test` isn't in @types/node (no bun-types dependency here), so the module
 // mocker is resolved at runtime and typed locally.

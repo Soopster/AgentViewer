@@ -11,7 +11,7 @@ import { formatTranscriptCards } from '../format'
 import type { Session, SessionMessage } from '../../lib/types'
 import { testRender, act } from './testRender'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-turn-overview-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-turn-overview-')))
 const view = 'stream'
 const session: Session = { sessionId: 'turn-overview', provider: 'codex', cwd: process.cwd(), summary: 'Turn overview', lastModified: 1700000000000 }
 const row = (uuid: string, type: 'user' | 'assistant', content: unknown) => ({

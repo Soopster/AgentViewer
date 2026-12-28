@@ -4,11 +4,11 @@ import { mkdtempSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { writeWorkerRecord, workerRecordPath } from '../bin/agent-viewer-coord-state.mjs'
+import { writeWorkerRecord, workerRecordPath } from '../bin/brumby-coord-state.mjs'
 
 const cwd = mkdtempSync(path.join(tmpdir(), 'coord-external-attempt-inspection-'))
 process.chdir(cwd)
-process.env.AGENT_VIEWER_COORD_HOME = path.join(cwd, 'workers')
+process.env.BRUMBY_COORD_HOME = path.join(cwd, 'workers')
 execFileSync('git', ['init', '-q'])
 execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '--allow-empty', '-qm', 'fixture'])
 const coord = await import('../lib/agentCoordination')

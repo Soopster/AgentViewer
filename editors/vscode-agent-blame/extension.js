@@ -1,8 +1,8 @@
-// Agent blame for VS Code-family editors: a thin client for `agent-viewer lsp`.
+// Agent blame for VS Code-family editors: a thin client for `brumby lsp`.
 // The language server does all the work (finding the daemon, blame, cost, the
 // hover text); this file only spawns it, speaks enough LSP to ask for hovers
 // and code lenses, and hands the answers to the editor. No dependencies, so it
-// installs by copying the folder (`agent-viewer lsp install code`).
+// installs by copying the folder (`brumby lsp install code`).
 'use strict'
 const { spawn } = require('node:child_process')
 const fs = require('node:fs')
@@ -18,9 +18,9 @@ function serverCommand(config, extensionDir) {
   try {
     const installed = JSON.parse(fs.readFileSync(path.join(extensionDir, 'server.json'), 'utf8'))
     if (installed && installed.node && installed.script && fs.existsSync(installed.script)) return [installed.node, installed.script]
-  } catch { /* not installed by `agent-viewer lsp install` */ }
-  const onPath = (process.env.PATH || '').split(path.delimiter).some(dir => dir && fs.existsSync(path.join(dir, process.platform === 'win32' ? 'agent-viewer.cmd' : 'agent-viewer')))
-  return onPath ? ['agent-viewer', 'lsp'] : ['npx', '-y', '@soopster/agent-viewer', 'lsp']
+  } catch { /* not installed by `brumby lsp install` */ }
+  const onPath = (process.env.PATH || '').split(path.delimiter).some(dir => dir && fs.existsSync(path.join(dir, process.platform === 'win32' ? 'brumby.cmd' : 'brumby')))
+  return onPath ? ['brumby', 'lsp'] : ['npx', '-y', '@soopster/brumby', 'lsp']
 }
 
 /** One language server process and the requests in flight to it. */
@@ -107,7 +107,7 @@ function activate(context) {
       onNotification: message => {
         if (message.method === 'window/showMessage' && !warned) {
           warned = true
-          void vscode.window.showWarningMessage(String(message.params && message.params.message || 'Agent blame: Agent Viewer is not running.'))
+          void vscode.window.showWarningMessage(String(message.params && message.params.message || 'Agent blame: Brumby is not running.'))
         }
       },
     })

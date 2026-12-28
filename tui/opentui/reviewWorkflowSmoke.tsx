@@ -13,7 +13,7 @@ import { readReview, mutateReview } from '../../lib/review/store'
 import type { ReviewActionKey } from '../../plugins/git/tui/useGitDiffReviewActions'
 
 const cwd = await mkdtemp(join(tmpdir(), 'review-ui-'))
-  process.env.AGENT_VIEWER_REVIEW_DIR = join(cwd, '.reviews')
+  process.env.BRUMBY_REVIEW_DIR = join(cwd, '.reviews')
 const git = (...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' })
 let key: ((event: ReviewActionKey) => void) | undefined
 try {

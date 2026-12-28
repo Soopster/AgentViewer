@@ -1,4 +1,4 @@
-name: Agent Viewer regressions
+name: Brumby regressions
 on:
   push:
     branches: [main]

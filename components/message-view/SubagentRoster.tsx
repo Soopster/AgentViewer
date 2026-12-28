@@ -51,11 +51,11 @@ export function SubagentRoster({ session }: { session: Session | null | undefine
   if (!agents.length) return null
   const marks = SUBAGENT_GLYPHS[style.subagentGlyphs ?? 'default']
   return (
-    <div className="av-subagent-roster" data-testid="subagent-roster" aria-label="Agents at work">
-      <div className="av-subagent-roster-main"><span aria-hidden>{marks.main}</span><span>main</span></div>
+    <div className="brumby-subagent-roster" data-testid="subagent-roster" aria-label="Agents at work">
+      <div className="brumby-subagent-roster-main"><span aria-hidden>{marks.main}</span><span>main</span></div>
       {agents.slice(0, SHOWN).map(agent => (
         <button key={agent.id} type="button" disabled={!canOpen} title={agent.activity} onClick={() => modAppStore.host()?.runCommand('subagents')}>
-          <span aria-hidden>{marks.running}</span><span>{agent.type}</span><span className="av-subagent-roster-activity">{agent.activity}</span>
+          <span aria-hidden>{marks.running}</span><span>{agent.type}</span><span className="brumby-subagent-roster-activity">{agent.activity}</span>
         </button>
       ))}
       {agents.length > SHOWN ? <div><span /><span>+{agents.length - SHOWN} more</span></div> : null}
@@ -77,5 +77,5 @@ export function WaitingForAgents({ session, messages }: { session: Session | nul
   const count = agents.length
   if (!count || (external && !endsInReply(messages))) return null
   const [before, number, after] = waitingForAgentsParts(count)
-  return <div className="av-waiting-for-agents" role="status"><span aria-hidden>✻ </span>{before}<strong>{number}</strong>{after}</div>
+  return <div className="brumby-waiting-for-agents" role="status"><span aria-hidden>✻ </span>{before}<strong>{number}</strong>{after}</div>
 }

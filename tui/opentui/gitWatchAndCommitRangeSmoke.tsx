@@ -14,9 +14,9 @@ import { fetchGitReviewStream } from '../../lib/review/gitStream'
 import { runGitCommand } from '../../lib/gitNodeProvider'
 
 const execFileAsync = promisify(execFile)
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-git-watch-range-'))
-const reviewDir = await mkdtemp(join(tmpdir(), 'agent-viewer-review-state-'))
-process.env.AGENT_VIEWER_REVIEW_DIR = reviewDir
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-git-watch-range-'))
+const reviewDir = await mkdtemp(join(tmpdir(), 'brumby-review-state-'))
+process.env.BRUMBY_REVIEW_DIR = reviewDir
 type Key = { name: string; ctrl: boolean; shift: boolean; sequence: string }
 let handleKey: ((key: Key) => void) | null = null
 const press = (name: string, sequence = name, shift = false): Key => ({ name, ctrl: false, shift, sequence })
@@ -32,8 +32,8 @@ async function flush(setup: Awaited<ReturnType<typeof testRender>>, delay = 250)
 try {
   const git = (...args: string[]) => execFileAsync('git', args, { cwd })
   await git('init', '-q')
-  await git('config', 'user.email', 'agent-viewer@example.invalid')
-  await git('config', 'user.name', 'Agent Viewer')
+  await git('config', 'user.email', 'brumby@example.invalid')
+  await git('config', 'user.name', 'Brumby')
   await writeFile(join(cwd, 'tracked.txt'), 'baseline\n')
   await git('add', '.')
   await git('commit', '-qm', 'baseline')

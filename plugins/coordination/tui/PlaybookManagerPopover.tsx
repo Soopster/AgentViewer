@@ -424,7 +424,7 @@ export function PlaybookManagerPopover({
       {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
       <box height={3} flexShrink={0} paddingX={1} border={['bottom']} borderStyle="single" borderColor={theme.border} flexDirection="column" justifyContent="center">
         <text fg={theme.text}>REUSABLE COORDINATOR WORKFLOWS</text>
-        <text fg={theme.dim} wrapMode="none">{clip(`${cwd}/.agent-viewer/playbooks · ${playbooks.length} valid${invalidCount ? ` · ${invalidCount} invalid` : ''}`, bodyWidth)}</text>
+        <text fg={theme.dim} wrapMode="none">{clip(`${cwd}/.brumby/playbooks · ${playbooks.length} valid${invalidCount ? ` · ${invalidCount} invalid` : ''}`, bodyWidth)}</text>
       </box>
 
       {mode === 'edit' ? (

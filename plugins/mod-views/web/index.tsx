@@ -68,7 +68,7 @@ function ModViewPanel({ placement, close, useState: useScopedState, fixedKey }: 
                   onClick={clickable ? () => { void act(block.action!, block.id) } : undefined}
                   onKeyDown={clickable ? (event) => { if (event.key === 'Enter') void act(block.action!, block.id) } : undefined}
                   style={{ display: 'flex', gap: 10, padding: '4px 6px', borderRadius: 6, cursor: clickable ? 'pointer' : 'default' }}
-                  className={clickable ? 'av-hover-control' : undefined}>
+                  className={clickable ? 'brumby-hover-control' : undefined}>
                   <span style={{ color: 'var(--text)' }}>{block.label}</span>
                   {block.detail ? <span style={{ color: 'var(--text-2)' }}>{block.detail}</span> : null}
                 </div>

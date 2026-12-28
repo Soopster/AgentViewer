@@ -25,7 +25,7 @@ for (const worker of started) {
 }
 assert.match(build, /'--root',\s*'\.'/, 'the desktop build no longer pins --root .')
 
-assert.equal(tuiWorkerUrl('plugins/a/tui/w', 'file:///$bunfs/root/agent-viewer-tui'), 'file:///$bunfs/root/plugins/a/tui/w.js')
-assert.equal(tuiWorkerUrl('tui/opentui/w', 'file:///B:/~BUN/root/agent-viewer-tui.exe'), 'file:///B:/~BUN/root/tui/opentui/w.js')
+assert.equal(tuiWorkerUrl('plugins/a/tui/w', 'file:///$bunfs/root/brumby-tui'), 'file:///$bunfs/root/plugins/a/tui/w.js')
+assert.equal(tuiWorkerUrl('tui/opentui/w', 'file:///B:/~BUN/root/brumby-tui.exe'), 'file:///B:/~BUN/root/tui/opentui/w.js')
 assert.equal(tuiWorkerUrl('tui/opentui/w', 'file:///repo/tui/opentui/workerUrl.ts'), 'file:///repo/tui/opentui/w.ts')
 console.log(`tui worker entrypoints: PASS (${started.size} workers)`)

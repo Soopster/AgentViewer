@@ -3,7 +3,7 @@
  * windows side by side that each also followed a running turn would leave none for anything else.
  * Sending always gets its stream. A window that only watches gets one when no other turn is followed.
  */
-const NAME = 'agent-viewer:live-turn'
+const NAME = 'brumby:live-turn'
 const locks = () => typeof navigator === 'undefined' ? undefined : navigator.locks
 
 function hold(options: LockOptions): Promise<(() => void) | null> {

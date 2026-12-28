@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { TuiTranscriptCard } from '../format'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-sticky-header-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-sticky-header-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
 const { mock } = await import(bunTestSpecifier) as {

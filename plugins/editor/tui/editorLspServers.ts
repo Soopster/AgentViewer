@@ -18,7 +18,7 @@ function runtimeRequire(filename: string | URL): NodeRequire {
 const moduleRequire = runtimeRequire(typeof __filename === 'string' ? __filename : import.meta.url)
 
 function typescriptLspCommand(root?: string): EditorLspServerSpec[] {
-  const packagedCommand = process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
+  const packagedCommand = process.env.BRUMBY_TYPESCRIPT_LSP_BIN
   const native = (command: string): EditorLspServerSpec => ({ command, args: ['--lsp', '--stdio'], name: 'TypeScript 7' })
   if (packagedCommand) return [native(packagedCommand)]
   const specs: EditorLspServerSpec[] = []
@@ -196,7 +196,7 @@ export type EditorLspConfig = {
   disabled?: string[]
 }
 
-const CONFIG_FILENAMES = ['.agent-viewer/lsp.json', '.agent-viewer-lsp.json']
+const CONFIG_FILENAMES = ['.brumby/lsp.json', '.brumby-lsp.json']
 
 type LoadedConfig = { config: EditorLspConfig; source: string | null; error: string | null }
 
@@ -310,7 +310,7 @@ const ROOT_MARKERS: Readonly<Record<string, readonly (readonly string[])[]>> = {
   zig: [['build.zig']],
 }
 
-const ALWAYS_ROOT = ['.git', '.hg', '.agent-viewer']
+const ALWAYS_ROOT = ['.git', '.hg', '.brumby']
 
 function markerExists(directory: string, marker: string): boolean {
   if (!marker.includes('*')) return existsSync(join(directory, marker))

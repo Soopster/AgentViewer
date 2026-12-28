@@ -3,7 +3,7 @@ import type { Theme, ThemedToken } from '@pierre/highlights'
 export type CodeToken = Pick<ThemedToken, 'content' | 'offset' | 'color' | 'fontStyle'> & { scope?: string }
 export type CodeHighlight = { lines: CodeToken[][]; foreground?: string; background?: string }
 
-const SCOPE_THEME: Theme = { name: 'Agent Viewer scopes', appearance: 'dark', cssVariables: true, style: {} }
+const SCOPE_THEME: Theme = { name: 'Brumby scopes', appearance: 'dark', cssVariables: true, style: {} }
 const ALIASES: Record<string, string> = {
   typescriptreact: 'tsx', javascriptreact: 'jsx', shell: 'bash', shellscript: 'bash', zsh: 'bash',
   docker: 'dockerfile', cs: 'csharp', ps1: 'powershell', text: 'text', txt: 'text',

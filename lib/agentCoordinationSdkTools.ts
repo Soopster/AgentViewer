@@ -4,7 +4,7 @@ export { buildCoordinatorCopilotTools, getCoordinatorCopilotTools } from './coor
 export { registerCoordinatorMcpServer, registerCoordinatorCopilotTools, buildCoordinatorCodexDynamicTools, unregisterCoordinatorMcpServer, getCoordinatorPiTools, registerCoordinatorPiTools, unregisterCoordinatorPiTools, unregisterCoordinatorCopilotTools, getCoordinatorCodexIdentity, registerCoordinatorCodexTools, unregisterCoordinatorCodexTools, dispatchCoordinatorCodexToolCall, getCoordinatorOpenCodeToolMask, registerCoordinatorOpenCodeTools, unregisterCoordinatorOpenCodeTools, dispatchCoordinatorOpenCodeToolCall, getCoordinatorAcpMcpServers, registerCoordinatorAcpTools, unregisterCoordinatorAcpTools, unregisterCoordinatorRunTools } from './coordinatorProviderBindings'
 /**
  * In-process Coordinator tools for internally-hosted (pooled) agent sessions
- * — the SDK-tool counterpart to bin/agent-viewer-mcp.mjs's stdio tool set.
+ * — the SDK-tool counterpart to bin/brumby-mcp.mjs's stdio tool set.
  * External CLIs reach the coordinator over stdio + HTTP; a pooled session
  * lives in this same process, so its tools call `executeExternalCoordinatorAction`
  * directly (no IPC, no fenced-block text protocol, no prompt-engineered
@@ -77,6 +77,6 @@ export function getCoordinatorMcpServers(sessionId: string, providerInstanceId?:
     const binding = claudeRegistry.get(bindingKey('claude', sessionId, providerInstanceId));
     if (!binding) return undefined;
     return binding.servers ??= {
-        'agent-viewer': createSdkMcpServer({ name: 'agent-viewer', tools: buildCoordinatorSdkTools(binding.identity) }),
+        'brumby': createSdkMcpServer({ name: 'brumby', tools: buildCoordinatorSdkTools(binding.identity) }),
     };
 }

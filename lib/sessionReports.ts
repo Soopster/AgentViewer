@@ -1,6 +1,6 @@
 // An agent that is not one of our SDK providers says what it is doing
 // (herdr's `pane report-agent`): a hook in Cursor, Amp or a script calls
-// `agent-viewer session report --state working|blocked|idle`.
+// `brumby session report --state working|blocked|idle`.
 //
 // A report is a claim with a lifetime. `seq` orders a source's reports so a slow
 // one cannot overwrite a newer one, and `ttlMs` makes it lapse: an agent that
@@ -22,9 +22,9 @@ const MAX_REPORTS = 200
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerSessionReports: Map<string, SessionReport> | undefined
+  var __brumbySessionReports: Map<string, SessionReport> | undefined
 }
-const reports = () => (globalThis.__agentViewerSessionReports ??= new Map())
+const reports = () => (globalThis.__brumbySessionReports ??= new Map())
 
 export const isReportedState = (value: unknown): value is ReportedState =>
   value === 'working' || value === 'blocked' || value === 'idle'

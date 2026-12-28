@@ -5,15 +5,15 @@
 A local, five-provider version of Claude Projects: one coordinator conversation hands work to threads, each a full session
 in its own worktree. See `docs/projects.md`. It does not sync with claude.ai.
 
-- **The project record is the work queue.** Every surface (views, `agent-viewer project`, agent tools) only edits
-  `~/.agent-viewer/projects/<id>/project.json` through `applyProject`. `runProjectsTick` (`host.ts`) claims work under the
+- **The project record is the work queue.** Every surface (views, `brumby project`, agent tools) only edits
+  `~/.brumby/projects/<id>/project.json` through `applyProject`. `runProjectsTick` (`host.ts`) claims work under the
   file lock. The process that ran a session last keeps it (`turn.hostPid`), because the running registry is process-local.
-  A dead host's turn reads as interrupted and is never replayed. `agent-viewer projects` is the older project map, not this.
+  A dead host's turn reads as interrupted and is never replayed. `brumby projects` is the older project map, not this.
 - **Turns must send `manualPermissions`** (Claude, Copilot). Without it every tool call is allowed unasked and no plugin
   `permission` hook runs, so nothing reached "Waiting on you" and the coordinator's edit denial was dead. The fake runner
   cannot see that; the smoke pins the flag. Only the project's own tools, and a shell command that is exactly one call for
   the caller's own session (`isProjectCommand`), are allowed without asking.
-- **Other plugins patch the message first.** Match our tag with its trailing space (`agent_viewer_project_memory` shares the
+- **Other plugins patch the message first.** Match our tag with its trailing space (`brumby_project_memory` shares the
   prefix) and the reports wake with `startsWith`; both failed silently.
 - **The end of a turn is recorded once, for that turn**: the runner's fallback checks `turn.at`, or it ends the next turn.
 - Reports settle 2.5s, wake the coordinator once, and stop after 20 wakes without a person.

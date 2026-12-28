@@ -5,7 +5,7 @@ import { isLanguage, type Language } from './languages'
 const file = () => panelPath('language.json')
 
 export async function readLanguage(): Promise<Language> {
-  const asked = process.env.AGENT_VIEWER_LANG
+  const asked = process.env.BRUMBY_LANG
   if (isLanguage(asked)) return asked
   const saved = (await readJson<{ language?: string }>(file(), {})).language
   return isLanguage(saved) ? saved : 'en'

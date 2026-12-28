@@ -1,6 +1,6 @@
-// Client for the agentViewer IDE host (channels/agentviewer-ide.ts), the third
+// Client for the brumby IDE host (channels/brumby-ide.ts), the third
 // Claude composer flow alongside the SDK flow and the channel flow
-// (lib/channelBridge.ts). Here agentViewer acts as a Claude Code IDE: it hosts a
+// (lib/channelBridge.ts). Here brumby acts as a Claude Code IDE: it hosts a
 // WebSocket MCP server an external `claude` connects to, and this client drives
 // the host's HTTP control surface — pushing at-mentions/selections into the
 // running session and observing the IDE tool calls Claude makes (openDiff, …).
@@ -25,7 +25,7 @@ export type IdeOpenDiffEvent = {
   diff_id: string
   old_file_path: string
   // Original on-disk contents the host read for old_file_path (empty for a new
-  // file), so agentViewer can render a real old-vs-new diff.
+  // file), so brumby can render a real old-vs-new diff.
   old_file_contents: string
   new_file_path: string
   new_file_contents: string
@@ -40,13 +40,13 @@ export type IdeBridgeStatus = 'idle' | 'connecting' | 'connected' | 'error'
 // unused in the browser bundle; it only touches process.env when called.
 export function readIdeBridgeConfigFromEnv(): IdeBridgeConfig {
   const baseUrl =
-    (typeof process !== 'undefined' && process.env?.AGENTVIEWER_IDE_URL?.trim()) || DEFAULT_IDE_BRIDGE_URL
-  const token = (typeof process !== 'undefined' && process.env?.AGENTVIEWER_IDE_CONTROL_TOKEN?.trim()) || undefined
+    (typeof process !== 'undefined' && process.env?.BRUMBY_IDE_URL?.trim()) || DEFAULT_IDE_BRIDGE_URL
+  const token = (typeof process !== 'undefined' && process.env?.BRUMBY_IDE_CONTROL_TOKEN?.trim()) || undefined
   return { baseUrl, token }
 }
 
 function authHeaders(config: IdeBridgeConfig): Record<string, string> {
-  return config.token ? { 'x-agentviewer-token': config.token } : {}
+  return config.token ? { 'x-brumby-token': config.token } : {}
 }
 
 // EventSource can't set custom headers, so the SSE subscriber also carries the

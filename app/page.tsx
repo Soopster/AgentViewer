@@ -6,7 +6,7 @@ import { NEW_SPACE_ID, SidebarSpaces, SpacesManager, WorkspaceBar, useLiveSessio
 import { LEGACY_SESSION_PROVIDER } from '@/lib/extensions/providers/catalog'
 import { usePluginDashboards, usePluginDashboardCommands } from '@/components/shell/usePluginDashboards'
 import type { PluginDashboardId } from '@/lib/plugins/dashboard'
-import type { DashboardTab } from '@/components/viewer-navigation/model'
+import type { DashboardTab } from '@/components/brumby-navigation/model'
 import { DashboardViews, DashboardView } from '@/components/shell/DashboardViews'
 import { ReaderPane, ReaderPaneCollapseButton, CollapsedReaderPane } from '@/components/shell/ReaderPane'
 import { PanelPluginSurface } from '@/components/shell/PanelPluginSurface'
@@ -15,8 +15,8 @@ import { panelSurfaceTitle } from '@/components/right-panel/presentation'
 import { RightPanelContent } from '@/components/right-panel/RightPanelContent'
 import { useSessionCreation } from '@/components/session-creation/useSessionCreation'
 import { sessionCreationTarget } from '@/components/session-creation/target'
-import { useViewerNavigation } from '@/components/viewer-navigation/useViewerNavigation'
-import { RUN_DASHBOARD_KEY, materializeSessionList } from '@/components/viewer-navigation/model'
+import { useBrumbyNavigation } from '@/components/brumby-navigation/useBrumbyNavigation'
+import { RUN_DASHBOARD_KEY, materializeSessionList } from '@/components/brumby-navigation/model'
 import { useReaderPresentation } from '@/components/shell/useReaderPresentation'
 import { useShellShortcuts } from '@/components/shell/useShellShortcuts'
 import { useDocumentVisible } from '@/components/shell/useDocumentVisible'
@@ -68,10 +68,10 @@ type ComposerInsertRequest = {
 }
 
 export default function Home() {
-  return <WebStartupProvider><Viewer /></WebStartupProvider>
+  return <WebStartupProvider><Brumby /></WebStartupProvider>
 }
 
-function Viewer() {
+function Brumby() {
   const {
     sessions, loading: catalogLoading, error: catalogError,
     load: loadCatalog, cancel: cancelCatalog, update: updateCatalog, refresh: fetchSessions,
@@ -94,7 +94,7 @@ function Viewer() {
     materialize: materializeNavigation, addTab: addNavigationTab, pinTab, moveTab, pinnedTabKeys,
     isActiveTab, isCurrentSession, isDashboardContext, isEmpty: navigationIsEmpty, currentProjectDir, currentSession, captureIntent, invalidateIntent,
     restore: restoreNavigation, navigationState,
-  } = useViewerNavigation({ sessions, provider, scope: sessionScope })
+  } = useBrumbyNavigation({ sessions, provider, scope: sessionScope })
   const [includeWorktrees, setIncludeWorktrees] = useState(true)
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   // A repository-pinned plugin surface (Git) open as an overlay on the active project.
@@ -266,7 +266,7 @@ function Viewer() {
     'session-pull-request': { linkedNumber: linkedPrNumber, ...(selectedSession ? { link: linkPullRequestToSession } : {}) },
   } : null), [activeProjectDir, liveSession?.sessionId, liveSession?.provider, selectedProject, selectedSession, insertFilePathToComposer, insertTextToComposer, linkedPrNumber, linkPullRequestToSession])
 
-  // Opt-in client perf monitor (?perf=1 or localStorage 'agentviewer:perf'=1).
+  // Opt-in client perf monitor (?perf=1 or localStorage 'brumby:perf'=1).
   useEffect(() => startClientPerf(), [])
   const toggleCommandPalette = useCallback(() => setCommandPaletteOpen(previous => !previous), [])
   useShellShortcuts({
@@ -545,7 +545,7 @@ function Viewer() {
       session: { session: panelSession },
       composer: {
         insertPath: insertFilePathToComposer,
-        attachContext: (attachment) => { window.dispatchEvent(new CustomEvent('agent-viewer:insert-context', { detail: attachment })) },
+        attachContext: (attachment) => { window.dispatchEvent(new CustomEvent('brumby:insert-context', { detail: attachment })) },
       },
       'task-control': panelSession.isPending ? { jumpTo } : createWebTaskControls(panelSession, () => isCurrentSession(panelSession), jumpTo),
     }

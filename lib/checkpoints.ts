@@ -1,6 +1,6 @@
 // Turn checkpoints: before every agent turn, snapshot the session's working
 // tree as a hidden git commit (temp index → write-tree → commit-tree → a ref
-// under refs/agent-viewer-checkpoints/). Nothing touches the user's index,
+// under refs/brumby-checkpoints/). Nothing touches the user's index,
 // worktree, or HEAD, and the snapshot happens BEFORE the agent runs — the only
 // race-free point to capture "what the files looked like before this turn".
 // Restore and per-hunk review helpers complete the trust loop: see exactly
@@ -19,17 +19,17 @@ async function findRepoRoot(cwd: string) {
   return git(cwd, ['rev-parse', '--show-toplevel']).then(root => fs.realpath(root)).catch(() => null)
 }
 
-export const CHECKPOINT_REF_PREFIX = 'refs/agent-viewer-checkpoints/'
+export const CHECKPOINT_REF_PREFIX = 'refs/brumby-checkpoints/'
 
 /**
  * What a snapshot takes: the whole working tree from the repository root, minus
- * the app's own state. `.agent-viewer-data/` lives in the directory the app was
+ * the app's own state. `.brumby-data/` lives in the directory the app was
  * started in, so in a repository that does not ignore it every checkpoint held
  * its databases — every diff listed them and a restore rewrote or deleted the
  * app's own state. Found live. `top` makes both pathspecs root-relative, so a
  * checkpoint taken from a subdirectory still covers the whole tree.
  */
-export const SNAPSHOT_PATHSPEC = ['--', ':(top)', ':(top,exclude,glob)**/.agent-viewer-data/**'] as const
+export const SNAPSHOT_PATHSPEC = ['--', ':(top)', ':(top,exclude,glob)**/.brumby-data/**'] as const
 const CHECKPOINT_CAP_PER_REPO = 60
 // Turn starts must not stall on a slow snapshot (giant repos): skip instead.
 const CHECKPOINT_TIMEOUT_MS = 4000
@@ -77,10 +77,10 @@ function gitEnv(extra?: Record<string, string>): NodeJS.ProcessEnv {
     ...process.env,
     // Snapshots must work even without user git config (author never shows in
     // the user's history — these commits live only behind our refs).
-    GIT_AUTHOR_NAME: 'agent-viewer',
-    GIT_AUTHOR_EMAIL: 'agent-viewer@localhost',
-    GIT_COMMITTER_NAME: 'agent-viewer',
-    GIT_COMMITTER_EMAIL: 'agent-viewer@localhost',
+    GIT_AUTHOR_NAME: 'brumby',
+    GIT_AUTHOR_EMAIL: 'brumby@localhost',
+    GIT_COMMITTER_NAME: 'brumby',
+    GIT_COMMITTER_EMAIL: 'brumby@localhost',
     ...extra,
   }
 }
@@ -126,7 +126,7 @@ export async function createTurnCheckpoint(
     // send's critical path (providers await the checkpoint before submitting).
     const [repoRoot, indexDir, head, branch] = await Promise.all([
       findRepoRoot(cwd),
-      fs.mkdtemp(path.join(tmpdir(), 'agent-viewer-ckpt-')),
+      fs.mkdtemp(path.join(tmpdir(), 'brumby-ckpt-')),
       git(cwd, ['rev-parse', '--verify', 'HEAD']).catch(() => null),
       git(cwd, ['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => undefined),
     ])
@@ -163,7 +163,7 @@ export async function createTurnCheckpoint(
  * Re-stamp a checkpoint with the session id the turn actually ran under.
  *
  * A turn is addressed to the session the user clicked, but Claude's cold
- * resume realizes its own id and the viewer follows *that* one — so a
+ * resume realizes its own id and Brumby follows *that* one — so a
  * checkpoint stamped at submission time can name a session that no longer
  * matches anything on screen, and a per-session turn list comes back empty.
  * The snapshot itself is already correct; only its metadata is stale, so this
@@ -241,7 +241,7 @@ export async function deleteTurnCheckpoint(cwd: string, ref: string): Promise<vo
  * always compare tree-to-tree.
  */
 export async function snapshotWorktreeTree(cwd: string): Promise<string> {
-  const indexFile = path.join(await fs.mkdtemp(path.join(tmpdir(), 'agent-viewer-ckpt-')), 'index')
+  const indexFile = path.join(await fs.mkdtemp(path.join(tmpdir(), 'brumby-ckpt-')), 'index')
   try {
     const env = { GIT_INDEX_FILE: indexFile }
     await git(cwd, ['add', '-A', ...SNAPSHOT_PATHSPEC], { env })

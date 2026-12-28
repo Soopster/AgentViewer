@@ -17,11 +17,11 @@ export function ComposerContextButton({ usage, session, messages, costUsd }: {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" className="av-web-composer-context-button" aria-label="Context and session usage" title="Context and session usage">
+        <button type="button" className="brumby-web-composer-context-button" aria-label="Context and session usage" title="Context and session usage">
           <ComposerContextUsageRing usage={usage} />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" side="top" className="av-web-composer-usage w-80">
+      <PopoverContent align="end" side="top" className="brumby-web-composer-usage w-80">
         <UsageReadings usage={usage} session={session} messages={messages} costUsd={costUsd} />
       </PopoverContent>
     </Popover>
@@ -53,7 +53,7 @@ function UsageReadings({ usage, session, messages, costUsd }: {
         {usage ? (
           <>
             <p>{usage.totalTokens.toLocaleString()} of {usage.maxTokens.toLocaleString()} tokens · {Math.round(usage.percentage)}%</p>
-            <div className="av-web-composer-usage-bar"><div style={{ width: `${Math.max(0, Math.min(100, usage.percentage))}%` }} data-level={usage.percentage > 80 ? 'high' : usage.percentage > 60 ? 'warn' : undefined} /></div>
+            <div className="brumby-web-composer-usage-bar"><div style={{ width: `${Math.max(0, Math.min(100, usage.percentage))}%` }} data-level={usage.percentage > 80 ? 'high' : usage.percentage > 60 ? 'warn' : undefined} /></div>
             {categories.length > 0 && (
               <dl>{categories.map((category) => <div key={category.name}><dt>{category.name}</dt><dd>{category.tokens.toLocaleString()}</dd></div>)}</dl>
             )}

@@ -8,14 +8,14 @@ import { mock } from 'bun:test'
 import type { ModelRun } from '../lib/plugins/modelRuns'
 
 const old = process.cwd()
-const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'av-model-run-')))
+const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'brumby-model-run-')))
 const root = path.join(dir, 'repo')
-const data = path.join(dir, '.agent-viewer-data')
+const data = path.join(dir, '.brumby-data')
 mkdirSync(root)
 mkdirSync(data)
 process.chdir(dir)
-process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(data, 'settings.json')
-process.env.AGENT_VIEWER_PLUGINS_DIR = path.join(dir, 'plugins')
+process.env.BRUMBY_PLUGIN_SETTINGS = path.join(data, 'settings.json')
+process.env.BRUMBY_PLUGINS_DIR = path.join(dir, 'plugins')
 writeFileSync(path.join(data,'provider-instances.json'), JSON.stringify({ version: 1, instances: [
   { provider: 'codex', id: 'work', displayName: 'Work', environment: { TEST: 'private-config' } },
 ] }))

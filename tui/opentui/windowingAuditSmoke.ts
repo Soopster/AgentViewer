@@ -8,14 +8,14 @@ import { describeSavedLayout, listSavedWindowLayouts, saveWindowLayout, updateWi
 import { SpacesController } from './spacesStore'
 import { copySurfaceViewState, migratePanelViewState, surfaceViewNamespace } from './windowViewState'
 
-const cwd = mkdtempSync(path.join(tmpdir(), 'av-window-audit-'))
+const cwd = mkdtempSync(path.join(tmpdir(), 'brumby-window-audit-'))
 process.chdir(cwd)
 const contents: WindowLayoutContents = { arrangement: 'split', orientation: 'columns', readerLast: false, readerShare: 0, secondaryShare: 0, primaryOpen: false, reader: null, panes: [], surfaces: ['browser'], floating: { key: 'claude:session', slot: 1, rect: { x: 12, y: 3, width: 70, height: 20 } }, popoverTabs: ['files'], activePopoverTab: 'files' }
 const saved = saveWindowLayout('project', contents, 'Kept views')
 assert.deepEqual(listSavedWindowLayouts('project')[0]?.floating, contents.floating)
 assert.ok(describeSavedLayout(saved).includes('3 windows'), 'counts actual views, including floating and strip tabs')
 assert.ok(describeSavedLayout({ ...saved, surfaces: [], popoverTabs: [], floating: null }).includes('0 windows'), 'empty layouts have no phantom reader')
-const file = path.join(cwd, '.agent-viewer-data/window-layouts.json')
+const file = path.join(cwd, '.brumby-data/window-layouts.json')
 for (const invalid of [{ weights: { split: [1, -2] } }, { weights: { split: ['large'] } }, { surfaceMeta: { browser: null } }, { surfaceMeta: { browser: { cwd: 42 } } }, { coordinatorRunId: [] }]) {
   const bytes = JSON.stringify({ version: 1, projects: { project: [{ ...saved, ...invalid }] } })
   writeFileSync(file, bytes)

@@ -52,7 +52,7 @@ export function useAttentionState({ props, shell, selection, interaction, lifecy
     composerPreferredTargetKey,
   } = shell
   const {
-    sessions, runningSessionsCell, waitingSessionsCell, viewerAttentionNotesCell, sessionDetail,
+    sessions, runningSessionsCell, waitingSessionsCell, brumbyAttentionNotesCell, sessionDetail,
   } = selection
   const {
     pluginOverlay, channelBridgeOpen, routeComposerToBridge, setRouteComposerToBridge, setRouteComposerToIde,
@@ -136,9 +136,9 @@ export function useAttentionState({ props, shell, selection, interaction, lifecy
   // session's from pendingPermissions, others' from the registry poll), then
   // background turn completions. Prompt order is arrival order within each
   // source; needs-input always sorts above finished.
-  const attentionItemsCell = useDerivedCell([backgroundPromptsCell, waitingSessionsCell, viewerAttentionNotesCell, attentionDoneCell], () => runAttentionItems({
+  const attentionItemsCell = useDerivedCell([backgroundPromptsCell, waitingSessionsCell, brumbyAttentionNotesCell, attentionDoneCell], () => runAttentionItems({
     pendingPermissions, backgroundPrompts: backgroundPromptsCell.get(), composerTargetSession, sessionsByKeyRef,
-    waitingSessions: waitingSessionsCell.get(), viewerAttentionNotes: viewerAttentionNotesCell.get(), attentionDone: attentionDoneCell.get(),
+    waitingSessions: waitingSessionsCell.get(), brumbyAttentionNotes: brumbyAttentionNotesCell.get(), attentionDone: attentionDoneCell.get(),
   }), [pendingPermissions, sessions, composerTargetSession])
   const attentionNeedsInputCount = useDerived([attentionItemsCell], () => attentionItemsCell.get().filter(attentionItemNeedsInput).length)
 
@@ -155,7 +155,7 @@ export function useAttentionState({ props, shell, selection, interaction, lifecy
   const teamAttention = useSyncExternalStore(subscribeTeamAttention, getTeamAttention, getTeamAttention)
 
   // A session another process is writing right now — a native CLI, a second
-  // agent-viewer — never reaches the running registry, which only knows turns
+  // brumby — never reaches the running registry, which only knows turns
   // this host started. Its transcript's mtime is the evidence, so a write in
   // the last RECENT_WRITE_ACTIVE_MS marks the row as active. The set keeps its
   // identity while its members do, and the only timer is the one that retires
@@ -194,7 +194,7 @@ export function useAttentionState({ props, shell, selection, interaction, lifecy
   })
   const recentlyWrittenKeysGroup = useRecentlyWrittenKeysGroup({
     recentlyWrittenSessionsCell, attentionItemsCell, runningSessionsCell, waitingSessionsCell,
-    viewerAttentionNotesCell, pluginOverlay, windowedPopoverKinds, sessionsByKeyRef, attentionDoneCell,
+    brumbyAttentionNotesCell, pluginOverlay, windowedPopoverKinds, sessionsByKeyRef, attentionDoneCell,
     sessions, fleetStripEnabled, presentationFocusMode, fleetPageCell,
   })
   const {

@@ -14,7 +14,7 @@ import {
   registerClaudeProcessSpawner,
 } from '../lib/claudeProcessSpawner'
 
-const temp = await mkdtemp(join(tmpdir(), 'agent-viewer-claude-store-'))
+const temp = await mkdtemp(join(tmpdir(), 'brumby-claude-store-'))
 try {
   const store = new ClaudeSqliteSessionStore(join(temp, 'sessions.sqlite'))
   const key = { projectKey: 'project-a', sessionId: 'session-a' }
@@ -41,18 +41,18 @@ try {
   assert.equal(await store.load(subkey), null, 'main deletion should include subagent transcripts')
   assert.deepEqual(await store.listSessions('project-a'), [])
 
-  const previousMode = process.env.AGENT_VIEWER_CLAUDE_SESSION_STORE
-  const previousPath = process.env.AGENT_VIEWER_CLAUDE_SESSION_STORE_PATH
-  process.env.AGENT_VIEWER_CLAUDE_SESSION_STORE = 'sqlite'
-  process.env.AGENT_VIEWER_CLAUDE_SESSION_STORE_PATH = join(temp, 'configured.sqlite')
+  const previousMode = process.env.BRUMBY_CLAUDE_SESSION_STORE
+  const previousPath = process.env.BRUMBY_CLAUDE_SESSION_STORE_PATH
+  process.env.BRUMBY_CLAUDE_SESSION_STORE = 'sqlite'
+  process.env.BRUMBY_CLAUDE_SESSION_STORE_PATH = join(temp, 'configured.sqlite')
   const persistence = claudeSessionPersistenceQueryOptions()
   assert.ok(persistence.sessionStore)
   assert.equal(persistence.enableFileCheckpointing, false,
     'SDK forbids file checkpointing with a session store')
-  if (previousMode === undefined) delete process.env.AGENT_VIEWER_CLAUDE_SESSION_STORE
-  else process.env.AGENT_VIEWER_CLAUDE_SESSION_STORE = previousMode
-  if (previousPath === undefined) delete process.env.AGENT_VIEWER_CLAUDE_SESSION_STORE_PATH
-  else process.env.AGENT_VIEWER_CLAUDE_SESSION_STORE_PATH = previousPath
+  if (previousMode === undefined) delete process.env.BRUMBY_CLAUDE_SESSION_STORE
+  else process.env.BRUMBY_CLAUDE_SESSION_STORE = previousMode
+  if (previousPath === undefined) delete process.env.BRUMBY_CLAUDE_SESSION_STORE_PATH
+  else process.env.BRUMBY_CLAUDE_SESSION_STORE_PATH = previousPath
 
   const events = new EventEmitter()
   const fakeProcess = {

@@ -6,7 +6,7 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { processAlive, workerRecordPath } from '../bin/agent-viewer-coord-state.mjs'
+import { processAlive, workerRecordPath } from '../bin/brumby-coord-state.mjs'
 
 const root = await mkdtemp(path.join(tmpdir(), 'coord-worker-attempt-'))
 const identity = path.join(root, 'identity.json')
@@ -40,10 +40,10 @@ const daemon = createServer(async (request, response) => {
 daemon.listen(0, '127.0.0.1')
 await once(daemon, 'listening')
 const attach = `http://127.0.0.1:${daemon.address().port}`
-const worker = fileURLToPath(new URL('../bin/agent-viewer-coord-worker.mjs', import.meta.url))
-const admin = fileURLToPath(new URL('../bin/agent-viewer-coord-admin.mjs', import.meta.url))
-const env = { ...process.env, CODEX_PATH: provider, AGENT_VIEWER_COORD_HOME: path.join(root, 'home'), AGENT_VIEWER_COORD_TRANSPORT: 'http' }
-process.env.AGENT_VIEWER_COORD_HOME = env.AGENT_VIEWER_COORD_HOME
+const worker = fileURLToPath(new URL('../bin/brumby-coord-worker.mjs', import.meta.url))
+const admin = fileURLToPath(new URL('../bin/brumby-coord-admin.mjs', import.meta.url))
+const env = { ...process.env, CODEX_PATH: provider, BRUMBY_COORD_HOME: path.join(root, 'home'), BRUMBY_COORD_TRANSPORT: 'http' }
+process.env.BRUMBY_COORD_HOME = env.BRUMBY_COORD_HOME
 const children = []
 const launch = (args, entry = worker) => {
   const child = spawn(process.execPath, [entry, ...args], { env, cwd: root, stdio: ['ignore', 'pipe', 'pipe'] })

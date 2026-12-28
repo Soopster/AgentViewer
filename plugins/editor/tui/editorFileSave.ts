@@ -38,7 +38,7 @@ export async function saveEditorFileSafely(
   if (current !== savedContent) throw new EditorDiskConflictError(target.path)
   const info = await stat(target.absolute)
   saveCounter += 1
-  const temporary = join(dirname(target.absolute), `.${basename(target.absolute)}.agent-viewer-save-${process.pid}-${saveCounter}`)
+  const temporary = join(dirname(target.absolute), `.${basename(target.absolute)}.brumby-save-${process.pid}-${saveCounter}`)
   let handle
   try {
     // Created private, then chmod'd to the original mode. `open`'s mode argument

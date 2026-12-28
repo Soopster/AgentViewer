@@ -10,7 +10,7 @@ process.chdir(cwd)
 execFileSync('git', ['init', '-q'])
 execFileSync('git', ['config', 'user.name', 'Smoke'])
 execFileSync('git', ['config', 'user.email', 'smoke@example.test'])
-writeFileSync('.gitignore', '.agent-viewer-data/\n')
+writeFileSync('.gitignore', '.brumby-data/\n')
 execFileSync('git', ['add', '.'])
 execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '-qm', 'fixture'])
 const { mock } = await (0, eval)('import("bun:test")')
@@ -41,7 +41,7 @@ const recipe = { name: 'pinned-staffing', maxAgents: 2, phases: [{ title: 'Work'
   { title: 'Review evidence', detail: 'Review the first result', provider: 'claude', dependsOn: ['first'] },
 ] }] }
 await coord.writeRunPlaybook(cwd, recipe)
-execFileSync('git', ['add', '.agent-viewer/playbooks'])
+execFileSync('git', ['add', '.brumby/playbooks'])
 execFileSync('git', ['commit', '-qm', 'Save fixture workflow'])
 const preview = await coord.previewInteractiveWorkflow({ cwd, name: recipe.name, provider: 'codex' })
 assert.deepEqual(preview.providers, ['codex', 'claude'], 'distinct sequential routes fit one reusable teammate slot')
@@ -49,9 +49,9 @@ const { snapshot: initial } = await coord.startProtocolRun({
   provider: 'codex', prompt: 'Verify sequential routing', baseCwd: cwd, playbookName: recipe.name,
 })
 const runId = initial.run.id
-const controller = globalThis.__agentViewerCoordinatorControllers!.get(runId)!
+const controller = globalThis.__brumbyCoordinatorControllers!.get(runId)!
 const lead = controller.sdkIdentities.get('lead')!
-const database = new Database('.agent-viewer-data/agent-coordination/coordination.sqlite')
+const database = new Database('.brumby-data/agent-coordination/coordination.sqlite')
 const until = async (check: () => boolean | Promise<boolean>) => {
   const deadline = Date.now() + 5000
   while (Date.now() < deadline) {
@@ -144,13 +144,13 @@ const reviewedRecipe = { name: 'reviewed-staffing', maxAgents: 2, requireReview:
   { title: 'Use prerequisite', detail: 'Write downstream.txt', paths: ['downstream.txt'], provider: 'codex', dependsOn: ['inspect'] },
 ] }] }
 await coord.writeRunPlaybook(cwd, reviewedRecipe)
-execFileSync('git', ['add', '.agent-viewer/playbooks'])
+execFileSync('git', ['add', '.brumby/playbooks'])
 execFileSync('git', ['commit', '-qm', 'Save reviewed workflow'])
 const { snapshot: reviewed } = await coord.startProtocolRun({
   provider: 'codex', prompt: 'Test dependency integration before final review', baseCwd: cwd, playbookName: reviewedRecipe.name,
 })
 const reviewedRunId = reviewed.run.id
-const reviewedController = globalThis.__agentViewerCoordinatorControllers!.get(reviewedRunId)!
+const reviewedController = globalThis.__brumbyCoordinatorControllers!.get(reviewedRunId)!
 const reviewer = reviewedController.sdkIdentities.get('lead')!
 const readReviewed = async () => (await coord.readProtocolRun(reviewedRunId))!
 try {
@@ -238,7 +238,7 @@ try {
   assert.equal(first.provider, 'codex')
   assert.equal((await coord.readExternalProtocolTask(chat, started.taskIds[1]!)).task.status, 'pending')
   await until(() => turns.has(first.sessionId))
-  const live = globalThis.__agentViewerCoordinatorControllers!.get(chat.runId)!
+  const live = globalThis.__brumbyCoordinatorControllers!.get(chat.runId)!
   assert.equal((await coord.completeExternalProtocolTask(live.sdkIdentities.get(first.id)!, {
     taskId: started.taskIds[0]!, summary: 'Fixture prerequisite complete',
   })).accepted, true)

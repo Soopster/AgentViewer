@@ -33,7 +33,7 @@ There is no test runner and no lint script. Type-checking is the verification st
 - OpenTUI: `npm run tui:check` (uses `tsconfig.opentui.json` with `jsxImportSource: "@opentui/react"`)
 - Legacy Ink TUI: `tsconfig.tui.json` covers `tui/**` + `lib/**`
 
-`bin/agent-viewer.mjs` is the published `npx @soopster/agent-viewer` entrypoint — it dispatches to OpenTUI (default), `web` (Next.js), or `--legacy` (Ink). Adding flags or modes belongs here.
+`bin/brumby.mjs` is the published `npx @soopster/brumby` entrypoint — it dispatches to OpenTUI (default), `web` (Next.js), or `--legacy` (Ink). Adding flags or modes belongs here.
 
 ## Architecture
 
@@ -44,7 +44,7 @@ before changing it, and write new findings there.
 ### Base shell and feature plugins (Web and OpenTUI)
 
 New app functionality should be implemented through the plugin system. Read
-`.agents/skills/agent-viewer-plugins/SKILL.md` for authoring and customization.
+`.agents/skills/brumby-plugins/SKILL.md` for authoring and customization.
 Web and OpenTUI share manifests, enablement, identities, domain logic and behavior
 contracts; renderer adapters remain separate. The shell owns layout, focus,
 session identity, command dispatch and runtime lifetimes. Plugins own feature
@@ -79,7 +79,7 @@ Persistent plugin UI uses `widgets` (`lib/plugins/widgetHost.ts`, loader lists
 Settled-turn behavior uses the `afterTurn` hook. ⌃K chords come from a command's
 `tuiChord`; only window commands stay in `tui/opentui/shortcutKeys.ts`.
 Every Web dashboard tab (including the default run dashboard) is a plugin
-dashboard. Users' own mods load from `~/.config/agent-viewer/plugins`
+dashboard. Users' own mods load from `~/.config/brumby/plugins`
 (`lib/plugins/localPlugins.ts`), never from a project directory. A mod with a
 `provider` export is an agent backend: an instance of the `mod` provider
 (`lib/modProvider.ts`). Mod views are data drawn by the bundled `mod-views`
@@ -93,7 +93,7 @@ Each provider follows the same pattern in `lib/`:
 
 - `<provider>Client.ts` — SDK wiring, server-singleton client, session listing/resume
 - `<provider>Mapper.ts` — translates provider-native events into the shared `SessionMessage` shape
-- `<provider>Tags.ts` / `<provider>Metadata.ts` — local-only tag/title overrides for providers that can't mutate their own metadata (stored under `.agent-viewer-data/`)
+- `<provider>Tags.ts` / `<provider>Metadata.ts` — local-only tag/title overrides for providers that can't mutate their own metadata (stored under `.brumby-data/`)
 
 `lib/sessionBackend.ts` is the unified facade: it reads the active provider from `lib/providerState.ts` and delegates to the correct client/mapper. `lib/provider.ts` declares per-provider `SessionCapabilities` (which controls reflect in the UI: fork, rewind, rollback, delete, share, summarize, etc.). When adding a provider, wire it through both files plus `isAgentProvider`.
 
@@ -124,7 +124,7 @@ independent, tool-less auditor decides continue / complete / blocked, and a
 goal per provider + instance + session, stored locally.
 
 - `lib/sessionGoals.ts` — shared shape, key scheme (`[provider, instance, sessionId]`), token counting, continuation prompt, audit schema and parser.
-- `lib/sessionGoalStore.ts` — `.agent-viewer-data/session-goals.json`.
+- `lib/sessionGoalStore.ts` — `.brumby-data/session-goals.json`.
 - `lib/sessionGoalEngine.ts` — the observer. `ensureSessionGoalEngine()` is armed by the goal route and by the TUI service; on a settle it waits 2s (transcript writes trail the running-entry clear), audits, then sends one continuation and drains the stream so the provider generator runs. Stops on budget, continuation cap, or a non-`continue` decision.
 - `app/api/sessions/[sessionId]/goal/route.ts` — GET/POST/PATCH/DELETE.
 - Web and OpenTUI: `plugins/goals/{web,tui}/` composer accessories, reached with the `goal` palette command, state owned by the plugin.
@@ -139,7 +139,7 @@ Verification: `npm run goals:smoke` (the route) and `sessionGoalSmoke.tsx`
 
 ### Persistent search index
 
-`lib/sessionPersistence.ts` mirrors session metadata + messages into a SQLite database at `.agent-viewer-data/session-index/index.sqlite`. The file is large (~1570 lines) and load-bearing — it backs `/api/session-index/{search,rebuild,stats}` and the in-app session search UI. Key entry points: `syncPersistedSessions`, `syncPersistedSessionMessages`, `searchPersistedSessions`, `readPersistedIndexStats`, `removePersistedSession`, `clearPersistedSessionIndex`.
+`lib/sessionPersistence.ts` mirrors session metadata + messages into a SQLite database at `.brumby-data/session-index/index.sqlite`. The file is large (~1570 lines) and load-bearing — it backs `/api/session-index/{search,rebuild,stats}` and the in-app session search UI. Key entry points: `syncPersistedSessions`, `syncPersistedSessionMessages`, `searchPersistedSessions`, `readPersistedIndexStats`, `removePersistedSession`, `clearPersistedSessionIndex`.
 
 **`node:sqlite` import quirk** (load-bearing — see commit `5099252`): `node:sqlite` cannot be statically imported because Turbopack/Next bundling rewrites it and breaks the runtime. Use the existing `(0, eval)('import("node:sqlite")')` indirection inside `openDatabase()` to bypass the bundler — do not "clean up" this eval.
 
@@ -148,11 +148,11 @@ Verification: `npm run goals:smoke` (the route) and `sessionGoalSmoke.tsx`
 The host ships only `dark`, `light` (and the TUI's `terminal-palette`); every other theme is **data in a theme-pack plugin** (`plugins/themes-classic`, `-brand`, `-material`, `-terminal`), and mods can contribute them too (`themes` in `plugin.json`). A theme is `{ id, label, category, icon?, css?, rules?, tui? }`: `css` is Web CSS-variable declarations (the host wraps them in `[data-theme="<id>"]`), `rules` is bundled-plugin-only extra CSS (the `imessage` message list, the `terminal`/`paper` backdrops), `tui` is a whole 19-colour `palette` or five `swatch`es plus an optional menu label/description and `menu: 'omz'`.
 
 - **Registries are runtime, not unions.** `Theme` and `TuiThemeMode` are `string`. `registerTheme` (`lib/themes.ts`) and `registerTuiPluginTheme` (`tui/opentui/app/themes.ts`) mutate `THEMES`/`THEME_META`/`THEME_GROUPS` (and the TUI's light/dark/omz lists) in place; `lib/plugins/themeContributions.ts` and `tui/opentui/shell/pluginThemes.ts` keep them in step with enabled plugins (registered while enabled, removed on disable/unload, only what changed is touched). Built-in ids cannot be replaced.
-- **First paint is server-rendered.** `app/layout.tsx` renders every bundled theme's `<style id="agent-viewer-theme-<id>">` at the end of `<body>` (after the page stylesheets, so a theme's `rules` win ties as they did in `globals.css`), and its inline script sets `data-theme` and `data-theme-category`. Shared rules (`color-scheme`, native widgets) key on `[data-theme-category]`, never on lists of theme names — `applyTheme` sets it too.
+- **First paint is server-rendered.** `app/layout.tsx` renders every bundled theme's `<style id="brumby-theme-<id>">` at the end of `<body>` (after the page stylesheets, so a theme's `rules` win ties as they did in `globals.css`), and its inline script sets `data-theme` and `data-theme-category`. Shared rules (`color-scheme`, native widgets) key on `[data-theme-category]`, never on lists of theme names — `applyTheme` sets it too.
 - **A stored theme outlives its plugin.** An id nothing provides resolves to the light default and stays in `localStorage`/`tui.json`, so the choice returns when the plugin does. `tui/viewSpec.ts` does the same for plugin transcript views (`<plugin>.<view>`).
 - **Mod CSS is data, not code**: `css` is refused if it holds braces, `@`-rules, `url()`, backslashes or `<>`; mod theme ids are prefixed with the mod id; `rules` from a mod is ignored.
 - **The desk keeps its own colours** (`DESK_COLORS` in `plugins/desk/tui/DeskView.tsx`); `THEME <GO>` only switches to the Bloomberg themes when `themes-classic` is on.
-- Authoring guide: `.agents/skills/agent-viewer-themes/SKILL.md`. Menus sort by label within each group (Web and TUI), never by registration order.
+- Authoring guide: `.agents/skills/brumby-themes/SKILL.md`. Menus sort by label within each group (Web and TUI), never by registration order.
 - `scripts/themeRegistrySmoke.ts` pins the registry, the mod parser, the plugin-manager headings and the packs (disabling `themes-brand` removes exactly its themes). Moving the built-ins out was verified by comparing every custom property of all 113 Web themes against the old stylesheet (0 differences of 3,834 values) and every TUI palette, label, description and group against the old tables (217 themes, 0 differences).
 
 ### Two terminal UIs
@@ -174,7 +174,7 @@ Both TUIs depend on the same `lib/` provider layer — changes to `sessionBacken
 
 ### Local data
 
-`.agent-viewer-data/` (gitignored) stores per-provider local-only state: tags, title overrides, selected provider. Do not commit it; do not expect it to exist on first run.
+`.brumby-data/` (gitignored) stores per-provider local-only state: tags, title overrides, selected provider. Do not commit it; do not expect it to exist on first run.
 
 ### Stack notes
 
@@ -218,7 +218,7 @@ Also: never `Read` `package-lock.json` (~573 KB), `pnpm-lock.yaml` (~360 KB), or
 
 Concrete recipes for typical asks. Each lists every file you usually need to touch.
 
-- **Add a new tool card** (e.g. a new SDK tool to render specially) → `components/MessageItem.tsx` for the web card, registered with `registerToolCard([...names], Component)` (`components/message-view/toolCardRegistry.ts`; a plugin imports it from `components/shell/sdk`, a later registration overrides a native card and unregistering restores it) and, for HTML export, `registerExportToolCard` in `lib/exportRegistry.ts`; for the terminal `registerTuiToolFormatter` (`tui/format/registry.ts`, consulted before the built-in formatting); a new kind of text block is a plugin `blocks` pattern or `registerBlockParser` (`lib/blockRegistry.ts`) → `plugin_block`; the full list of registries is `.agents/skills/agent-viewer-plugins/references/extension-points.md`; `tui/format.ts` for both TUIs (formats are shared); `lib/threading.ts` only if the tool needs new block-grouping logic. Tool color: add a `--t-<name>` var in each `[data-theme="…"]` block in `app/globals.css`.
+- **Add a new tool card** (e.g. a new SDK tool to render specially) → `components/MessageItem.tsx` for the web card, registered with `registerToolCard([...names], Component)` (`components/message-view/toolCardRegistry.ts`; a plugin imports it from `components/shell/sdk`, a later registration overrides a native card and unregistering restores it) and, for HTML export, `registerExportToolCard` in `lib/exportRegistry.ts`; for the terminal `registerTuiToolFormatter` (`tui/format/registry.ts`, consulted before the built-in formatting); a new kind of text block is a plugin `blocks` pattern or `registerBlockParser` (`lib/blockRegistry.ts`) → `plugin_block`; the full list of registries is `.agents/skills/brumby-plugins/references/extension-points.md`; `tui/format.ts` for both TUIs (formats are shared); `lib/threading.ts` only if the tool needs new block-grouping logic. Tool color: add a `--t-<name>` var in each `[data-theme="…"]` block in `app/globals.css`.
 - **Add a provider** → new `lib/<provider>Client.ts` + `<provider>Mapper.ts`; extend the `AgentProvider` union and `isAgentProvider` in `lib/types.ts`/`lib/provider.ts`; add a `<PROVIDER>_CAPABILITIES` constant + branch in `getProviderCapabilities`; add provider branches throughout `lib/sessionBackend.ts` (every backend op switches on provider); add an entry to `PROVIDER_SELECT_OPTIONS` in `components/CommandPalette.tsx`.
 - **Add a theme** → add an entry to a theme pack's `themes` (`plugins/themes-*/manifest.ts`): `css` for the Web, `tui` (palette or swatches) for the terminal; or ship it from a mod. No union, `globals.css` or `tui/theme.ts` edits.
 - **Add a feature command-palette entry** → its plugin manifest. Both palettes derive feature commands from `lib/plugins/catalog.ts`; edit `components/CommandPalette.tsx` only for core shell behavior.

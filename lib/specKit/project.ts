@@ -49,7 +49,7 @@ export async function initProject(root: string): Promise<string[]> {
   for (const name of TEMPLATES) await add(`.specify/templates/${name}.md`, localized(readFileSync(specKitLibrary.template(name), 'utf8')))
   await add(CONSTITUTION_PATH, localized(readFileSync(templatePath(root, 'constitution-template'), 'utf8')))
   await add('.specify/.gitignore', 'feature.json\n')
-  await add('.specify/init-options.json', `${JSON.stringify({ ai: 'agent-viewer', script: 'none', feature_numbering: 'sequential', speckit_version: specKitLibrary.version() }, null, 2)}\n`)
+  await add('.specify/init-options.json', `${JSON.stringify({ ai: 'brumby', script: 'none', feature_numbering: 'sequential', speckit_version: specKitLibrary.version() }, null, 2)}\n`)
   return created
 }
 

@@ -9,15 +9,15 @@ import type { AgentProvider, SessionMessage } from '../lib/types'
 import type { PluginSessionRef } from '../lib/plugins/bookmarks'
 
 const original = process.cwd()
-const dir = mkdtempSync(path.join(tmpdir(), 'av-conversation-'))
-const data = path.join(dir, '.agent-viewer-data')
+const dir = mkdtempSync(path.join(tmpdir(), 'brumby-conversation-'))
+const data = path.join(dir, '.brumby-data')
 mkdirSync(data)
 process.chdir(dir)
-process.env.AGENT_VIEWER_PLUGINS_DIR = path.join(dir, 'plugins')
-process.env.AGENT_VIEWER_CONVERSATIONS_DIR = path.join(data, 'conversations')
-process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(data, 'plugins.json')
-writeFileSync(process.env.AGENT_VIEWER_PLUGIN_SETTINGS, JSON.stringify({ version: 1, disabled: ['project-memory'] }))
-process.env.AGENT_VIEWER_RECOVERY_DIR = path.join(data, 'turns')
+process.env.BRUMBY_PLUGINS_DIR = path.join(dir, 'plugins')
+process.env.BRUMBY_CONVERSATIONS_DIR = path.join(data, 'conversations')
+process.env.BRUMBY_PLUGIN_SETTINGS = path.join(data, 'plugins.json')
+writeFileSync(process.env.BRUMBY_PLUGIN_SETTINGS, JSON.stringify({ version: 1, disabled: ['project-memory'] }))
+process.env.BRUMBY_RECOVERY_DIR = path.join(data, 'turns')
 writeFileSync(path.join(data, 'provider-instances.json'), JSON.stringify({ version: 1,
   instances: [{ provider: 'codex', id: 'work', displayName: 'Work', environment: { SAMPLE: 'secret-config' } }] }))
 const message = (role: 'user'|'assistant', text: string, uuid: string, session = 'same'): SessionMessage => ({

@@ -8,14 +8,14 @@ import path from 'node:path'
 const cwd = process.cwd()
 const dir = await fs.mkdtemp(path.join(tmpdir(), 'web-preferences-'))
 const original = fs.readFile
-const file = path.join(dir, '.agent-viewer-data', 'tui.json')
+const file = path.join(dir, '.brumby-data', 'tui.json')
 let reads = 0
 try {
   process.chdir(dir)
   await fs.mkdir(path.dirname(file))
   await fs.writeFile(file, JSON.stringify({ sidebarSort: 'time', hideScratchSessions: true, padding: 'a'.repeat(250000) }))
   fs.readFile = (...args) => {
-    if (String(args[0]).endsWith('/.agent-viewer-data/tui.json')) reads++
+    if (String(args[0]).endsWith('/.brumby-data/tui.json')) reads++
     return original(...args)
   }
   syncBuiltinESMExports()

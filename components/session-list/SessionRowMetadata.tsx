@@ -30,7 +30,7 @@ export function SessionRowMetadata({ session, selected, hovered, editor }: {
   return (<div style={{ marginTop: 3, display: 'flex', alignItems: 'center', gap: 6, minHeight: 18 }}>
         <span
           title={session.sessionId}
-          className="av-session-id"
+          className="brumby-session-id"
           style={{
             fontFamily: "'IBM Plex Mono', monospace",
             fontSize: 10,

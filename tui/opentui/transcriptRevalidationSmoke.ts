@@ -45,7 +45,7 @@ server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const address = server.address()
 assert.ok(address && typeof address === 'object')
-process.env.AGENT_VIEWER_ATTACH = 'http://127.0.0.1:' + address.port
+process.env.BRUMBY_ATTACH = 'http://127.0.0.1:' + address.port
 const release = retainTranscriptSession(session)
 const read = () => readAndBuildTranscriptAsync(session, 'balanced', true)
 try {

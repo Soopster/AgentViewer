@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { SessionAlertMode } from '../domain/alerts'
 
-const KEY = 'agent-viewer:session-alerts:v1'
+const KEY = 'brumby:session-alerts:v1'
 let mode: SessionAlertMode = 'in-app'
 let loaded = false
 const listeners = new Set<() => void>()

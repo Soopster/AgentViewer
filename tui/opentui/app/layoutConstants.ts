@@ -19,7 +19,7 @@ import type { WindowSurfaceKind } from '../windowSurfaceNames'
 // modest session) and an escape hatch for very tall terminals.
 export const READER_CARD_WINDOW = Math.max(
   40,
-  Number.parseInt(process.env.AGENT_VIEWER_READER_WINDOW ?? '', 10) || 120
+  Number.parseInt(process.env.BRUMBY_READER_WINDOW ?? '', 10) || 120
 )
 // Grid tiles share the same budget for both the worker tail and native
 // layout. Quantize the delivery to avoid refetching on every resize tick.
@@ -43,7 +43,7 @@ export function scrollbackTailSize(height: number, paneCount: number) {
 // which is only acceptable because a slide is invisible (see the layout-pass
 // fixup below) and starts long before the mounted content runs out.
 export const READER_WINDOW_SLIDE = clamp(
-  Number.parseInt(process.env.AGENT_VIEWER_READER_SLIDE ?? '', 10) || 8,
+  Number.parseInt(process.env.BRUMBY_READER_SLIDE ?? '', 10) || 8,
   1,
   Math.floor(READER_CARD_WINDOW / 2)
 )
@@ -110,7 +110,7 @@ export const SURFACE_PANEL_ROW_STEP = 2
 export const SESSION_CACHE_LIMIT = 8
 // Sessions whose provider-recorded subagents have been read for the sidebar.
 export const SUBAGENT_SUMMARY_CACHE_LIMIT = 64
-export const WORKTREE_TASK_CWD_SEGMENT = `${sep}.agent-viewer-worktrees${sep}`
+export const WORKTREE_TASK_CWD_SEGMENT = `${sep}.brumby-worktrees${sep}`
 const MESSAGE_SCROLL_ACCELS = {
   accelerated: new MacOSScrollAccel(),
   steady: new LinearScrollAccel(),

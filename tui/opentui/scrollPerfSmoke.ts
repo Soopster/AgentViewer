@@ -1,4 +1,4 @@
-// Scroll-reliability benchmark/smoke: the App.tsx render canary (AGENT_VIEWER_PERF)
+// Scroll-reliability benchmark/smoke: the App.tsx render canary (BRUMBY_PERF)
 // and transcriptPerf.tsx cover steady-state frame timing and memory, but nothing
 // exercises rapid/velocity scroll specifically — the scenario most likely to drop
 // frames or misalign the reader's sliding window.
@@ -25,7 +25,7 @@
 //     transition and checks the model's invariants.
 //
 // Usage: bun run ./tui/opentui/scrollPerfSmoke.ts
-// Env: AGENT_VIEWER_READER_WINDOW to match a non-default App.tsx window size.
+// Env: BRUMBY_READER_WINDOW to match a non-default App.tsx window size.
 import assert from 'node:assert/strict'
 import { buildThreadedMessages } from '../../lib/threading'
 import type { ContentBlock, SessionMessage } from '../../lib/types'
@@ -101,7 +101,7 @@ assert.ok(totalCards >= MESSAGE_COUNT * 0.5, `expected a substantial card count,
 // representative — cross-check against App.tsx's READER_* constants when either
 // side changes.
 
-const READER_CARD_WINDOW = Math.max(40, Number.parseInt(process.env.AGENT_VIEWER_READER_WINDOW ?? '', 10) || 240)
+const READER_CARD_WINDOW = Math.max(40, Number.parseInt(process.env.BRUMBY_READER_WINDOW ?? '', 10) || 240)
 const READER_WINDOW_SLIDE = Math.floor(READER_CARD_WINDOW / 2)
 const READER_WINDOW_MARGIN = Math.max(8, Math.floor(READER_CARD_WINDOW / 10))
 

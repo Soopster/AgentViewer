@@ -53,7 +53,7 @@ async function moved(up, long = false) {
   for (let left = up; left > 0; left -= 400) { await page.mouse.wheel(0, -Math.min(400, left)); await page.waitForTimeout(16) }
   await page.waitForTimeout(up % 2 ? 40 : 500) // odd: they arrive before the gesture has settled
   const result = await page.evaluate(async () => {
-    const node = document.querySelector('.av-timeline-scroll')
+    const node = document.querySelector('.brumby-timeline-scroll')
     const box = node.getBoundingClientRect()
     const shown = () => [...node.querySelectorAll('[data-timeline-key]')].map(row => ({ key: row.dataset.timelineKey, top: row.getBoundingClientRect().top, bottom: row.getBoundingClientRect().bottom }))
     const gap = () => node.scrollHeight - node.scrollTop - node.clientHeight

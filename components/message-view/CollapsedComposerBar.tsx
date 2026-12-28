@@ -27,10 +27,10 @@ export function CollapsedComposerBar(props: CollapsedComposerBarProps) {
             position: 'relative',
           }}
         >
-          <div ref={setCornerSlot} className="av-corner-slot" data-collapsed />
+          <div ref={setCornerSlot} className="brumby-corner-slot" data-collapsed />
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={() => setComposerCollapsed(false)}
             title="Expand composer"
             style={{

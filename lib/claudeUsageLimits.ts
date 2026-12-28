@@ -2,7 +2,7 @@
 //
 // The Agent SDK exports the exact message prefixes its rate-limit and billing
 // generators emit, so consumers can tell "you are out of usage" apart from
-// "the API hiccuped" without guessing at prose. agent-viewer needs that split
+// "the API hiccuped" without guessing at prose. brumby needs that split
 // in two places:
 //
 //   1. Retry policy. isTransientSendError() matches "rate limit" and friends
@@ -36,7 +36,7 @@ const ORG_POLICY = safePrefixes(ORG_POLICY_LIMIT_PREFIXES)
 const TRANSITION = safePrefixes(USAGE_TRANSITION_PREFIXES)
 const WARNING = safePrefixes(USAGE_WARNING_PREFIXES)
 
-// The prefixes describe the START of the generated message, but agent-viewer
+// The prefixes describe the START of the generated message, but brumby
 // often sees them wrapped by a result envelope ("Claude run ended with an
 // error: ..."), so match on a normalized-whitespace containment rather than a
 // strict startsWith. The strings are long and distinctive enough that this

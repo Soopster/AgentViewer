@@ -42,7 +42,7 @@ assert.deepEqual(claudeCacheUsageItems(null), [])
 for (const role of ['lead', 'teammate'] as const) {
   const tools = buildCoordinatorCopilotTools({ runId: 'run', agentId: 'agent', token: 'fixture', role })
   assert.deepEqual(tools.map(tool => tool.name), coordinatorToolSpecsForRole(role).map(tool => tool.name))
-  assert.ok(tools.every(tool => tool.namespace?.name === 'agent_viewer_coordinator' && tool.skipPermission))
+  assert.ok(tools.every(tool => tool.namespace?.name === 'brumby_coordinator' && tool.skipPermission))
   for (const name of ['coord_status', 'coord_read_inbox', 'coord_complete_task']) {
     assert.equal(tools.find(tool => tool.name === name)?.defer, 'never', `${name} must work before discovery`)
   }

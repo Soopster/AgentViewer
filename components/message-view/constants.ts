@@ -3,7 +3,7 @@ import type { SendAttachment } from '../../lib/types'
 import type { TranscriptFilter } from './types'
 
 export const SENT_HISTORY_MAX = 200
-const SENT_HISTORY_STORAGE_KEY = 'agent-viewer:composer-sent-history'
+const SENT_HISTORY_STORAGE_KEY = 'brumby:composer-sent-history'
 export function readLocalStorageValue(key: string): string | null {
   if (typeof window === 'undefined') return null
   try {
@@ -94,6 +94,6 @@ export const ESTIMATED_CHARS_PER_LINE = 92
 export const TIMELINE_BOTTOM_GUTTER_PX = 72
 export const TIMELINE_TARGET_TOP_GUTTER_PX = 72
 export const SPINNER_FRAMES = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷']
-export const COMPOSER_DRAFT_STORAGE_PREFIX = 'agentViewer:composerDraft:v1:'
+export const COMPOSER_DRAFT_STORAGE_PREFIX = 'brumby:composerDraft:v1:'
 export const COMPOSER_QUEUE_LOCAL_INLINE_LIMIT = 256 * 1024
 export const SEND_ATTACHMENT_TYPES = new Set<SendAttachment['type']>(['file', 'directory', 'selection', 'image', 'mention', 'skill', 'blob', 'agent', 'extension_context'])

@@ -23,7 +23,7 @@ let blameReads = 0
 const daemon = createServer((request, response) => {
   const url = new URL(request.url, 'http://x')
   response.setHeader('content-type', 'application/json')
-  if (url.pathname === '/api/version') return response.end(JSON.stringify({ name: 'agent-viewer', version: 'test' }))
+  if (url.pathname === '/api/version') return response.end(JSON.stringify({ name: 'brumby', version: 'test' }))
   if (url.pathname === '/api/provenance/blame') { blameReads++; return response.end(JSON.stringify(blame)) }
   if (url.pathname === '/api/line-cost') return response.end(JSON.stringify({ file: null }))
   response.statusCode = 404
@@ -66,7 +66,7 @@ function loadExtension(api) {
     return require(extensionPath)
   } finally { Module._load = original }
 }
-const serverScript = fileURLToPath(new URL('../bin/agent-viewer-lsp.mjs', import.meta.url))
+const serverScript = fileURLToPath(new URL('../bin/brumby-lsp.mjs', import.meta.url))
 const extensionDir = mkdtempSync(path.join(os.tmpdir(), 'agent-blame-ext-'))
 writeFileSync(path.join(extensionDir, 'server.json'), JSON.stringify({ node: process.execPath, script: serverScript }))
 const doc = (file, scheme = 'file') => ({ uri: { scheme, toString: () => scheme === 'file' ? pathToFileURL(file).href : `${scheme}:${file}` } })
@@ -147,11 +147,11 @@ assert.deepEqual(serverCommand({ get: () => ['my-lsp', '--x'] }, extensionDir), 
 assert.deepEqual(serverCommand({ get: () => [] }, extensionDir), [process.execPath, serverScript])
 const savedPath = process.env.PATH
 process.env.PATH = ''
-assert.deepEqual(serverCommand({ get: () => [] }, os.tmpdir()), ['npx', '-y', '@soopster/agent-viewer', 'lsp'])
+assert.deepEqual(serverCommand({ get: () => [] }, os.tmpdir()), ['npx', '-y', '@soopster/brumby', 'lsp'])
 process.env.PATH = savedPath
 
 // ── The .vsix ────────────────────────────────────────────────────────────────
-const { buildVsix } = await import('../bin/agent-viewer-lsp-install.mjs')
+const { buildVsix } = await import('../bin/brumby-lsp-install.mjs')
 const vsix = buildVsix({ node: '/x/node', script: '/x/lsp.mjs' })
 const names = []
 const files = new Map()
@@ -168,7 +168,7 @@ for (let offset = 0; vsix.data.readUInt32LE(offset) === 0x04034b50;) {
 for (const name of ['[Content_Types].xml', 'extension.vsixmanifest', 'extension/package.json', 'extension/extension.js', 'extension/server.json']) assert(names.includes(name), `the .vsix has no ${name}: ${names}`)
 assert.deepEqual(JSON.parse(files.get('extension/server.json')), { node: '/x/node', script: '/x/lsp.mjs' })
 assert.equal(String(files.get('extension/extension.js')), String(require('node:fs').readFileSync(extensionPath)))
-assert.match(String(files.get('extension.vsixmanifest')), /Id="agent-blame" Version="0\.1\.0" Publisher="agent-viewer"/)
+assert.match(String(files.get('extension.vsixmanifest')), /Id="agent-blame" Version="0\.1\.0" Publisher="brumby"/)
 
 daemon.close()
 console.log('VS Code Agent blame: hovers and lenses through the real server, saves refresh, a missing daemon warns once, a dead server is not respawned per hover, the .vsix records its server.')

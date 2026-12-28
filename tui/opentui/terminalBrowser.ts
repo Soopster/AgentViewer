@@ -13,11 +13,11 @@ import { spawn } from 'node:child_process'
  */
 
 export function terminalBrowserEnabled(): boolean {
-  return process.env.AGENT_VIEWER_DISABLE_TERMINAL_BROWSER !== '1'
+  return process.env.BRUMBY_DISABLE_TERMINAL_BROWSER !== '1'
 }
 
 export function terminalBrowserCommand(): string {
-  return process.env.AGENT_VIEWER_TERMINAL_BROWSER?.trim() || 'terminal-browser'
+  return process.env.BRUMBY_TERMINAL_BROWSER?.trim() || 'terminal-browser'
 }
 
 export function openInTerminalBrowser(url: string, split: 'right' | 'down' | 'left' | 'up' = 'right'): Promise<void> {

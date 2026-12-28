@@ -15,7 +15,7 @@ try {
   }
   state.writeTuiDiffReviewState(key, snapshot)
   assert.deepEqual(state.readTuiDiffReviewState(key), snapshot)
-  const stored = JSON.parse(await readFile(path.join(cwd, '.agent-viewer-data', 'diff-review-v1.json'), 'utf8'))
+  const stored = JSON.parse(await readFile(path.join(cwd, '.brumby-data', 'diff-review-v1.json'), 'utf8'))
   assert.equal(stored[key].version, 1)
   assert.equal(state.readTuiDiffReviewState('missing').preferences.layoutMode, 'auto')
   state.writeTuiDiffReviewState(key, { ...snapshot, notes: [] })

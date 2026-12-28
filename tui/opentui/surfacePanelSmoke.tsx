@@ -12,7 +12,7 @@ import path from 'path'
 
 // Hermetic: state files resolve from process.cwd(). Import App AFTER chdir.
 const repoRoot = process.cwd()
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-surface-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-surface-smoke-')))
 // The Git surface needs a repository to show anything but its error.
 execFileSync('git', ['init', '-q'])
 const { default: OpenTuiApp } = await import('./App')

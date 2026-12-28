@@ -1,11 +1,11 @@
 'use client'
 
-// Shared controller for the local agentViewer channel bridge. A single instance
+// Shared controller for the local brumby channel bridge. A single instance
 // owns the connection, the persisted config, the live event log, and the global
 // "route composer through bridge" binding so that BOTH the dedicated panel
 // (plugins/bridges/web/ChannelBridgePanel.tsx) and the main composer's send path
 // (components/MessageView.tsx) speak to one connection instead of each opening
-// their own. See lib/channelBridge.ts and channels/agentviewer-channel.ts.
+// their own. See lib/channelBridge.ts and channels/brumby-channel.ts.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -39,8 +39,8 @@ export type ChannelLogEntry =
   | { kind: 'reply'; id: string; text: string; chatId: string }
   | { kind: 'permission'; id: string; request: ChannelPermissionRequestEvent; resolved?: 'allow' | 'deny' }
 
-const CONFIG_STORAGE_KEY = 'agentviewer:channel-bridge-config'
-const ROUTE_STORAGE_KEY = 'agentviewer:channel-bridge-route-composer'
+const CONFIG_STORAGE_KEY = 'brumby:channel-bridge-config'
+const ROUTE_STORAGE_KEY = 'brumby:channel-bridge-route-composer'
 
 type StoredConfig = { baseUrl: string; token: string }
 

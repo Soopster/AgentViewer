@@ -14,10 +14,10 @@ import { EditorPopover, type EditorKeyEvent } from '../../plugins/editor/tui/Edi
 
 const SAMPLE_COUNT = 6
 const P95_BUDGET_MS = Number.parseInt(process.env.EDITOR_COMPLETION_P95_BUDGET_MS ?? '', 10) || 400
-const workspace = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-completion-perf-'))
+const workspace = await mkdtemp(join(tmpdir(), 'brumby-editor-completion-perf-'))
 const sourcePath = join(workspace, 'main.ts')
 const serverPath = join(workspace, 'tsc')
-const originalServer = process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
+const originalServer = process.env.BRUMBY_TYPESCRIPT_LSP_BIN
 let handleKey: ((key: EditorKeyEvent) => boolean) | null = null
 
 const syntaxStyleDefinitions = {
@@ -81,7 +81,7 @@ process.stdin.on('data', (chunk) => {
 `, 'utf8')
   await chmod(serverPath, 0o755)
   await writeFile(sourcePath, 'const seed = 0\n', 'utf8')
-  process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = serverPath
+  process.env.BRUMBY_TYPESCRIPT_LSP_BIN = serverPath
 
   const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<EditorPopover
       cwd={workspace}
@@ -173,8 +173,8 @@ process.stdin.on('data', (chunk) => {
     act(() => setup.renderer.destroy())
   }
 } finally {
-  if (originalServer == null) delete process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
-  else process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = originalServer
+  if (originalServer == null) delete process.env.BRUMBY_TYPESCRIPT_LSP_BIN
+  else process.env.BRUMBY_TYPESCRIPT_LSP_BIN = originalServer
   syntaxStyle.destroy()
   await rm(workspace, { recursive: true, force: true })
 }

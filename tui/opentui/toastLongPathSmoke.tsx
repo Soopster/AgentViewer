@@ -6,7 +6,7 @@ import { DARK_THEME } from '../theme'
 import { ToastOverlay, useToasts } from './ToastOverlay'
 import { toast, dismissAllToasts } from './toastStore'
 
-const PATH = '/Users/lukeryan/Documents/src/some/deeply/nested/project/agentViewer-worktree'
+const PATH = '/Users/lukeryan/Documents/src/some/deeply/nested/project/brumby-worktree'
 
 function SmokeApp({ width, height }: { width: number; height: number }) {
   return <ToastOverlay toasts={useToasts()} theme={DARK_THEME} width={width} height={height} />

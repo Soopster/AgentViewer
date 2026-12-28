@@ -112,7 +112,7 @@ export const ProjectGroup = memo(function ProjectGroup({
   if (explorer) {
     return (
       <div>
-        <div className={`av-project-header av-explorer-folder ${isProjectSelected ? 'av-selected' : ''}`}>
+        <div className={`brumby-project-header brumby-explorer-folder ${isProjectSelected ? 'brumby-selected' : ''}`}>
           <button type="button" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${name}`} aria-expanded={!collapsed}
             onClick={() => setCollapsed((value) => !value)} className="flex shrink-0 cursor-pointer items-center gap-1">
             <ExplorerChevron collapsed={collapsed} />
@@ -120,23 +120,23 @@ export const ProjectGroup = memo(function ProjectGroup({
           </button>
           <span onClick={() => onSelectProject ? onSelectProject(projectKey, name, sessions) : setCollapsed((value) => !value)}
             title={`${name} · ${sessions.length} session${sessions.length === 1 ? '' : 's'}`}
-            className="av-explorer-name min-w-0 flex-1 truncate" style={tone ? { fontWeight: 600 } : undefined}>
+            className="brumby-explorer-name min-w-0 flex-1 truncate" style={tone ? { fontWeight: 600 } : undefined}>
             {name}
           </span>
         </div>
         {!collapsed && (
-          <div className="av-explorer-branch">
+          <div className="brumby-explorer-branch">
             {dated ? dated.map((bucket) => {
               const bucketKey = `${projectKey}:date:${bucket.label}`
               const folded = collapsedDates.has(bucketKey) !== isDateBucketCollapsedByDefault(bucket.label)
               return (
                 <div key={bucketKey}>
                   <button type="button" aria-expanded={!folded} data-date-group={bucket.label} onClick={() => toggleDate(bucketKey)}
-                    title={`${bucket.items.length} session${bucket.items.length === 1 ? '' : 's'}`} className="av-explorer-date">
+                    title={`${bucket.items.length} session${bucket.items.length === 1 ? '' : 's'}`} className="brumby-explorer-date">
                     <ExplorerChevron collapsed={folded} />
                     {bucket.label}
                   </button>
-                  {!folded && <div className="av-explorer-branch av-explorer-branch-date">{renderSessions(bucket.items)}</div>}
+                  {!folded && <div className="brumby-explorer-branch brumby-explorer-branch-date">{renderSessions(bucket.items)}</div>}
                 </div>
               )
             }) : renderSessions(sessions)}
@@ -152,7 +152,7 @@ export const ProjectGroup = memo(function ProjectGroup({
       <div
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
-        className={`av-project-header ${isProjectSelected ? 'av-selected' : ''}`}
+        className={`brumby-project-header ${isProjectSelected ? 'brumby-selected' : ''}`}
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -175,7 +175,7 @@ export const ProjectGroup = memo(function ProjectGroup({
         {/* Name: loads project consolidated view */}
         <span
           onClick={() => onSelectProject ? onSelectProject(projectKey, name, sessions) : setCollapsed(v => !v)}
-          className="av-project-name"
+          className="brumby-project-name"
           style={{
             fontSize: 12,
             fontWeight: 600,

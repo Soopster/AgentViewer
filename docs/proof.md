@@ -60,8 +60,8 @@ refuses when another account or session is selected.
 ## Local storage and limits
 
 Configuration, receipts and logs live in
-`~/.config/agent-viewer/proof/<worktree-path-hash>/`, outside tracked source.
-`AGENT_VIEWER_PROOF_DIR` overrides that base directory, useful for isolated tests.
+`~/.config/brumby/proof/<worktree-path-hash>/`, outside tracked source.
+`BRUMBY_PROOF_DIR` overrides that base directory, useful for isolated tests.
 Different worktrees keep independent state. Only one run can be active per
 worktree across app processes. Dead workers are recorded as interrupted after a
 ten-second startup grace period.

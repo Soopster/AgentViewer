@@ -38,7 +38,7 @@ if (!view) {
   process.exit(0)
 }
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-picker-fit-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-picker-fit-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
 const { mock } = await import(bunTestSpecifier) as {

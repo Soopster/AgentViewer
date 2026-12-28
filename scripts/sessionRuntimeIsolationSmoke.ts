@@ -5,7 +5,7 @@ import { setRunningSession, getRunningSession, clearRunningSession, interruptRun
 const id = `runtime-isolation-${Date.now()}`
 await withProviderInstance('codex', 'codex', async () => {
   const base = currentProviderInstance()!
-  const scope = <T>(name: string, run: () => T): T => globalThis.__agentViewerProviderInstanceStorage!.run({ instance: { ...base, id: name } }, run)
+  const scope = <T>(name: string, run: () => T): T => globalThis.__brumbyProviderInstanceStorage!.run({ instance: { ...base, id: name } }, run)
   const interrupted: string[] = [], steered: string[] = []
   const register = (name: string) => scope(name, () => {
     setRunningSession(id, { provider: 'codex', requestId: 'same-turn', interrupt: async () => { interrupted.push(name) }, steer: async () => { steered.push(name); return name } })
@@ -15,8 +15,8 @@ await withProviderInstance('codex', 'codex', async () => {
   assert.equal(getRunningSession(id, { provider: 'codex', providerInstanceId: 'audit-A' })?.providerInstanceId, 'audit-A')
   assert.equal(listRunningSessionRefs().filter(ref => ref.sessionId === id).length, 2)
   assert.equal(listWaitingSessions().filter(ref => ref.sessionId === id).length, 2)
-  globalThis.__agentViewerProviderInstanceStorage!.exit(() => assert.throws(() => getRunningSession(id), /ambiguous session ID/))
-  globalThis.__agentViewerProviderInstanceStorage!.exit(() => assert.throws(
+  globalThis.__brumbyProviderInstanceStorage!.exit(() => assert.throws(() => getRunningSession(id), /ambiguous session ID/))
+  globalThis.__brumbyProviderInstanceStorage!.exit(() => assert.throws(
     () => setWaitingSession({ sessionId: id, provider: 'codex', backgroundTasks: [], sessionCrons: [] }),
     /ambiguous session ID/,
   ))

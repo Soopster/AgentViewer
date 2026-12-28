@@ -26,7 +26,7 @@ const defaultDeps: PrWatchDeps = {
     const result = await promptSessionUnattended(watch.provider, watch.sessionId, { message: prompt })
     if (result.outcome === 'failed') throw new Error(result.error ?? 'the turn failed')
   },
-  notify: async (watch, title, detail) => (await import('../viewerAttention')).postViewerAttention({ sessionId: watch.sessionId, title, detail }) as unknown as void,
+  notify: async (watch, title, detail) => (await import('../brumbyAttention')).postBrumbyAttention({ sessionId: watch.sessionId, title, detail }) as unknown as void,
 }
 
 const waking = new Set<string>()

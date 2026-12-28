@@ -8,6 +8,8 @@ import { sessionList } from '../state/activity'
 import { activeMachine, clientFor, machines } from '../state/machines'
 import { useStore } from '../state/store'
 import { Pressable } from '../ui/Button'
+import { Header } from '../ui/Header'
+import { Icon, providerIcon } from '../ui/Icon'
 import { sessionPlace } from '../ui/labels'
 import { Notice } from '../ui/Notice'
 import { useTheme } from '../ui/theme'
@@ -19,9 +21,13 @@ type Rows = { choice: Choice }
 function Item({ choice }: { choice: Choice }) {
   const theme = useTheme()
   return (
-    <Pressable onPress={() => choice.start(choice.from)} layout={{ marginHorizontal: 12, marginBottom: 8, padding: 14, gap: 4 }} style={{ background: theme.card, cornerRadius: 14 }}>
-      <Text fontSize={16} fontWeight="medium" color={theme.text}>{sessionPlace(choice.from)}</Text>
-      <Text fontSize={13} color={theme.muted} numberOfLines={2}>{choice.from.cwd ?? ''}</Text>
+    <Pressable onPress={() => choice.start(choice.from)} layout={{ height: 68, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 14 }} style={{ background: theme.card, cornerRadius: 22 }}>
+      <Icon name={providerIcon(choice.from.provider)} size={22} color={theme.text} />
+      <View layout={{ flex: 1, gap: 2 }}>
+        <Text fontSize={16} fontWeight="semibold" color={theme.text} numberOfLines={1} iosRenderer="core-text">{sessionPlace(choice.from)}</Text>
+        <Text fontSize={13} color={theme.muted} numberOfLines={1} iosRenderer="core-text">{choice.from.cwd ?? ''}</Text>
+      </View>
+      <Icon name="right" size={16} color={theme.faint} />
     </Pressable>
   )
 }
@@ -56,7 +62,8 @@ export function NewSession() {
   }, [sessions, machine, navigation, busy])
   const rows = useRows<Rows>(items, ['choice'])
   return (
-    <View layout={{ flex: 1, paddingTop: insets.top + 8 }} style={{ background: theme.screen }}>
+    <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
+      <Header title="New session" detail="Choose an agent and a folder" onBack={() => navigation.goBack()} />
       {error ? <Notice text={error} tone="bad" /> : null}
       {busy ? <Notice text="Starting…" /> : null}
       <List dataSource={rows} renderers={renderers} estimatedItemSize={76} layout={{ flex: 1 }} contentPadding={{ top: 8, bottom: insets.bottom + 16 }} />

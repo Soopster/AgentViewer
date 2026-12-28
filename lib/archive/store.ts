@@ -12,7 +12,7 @@ export const ARCHIVE_VERSION = 9
 export type ArchiveState = { version: number; finishedAt: number | null; records: Record<string, ArchiveRecord> }
 
 export function archiveDirectory(): string {
-  return process.env.AGENT_VIEWER_ARCHIVE_DIR || path.join(homedir(), '.agent-viewer', 'archive')
+  return process.env.BRUMBY_ARCHIVE_DIR || path.join(homedir(), '.brumby', 'archive')
 }
 
 export function archiveFile(): string {

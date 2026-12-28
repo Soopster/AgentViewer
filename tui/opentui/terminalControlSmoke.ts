@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const dir = mkdtempSync(join(tmpdir(), 'avc-'))
-process.env.AGENT_VIEWER_CONTROL_DIR = dir
+process.env.BRUMBY_CONTROL_DIR = dir
 const { startTerminalControl, parseKeySpec, encodeKeySpecs, respondToControlRequest } = await import('./terminalControl')
-const { runTerminalCli, TERMINAL_CLI_VERBS, findControlSockets } = await import('../../bin/agent-viewer-terminal-cli.mjs')
+const { runTerminalCli, TERMINAL_CLI_VERBS, findControlSockets } = await import('../../bin/brumby-terminal-cli.mjs')
 const { startShell, getShells, resetShellsForTest } = await import('./shellStore')
 
 // Keys.
@@ -20,7 +20,7 @@ assert.equal(encodeKeySpecs(['a', 'B'], false), 'aB')
 assert.throws(() => parseKeySpec('Hyper'), /Unknown key/)
 
 // The launcher mirrors the verb list.
-const launcher = readFileSync(new URL('../../bin/agent-viewer.mjs', import.meta.url), 'utf8')
+const launcher = readFileSync(new URL('../../bin/brumby.mjs', import.meta.url), 'utf8')
 assert.deepEqual(JSON.parse(/const TERMINAL_CLI_VERBS = (\[[^\]]*\])/.exec(launcher)![1].replaceAll("'", '"')), TERMINAL_CLI_VERBS)
 
 // A dead TUI's socket is cleaned, a live one is kept.

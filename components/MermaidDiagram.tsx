@@ -64,7 +64,7 @@ export const MermaidDiagram = memo(function MermaidDiagram({ codeString }: { cod
         }}
       >
         <div
-          className="agent-viewer-mermaid"
+          className="brumby-mermaid"
           style={{ minWidth: 0 }}
           dangerouslySetInnerHTML={{ __html: rendered.svg }}
         />

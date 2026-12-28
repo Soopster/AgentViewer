@@ -19,8 +19,8 @@ import type { TuiTranscriptCard } from '../format'
 import { fileEditStatsFromToolCalls, formatFileEditSummary } from '../../lib/turnEditStats'
 import type { TurnCheckpoint } from '../../lib/checkpoints'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-turn-summary-smoke-')))
-delete process.env.AGENT_VIEWER_ATTACH
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-turn-summary-smoke-')))
+delete process.env.BRUMBY_ATTACH
 
 const assert = (condition: unknown, message: string) => {
   if (!condition) throw new Error(message)
@@ -112,9 +112,9 @@ const DETAIL = {
 const RESETS_AT = Date.now() + 2 * 60 * 60 * 1000
 const LIMITS = { windows: [{ label: '5h', utilization: 82, resetsAt: RESETS_AT }, { label: '7d', utilization: 30, resetsAt: null }], readAt: Date.now() }
 const CHECKPOINTS: TurnCheckpoint[] = [
-  { ref: 'refs/agent-viewer-checkpoints/3', sha: 'sha-later', createdAt: T0 + 60_000, label: 'Now the docs', sessionId: SESSION_ID, provider: 'claude' },
-  { ref: 'refs/agent-viewer-checkpoints/2', sha: 'sha-other', createdAt: T0 + 30_000, label: 'unrelated', sessionId: 'another-session', provider: 'claude' },
-  { ref: 'refs/agent-viewer-checkpoints/1', sha: 'sha-turn', createdAt: T0 + 200, label: 'Fix the parser', sessionId: SESSION_ID, provider: 'claude' },
+  { ref: 'refs/brumby-checkpoints/3', sha: 'sha-later', createdAt: T0 + 60_000, label: 'Now the docs', sessionId: SESSION_ID, provider: 'claude' },
+  { ref: 'refs/brumby-checkpoints/2', sha: 'sha-other', createdAt: T0 + 30_000, label: 'unrelated', sessionId: 'another-session', provider: 'claude' },
+  { ref: 'refs/brumby-checkpoints/1', sha: 'sha-turn', createdAt: T0 + 200, label: 'Fix the parser', sessionId: SESSION_ID, provider: 'claude' },
 ]
 const diffRequests: Array<{ sha: string; until?: string }> = []
 

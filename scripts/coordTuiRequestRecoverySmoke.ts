@@ -22,7 +22,7 @@ if (!phase) {
   } finally { rmSync(fixture, { recursive: true, force: true }) }
 } else {
   process.chdir(process.argv[3]!)
-  delete process.env.AGENT_VIEWER_ATTACH
+  delete process.env.BRUMBY_ATTACH
   const coord = await import('../lib/agentCoordination')
   const identity: ExternalProtocolIdentity = phase === 'accepted'
     ? (await coord.createExternalProtocolRun({ baseCwd: process.cwd(), provider: 'codex', prompt: 'Request recovery fixture', participantName: 'lead' })).participant
@@ -68,12 +68,12 @@ if (!phase) {
     assert.equal(store.getInteractiveCoordinatorState().busy, false)
     assert.equal(await store.runInteractiveCoordinatorAction({ action: 'delegate', detail: 'A different task' }), false)
     assert.equal(sends, 0, 'a new action cannot silently retry the restored request')
-    const directory = path.join(process.cwd(), '.agent-viewer-data', 'coordinator-requests-v1')
+    const directory = path.join(process.cwd(), '.brumby-data', 'coordinator-requests-v1')
     const recordDir = path.join(directory, readdirSync(directory)[0]!)
     assert.equal(statSync(path.join(recordDir, readdirSync(recordDir)[0]!)).mode & 0o777, 0o600)
-    process.env.AGENT_VIEWER_ATTACH = 'http://127.0.0.1:9999'
+    process.env.BRUMBY_ATTACH = 'http://127.0.0.1:9999'
     assert.equal(journal.readPendingCoordinatorRequest(journal.coordinatorRequestScope('codex', session.sessionId)), null, 'remote host must not inherit a local request')
-    delete process.env.AGENT_VIEWER_ATTACH
+    delete process.env.BRUMBY_ATTACH
     assert.equal(journal.readPendingCoordinatorRequest(journal.coordinatorRequestScope('claude', session.sessionId)), null, 'provider identities are distinct')
     assert.equal(await store.retryInteractiveCoordinatorAction(), true)
     assert.equal(sends, 1)
@@ -90,7 +90,7 @@ if (!phase) {
     store.discardInteractiveCoordinatorAction()
     assert.equal(journal.readPendingCoordinatorRequest(scope), null)
     journal.reserveCoordinatorRequest(scope, pending)
-    const root = path.join(process.cwd(), '.agent-viewer-data', 'coordinator-requests-v1')
+    const root = path.join(process.cwd(), '.brumby-data', 'coordinator-requests-v1')
     const directory = path.join(root, readdirSync(root)[0]!)
     const file = path.join(directory, readdirSync(directory).find(file => file.endsWith('.json'))!)
     writeFileSync(file, '{invalid')

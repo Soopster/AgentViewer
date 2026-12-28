@@ -13,7 +13,7 @@ const originalCwd = process.cwd()
 process.chdir(root)
 try {
   const markers = await import('../lib/tui/coordinatorReviewed')
-  const dir = path.join(root, '.agent-viewer-data', 'coordinator-reviewed-v1')
+  const dir = path.join(root, '.brumby-data', 'coordinator-reviewed-v1')
   const file = (scope: string) => path.join(dir, `${createHash('sha256').update(scope).digest('hex')}.json`)
 
   markers.writeCoordinatorReviewed('a', ['r1'])

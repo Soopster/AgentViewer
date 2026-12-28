@@ -63,8 +63,8 @@ export function ApplicationPluginHost({ teamAttention, sessions, selectedSession
 }) {
   // Dismissed island rows stay dismissed across reloads; unreadable storage only re-shows them.
   useEffect(() => webActivityFeed.attachDismissals({
-    load: () => { try { const rows: unknown = JSON.parse(localStorage.getItem('agentViewer:islandDismissed') ?? '[]'); return Array.isArray(rows) ? rows : [] } catch { return [] } },
-    save: rows => { try { localStorage.setItem('agentViewer:islandDismissed', JSON.stringify(rows)) } catch { /* storage unavailable */ } },
+    load: () => { try { const rows: unknown = JSON.parse(localStorage.getItem('brumby:islandDismissed') ?? '[]'); return Array.isArray(rows) ? rows : [] } catch { return [] } },
+    save: rows => { try { localStorage.setItem('brumby:islandDismissed', JSON.stringify(rows)) } catch { /* storage unavailable */ } },
   }), [])
   const shellOverview = useWebShellOverview(shellActions ?? NO_SHELL_ACTIONS)
   const showNotice = useCallback((text: string) => { webNotifications.service.show('info', text) }, [])
@@ -102,7 +102,7 @@ export function ApplicationPluginHost({ teamAttention, sessions, selectedSession
     notice: (text, options) => { webNotifications.service.show('info', text, { urgent: options?.urgent }) },
     desktop: (title, body) => {
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        try { new Notification(`agent-viewer · ${title}`, { body }) } catch { /* host unavailable */ }
+        try { new Notification(`brumby · ${title}`, { body }) } catch { /* host unavailable */ }
       }
     },
   }, focus: webFocus, ide: webIde }), [showNotice])
@@ -209,7 +209,7 @@ export function ApplicationPluginHost({ teamAttention, sessions, selectedSession
   } as const), [cwd, theme, appFocused, modSurfaces, selectedSession, modSessions])
   useModAppHost(modAppSnapshot, modActions)
   // Closes the surface that asked, never another: a view may run a command that opens
-  // a different overlay and then close itself (What's new in Agent Viewer's Try it).
+  // a different overlay and then close itself (What's new in Brumby's Try it).
   const overlaySurface = overlay?.surface ?? null
   const close = useCallback(() => setOverlay(current => (current?.surface === overlaySurface ? null : current)), [overlaySurface])
   // A view opens a file's history in its place, on the same repository.

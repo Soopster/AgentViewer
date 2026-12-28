@@ -34,7 +34,7 @@ function readPairingToken(hash: string): string | null {
 export default function PairPage() {
   const router = useRouter()
   const [status, setStatus] = useState<Status>('pairing')
-  const [message, setMessage] = useState('Pairing with Agent Viewer…')
+  const [message, setMessage] = useState('Pairing with Brumby…')
 
   useEffect(() => {
     const token = readPairingToken(window.location.hash)
@@ -68,13 +68,13 @@ export default function PairPage() {
         const body = (await res.json().catch(() => ({}))) as { scope?: string }
         if (cancelled) return
         setStatus('success')
-        setMessage(body.scope === 'read-only' ? 'Paired read-only. Opening Agent Viewer…' : 'Paired. Opening Agent Viewer…')
+        setMessage(body.scope === 'read-only' ? 'Paired read-only. Opening Brumby…' : 'Paired. Opening Brumby…')
         redirectTimer = window.setTimeout(() => { if (!cancelled) router.replace('/') }, 700)
       })
       .catch(() => {
         if (!cancelled) {
           setStatus('error')
-          setMessage('Could not reach Agent Viewer — check you’re on the same network as the desktop.')
+          setMessage('Could not reach Brumby — check you’re on the same network as the desktop.')
         }
       })
     return () => {
@@ -109,18 +109,18 @@ function PairShell({ status, message }: { status: Status; message: string }) {
             margin: '0 auto 18px',
             background: status === 'error' ? 'var(--red)' : status === 'success' ? 'var(--green)' : 'var(--cyan)',
             boxShadow: status === 'pairing' ? '0 0 0 0 rgba(56,217,245,0.5)' : 'none',
-            animation: status === 'pairing' ? 'agent-viewer-pair-pulse 1.1s ease-in-out infinite' : 'none',
+            animation: status === 'pairing' ? 'brumby-pair-pulse 1.1s ease-in-out infinite' : 'none',
           }}
         />
         <div style={{ fontFamily: DISPLAY, fontSize: 15, fontWeight: 600, marginBottom: 8 }}>
-          {status === 'error' ? 'Pairing failed' : 'Agent Viewer'}
+          {status === 'error' ? 'Pairing failed' : 'Brumby'}
         </div>
         <div style={{ fontFamily: SANS, fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5 }}>
           {message}
         </div>
       </div>
       <style>{`
-        @keyframes agent-viewer-pair-pulse {
+        @keyframes brumby-pair-pulse {
           0%, 100% { opacity: 0.35; transform: scale(0.85); }
           50% { opacity: 1; transform: scale(1); }
         }

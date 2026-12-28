@@ -6,9 +6,9 @@ import { NextRequest } from 'next/server'
 import { EMPTY_MOD_APP } from '../lib/plugins/modApp'
 
 const temp = mkdtempSync(path.join(tmpdir(), 'web-inspection-perf-'))
-process.env.AGENT_VIEWER_INSPECTION_DIR = temp
-process.env.AGENT_VIEWER_PLUGINS_DIR = path.join(temp, 'mods')
-process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(temp, 'settings.json')
+process.env.BRUMBY_INSPECTION_DIR = temp
+process.env.BRUMBY_PLUGINS_DIR = path.join(temp, 'mods')
+process.env.BRUMBY_PLUGIN_SETTINGS = path.join(temp, 'settings.json')
 try {
   const { POST } = await import('../app/api/plugins/inspection/route')
   const sessions = Array.from({ length: 2000 }, (_, i) => ({

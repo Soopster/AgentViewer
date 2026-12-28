@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'focus-smoke-'))
-process.env.AGENT_VIEWER_FOCUS_FILE = path.join(scratch, 'focus.json')
+process.env.BRUMBY_FOCUS_FILE = path.join(scratch, 'focus.json')
 
 const { parseFocusDuration, focusActive, formatFocusRemaining } = await import('../lib/plugins/focusMode')
 const { createNotificationCenter } = await import('../lib/plugins/notifications')
@@ -33,7 +33,7 @@ let state = await nativeFocus.read()
 assert.equal(state.active, null)
 state = await nativeFocus.start(30)
 assert.ok(focusActive(state), 'a started block is active')
-assert.equal(statSync(process.env.AGENT_VIEWER_FOCUS_FILE!).mode & 0o777, 0o600, 'the state file is private')
+assert.equal(statSync(process.env.BRUMBY_FOCUS_FILE!).mode & 0o777, 0o600, 'the state file is private')
 await nativeFocus.hold([{ id: 'a', at: Date.now(), channel: 'toast', title: 'Turn finished' }])
 await nativeFocus.hold([{ id: 'a', at: Date.now(), channel: 'toast', title: 'Turn finished' }])
 state = await nativeFocus.read()

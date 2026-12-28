@@ -15,7 +15,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const bridge = path.join(repo, 'bin', 'agent-viewer-mcp.mjs')
+const bridge = path.join(repo, 'bin', 'brumby-mcp.mjs')
 const origin = process.env.COORD_LIVE_ORIGIN ?? 'http://127.0.0.1:3000'
 const agents = (process.env.COORD_LIVE_AGENTS ?? 'codex,copilot,opencode').split(',').map(s => s.trim()).filter(Boolean)
 const node = process.execPath
@@ -28,8 +28,8 @@ writeFileSync(path.join(cwd, 'README.md'), 'fixture\n')
 execFileSync('git', ['-C', cwd, 'add', '.'])
 execFileSync('git', ['-C', cwd, '-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '-qm', 'fixture'])
 
-const coord = (...args) => JSON.parse(execFileSync(node, [path.join(repo, 'bin', 'agent-viewer.mjs'), 'coord', ...args, '--attach', origin], {
-  cwd, encoding: 'utf8', env: { ...process.env, AGENT_VIEWER_CALLER_PROVIDER: 'claude' },
+const coord = (...args) => JSON.parse(execFileSync(node, [path.join(repo, 'bin', 'brumby.mjs'), 'coord', ...args, '--attach', origin], {
+  cwd, encoding: 'utf8', env: { ...process.env, BRUMBY_CALLER_PROVIDER: 'claude' },
 }))
 
 const runId = coord('run', 'Real agent CLIs live check', '--name', 'live-lead', '--max-agents', String(agents.length + 1)).participant.runId
@@ -40,11 +40,11 @@ const taskFor = Object.fromEntries(agents.map(agent => [agent, coord('call', 'co
 console.log(JSON.stringify({ stage: 'run', runId, cwd, agents }))
 
 const bridgeEnv = (agent) => ({
-  AGENT_VIEWER_COORD_TRANSPORT: 'http',
-  AGENT_VIEWER_MCP_URL: origin,
-  AGENT_VIEWER_COORD_IDENTITY_FILE: path.join(cwd, `.${agent}-identity.json`),
+  BRUMBY_COORD_TRANSPORT: 'http',
+  BRUMBY_MCP_URL: origin,
+  BRUMBY_COORD_IDENTITY_FILE: path.join(cwd, `.${agent}-identity.json`),
 })
-const prompt = (agent) => `You are a teammate in an Agent Viewer Coordinator run. Use the av MCP tools for coordination: call coord_join_run with run_id ${runId} and name ${agent}-tm (do NOT pass provider). Read your inbox, then coord_claim_task with task_id ${taskFor[agent]}, create ${agent}.txt containing done, and coord_complete_task with an honest receipt. Finally write the file .verdict-${agent}.txt containing exactly NONE if no Coordinator tool error or result confused you; otherwise list each confusing one verbatim in that file.`
+const prompt = (agent) => `You are a teammate in a Brumby Coordinator run. Use the av MCP tools for coordination: call coord_join_run with run_id ${runId} and name ${agent}-tm (do NOT pass provider). Read your inbox, then coord_claim_task with task_id ${taskFor[agent]}, create ${agent}.txt containing done, and coord_complete_task with an honest receipt. Finally write the file .verdict-${agent}.txt containing exactly NONE if no Coordinator tool error or result confused you; otherwise list each confusing one verbatim in that file.`
 
 function launch(agent) {
   const env = bridgeEnv(agent)

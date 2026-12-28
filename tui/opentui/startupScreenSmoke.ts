@@ -8,7 +8,7 @@ import { createTestRenderer } from '@opentui/core/testing'
 import { startupScreen } from '../../plugins/loading-screen/tui/startup'
 import { DARK_THEME, LIGHT_THEME } from '../theme'
 
-const config = mkdtempSync(join(tmpdir(), 'agent-viewer-startup-'))
+const config = mkdtempSync(join(tmpdir(), 'brumby-startup-'))
 const previousConfig = process.env.XDG_CONFIG_HOME
 const originalRandom = Math.random
 const markers = new Map([
@@ -33,7 +33,7 @@ try {
     const { unmount: close, cover } = startupScreen.mount(setup.renderer, roll === 0 ? DARK_THEME : LIGHT_THEME)
     Math.random = originalRandom
     try {
-      const selected = readFileSync(join(config, 'agent-viewer', 'loading-screen-last'), 'utf8')
+      const selected = readFileSync(join(config, 'brumby', 'loading-screen-last'), 'utf8')
       assert.notEqual(selected, last)
       observed.add(selected)
       last = selected
@@ -80,13 +80,13 @@ try {
 
       setup.resize(21, 7)
       await setup.renderOnce()
-      assert.match(setup.captureCharFrame(), /AGENT VIEWER/)
+      assert.match(setup.captureCharFrame(), /BRUMBY/)
       assert.ok(!setup.captureCharFrame().includes(marker))
     } finally {
       close()
     }
     await setup.renderOnce()
-    assert.doesNotMatch(setup.captureCharFrame(), /AGENT VIEWER/)
+    assert.doesNotMatch(setup.captureCharFrame(), /BRUMBY/)
   }
   assert.deepEqual(observed, new Set(markers.keys()))
   console.log('Startup screen smoke passed')

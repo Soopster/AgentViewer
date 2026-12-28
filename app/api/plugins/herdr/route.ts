@@ -6,11 +6,11 @@ const headers = { 'Cache-Control': 'no-store' }
 export async function POST(request: Request) {
   const hostname = new URL(request.url).hostname
   if (!['localhost', '127.0.0.1', '[::1]'].includes(hostname)) {
-    return Response.json({ error: 'Herdr is available through the local Agent Viewer daemon.' }, { status: 403, headers })
+    return Response.json({ error: 'Herdr is available through the local Brumby daemon.' }, { status: 403, headers })
   }
   const settings = readPluginSettingsFile()
   if (settings.disabled.includes('herdr')) {
-    return Response.json({ error: 'Enable Herdr in Agent Viewer’s Plugins settings.' }, { status: 403, headers })
+    return Response.json({ error: 'Enable Herdr in Brumby’s Plugins settings.' }, { status: 403, headers })
   }
   const parsed = herdrRequest.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return Response.json({ error: 'Invalid Herdr request.' }, { status: 400, headers })

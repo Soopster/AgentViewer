@@ -1,7 +1,7 @@
 // Shared classifier for "is this send error worth a silent auto-retry?" used by
 // both the web composer (components/MessageView.tsx) and the OpenTUI composer
 // (tui/opentui/App.tsx). Native provider CLIs quietly retry transient API/network
-// blips; agent-viewer mirrors that — but ONLY for errors that are transient AND
+// blips; brumby mirrors that — but ONLY for errors that are transient AND
 // only when the turn produced no output yet, so a retry can't duplicate work.
 //
 // Keep this conservative: a false positive auto-retries a genuinely fatal error

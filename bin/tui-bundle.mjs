@@ -1,4 +1,4 @@
-// What `agent-viewer` runs for the terminal app: a bundle of the source when a current one
+// What `brumby` runs for the terminal app: a bundle of the source when a current one
 // exists, else the source itself, with a bundle built behind it for the next launch.
 //
 // A launch never waits for a build, and a bundle that is missing, out of date or broken only
@@ -12,7 +12,7 @@ import { TUI_ENGINE_ENV } from '../lib/tuiAllocatorEnv.mjs'
 
 export const packageRoot = fileURLToPath(new URL('..', import.meta.url))
 // tui/opentui/workerUrl.ts tells a bundle from the source by this folder's name.
-export const TUI_BUNDLES = path.join(packageRoot, 'node_modules', '.cache', 'agent-viewer-tui')
+export const TUI_BUNDLES = path.join(packageRoot, 'node_modules', '.cache', 'brumby-tui')
 const SOURCE = path.join(packageRoot, 'tui', 'opentui', 'main.tsx')
 
 /** Complete bundles, newest first. Their names are the times they were built. */
@@ -85,11 +85,11 @@ export function noteBundleUse(entrypoint, pid) {
 }
 
 /**
- * The file to launch (tuiCommand). `AGENT_VIEWER_TUI_BUNDLE=0` always runs the source, as does asking for
+ * The file to launch (tuiCommand). `BRUMBY_TUI_BUNDLE=0` always runs the source, as does asking for
  * React's development build, which a bundle does not hold.
  */
 export function tuiEntrypoint(bunLauncher, env = process.env, root = TUI_BUNDLES) {
-  if (env.AGENT_VIEWER_TUI_BUNDLE === '0' || env.AGENT_VIEWER_TUI_REACT_DEV === '1') return SOURCE
+  if (env.BRUMBY_TUI_BUNDLE === '0' || env.BRUMBY_TUI_REACT_DEV === '1') return SOURCE
   const newest = bundles(root)[0]
   if (newest && isCurrentBundle(path.join(root, newest))) {
     const bundle = path.join(root, newest)

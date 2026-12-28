@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-const cwd = mkdtempSync(path.join(tmpdir(), 'agent-viewer-theme-picker-smoke-'))
+const cwd = mkdtempSync(path.join(tmpdir(), 'brumby-theme-picker-smoke-'))
 process.chdir(cwd)
 const bunTestSpecifier = 'bun:test'
 const { mock } = await import(bunTestSpecifier) as { mock: { module(specifier: string, factory: () => unknown): void } }
@@ -40,7 +40,7 @@ const paintedBackground = (): string => {
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
 }
 const frame = () => setup.captureCharFrame()
-const stored = () => JSON.parse(readFileSync(path.join(cwd, '.agent-viewer-data', 'tui.json'), 'utf8')) as { theme?: string; themeFollowsTerminal?: boolean }
+const stored = () => JSON.parse(readFileSync(path.join(cwd, '.brumby-data', 'tui.json'), 'utf8')) as { theme?: string; themeFollowsTerminal?: boolean }
 const key = async (press: () => void) => { await act(async () => { press() }); await settle(250) }
 
 await settle(1500)

@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { EditorDiskConflictError, saveEditorFileSafely } from '../../plugins/editor/tui/editorFileSave'
 import { EditorEncodingError } from '../../plugins/editor/tui/editorLineEndings'
 
-const root = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-save-'))
-const outside = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-save-outside-'))
+const root = await mkdtemp(join(tmpdir(), 'brumby-editor-save-'))
+const outside = await mkdtemp(join(tmpdir(), 'brumby-editor-save-outside-'))
 const path = join(root, 'safe.ts')
 try {
   await writeFile(path, 'const value = 1\n', 'utf8')

@@ -1,5 +1,5 @@
 // Reading other machines' Coordinator teams for the TUI's rail — herdr's one
-// agent list across machines. Machines are added with `agent-viewer machines
+// agent list across machines. Machines are added with `brumby machines
 // add` (lib/machines.mjs holds the store); this is the read side.
 //
 // A machine that is slow or down must never hold up the local list (herdr
@@ -29,7 +29,7 @@ export function listWatchedMachines(): WatchedMachine[] {
 async function machineJson<T>(machine: WatchedMachine, route: string, deadline: AbortSignal): Promise<T> {
   const response = await fetch(`${machine.baseUrl}${route}`, { headers: machineHeaders(machine), redirect: 'error', signal: deadline })
   if (response.status === 401 || response.status === 403) {
-    throw new Error('credential revoked or expired · re-add it with `agent-viewer machines`')
+    throw new Error('credential revoked or expired · re-add it with `brumby machines`')
   }
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   return await response.json() as T

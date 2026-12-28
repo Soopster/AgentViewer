@@ -1,5 +1,5 @@
 // Reload mods when their files change, so editing a mod needs no restart and no
-// `agent-viewer mods reload`. The watcher only writes the same revision marker an
+// `brumby mods reload`. The watcher only writes the same revision marker an
 // explicit reload writes (lib/plugins/modReload.ts): every Web tab and TUI sharing
 // the configuration applies it on its own schedule, and nothing here imports mod code.
 //
@@ -42,10 +42,10 @@ export function modTreeSignature(root: string): string {
 type Watching = { retry: boolean; roots: string[]; watchers: FSWatcher[]; signatures: Map<string, string>; timer: ReturnType<typeof setTimeout> | null; poll: ReturnType<typeof setInterval>; lastReload: number }
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerModWatch: Watching | undefined
+  var __brumbyModWatch: Watching | undefined
 }
 
-export function modWatchEnabled(env: Record<string, string | undefined> = process.env): boolean { return env.AGENT_VIEWER_MODS_WATCH !== '0' }
+export function modWatchEnabled(env: Record<string, string | undefined> = process.env): boolean { return env.BRUMBY_MODS_WATCH !== '0' }
 
 /**
  * Start watching (once per process) the user's mods directory and every explicit
@@ -53,7 +53,7 @@ export function modWatchEnabled(env: Record<string, string | undefined> = proces
  */
 export function ensureModWatcher(roots: () => readonly string[]): void {
   if (!modWatchEnabled()) return
-  const current = globalThis.__agentViewerModWatch
+  const current = globalThis.__brumbyModWatch
   if (current) return
   // Watch events provide low latency; some filesystems and sandboxes silently
   // drop them. Periodically check signatures even when watch() succeeded.
@@ -67,7 +67,7 @@ export function ensureModWatcher(roots: () => readonly string[]): void {
     }, POLL_MS),
   }
   state.poll.unref?.()
-  globalThis.__agentViewerModWatch = state
+  globalThis.__brumbyModWatch = state
   const fire = () => {
     state.timer = null
     const wait = state.lastReload + MIN_INTERVAL_MS - Date.now()
@@ -105,9 +105,9 @@ export function ensureModWatcher(roots: () => readonly string[]): void {
 
 /** Stop watching (tests, and a process that is shutting down). */
 export function stopModWatcher(): void {
-  const state = globalThis.__agentViewerModWatch
+  const state = globalThis.__brumbyModWatch
   if (!state) return
   clearInterval(state.poll); if (state.timer) clearTimeout(state.timer)
   for (const watcher of state.watchers) watcher.close()
-  globalThis.__agentViewerModWatch = undefined
+  globalThis.__brumbyModWatch = undefined
 }

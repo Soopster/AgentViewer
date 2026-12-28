@@ -1,8 +1,8 @@
 // Discovering local plugins ("mods") — node-only.
 //
 // They live in the USER's config directory, never the project's:
-//   $AGENT_VIEWER_PLUGINS_DIR, else $XDG_CONFIG_HOME/agent-viewer/plugins,
-//   else ~/.config/agent-viewer/plugins
+//   $BRUMBY_PLUGINS_DIR, else $XDG_CONFIG_HOME/brumby/plugins,
+//   else ~/.config/brumby/plugins
 // with one directory per plugin holding plugin.json and a server module
 // (server.mjs, server.js or server.ts). A plugin read from a cloned repository
 // would run its author's code the first time a turn was sent there — the same
@@ -46,9 +46,9 @@ export type LocalPluginProblem = { readonly dir: string; readonly id: string | n
 export type LocalPluginDiscovery = { readonly revision?: string; readonly dir: string; readonly plugins: readonly LocalPlugin[]; readonly refused: readonly LocalPluginProblem[] }
 
 export function localPluginsDir(env: Record<string, string | undefined> = process.env): string {
-  if (env.AGENT_VIEWER_PLUGINS_DIR) return path.resolve(env.AGENT_VIEWER_PLUGINS_DIR)
+  if (env.BRUMBY_PLUGINS_DIR) return path.resolve(env.BRUMBY_PLUGINS_DIR)
   const config = env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config')
-  return path.join(config, 'agent-viewer', 'plugins')
+  return path.join(config, 'brumby', 'plugins')
 }
 
 function discoverDirectories(dir: string, directories: readonly string[], revision?: string): LocalPluginDiscovery {
@@ -87,7 +87,7 @@ export function subscribeLocalPluginReload(listener: (previous: LocalPluginDisco
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerLocalPlugins: LocalPluginDiscovery | undefined
+  var __brumbyLocalPlugins: LocalPluginDiscovery | undefined
 }
 
 /** The process's discovery, read once. */
@@ -96,16 +96,16 @@ export function localPluginDiscovery(): LocalPluginDiscovery {
   const dir = localPluginsDir()
   // Editing a mod reloads it: watch the directories this discovery reads (once per process).
   ensureModWatcher(() => [dir, ...readModReloadRequestRecent().developmentDirs])
-  const previous = globalThis.__agentViewerLocalPlugins
+  const previous = globalThis.__brumbyLocalPlugins
   if (previous?.revision === request.revision && previous.dir === dir) return previous
   const discovered = discoverDirectories(dir, [...installedDirectories(dir), ...request.developmentDirs], request.revision)
   const configuredIds = new Set(discovered.plugins.map(plugin => plugin.manifest.id))
   // Keep any existing user-installed or development copy and its saved settings.
   const next = { ...discovered, plugins: [...discovered.plugins, ...bundledMods.filter(plugin => !configuredIds.has(plugin.manifest.id))] }
-  globalThis.__agentViewerLocalPlugins = next
+  globalThis.__brumbyLocalPlugins = next
   if (previous) for (const listener of [...reloadListeners]) { try { listener(previous, next) } catch (error) { console.error('Mod reload cleanup failed:', error) } }
   return next
 }
 
 /** Test seam and `--reload`-style refresh: forget the cached discovery. */
-export function resetLocalPluginDiscovery(): void { globalThis.__agentViewerLocalPlugins = undefined }
+export function resetLocalPluginDiscovery(): void { globalThis.__brumbyLocalPlugins = undefined }

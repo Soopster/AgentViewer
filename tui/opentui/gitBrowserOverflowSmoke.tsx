@@ -18,7 +18,7 @@ try {
   let parent = (await git(cwd, ['rev-parse', 'HEAD'])).trim()
   for (let i = 0; i < 35; i++) parent = (await git(cwd, ['commit-tree', tree, '-p', parent, '-m', `HISTORY_${String(i).padStart(2, '0')}`])).trim()
   await git(cwd, ['update-ref', 'refs/heads/main', parent])
-  await git(cwd, ['update-ref', '--stdin'], Array.from({ length: 70 }, (_, i) => `create refs/heads/agent-viewer/coord/very-long-branch-name-${i} ${parent}\n`).join(''))
+  await git(cwd, ['update-ref', '--stdin'], Array.from({ length: 70 }, (_, i) => `create refs/heads/brumby/coord/very-long-branch-name-${i} ${parent}\n`).join(''))
   for (const [width, height] of [[150, 50], [220, 60]] as const) {
     const setup = await testRender(<GitPopover cwd={cwd} docked width={width} height={height} theme={DARK_THEME} onClose={() => {}} onKeyHandlerReady={handler => { key = handler }} />, { width, height })
     const settle = async () => { await act(async () => { await new Promise(resolve => setTimeout(resolve, 150)); await setup.flush() }); await setup.flush() }

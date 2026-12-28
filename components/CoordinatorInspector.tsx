@@ -36,10 +36,10 @@ export default function CoordinatorInspector({ agent, onClose }: { agent: Protoc
     void refresh()
     return () => { controller.abort(); clearTimeout(timer) }
   }, [session])
-  return <section className="av-coord-inspector" aria-label={`${agent.name} conversation`}>
-    <div className="av-coord-inspector-heading"><strong>{agent.name} · {agent.provider}</strong><Button variant="outline" size="sm" onClick={onClose}>Close teammate</Button></div>
+  return <section className="brumby-coord-inspector" aria-label={`${agent.name} conversation`}>
+    <div className="brumby-coord-inspector-heading"><strong>{agent.name} · {agent.provider}</strong><Button variant="outline" size="sm" onClick={onClose}>Close teammate</Button></div>
     {error ? <p role="alert">{error}</p> : null}
-    <div className="av-coord-inspector-body">
+    <div className="brumby-coord-inspector-body">
       <MessageView messages={messages} loading={loading} session={session} hideCoordinator maximized />
     </div>
   </section>

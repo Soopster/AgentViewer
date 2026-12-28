@@ -115,7 +115,7 @@ function FilterButton({
       type="button"
       variant="ghost"
       size="sm"
-      className={cn('av-coord-filter', active ? 'av-active' : '')}
+      className={cn('brumby-coord-filter', active ? 'brumby-active' : '')}
       aria-pressed={active}
       onClick={onClick}
     >
@@ -504,7 +504,7 @@ export default function AgentTeamCoordinator({
 
   const copyJoinCommand = useCallback(async () => {
     if (!run) return
-    const command = `agent-viewer coord worker --join ${run.id} --name <name> --provider codex --attach ${window.location.origin}`
+    const command = `brumby coord worker --join ${run.id} --name <name> --provider codex --attach ${window.location.origin}`
     try {
       await navigator.clipboard.writeText(command)
       showNotice('CLI join command copied')
@@ -775,20 +775,20 @@ export default function AgentTeamCoordinator({
     : null
 
   return (
-    <main className="av-coord-page" aria-labelledby="agent-operations-title">
-      <div className="av-coord-shell av-coord-shell-page">
-        <header className="av-coord-header">
-          <div className="av-coord-title">
+    <main className="brumby-coord-page" aria-labelledby="agent-operations-title">
+      <div className="brumby-coord-shell brumby-coord-shell-page">
+        <header className="brumby-coord-header">
+          <div className="brumby-coord-title">
             <UsersRound aria-hidden="true" />
             <div>
               <h2 id="agent-operations-title">Agent Control Center</h2>
-              <button type="button" className={cn('av-coord-workspace', 'av-hover-control')} onClick={() => setWorkspaceMenuOpen((open) => !open)} aria-expanded={workspaceMenuOpen} aria-haspopup="menu">
-                {run?.baseCwd.split('/').at(-1) || 'agentViewer'} <ChevronDown size={12} aria-hidden="true" />
+              <button type="button" className={cn('brumby-coord-workspace', 'brumby-hover-control')} onClick={() => setWorkspaceMenuOpen((open) => !open)} aria-expanded={workspaceMenuOpen} aria-haspopup="menu">
+                {run?.baseCwd.split('/').at(-1) || 'brumby'} <ChevronDown size={12} aria-hidden="true" />
               </button>
               {workspaceMenuOpen ? (
-                <div className="av-coord-workspace-menu" role="menu" aria-label="Workspaces">
+                <div className="brumby-coord-workspace-menu" role="menu" aria-label="Workspaces">
                   {workspaceOptions.map((option) => (
-                    <button key={option.cwd} type="button" role="menuitem" className="av-hover-control" onClick={() => {
+                    <button key={option.cwd} type="button" role="menuitem" className="brumby-hover-control" onClick={() => {
                       setRunId(option.runId)
                       setStartOpen(false)
                       setSelectedEventIndex(-1)
@@ -803,12 +803,12 @@ export default function AgentTeamCoordinator({
               ) : null}
             </div>
           </div>
-          <div className="av-coord-header-actions">
+          <div className="brumby-coord-header-actions">
             {[...providerCounts.entries()].map(([name, count]) => (
               <button
                 key={name}
                 type="button"
-                className={cn('av-coord-provider-chip', `av-provider-${name}`, providerFilter === name ? 'av-active' : '', 'av-hover-control')}
+                className={cn('brumby-coord-provider-chip', `brumby-provider-${name}`, providerFilter === name ? 'brumby-active' : '', 'brumby-hover-control')}
                 aria-pressed={providerFilter === name}
                 aria-label={`${count} workflows use ${name}${count > 0 ? '; filter by this provider' : ''}`}
                 title={`${count} workflow${count === 1 ? '' : 's'} use ${name}`}
@@ -825,39 +825,39 @@ export default function AgentTeamCoordinator({
                 {name} <b>{count}</b>{count > 0 ? <i aria-hidden="true" /> : null}
               </button>
             ))}
-            <label className="av-coord-global-search">
+            <label className="brumby-coord-global-search">
               <Search aria-hidden="true" />
               <Input ref={globalSearchRef} type="search" value={runQuery} onChange={(event) => setRunQuery(event.target.value)} placeholder="Search workflows and tasks…" aria-label="Search workflows and tasks" />
               <kbd>/</kbd>
             </label>
             {run ? (
-              <Button type="button" variant="outline" size="sm" className="av-coord-btn" onClick={() => void copyJoinCommand()}>
+              <Button type="button" variant="outline" size="sm" className="brumby-coord-btn" onClick={() => void copyJoinCommand()}>
                 <ClipboardCopy data-icon="inline-start" aria-hidden="true" /> Invite CLI
               </Button>
             ) : null}
-            <Button type="button" variant="outline" size="sm" className="av-coord-btn" onClick={() => setStartOpen(true)}>
+            <Button type="button" variant="outline" size="sm" className="brumby-coord-btn" onClick={() => setStartOpen(true)}>
               <Plus data-icon="inline-start" aria-hidden="true" /> New Workflow
             </Button>
           </div>
         </header>
 
         {notice || loadError ? (
-          <div className={cn('av-coord-notice', loadError ? 'av-coord-notice-error' : '')} aria-live="polite">
+          <div className={cn('brumby-coord-notice', loadError ? 'brumby-coord-notice-error' : '')} aria-live="polite">
             {loadError ? <AlertTriangle size={14} /> : <CheckCircle2 size={14} />}
             <span>{loadError ?? notice}</span>
-            <button type="button" className="av-hover-control" onClick={() => { setLoadError(null); setNotice(null) }} aria-label="Dismiss notice">
+            <button type="button" className="brumby-hover-control" onClick={() => { setLoadError(null); setNotice(null) }} aria-label="Dismiss notice">
               <X size={13} />
             </button>
           </div>
         ) : null}
 
-        <div className="av-coord-body">
-          <aside className="av-coord-runs">
-            <div className="av-coord-panel-head">
+        <div className="brumby-coord-body">
+          <aside className="brumby-coord-runs">
+            <div className="brumby-coord-panel-head">
               <span>Workflows <b>{runs.length}</b></span>
               <button
                 type="button"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 onClick={() => {
                   if (providerFilter || runQuery) {
                     setProviderFilter(null)
@@ -872,25 +872,25 @@ export default function AgentTeamCoordinator({
                 <ListFilter size={13} />
               </button>
             </div>
-            <div className="av-coord-run-list" onKeyDown={handleListNavigation}>
+            <div className="brumby-coord-run-list" onKeyDown={handleListNavigation}>
               {runs.length === 0 ? (
-                <button type="button" className={cn('av-coord-empty-run', 'av-hover-control')} onClick={() => setStartOpen(true)}>
+                <button type="button" className={cn('brumby-coord-empty-run', 'brumby-hover-control')} onClick={() => setStartOpen(true)}>
                   <Plus size={15} /> New run
                 </button>
               ) : filteredRuns.length === 0 ? (
-                <div className="av-coord-empty-state">No runs match “{runQuery}”.</div>
+                <div className="brumby-coord-empty-state">No runs match “{runQuery}”.</div>
               ) : (['attention', 'running', 'recent'] as const).map((group) => groupedRuns[group].length > 0 ? (
-                <section key={group} className={`av-coord-run-group av-coord-run-group-${group}`}>
+                <section key={group} className={`brumby-coord-run-group brumby-coord-run-group-${group}`}>
                   <h3><i />{group === 'attention' ? 'Needs attention' : group} <b>{groupedRuns[group].length}</b></h3>
                   {groupedRuns[group].map((entry) => (
                     <button
                       key={entry.id}
                       type="button"
-                      className={cn('av-coord-run-row', entry.id === runId ? 'av-selected' : '', 'av-hover-control')}
+                      className={cn('brumby-coord-run-row', entry.id === runId ? 'brumby-selected' : '', 'brumby-hover-control')}
                       onClick={() => { setInspectRun(false); setRunId(entry.id); setSelectedEventIndex(-1); setStartOpen(false); setTaskFilter('all') }}
                     >
                       <strong title={entry.prompt}>{firstLine(entry.prompt)}</strong>
-                      <span className={cn('av-coord-run-state', `av-tone-${statusTone(entry.status)}`)}>{entry.status}</span>
+                      <span className={cn('brumby-coord-run-state', `brumby-tone-${statusTone(entry.status)}`)}>{entry.status}</span>
                       <small><b>{getAssistantDisplayName(entry.provider)}</b><span title={entry.id}>#{entry.id.replace(/^chat-/, '').slice(0, 7)}</span>
                         <span title={entry.updatedAt}>Updated {formatAge(entry.updatedAt)} ago</span></small>
                     </button>
@@ -898,13 +898,13 @@ export default function AgentTeamCoordinator({
                 </section>
               ) : null)}
             </div>
-            <div className="av-coord-rail-footer">
-              <button type="button" className="av-hover-control" onClick={() => { setRunQuery(''); setProviderFilter(null); setTaskFilter('all') }}>Clear filters</button>
+            <div className="brumby-coord-rail-footer">
+              <button type="button" className="brumby-hover-control" onClick={() => { setRunQuery(''); setProviderFilter(null); setTaskFilter('all') }}>Clear filters</button>
               {runs.length === runLimit && runLimit < 100 && <button type="button" onClick={() => setRunLimit(limit => limit + 20)}>Load more ↓</button>}
             </div>
           </aside>
 
-          <div className="av-coord-main" data-collapsed={inspectorCollapsed} data-alerts={attentionCount > 0}>
+          <div className="brumby-coord-main" data-collapsed={inspectorCollapsed} data-alerts={attentionCount > 0}>
             {startOpen || !run ? (
               <NewWorkflow baseCwd={baseCwd} playbooksService={playbooksService} launchService={runLaunchService}
                 ownerKey={`${instanceId ?? 'embedded'}:${selectedSession?.provider ?? provider}:${selectedSession?.providerInstanceId ?? ''}:${selectedSession?.sessionId ?? ''}:${baseCwd}`}
@@ -912,93 +912,93 @@ export default function AgentTeamCoordinator({
                 useScopedState={playbookState} onStarted={acceptStartedRun} onBack={run ? () => setStartOpen(false) : undefined} />
             ) : (
               <>
-                <section className="av-coord-toolbar">
-                  <div className="av-coord-run-heading">
+                <section className="brumby-coord-toolbar">
+                  <div className="brumby-coord-run-heading">
                     <div>
                       <strong title={run.prompt}>{firstLine(run.prompt)}</strong>
                       <span><b>{run.status}</b> · {run.useWorktrees === false ? 'shared checkout' : 'isolated checkouts'} · {run.autonomy} autonomy · updated {formatAge(run.updatedAt)} ago</span>
                     </div>
                   </div>
-                  <div className="av-coord-toolbar-actions">
-                    <Button type="button" size="sm" variant="outline" className="av-coord-btn" aria-pressed={inspectRun} onClick={() => setInspectRun(open => !open)}>
+                  <div className="brumby-coord-toolbar-actions">
+                    <Button type="button" size="sm" variant="outline" className="brumby-coord-btn" aria-pressed={inspectRun} onClick={() => setInspectRun(open => !open)}>
                       {inspectRun ? 'Task details' : run.summary ? 'Run report' : 'Run details'}
                     </Button>
-                    <Button type="button" variant="outline" size="sm" className="av-coord-btn" onClick={() => void refreshDashboard()} disabled={busyAction === 'refresh'}>
+                    <Button type="button" variant="outline" size="sm" className="brumby-coord-btn" onClick={() => void refreshDashboard()} disabled={busyAction === 'refresh'}>
                       <RefreshCw data-icon="inline-start" aria-hidden="true" /> {busyAction === 'refresh' ? 'Refreshing…' : 'Refresh'}
                     </Button>
-                    <Button type="button" variant="outline" size="sm" className="av-coord-btn" onClick={() => { setMessageTarget('all'); setMessageDraft('') }}>
+                    <Button type="button" variant="outline" size="sm" className="brumby-coord-btn" onClick={() => { setMessageTarget('all'); setMessageDraft('') }}>
                       <Mail data-icon="inline-start" aria-hidden="true" /> Message Team
                     </Button>
-                    <Button type="button" variant="outline" size="sm" className="av-coord-btn" onClick={() => setPendingAction({ kind: 'stop' })} disabled={!['planning', 'running', 'synthesizing'].includes(run.status)}>
+                    <Button type="button" variant="outline" size="sm" className="brumby-coord-btn" onClick={() => setPendingAction({ kind: 'stop' })} disabled={!['planning', 'running', 'synthesizing'].includes(run.status)}>
                       <CircleStop data-icon="inline-start" aria-hidden="true" /> Stop
                     </Button>
-                    <Button type="button" variant="outline" size="sm" className="av-coord-btn av-coord-more" onClick={() => setRunMenuOpen((open) => !open)} aria-label="More workflow actions" aria-expanded={runMenuOpen}>
+                    <Button type="button" variant="outline" size="sm" className="brumby-coord-btn brumby-coord-more" onClick={() => setRunMenuOpen((open) => !open)} aria-label="More workflow actions" aria-expanded={runMenuOpen}>
                       <MoreVertical aria-hidden="true" />
                     </Button>
                     {runMenuOpen ? (
-                      <div className="av-coord-run-menu">
+                      <div className="brumby-coord-run-menu">
                         {displayedTask?.ownerAgentId ? (
-                          <button type="button" className="av-hover-control" onClick={() => {
+                          <button type="button" className="brumby-hover-control" onClick={() => {
                             setRunMenuOpen(false)
                             setMessageTarget(agentsById.get(displayedTask.ownerAgentId!)?.name ?? displayedTask.ownerAgentId!)
                             setMessageDraft('')
                           }}><MessageSquare aria-hidden="true" /> Message task owner</button>
                         ) : null}
                         {displayedTask && !TERMINAL_TASK_STATUSES.has(displayedTask.status) ? (
-                          <button type="button" className={cn('av-danger', 'av-hover-control')} onClick={() => { setRunMenuOpen(false); setPendingAction({ kind: 'fail-task', task: displayedTask }) }}><AlertTriangle aria-hidden="true" /> Mark task failed</button>
+                          <button type="button" className={cn('brumby-danger', 'brumby-hover-control')} onClick={() => { setRunMenuOpen(false); setPendingAction({ kind: 'fail-task', task: displayedTask }) }}><AlertTriangle aria-hidden="true" /> Mark task failed</button>
                         ) : null}
                         {run.useWorktrees !== false ? (
-                          <button type="button" className="av-hover-control" onClick={() => { setRunMenuOpen(false); void cleanupRun() }} disabled={busyAction === 'cleanup'}><ShieldCheck aria-hidden="true" /> Clean worktrees</button>
+                          <button type="button" className="brumby-hover-control" onClick={() => { setRunMenuOpen(false); void cleanupRun() }} disabled={busyAction === 'cleanup'}><ShieldCheck aria-hidden="true" /> Clean worktrees</button>
                         ) : null}
-                        <button type="button" className={cn('av-danger', 'av-hover-control')} onClick={() => { setRunMenuOpen(false); setPendingAction({ kind: 'delete-run' }) }}><Trash2 aria-hidden="true" /> Delete workflow</button>
+                        <button type="button" className={cn('brumby-danger', 'brumby-hover-control')} onClick={() => { setRunMenuOpen(false); setPendingAction({ kind: 'delete-run' }) }}><Trash2 aria-hidden="true" /> Delete workflow</button>
                       </div>
                     ) : null}
                   </div>
                 </section>
 
-                <section className="av-coord-overview" aria-label="Run overview">
-                  <div className="av-run-stats">
+                <section className="brumby-coord-overview" aria-label="Run overview">
+                  <div className="brumby-run-stats">
                     <span><Bot />{agents.length}/{run.maxAgents} agents</span>
                     <span><Activity />{workingAgents} working</span>
                     <span><Clock3 />{queuedTasks} queued</span>
                     <span><Inbox />{actionableMail} undelivered</span>
-                    <span className={attentionCount ? 'av-tone-warn' : ''}><AlertTriangle />{attentionCount} attention</span>
+                    <span className={attentionCount ? 'brumby-tone-warn' : ''}><AlertTriangle />{attentionCount} attention</span>
                   </div>
                 </section>
 
-                <section className="av-coord-grid">
-                  <div className={cn('av-coord-panel av-coord-team-panel', inspectorCollapsed ? 'av-collapsed' : '')}>
-                    <div className="av-coord-panel-head">
+                <section className="brumby-coord-grid">
+                  <div className={cn('brumby-coord-panel brumby-coord-team-panel', inspectorCollapsed ? 'brumby-collapsed' : '')}>
+                    <div className="brumby-coord-panel-head">
                       <span>Agent Inspector · {agents.length}</span>
-                      <button type="button" className="av-hover-control" onClick={() => setInspectorCollapsed((collapsed) => !collapsed)} aria-label={inspectorCollapsed ? 'Expand agent inspector' : 'Collapse agent inspector'} aria-expanded={!inspectorCollapsed}>
-                        <ChevronDown size={13} className={inspectorCollapsed ? undefined : 'av-coord-chevron-expanded'} />
+                      <button type="button" className="brumby-hover-control" onClick={() => setInspectorCollapsed((collapsed) => !collapsed)} aria-label={inspectorCollapsed ? 'Expand agent inspector' : 'Collapse agent inspector'} aria-expanded={!inspectorCollapsed}>
+                        <ChevronDown size={13} className={inspectorCollapsed ? undefined : 'brumby-coord-chevron-expanded'} />
                       </button>
                     </div>
                     {selectedAgent && !inspectorCollapsed ? (
-                      <div key={selectedAgent.id} className="av-coord-detail av-coord-agent-detail">
-                        <div className="av-coord-inspector-title">
-                          <span className="av-coord-agent-avatar">{selectedAgent.name.slice(0, 2).toUpperCase()}</span>
+                      <div key={selectedAgent.id} className="brumby-coord-detail brumby-coord-agent-detail">
+                        <div className="brumby-coord-inspector-title">
+                          <span className="brumby-coord-agent-avatar">{selectedAgent.name.slice(0, 2).toUpperCase()}</span>
                           <NativeSelect
-                            className="av-coord-agent-picker"
+                            className="brumby-coord-agent-picker"
                             aria-label="Agent to inspect"
                             value={selectedAgent.id}
                             onChange={(event) => setSelectedAgentId(event.target.value)}
                           >
                             {agents.map((agent) => <NativeSelectOption key={agent.id} value={agent.id}>{agent.name}</NativeSelectOption>)}
                           </NativeSelect>
-                          <span className={cn('av-coord-status', `av-tone-${selectedAgent.turnActive ? 'good' : statusTone(selectedAgent.status)}`)}>{selectedAgent.turnActive ? 'working' : selectedAgent.status}</span>
+                          <span className={cn('brumby-coord-status', `brumby-tone-${selectedAgent.turnActive ? 'good' : statusTone(selectedAgent.status)}`)}>{selectedAgent.turnActive ? 'working' : selectedAgent.status}</span>
                         </div>
-                        <div className="av-coord-action-row">
-                        <Button type="button" size="sm" variant="outline" className="av-coord-btn" onClick={() => openAgentSession(selectedAgent)}>
+                        <div className="brumby-coord-action-row">
+                        <Button type="button" size="sm" variant="outline" className="brumby-coord-btn" onClick={() => openAgentSession(selectedAgent)}>
                           <Radio data-icon="inline-start" aria-hidden="true" /> Open Session
                         </Button>
-                        <Button type="button" size="sm" variant="outline" className="av-coord-btn" onClick={() => setGitReviewCwd(selectedAgent.worktreePath || run.baseCwd)}>
+                        <Button type="button" size="sm" variant="outline" className="brumby-coord-btn" onClick={() => setGitReviewCwd(selectedAgent.worktreePath || run.baseCwd)}>
                           <GitBranch data-icon="inline-start" aria-hidden="true" /> Review Changes{selectedAgentWorktree && selectedAgentWorktree.dirtyFiles > 0 ? ` (${selectedAgentWorktree.dirtyFiles})` : ''}
                         </Button>
-                        <Button type="button" size="sm" variant="outline" className="av-coord-btn" onClick={() => { setMessageTarget(selectedAgent.name); setMessageDraft('') }}>
+                        <Button type="button" size="sm" variant="outline" className="brumby-coord-btn" onClick={() => { setMessageTarget(selectedAgent.name); setMessageDraft('') }}>
                           <MessageSquare data-icon="inline-start" aria-hidden="true" /> Message
                         </Button>
-                        <Button type="button" size="sm" variant="outline" className="av-coord-btn av-danger" onClick={() => void interruptAgent(selectedAgent)} disabled={terminalRun || busyAction === `interrupt:${selectedAgent.id}`}>
+                        <Button type="button" size="sm" variant="outline" className="brumby-coord-btn brumby-danger" onClick={() => void interruptAgent(selectedAgent)} disabled={terminalRun || busyAction === `interrupt:${selectedAgent.id}`}>
                           <CircleStop data-icon="inline-start" aria-hidden="true" /> Stop
                         </Button>
                         {run.useWorktrees !== false ? (
@@ -1006,7 +1006,7 @@ export default function AgentTeamCoordinator({
                             type="button"
                             size="sm"
                             variant="outline"
-                            className="av-coord-btn"
+                            className="brumby-coord-btn"
                             onClick={() => {
                               const worktree = selectedAgent.worktreeBranch && selectedAgent.worktreePath !== run.baseCwd
                                 ? worktreeStats.get(selectedAgent.worktreePath)
@@ -1033,56 +1033,56 @@ export default function AgentTeamCoordinator({
                     ) : null}
                   </div>
 
-                  {attentionCount > 0 && <div className="av-coord-panel av-coord-right-attention" aria-label="Needs attention">
-                    <div className="av-coord-panel-head">
+                  {attentionCount > 0 && <div className="brumby-coord-panel brumby-coord-right-attention" aria-label="Needs attention">
+                    <div className="brumby-coord-panel-head">
                       <span><AlertTriangle aria-hidden="true" /> Attention <b>{attentionCount}</b></span>
                     </div>
-                    <div className="av-coord-right-attention-list">
+                    <div className="brumby-coord-right-attention-list">
                       {stale.map(agent => <button type="button" key={agent.id} onClick={() => { setSelectedAgentId(agent.id); setInspectorCollapsed(false) }}>
                         <Clock3 /><span><strong>{agent.name} · stale</strong><small>{agent.lastSeenAt ? 'Last contact ' + formatAge(agent.lastSeenAt) + ' ago' : 'No recent heartbeat'}</small></span><b>Inspect</b>
                       </button>)}
                       {phaseGate ? (
-                        <div className="av-coord-attention-gate">
+                        <div className="brumby-coord-attention-gate">
                           <AlertTriangle aria-hidden="true" />
                           <span><strong>{phaseGate.phase} phase gate</strong><small>Review receipts before the next phase starts</small></span>
                           <Button type="button" size="sm" onClick={() => void reviewControlGate('review-phase', true, phaseGate.phase)} disabled={busyAction === `review-phase:${phaseGate.phase}`}>Approve</Button>
-                          <Button type="button" size="sm" variant="outline" className="av-danger" onClick={() => void reviewControlGate('review-phase', false, phaseGate.phase)} disabled={busyAction === `review-phase:${phaseGate.phase}`}>Reject</Button>
+                          <Button type="button" size="sm" variant="outline" className="brumby-danger" onClick={() => void reviewControlGate('review-phase', false, phaseGate.phase)} disabled={busyAction === `review-phase:${phaseGate.phase}`}>Reject</Button>
                         </div>
                       ) : null}
                       {reviewPending ? (
-                        <div className="av-coord-attention-gate">
+                        <div className="brumby-coord-attention-gate">
                           <ShieldCheck aria-hidden="true" />
                           <span><strong>Judgment review</strong><small>Mechanical checks passed; review intent, scope, and risk</small></span>
                           <Button type="button" size="sm" onClick={() => void reviewControlGate('review-run', true)} disabled={busyAction === 'review-run:run'}>Approve</Button>
-                          <Button type="button" size="sm" variant="outline" className="av-danger" onClick={() => void reviewControlGate('review-run', false)} disabled={busyAction === 'review-run:run'}>Reject</Button>
+                          <Button type="button" size="sm" variant="outline" className="brumby-danger" onClick={() => void reviewControlGate('review-run', false)} disabled={busyAction === 'review-run:run'}>Reject</Button>
                         </div>
                       ) : null}
                       {openDecisions.map(({ task, decision }) => (
-                        <div className="av-coord-attention-gate" key={`decision:${task.id}:${decision.id}`}>
+                        <div className="brumby-coord-attention-gate" key={`decision:${task.id}:${decision.id}`}>
                           <AlertTriangle aria-hidden="true" /><span><strong>{decision.question}</strong><small>{task.id} · assumed {decision.assumed ?? 'none'}</small></span>
                           <Button type="button" size="sm" onClick={() => void resolveDecision(task.id, decision.id, decision.assumed ?? decision.options[0])} disabled={busyAction === `decision:${task.id}:${decision.id}`}>Resolve</Button>
                           <Button type="button" size="sm" variant="outline" onClick={() => selectTask(task)}>Inspect</Button>
                         </div>
                       ))}
                       {recurringLearnings.map((candidate) => (
-                        <div className="av-coord-attention-gate" key={`learning:${candidate.id}`}>
+                        <div className="brumby-coord-attention-gate" key={`learning:${candidate.id}`}>
                           <Sparkles aria-hidden="true" /><span><strong>{candidate.summary}</strong><small>{candidate.occurrences} occurrences · proposed {candidate.suggestedTarget.replace('_', ' ')}</small></span>
                           <Button type="button" size="sm" onClick={() => void promoteLearning(candidate.id, candidate.suggestedTarget)} disabled={busyAction === `learning:${candidate.id}`}>Promote</Button>
                           <Button type="button" size="sm" variant="outline" onClick={() => setEventFilter('attention')}>Inspect</Button>
                         </div>
                       ))}
                       {pendingPlanTasks.map((task) => (
-                        <button key={`plan:${task.id}`} type="button" className="av-hover-control" onClick={() => { selectTask(task); setTaskFilter('attention') }}>
+                        <button key={`plan:${task.id}`} type="button" className="brumby-hover-control" onClick={() => { selectTask(task); setTaskFilter('attention') }}>
                           <AlertTriangle aria-hidden="true" /><span><strong>{task.title}</strong><small>Plan is waiting for approval</small></span><b>Open</b>
                         </button>
                       ))}
                       {tasks.filter((task) => task.status === 'blocked' || task.status === 'failed').map((task) => (
-                        <button key={`task:${task.id}`} type="button" className="av-hover-control" onClick={() => { selectTask(task); setTaskFilter('attention') }}>
+                        <button key={`task:${task.id}`} type="button" className="brumby-hover-control" onClick={() => { selectTask(task); setTaskFilter('attention') }}>
                           <AlertTriangle aria-hidden="true" /><span><strong>{task.title}</strong><small>{task.blockedBy.length > 0 ? `Waiting on ${task.blockedBy.join(', ')}` : task.status}</small></span><b>Open</b>
                         </button>
                       ))}
                       {actionableMail > 0 ? (
-<button type="button" className="av-hover-control" onClick={() => {
+<button type="button" className="brumby-hover-control" onClick={() => {
                           setEventFilter('messages')
                           setSelectedEventIndex(-1)
                           window.requestAnimationFrame(() => eventsListRef.current?.querySelector<HTMLButtonElement>('button')?.focus())
@@ -1093,28 +1093,28 @@ export default function AgentTeamCoordinator({
                     </div>
                   </div>}
 
-                  <div className="av-coord-panel av-coord-task-panel">
-                    <div className="av-coord-panel-head">
+                  <div className="brumby-coord-panel brumby-coord-task-panel">
+                    <div className="brumby-coord-panel-head">
                       <span>Work Board</span>
-                      <div className="av-coord-board-filters">
+                      <div className="brumby-coord-board-filters">
                         {(['all', 'attention', 'active', 'done'] as const).map(filter =>
                           <FilterButton key={filter} active={taskFilter === filter} onClick={() => { setInspectRun(false); setTaskFilter(filter) }}>{filter} {taskViews[filter].length}</FilterButton>)}
                       </div>
                     </div>
-                    <div className="av-coord-filterbar" aria-label="Filter tasks">
-                      <span className="av-coord-board-label">State</span><span className="av-coord-board-label">Task</span><span className="av-coord-board-label">Assigned agent</span><span className="av-coord-board-label">Provider</span><span className="av-coord-board-label">Elapsed</span><span className="av-coord-board-label">Depends on</span>
+                    <div className="brumby-coord-filterbar" aria-label="Filter tasks">
+                      <span className="brumby-coord-board-label">State</span><span className="brumby-coord-board-label">Task</span><span className="brumby-coord-board-label">Assigned agent</span><span className="brumby-coord-board-label">Provider</span><span className="brumby-coord-board-label">Elapsed</span><span className="brumby-coord-board-label">Depends on</span>
                     </div>
-                    <div className="av-coord-list av-coord-board-list" onKeyDown={handleListNavigation}>
+                    <div className="brumby-coord-list brumby-coord-board-list" onKeyDown={handleListNavigation}>
                       {taskRelationships.edges.length > 0 ? (
                         <svg
-                          className="av-coord-dependency-graph"
+                          className="brumby-coord-dependency-graph"
                           viewBox={`0 0 44 ${taskRelationships.height}`}
                           preserveAspectRatio="none"
                           style={{ height: `${taskRelationships.height}px` }}
                           aria-hidden="true"
                         >
                           <defs>
-                            <marker id="av-coord-dependency-arrow" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                            <marker id="brumby-coord-dependency-arrow" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                               <path d="M 0 0 L 6 3 L 0 6 z" />
                             </marker>
                           </defs>
@@ -1123,29 +1123,29 @@ export default function AgentTeamCoordinator({
                             return (
                               <path
                                 key={`${edge.dependencyId}:${edge.taskId}`}
-                                className="av-coord-dependency-edge"
+                                className="brumby-coord-dependency-edge"
                                 d={`M 38 ${edge.fromY} H ${laneX} V ${edge.toY} H 38`}
-                                markerEnd="url(#av-coord-dependency-arrow)"
+                                markerEnd="url(#brumby-coord-dependency-arrow)"
                               />
                             )
                           })}
                         </svg>
                       ) : null}
-                      {filteredTasks.length === 0 ? <div className="av-coord-empty-state">No tasks in this view.</div> : TASK_GROUP_ORDER.map((group) => groupedTasks[group].length > 0 ? (
-                        <section key={group} className={`av-coord-task-group av-coord-task-group-${group}`}>
+                      {filteredTasks.length === 0 ? <div className="brumby-coord-empty-state">No tasks in this view.</div> : TASK_GROUP_ORDER.map((group) => groupedTasks[group].length > 0 ? (
+                        <section key={group} className={`brumby-coord-task-group brumby-coord-task-group-${group}`}>
                           <h3>{group} <b>{groupedTasks[group].length}</b></h3>
                           {groupedTasks[group].map((task, taskIndex) => {
                             const owner = task.ownerAgentId ? agentsById.get(task.ownerAgentId) : null
                             return (
-                              <button key={task.id} type="button" className={cn('av-coord-task-row', taskIndex === groupedTasks[group].length - 1 ? 'av-last' : '', displayedTask?.id === task.id ? 'av-selected' : '', 'av-hover-control')} onClick={() => selectTask(task)}>
-                                <span className="av-coord-task-branch" aria-hidden="true" />
-                                <span className={cn('av-coord-status', `av-tone-${statusTone(task.status)}`)}>{task.status}</span>
-                                <span className="av-coord-task-title" title={task.roleDescription}>
+                              <button key={task.id} type="button" className={cn('brumby-coord-task-row', taskIndex === groupedTasks[group].length - 1 ? 'brumby-last' : '', displayedTask?.id === task.id ? 'brumby-selected' : '', 'brumby-hover-control')} onClick={() => selectTask(task)}>
+                                <span className="brumby-coord-task-branch" aria-hidden="true" />
+                                <span className={cn('brumby-coord-status', `brumby-tone-${statusTone(task.status)}`)}>{task.status}</span>
+                                <span className="brumby-coord-task-title" title={task.roleDescription}>
                                   <strong>{task.title}</strong>
                                   <small>{task.roleName ? `${task.roleName} · ${task.paths[0] ?? task.id}` : (task.paths[0] ?? task.id)}</small>
                                 </span>
                                 <strong>{owner?.name ?? 'unassigned'}</strong>
-                                <span className={`av-coord-provider-name av-provider-${owner?.provider ?? run.provider}`}>{getAssistantDisplayName(owner?.provider ?? run.provider)}</span>
+                                <span className={`brumby-coord-provider-name brumby-provider-${owner?.provider ?? run.provider}`}>{getAssistantDisplayName(owner?.provider ?? run.provider)}</span>
                                 <span>{formatAge(task.createdAt)}</span>
                                 <span>{task.blockedBy.length > 0 ? task.blockedBy.map((id) => tasks.find((entry) => entry.id === id)?.title ?? id).join(', ') : '—'}</span>
                               </button>
@@ -1155,16 +1155,16 @@ export default function AgentTeamCoordinator({
                       ) : null)}
                     </div>
                     {displayedTask && planStates.get(displayedTask.id) === 'awaiting' ? (
-                      <div className="av-coord-task-actions" aria-label={`Actions for ${displayedTask.title}`}>
-                        <Button type="button" size="sm" className="av-coord-btn av-coord-primary" onClick={() => void reviewPlan(displayedTask, true)} disabled={busyAction === `plan:${displayedTask.id}`}>
+                      <div className="brumby-coord-task-actions" aria-label={`Actions for ${displayedTask.title}`}>
+                        <Button type="button" size="sm" className="brumby-coord-btn brumby-coord-primary" onClick={() => void reviewPlan(displayedTask, true)} disabled={busyAction === `plan:${displayedTask.id}`}>
                           <CheckCircle2 data-icon="inline-start" aria-hidden="true" /> Approve Plan
                         </Button>
-                        <Button type="button" variant="outline" size="sm" className="av-coord-btn av-danger" onClick={() => void reviewPlan(displayedTask, false)} disabled={busyAction === `plan:${displayedTask.id}`}>
+                        <Button type="button" variant="outline" size="sm" className="brumby-coord-btn brumby-danger" onClick={() => void reviewPlan(displayedTask, false)} disabled={busyAction === `plan:${displayedTask.id}`}>
                           <X data-icon="inline-start" aria-hidden="true" /> Reject Plan
                         </Button>
                       </div>
                     ) : null}
-                    {inspectRun && <section key={`report:${run.id}`} className="av-task-insight" aria-label="Workflow details" tabIndex={0}>
+                    {inspectRun && <section key={`report:${run.id}`} className="brumby-task-insight" aria-label="Workflow details" tabIndex={0}>
                       <h4>{run.summary ? 'Run report' : 'Run details'} <small>{run.id}</small></h4>
                       {run.resumeCapsule && <p>Next · {run.resumeCapsule.nextAction}</p>}
                       {run.summary && <p>{run.summary}</p>}
@@ -1173,7 +1173,7 @@ export default function AgentTeamCoordinator({
                       {run.acceptanceContract.userVisibleAcceptance.map((check, index) => <p key={index}>Check · {check}</p>)}
                       {run.phaseReports.map(report => <p key={report.phase}>{report.phase} · {report.status} · {report.completedTaskIds.length} done · {report.usage.totalTokens?.toLocaleString() ?? 0} tokens</p>)}
                     </section>}
-                    {!inspectRun && displayedTask && <section className="av-task-insight" key={`task:${displayedTask.id}`} aria-label="Selected task" tabIndex={0}>
+                    {!inspectRun && displayedTask && <section className="brumby-task-insight" key={`task:${displayedTask.id}`} aria-label="Selected task" tabIndex={0}>
                       <h4>{displayedTask.title} <small>{displayedTask.id} · {displayedTask.status} · {agentsById.get(displayedTask.ownerAgentId ?? '')?.name ?? 'Unassigned'}</small></h4>
                       <p>{displayedTask.resultSummary || displayedTask.prompt}</p>
                       {displayedTask.resultDetail && <p>{displayedTask.resultDetail}</p>}
@@ -1185,7 +1185,7 @@ export default function AgentTeamCoordinator({
                         : displayedTask.verifyCommands?.map(command => <p key={command}>Verify · <code>{command}</code></p>)}
                       {displayedTask.receipt?.filesChanged.length ? <p>Changed · {displayedTask.receipt.filesChanged.join(', ')}</p> : null}
                       {displayedTask.receipt ? (
-                        <div className="av-coord-receipt" aria-label={`Completion receipt for ${displayedTask.title}`}>
+                        <div className="brumby-coord-receipt" aria-label={`Completion receipt for ${displayedTask.title}`}>
                           <span><b>{displayedTask.seat}</b> · {displayedTask.receipt.provenance}</span>
                           <span>Model <b>{displayedTask.receipt.actualProvider}/{displayedTask.receipt.actualModel ?? 'default'}</b></span>
                           <span>Verify <b>{displayedTask.receipt.verification.filter((entry) => entry.passed).length}/{displayedTask.receipt.verification.length}</b></span>
@@ -1195,12 +1195,12 @@ export default function AgentTeamCoordinator({
                         </div>
                       ) : null}
                     </section>}
-                    {snapshot && !terminalRun && <details key={run.id} className="av-delegate">
+                    {snapshot && !terminalRun && <details key={run.id} className="brumby-delegate">
                       <summary>Ask another agent</summary>
                       <CoordinatorAskAgent snapshot={snapshot} onOpenSession={openAgentSession} onMessage={setMessageTarget} />
                     </details>}
-                    <div className="av-coord-throughput" aria-label="Workflow throughput">
-                      <div className="av-coord-throughput-chart">
+                    <div className="brumby-coord-throughput" aria-label="Workflow throughput">
+                      <div className="brumby-coord-throughput-chart">
                         <span>Event throughput</span>
                         <svg viewBox="0 0 360 54" preserveAspectRatio="none" role="img" aria-label={activityThroughput.label}>
                           <title>{activityThroughput.label}</title>
@@ -1213,33 +1213,33 @@ export default function AgentTeamCoordinator({
                     </div>
                   </div>
 
-                  <div className="av-coord-panel av-coord-events-panel">
-                    <div className="av-coord-panel-head">
+                  <div className="brumby-coord-panel brumby-coord-events-panel">
+                    <div className="brumby-coord-panel-head">
                       <span title="Event times in UTC">Activity · UTC{followingEvents ? ' · live' : ' · paused'}</span>
-                      <button type="button" className="av-hover-control" onClick={() => setSelectedEventIndex(-1)} aria-label="Follow latest event" title={followingEvents ? 'Following latest event' : 'Resume following latest event'}>
-                        <Radio size={13} className={followingEvents ? 'av-coord-follow-on' : undefined} />
+                      <button type="button" className="brumby-hover-control" onClick={() => setSelectedEventIndex(-1)} aria-label="Follow latest event" title={followingEvents ? 'Following latest event' : 'Resume following latest event'}>
+                        <Radio size={13} className={followingEvents ? 'brumby-coord-follow-on' : undefined} />
                       </button>
                     </div>
-                    <div className="av-coord-filterbar" aria-label="Filter activity">
+                    <div className="brumby-coord-filterbar" aria-label="Filter activity">
                       <ListFilter aria-hidden="true" />
                       {(['all', 'attention', 'messages', 'tasks'] as const).map((filter) => (
                         <FilterButton key={filter} active={eventFilter === filter} onClick={() => { setEventFilter(filter); setSelectedEventIndex(-1) }}>{filter}</FilterButton>
                       ))}
-                      <span className="av-coord-filter-count">{filteredEvents.length} events</span>
+                      <span className="brumby-coord-filter-count">{filteredEvents.length} events</span>
                     </div>
-                    <div className="av-coord-events-content">
-                      <div className="av-coord-list" ref={eventsListRef} onKeyDown={handleListNavigation}>
-                        {filteredEvents.length === 0 ? <div className="av-coord-empty-state">No activity in this view.</div> : filteredEvents.map(({ event, index }) => {
+                    <div className="brumby-coord-events-content">
+                      <div className="brumby-coord-list" ref={eventsListRef} onKeyDown={handleListNavigation}>
+                        {filteredEvents.length === 0 ? <div className="brumby-coord-empty-state">No activity in this view.</div> : filteredEvents.map(({ event, index }) => {
                           const selected = selectedEvent === event
                           const who = agentsById.get(event.agentId)?.name ?? event.agentId
                           return (
                             <button
                               key={`${event.timestamp ?? index}:${index}`}
                               type="button"
-                              className={cn('av-coord-event-row', selected ? 'av-selected' : '', 'av-hover-control')}
+                              className={cn('brumby-coord-event-row', selected ? 'brumby-selected' : '', 'brumby-hover-control')}
                               onClick={() => setSelectedEventIndex(index)}
                             >
-                              <span className={cn('av-coord-dot', `av-tone-${eventTone(event)}`)} />
+                              <span className={cn('brumby-coord-dot', `brumby-tone-${eventTone(event)}`)} />
                               <time dateTime={event.timestamp} title={event.timestamp}>{event.timestamp?.slice(11, 19)}</time>
                               <strong>{who}</strong>
                               <span>{event.type}{event.to ? ` -> ${event.to}` : ''}</span>
@@ -1248,16 +1248,16 @@ export default function AgentTeamCoordinator({
                           )
                         })}
                       </div>
-                      <aside key={`${selectedEventIndex}:${selectedEvent?.timestamp}`} className="av-coord-event-inspector" aria-label="Selected activity details">
+                      <aside key={`${selectedEventIndex}:${selectedEvent?.timestamp}`} className="brumby-coord-event-inspector" aria-label="Selected activity details">
                         {selectedEvent ? (
-                          <div className="av-coord-detail">
+                          <div className="brumby-coord-detail">
                             <div><span>Event</span><strong>{selectedEvent.type} · {agentsById.get(selectedEvent.agentId)?.name ?? selectedEvent.agentId}</strong></div>
                             {selectedEvent.taskId ? <div><span>Task</span><strong>{selectedEvent.taskId}</strong></div> : null}
                             {selectedEvent.paths && selectedEvent.paths.length > 0 ? <div><span>Paths</span><strong>{selectedEvent.paths.join(', ')}</strong></div> : null}
                             {selectedEvent.detail ? <p>{selectedEvent.detail}</p> : selectedEvent.summary ? <p>{selectedEvent.summary}</p> : null}
                           </div>
                         ) : null}
-                        {!selectedEvent ? <div className="av-coord-empty-state">Select an event to inspect it.</div> : null}
+                        {!selectedEvent ? <div className="brumby-coord-empty-state">Select an event to inspect it.</div> : null}
                       </aside>
                     </div>
                   </div>
@@ -1267,7 +1267,7 @@ export default function AgentTeamCoordinator({
           </div>
         </div>
 
-        <footer className="av-coord-global-footer" aria-label="Keyboard shortcuts">
+        <footer className="brumby-coord-global-footer" aria-label="Keyboard shortcuts">
           <span><kbd>/</kbd> commands</span>
           <span><kbd>/</kbd> search</span>
           <span><kbd>N</kbd> new workflow</span>
@@ -1277,10 +1277,10 @@ export default function AgentTeamCoordinator({
         {gitReviewCwd ? <PluginSurfaceHost surfaceId="diff" placement="overlay" sessionKey={null} cwd={gitReviewCwd} services={{ repository: { cwd: gitReviewCwd, sessionId: null } }} onClose={() => setGitReviewCwd(null)} /> : null}
 
         {messageTarget !== null ? (
-          <div className="av-coord-drawer">
+          <div className="brumby-coord-drawer">
             <div>
               <strong>Message {messageTarget}</strong>
-              <button type="button" className="av-hover-control" onClick={() => { setMessageTarget(null); setMessageDraft('') }} aria-label="Cancel message">
+              <button type="button" className="brumby-hover-control" onClick={() => { setMessageTarget(null); setMessageDraft('') }} aria-label="Cancel message">
                 <X size={14} />
               </button>
             </div>
@@ -1289,22 +1289,22 @@ export default function AgentTeamCoordinator({
               autoComplete="off"
               value={messageDraft}
               onChange={(event) => setMessageDraft(event.target.value)}
-              className="av-coord-input"
+              className="brumby-coord-input"
               aria-label={`Message ${messageTarget}`}
               placeholder="Write an instruction or ask for an update…"
             />
-            <Button type="button" className="av-coord-btn av-coord-primary" onClick={() => void sendMessage()} disabled={!messageDraft.trim() || busyAction === 'message'}>
+            <Button type="button" className="brumby-coord-btn brumby-coord-primary" onClick={() => void sendMessage()} disabled={!messageDraft.trim() || busyAction === 'message'}>
               <Send data-icon="inline-start" aria-hidden="true" /> {busyAction === 'message' ? 'Sending…' : 'Send Message'}
             </Button>
           </div>
         ) : null}
 
         {pendingAction && pendingLabel ? (
-          <div className="av-coord-confirm">
+          <div className="brumby-coord-confirm">
             <AlertTriangle size={16} />
             <span>{pendingLabel}</span>
-            <Button type="button" variant="outline" size="sm" className="av-coord-btn" onClick={() => setPendingAction(null)}>Cancel</Button>
-            <Button type="button" size="sm" className="av-coord-btn av-coord-primary" onClick={() => void runPendingAction()} disabled={busyAction === pendingAction.kind}>Confirm</Button>
+            <Button type="button" variant="outline" size="sm" className="brumby-coord-btn" onClick={() => setPendingAction(null)}>Cancel</Button>
+            <Button type="button" size="sm" className="brumby-coord-btn brumby-coord-primary" onClick={() => void runPendingAction()} disabled={busyAction === pendingAction.kind}>Confirm</Button>
           </div>
         ) : null}
       </div>

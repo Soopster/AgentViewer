@@ -11,7 +11,7 @@ import { chromium } from 'playwright-core'
 import * as engine from '../lib/proof/engine.mjs'
 const exec = promisify(execFile), temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'proof-web-')))
 const cwd = path.join(temporary, 'repo'); await mkdir(cwd)
-process.env.AGENT_VIEWER_PROOF_DIR = path.join(temporary, 'data')
+process.env.BRUMBY_PROOF_DIR = path.join(temporary, 'data')
 const routes = await import('../app/api/proof/route.ts')
 let browser, server
 try {

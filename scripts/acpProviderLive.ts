@@ -26,7 +26,7 @@ if (process.argv[2] !== 'child') {
   const dir = mkdtempSync(path.join(tmpdir(), 'acp-live-'))
   spawnSync('git', ['init', '-q'], { cwd: dir })
   spawnSync('git', ['-c', 'user.name=live', '-c', 'user.email=live@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: dir })
-  const env: NodeJS.ProcessEnv = { ...process.env, AGENT_VIEWER_COORD_HOME: path.join(dir, 'coord-home'), AGENT_VIEWER_ACP_COMMAND: command }
+  const env: NodeJS.ProcessEnv = { ...process.env, BRUMBY_COORD_HOME: path.join(dir, 'coord-home'), BRUMBY_ACP_COMMAND: command }
   const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'child', dir], { stdio: 'inherit', env, timeout: 300_000 })
   process.exit(child.status ?? 1)
 }

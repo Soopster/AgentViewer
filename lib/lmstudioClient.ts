@@ -3,10 +3,10 @@ import path from 'node:path'
 
 // LM Studio exposes an OpenAI-compatible REST server (default localhost:1234)
 // with no server-side session/thread concept — every request carries the full
-// message history. Agent Viewer supplies the missing session layer itself:
-// each session is one JSON file under .agent-viewer-data/lmstudio-sessions/,
+// message history. Brumby supplies the missing session layer itself:
+// each session is one JSON file under .brumby-data/lmstudio-sessions/,
 // holding the full chat history plus local-only title/tag/model metadata.
-const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'lmstudio-sessions')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'lmstudio-sessions')
 
 export function lmstudioBaseUrl(): string {
   return (process.env.LMSTUDIO_BASE_URL ?? 'http://localhost:1234/v1').replace(/\/+$/, '')

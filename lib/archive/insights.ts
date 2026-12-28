@@ -31,7 +31,7 @@ export async function readInsights(): Promise<ArchiveInsight[]> {
 async function ask(prompt: string, schema: Record<string, unknown>): Promise<Record<string, unknown>> {
   const result = await runStructuredQuery({
     prompt, schema,
-    model: process.env.AGENT_VIEWER_INSIGHT_MODEL || 'claude-sonnet-5-5',
+    model: process.env.BRUMBY_INSIGHT_MODEL || 'claude-sonnet-5-5',
     signal: AbortSignal.timeout(180_000),
   })
   const value = (result.structuredOutput ?? parseJsonObject(result.text)) as Record<string, unknown> | null

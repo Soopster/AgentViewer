@@ -7,7 +7,7 @@ import type { CorrectionCandidate, CorrectionTrigger } from './types'
 
 export const EXTRACT_BATCH = 20
 export const RULE_MAX_CHARS = 200
-export const correctionsModel = (): string => process.env.AGENT_VIEWER_CORRECTIONS_MODEL?.trim() || 'claude-haiku-5-5'
+export const correctionsModel = (): string => process.env.BRUMBY_CORRECTIONS_MODEL?.trim() || 'claude-haiku-5-5'
 
 export type ExtractedCorrection = { candidateId: string; isCorrection: boolean; rule: string; appliesWhen: CorrectionTrigger; scope: 'repo' | 'global' }
 

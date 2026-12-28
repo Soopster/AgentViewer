@@ -1,4 +1,4 @@
-// The plugin enablement choice on disk (.agent-viewer-data/plugins.json), shared
+// The plugin enablement choice on disk (.brumby-data/plugins.json), shared
 // by the TUI and the web daemon on one machine. Written temp-and-rename: a torn
 // write reads back as unparseable JSON, which would silently turn every plugin
 // back on.
@@ -10,8 +10,8 @@ import { decodePluginSettings, DEFAULT_PLUGIN_SETTINGS, type PluginSettings } fr
 export function pluginSettingsPath(): string {
   // Smokes that exercise every provider point this at an empty file, so a
   // user's own switches do not change what they test.
-  if (process.env.AGENT_VIEWER_PLUGIN_SETTINGS) return process.env.AGENT_VIEWER_PLUGIN_SETTINGS
-  return path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'plugins.json')
+  if (process.env.BRUMBY_PLUGIN_SETTINGS) return process.env.BRUMBY_PLUGIN_SETTINGS
+  return path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'plugins.json')
 }
 
 // Provider hooks share the latest parsed settings. Check file identity on

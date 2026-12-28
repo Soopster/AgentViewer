@@ -1,12 +1,12 @@
-// Pins `agent-viewer schedule <verb>` against a fake daemon: wire shapes, flag validation
+// Pins `brumby schedule <verb>` against a fake daemon: wire shapes, flag validation
 // and the launcher's mirrored verb list.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 
-const { runScheduleCli, SCHEDULE_CLI_VERBS, triggerFromFlags, actionFromFlags } = await import('../bin/agent-viewer-schedule-cli.mjs')
+const { runScheduleCli, SCHEDULE_CLI_VERBS, triggerFromFlags, actionFromFlags } = await import('../bin/brumby-schedule-cli.mjs')
 
-const launcher = readFileSync(new URL('../bin/agent-viewer.mjs', import.meta.url), 'utf8')
+const launcher = readFileSync(new URL('../bin/brumby.mjs', import.meta.url), 'utf8')
 const mirrored = /const SCHEDULE_CLI_VERBS = (\[[^\]]*\])/.exec(launcher)?.[1]
 assert.deepEqual(JSON.parse(mirrored.replaceAll("'", '"')), SCHEDULE_CLI_VERBS, 'launcher verb list drifted')
 assert.match(launcher, /command === 'schedule'/, 'launcher dispatches schedule')

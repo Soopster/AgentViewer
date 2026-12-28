@@ -66,7 +66,7 @@ try {
     await page.getByText(`of ${sessionId}.`).last().waitFor()
     await page.waitForTimeout(2_000)
     return page.evaluate(() => {
-      const node = document.querySelector('.av-timeline-scroll')
+      const node = document.querySelector('.brumby-timeline-scroll')
       const times = {}
       for (const key of window.__built) times[key] = (times[key] ?? 0) + 1
       return { most: Math.max(0, ...Object.values(times)), end: Math.round(node.scrollHeight - node.scrollTop - node.clientHeight) }

@@ -55,7 +55,7 @@ export function useSidebarPreferenceState() {
   // The live-turn registry's last answer is kept by the workspace (not persisted), so a remount
   // shows it at once and the next poll changes nothing unless the registry did.
   const waitingSessionsCell = useWorkspaceCell<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['waiting']>('runtimeWaiting', [], false), setWaitingSessions = waitingSessionsCell.set
-  const viewerAttentionNotesCell = useWorkspaceCell<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['attention']>('runtimeAttention', [], false), setViewerAttentionNotes = viewerAttentionNotesCell.set
+  const brumbyAttentionNotesCell = useWorkspaceCell<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['attention']>('runtimeAttention', [], false), setBrumbyAttentionNotes = brumbyAttentionNotesCell.set
 
   // The sub-agents each session has at work: reported live, from the same poll, or read off the transcripts of the
   // chat on screen when another program runs it. Drawn by the roster and the windows; the root reads only counts.
@@ -75,7 +75,7 @@ export function useSidebarPreferenceState() {
     surfacePanelExpanded, setSurfacePanelExpanded, surfacePanel, setSurfacePanel,
     surfaceBrowserRecentCell, setSurfaceBrowserRecent, surfacePanelKeyHandlerRef, surfacePluginKeyRef,
     surfacePluginKeyCaptureRef, sessions, setSessions, sessionsRef, runningSessionsCell,
-    setRunningSessions, waitingSessionsCell, setWaitingSessions, viewerAttentionNotesCell,
-    setViewerAttentionNotes,
+    setRunningSessions, waitingSessionsCell, setWaitingSessions, brumbyAttentionNotesCell,
+    setBrumbyAttentionNotes,
   }
 }

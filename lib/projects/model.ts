@@ -184,7 +184,7 @@ export function describeThread(thread: ProjectThread, group: ThreadGroup): strin
   return parts.join(' · ')
 }
 
-// The operations every surface speaks: the views, `agent-viewer project` and the agents' tools.
+// The operations every surface speaks: the views, `brumby project` and the agents' tools.
 export type ProjectOperation =
   | { type: 'create'; name: string; goal?: string; instructions?: string; repositories?: string[]; coordinator?: ProjectAgentChoice; threadDefaults?: ProjectThreadDefaults; /** Its first thread is this session. */ fromSession?: ProjectSourceSession; /** The coordinator reads this session, proposes a setup and goes on from it. */ pickUp?: ProjectSourceSession; /** The coordinator looks the project over and proposes a setup before any work. */ explore?: boolean; /** Files to copy in and folders to read. */ attach?: string[] }
   | { type: 'update'; project: string; patch: Partial<Pick<Project, 'name' | 'icon' | 'goal' | 'instructions' | 'repositories' | 'threadDefaults' | 'setupCommand' | 'continueOnLimitReset' | 'maxRunning' | 'alerts' | 'pullRequests'>> & { coordinator?: ProjectAgentChoice } }

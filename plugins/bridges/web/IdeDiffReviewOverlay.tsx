@@ -2,12 +2,12 @@
 
 // First-class review surface for an IDE-bridge openDiff request. When the
 // connected `claude` session proposes a change (a blocking openDiff call), this
-// centered overlay renders the real old-vs-new diff in agentViewer's own Pierre
+// centered overlay renders the real old-vs-new diff in brumby's own Pierre
 // diff viewer so the change can be reviewed properly before Accept (FILE_SAVED)
 // or Reject (DIFF_REJECTED). This is the one IDE tool that genuinely beats the
 // raw terminal — so it gets the full diff UI rather than a one-line card.
 //
-// See channels/agentviewer-ide.ts (openDiff is blocking) and lib/ideBridge.ts.
+// See channels/brumby-ide.ts (openDiff is blocking) and lib/ideBridge.ts.
 
 import React, { useEffect, useMemo } from 'react'
 import dynamic from 'next/dynamic'
@@ -157,7 +157,7 @@ export default function IdeDiffReviewOverlay({
           {onSendComment && comments.selectedLines ? (
             <button
               type="button"
-              className="av-hover-control"
+              className="brumby-hover-control"
               onClick={() => comments.selectedLines && comments.onGutterUtilityClick(comments.selectedLines)}
               title={comments.currentSelectionNote ? 'Edit comment for selected lines' : 'Add comment for selected lines'}
               style={{
@@ -181,7 +181,7 @@ export default function IdeDiffReviewOverlay({
           ) : null}
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={onClose}
             title="Back to panel (esc) — leaves the change pending"
             aria-label="Close"
@@ -223,7 +223,7 @@ export default function IdeDiffReviewOverlay({
           <span style={{ flex: 1, alignSelf: 'center', fontSize: 11, color: 'var(--text-3)' }}>{request.diff_id}</span>
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={() => onResolve('reject')}
             style={{ padding: '7px 16px', borderRadius: 7, border: '1px solid var(--border-2)', background: 'var(--surface)', color: 'var(--text-2)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
           >
@@ -231,7 +231,7 @@ export default function IdeDiffReviewOverlay({
           </button>
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={() => onResolve('accept')}
             style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 16px', borderRadius: 7, border: `1px solid ${accentBorder}`, background: accentBg, color: accentColor, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
           >

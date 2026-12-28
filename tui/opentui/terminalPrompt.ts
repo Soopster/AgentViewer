@@ -1,5 +1,5 @@
 // The composer's other kind of target: a terminal. A prompt goes to a shell the
-// way `agent-viewer terminal send` sends it (one bracketed paste when it spans
+// way `brumby terminal send` sends it (one bracketed paste when it spans
 // lines, then Enter), and the targets on offer carry the state read off their
 // screens so the user can see which agent is waiting before typing at it.
 

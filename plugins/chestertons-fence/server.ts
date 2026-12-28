@@ -20,9 +20,9 @@ export const behavior: PluginBehaviorModule = {
     const { findTurnReverts } = await import('../../lib/fence/service')
     const reports = await findTurnReverts({ actor: { provider: target.provider, sessionId: target.sessionId }, messages: await readMessages(80) })
     if (reports.length === 0) return
-    const { postViewerAttention } = await import('../../lib/viewerAttention')
+    const { postBrumbyAttention } = await import('../../lib/brumbyAttention')
     for (const report of reports) {
-      postViewerAttention({ sessionId: target.sessionId, provider: target.provider, providerInstanceId: target.providerInstanceId, title: report.title, detail: report.detail })
+      postBrumbyAttention({ sessionId: target.sessionId, provider: target.provider, providerInstanceId: target.providerInstanceId, title: report.title, detail: report.detail })
     }
   },
 }

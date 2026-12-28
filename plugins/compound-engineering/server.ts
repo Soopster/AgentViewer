@@ -43,8 +43,8 @@ export const behavior: PluginBehaviorModule = {
     const result = await settleCePipeline(id, ceSessionKey(target))
     if (!result) return
     if (result.follow) return { action: 'follow-up', message: '/ce /continue' }
-    const { postViewerAttention } = await import('../../lib/viewerAttention')
+    const { postBrumbyAttention } = await import('../../lib/brumbyAttention')
     const { status, stage, reason, idea } = result.pipeline
-    postViewerAttention({ sessionId: target.sessionId, provider: target.provider, providerInstanceId: target.providerInstanceId, title: `Compound Engineering ${status === 'done' ? 'finished' : status === 'gate' ? `gate: ${stage}` : `paused at ${stage}`} · ${idea.slice(0, 60)}`, detail: reason })
+    postBrumbyAttention({ sessionId: target.sessionId, provider: target.provider, providerInstanceId: target.providerInstanceId, title: `Compound Engineering ${status === 'done' ? 'finished' : status === 'gate' ? `gate: ${stage}` : `paused at ${stage}`} · ${idea.slice(0, 60)}`, detail: reason })
   },
 }

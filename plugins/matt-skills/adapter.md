@@ -1,4 +1,4 @@
-# Matt Pocock's skills in Agent Viewer
+# Matt Pocock's skills in Brumby
 
 Read this file once per conversation, then apply these mappings.
 `<matt>` is the folder that holds `skills/` (its absolute path is in the `<matt_skills_context>` block).

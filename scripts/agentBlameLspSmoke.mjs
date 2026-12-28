@@ -1,4 +1,4 @@
-// `agent-viewer lsp` end to end: the real launcher spawns the language server,
+// `brumby lsp` end to end: the real launcher spawns the language server,
 // a stand-in daemon answers blame and cost, and an LSP client asks for a hover
 // on an agent's line, a hover on a committed line, and code lenses. With no
 // daemon the server says so once and answers nothing rather than failing.
@@ -21,7 +21,7 @@ const daemon = createServer((request, response) => {
   const url = new URL(request.url, 'http://x')
   asked.push(url.pathname)
   response.setHeader('content-type', 'application/json')
-  if (url.pathname === '/api/version') return response.end(JSON.stringify({ name: 'agent-viewer', version: 'test' }))
+  if (url.pathname === '/api/version') return response.end(JSON.stringify({ name: 'brumby', version: 'test' }))
   if (url.pathname === '/api/provenance/blame' && url.searchParams.get('file') === FILE) return response.end(JSON.stringify(blame))
   if (url.pathname === '/api/line-cost') return response.end(JSON.stringify({ file: cost }))
   response.statusCode = 404
@@ -29,7 +29,7 @@ const daemon = createServer((request, response) => {
 })
 await new Promise(resolve => daemon.listen(0, '127.0.0.1', resolve))
 const port = daemon.address().port
-const launcher = fileURLToPath(new URL('../bin/agent-viewer.mjs', import.meta.url))
+const launcher = fileURLToPath(new URL('../bin/brumby.mjs', import.meta.url))
 
 function client(url) {
   const child = spawn(process.execPath, [launcher, 'lsp', '--url', url], { stdio: ['pipe', 'pipe', 'inherit'] })
@@ -72,7 +72,7 @@ const text = hover.contents.value
 assert(text.includes('**Codex (gpt-5-codex)** wrote lines 2–4 2h ago') && text.includes('Fix tab double render'), text)
 assert(text.includes('> switching tabs restores the scroll position'), 'the prompt is missing')
 assert(text.includes('$4.20 spent on this file · 75% kept · 1 rewrite'), 'the cost is missing')
-assert(text.includes('agent-viewer session read codex-a'))
+assert(text.includes('brumby session read codex-a'))
 // A line no agent wrote: the commit that did.
 const committed = (await lsp.request('textDocument/hover', { textDocument: { uri }, position: { line: 5, character: 0 } })).result
 assert(committed.contents.value.includes('No agent session wrote this line') && committed.contents.value.includes('01234567 by Ada'), committed.contents.value)

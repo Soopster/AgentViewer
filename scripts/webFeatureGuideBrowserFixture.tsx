@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { ApplicationPluginHost } from '../components/shell/ApplicationPluginHost'
 import { dispatchPluginCommand } from '../lib/plugins/commandBus'
 
-// The real application host with no session selected: What's new in Agent Viewer
+// The real application host with no session selected: What's new in Brumby
 // and whatever its Try it opens.
 function Fixture() {
   return <>

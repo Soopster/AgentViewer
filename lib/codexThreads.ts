@@ -99,24 +99,24 @@ export async function resumeCodexThread(sessionId: string): Promise<CodexThreadR
 // turn/start reports a missing rollout (see createCodexStream's retry).
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerCodexResumedThreads: Map<string, string | null> | undefined
+  var __brumbyCodexResumedThreads: Map<string, string | null> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerCodexThreadModels: Map<string, LearnedCodexModel> | undefined
+  var __brumbyCodexThreadModels: Map<string, LearnedCodexModel> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerCodexIdlePrewarmed: Map<string, IdlePrewarm> | undefined
+  var __brumbyCodexIdlePrewarmed: Map<string, IdlePrewarm> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerCodexClaimedThreads: Set<string> | undefined
+  var __brumbyCodexClaimedThreads: Set<string> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerCodexResumeInvalidators: Set<string> | undefined
+  var __brumbyCodexResumeInvalidators: Set<string> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerCodexResumeInflight: Map<string, Promise<{ model: string | null }>> | undefined
+  var __brumbyCodexResumeInflight: Map<string, Promise<{ model: string | null }>> | undefined
 }
-const codexResumedThreads = globalThis.__agentViewerCodexResumedThreads
-  ?? (globalThis.__agentViewerCodexResumedThreads = new Map<string, string | null>())
-const codexResumeInflight = globalThis.__agentViewerCodexResumeInflight
-  ?? (globalThis.__agentViewerCodexResumeInflight = new Map<string, Promise<{ model: string | null }>>())
-const codexResumeInvalidators = globalThis.__agentViewerCodexResumeInvalidators
-  ?? (globalThis.__agentViewerCodexResumeInvalidators = new Set<string>())
+const codexResumedThreads = globalThis.__brumbyCodexResumedThreads
+  ?? (globalThis.__brumbyCodexResumedThreads = new Map<string, string | null>())
+const codexResumeInflight = globalThis.__brumbyCodexResumeInflight
+  ?? (globalThis.__brumbyCodexResumeInflight = new Map<string, Promise<{ model: string | null }>>())
+const codexResumeInvalidators = globalThis.__brumbyCodexResumeInvalidators
+  ?? (globalThis.__brumbyCodexResumeInvalidators = new Set<string>())
 // What each thread's model was the last time anything resumed it. Kept apart
 // from the live set above because knowing a model is not the same as holding
 // the thread loaded — see readCodexThreadModel. `activityAt` is the thread's
@@ -125,10 +125,10 @@ const codexResumeInvalidators = globalThis.__agentViewerCodexResumeInvalidators
 // model learned before that is not trusted. Persisted, so a thread already seen
 // needs no resume to show its model after a restart either.
 type LearnedCodexModel = { model: string | null; activityAt?: number }
-const codexThreadModels = globalThis.__agentViewerCodexThreadModels
-  ?? (globalThis.__agentViewerCodexThreadModels = new Map<string, LearnedCodexModel>())
+const codexThreadModels = globalThis.__brumbyCodexThreadModels
+  ?? (globalThis.__brumbyCodexThreadModels = new Map<string, LearnedCodexModel>())
 const CODEX_THREAD_MODELS_LIMIT = 2000
-const CODEX_THREAD_MODELS_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'codex-thread-models.json')
+const CODEX_THREAD_MODELS_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'codex-thread-models.json')
 const CODEX_THREAD_MODELS_SAVE_DELAY_MS = 500
 let codexThreadModelsLoaded = false
 let codexThreadModelsFileStamp = ''
@@ -226,12 +226,12 @@ const codexModelReadInflight = new Map<string, Promise<{ model: string | null }>
 // Threads held live by prewarm alone, oldest first. A turn claims its thread
 // out of this set; see prewarmCodexThread.
 type IdlePrewarm = { threadId: string; client: ReturnType<typeof getCodexClient> }
-const codexIdlePrewarmed = globalThis.__agentViewerCodexIdlePrewarmed
-  ?? (globalThis.__agentViewerCodexIdlePrewarmed = new Map<string, IdlePrewarm>())
+const codexIdlePrewarmed = globalThis.__brumbyCodexIdlePrewarmed
+  ?? (globalThis.__brumbyCodexIdlePrewarmed = new Map<string, IdlePrewarm>())
 const CODEX_IDLE_PREWARM_LIMIT = 1
 // Threads a turn has resumed or started: prewarm never releases these.
-const codexClaimedThreads = globalThis.__agentViewerCodexClaimedThreads
-  ?? (globalThis.__agentViewerCodexClaimedThreads = new Set<string>())
+const codexClaimedThreads = globalThis.__brumbyCodexClaimedThreads
+  ?? (globalThis.__brumbyCodexClaimedThreads = new Set<string>())
 
 function rememberCodexThreadModel(key: string, model: string | null, activityAt?: number): void {
   loadCodexThreadModels()

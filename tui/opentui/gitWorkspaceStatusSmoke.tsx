@@ -65,10 +65,10 @@ check(revealDiffScrollTop(4, 1, 0, 5) === 2 && revealDiffScrollTop(2, 1, 0, 5) =
 check(revealDiffScrollTop(8, 12, 0, 6) === 8, 'a row taller than the viewport must show its top')
 
 // ── A real repository: conflict, rename, sibling worktrees ──────────────────
-const root = await realpath(await mkdtemp(join(tmpdir(), 'agent-viewer-git-status-')))
+const root = await realpath(await mkdtemp(join(tmpdir(), 'brumby-git-status-')))
 const cwd = join(root, 'repo')
-const reviewDir = await mkdtemp(join(tmpdir(), 'agent-viewer-review-state-'))
-process.env.AGENT_VIEWER_REVIEW_DIR = reviewDir
+const reviewDir = await mkdtemp(join(tmpdir(), 'brumby-review-state-'))
+process.env.BRUMBY_REVIEW_DIR = reviewDir
 type Key = { name: string; ctrl: boolean; shift: boolean; sequence: string }
 let handleKey: ((key: Key) => void) | null = null
 const press = (name: string, sequence = name): Key => ({ name, ctrl: false, shift: false, sequence })
@@ -86,8 +86,8 @@ async function flush(setup: Awaited<ReturnType<typeof testRender>>, delay = 300)
 try {
   await execFileAsync('git', ['init', '-q', '-b', 'main', cwd])
   const git = (...args: string[]) => execFileAsync('git', args, { cwd })
-  await git('config', 'user.email', 'agent-viewer@example.invalid')
-  await git('config', 'user.name', 'Agent Viewer')
+  await git('config', 'user.email', 'brumby@example.invalid')
+  await git('config', 'user.name', 'Brumby')
   await writeFile(join(cwd, 'shared.txt'), 'a\nb\nc\n')
   await writeFile(join(cwd, 'old-name.txt'), 'one\ntwo\nthree\nfour\n')
   await git('add', '.')

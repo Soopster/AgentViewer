@@ -8,8 +8,8 @@ import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 import { renderLocalPluginView, runLocalPluginViewAction } from '../lib/plugins/localPluginRuntime.ts'
 const temp = await mkdtemp(path.join(tmpdir(), 'web-mod-portable-'))
-process.env.AGENT_VIEWER_PLUGINS_DIR = path.join(temp, 'plugins')
-const dir = path.join(process.env.AGENT_VIEWER_PLUGINS_DIR, 'portable'); await mkdir(dir, { recursive: true })
+process.env.BRUMBY_PLUGINS_DIR = path.join(temp, 'plugins')
+const dir = path.join(process.env.BRUMBY_PLUGINS_DIR, 'portable'); await mkdir(dir, { recursive: true })
 await writeFile(path.join(dir, 'plugin.json'), JSON.stringify({ id: 'portable', title: 'Portable', config: { greeting: { type: 'string', title: 'Greeting', default: 'Hello' }, enabled: { type: 'boolean', title: 'Enabled', default: false }, retries: { type: 'number', title: 'Retries', default: 2, min: 0, max: 5 } }, views: [{ id: 'board', title: 'Board' }] }))
 await writeFile(path.join(dir, 'server.mjs'), `export const views = {board: ({config}) => ({title:'Portable board',blocks:[{type:'input',id:'echo',label:'Echo',action:'echo',value:'initial'},{type:'select',id:'mode',label:'Mode',action:'mode',options:[{value:'fast',label:'Fast'},{value:'careful',label:'Careful'}]},{type:'progress',label:'Build',value:1,max:2},{type:'table',columns:['Job','Status'],rows:[['build','running']]},{type:'code',text:'npm run build'}]})}; export const actions = {echo: ({item}) => ({notice:'Echo:'+item}),mode: ({item})=>({notice:'Mode:'+item})}`)
 let browser, server

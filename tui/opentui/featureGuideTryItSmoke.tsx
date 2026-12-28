@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-// "Try it" in What's new in Agent Viewer, through the real App: a plugin command
+// "Try it" in What's new in Brumby, through the real App: a plugin command
 // opens its surface (the guide must not close it again on the way out), and a
 // host palette command runs too. Each case boots its own App.
 import React from 'react'
@@ -8,9 +8,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-const cwd = mkdtempSync(path.join(tmpdir(), 'agent-viewer-feature-guide-try-'))
-mkdirSync(path.join(cwd, '.agent-viewer-data'))
-writeFileSync(path.join(cwd, '.agent-viewer-data', 'tui.json'), JSON.stringify({ theme: 'dark' }))
+const cwd = mkdtempSync(path.join(tmpdir(), 'brumby-feature-guide-try-'))
+mkdirSync(path.join(cwd, '.brumby-data'))
+writeFileSync(path.join(cwd, '.brumby-data', 'tui.json'), JSON.stringify({ theme: 'dark' }))
 // No sessions: the commands tried here must not reach one of the user's.
 process.env.CLAUDE_CONFIG_DIR = path.join(cwd, 'claude')
 process.chdir(cwd)
@@ -28,7 +28,7 @@ const type = async (text: string) => { for (const ch of text) act(() => { setup.
 /** Wait for the frame to say something, and no longer than it takes: the sweep below runs every command. */
 const until = async (done: () => boolean, ms = 3000) => { for (const end = Date.now() + ms; !done() && Date.now() < end;) await settle(50) }
 // The panel's own title: its feature count reads differently once a search narrows it.
-const guideOpen = () => setup.captureCharFrame().includes("What's new in Agent Viewer ─")
+const guideOpen = () => setup.captureCharFrame().includes("What's new in Brumby ─")
 /** Search the guide, then walk the matches to the feature with this title: a newer one may mention it. */
 const pick = async (search: string, title: string) => {
   await type('/')
@@ -90,7 +90,7 @@ for (const entry of FEATURE_GUIDE) {
   if (/not available here|Turn on the .* plugin/.test(frame)) fail(`${entry.id}: Try it could not run ${entry.command}:\n${frame}`)
   swept += 1
   // Escape until nothing is open, which is when the app asks to quit; answer no.
-  const quitting = () => setup.captureCharFrame().includes('EXIT AGENT VIEWER?')
+  const quitting = () => setup.captureCharFrame().includes('EXIT BRUMBY?')
   for (let i = 0; i < 6 && !quitting(); i += 1) { act(() => { setup.mockInput.pressEscape() }); await settle(100) }
   // A command may place a window, which Escape leaves alone: close it with its own chord.
   if (!quitting()) {

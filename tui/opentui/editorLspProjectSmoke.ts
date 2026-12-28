@@ -31,7 +31,7 @@ function assert(condition: unknown, message: string): asserts condition {
 const roslyn = { command: 'roslyn-language-server', args: ['--stdio'], name: 'Roslyn' }
 const gopls = { command: 'gopls', args: [], name: 'gopls' }
 
-const workspace = await mkdtemp(join(tmpdir(), 'agent-viewer-lsp-project-'))
+const workspace = await mkdtemp(join(tmpdir(), 'brumby-lsp-project-'))
 try {
   assert(editorLspStartupNotifications(roslyn, workspace).length === 0,
     'A directory with no project must produce no startup notifications')
@@ -59,7 +59,7 @@ try {
 
 // --- the whole handshake, against a server with Roslyn's semantics ----------
 
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-lsp-project-run-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-lsp-project-run-'))
 const serverPath = join(cwd, 'roslyn-like.mjs')
 const sourcePath = join(cwd, 'Program.cs')
 

@@ -40,7 +40,7 @@ export const RENDER_FONTS: readonly RenderFont[] = [
 ]
 
 export const DEFAULT_RENDER_FONT_ID: RenderFontId = 'plex-sans'
-export const RENDER_FONT_STORAGE_KEY = 'agentViewer:renderFont'
+export const RENDER_FONT_STORAGE_KEY = 'brumby:renderFont'
 export const RENDER_FONT_IDS: RenderFontId[] = RENDER_FONTS.map((font) => font.id)
 
 const renderFontIds = new Set<RenderFontId>(RENDER_FONT_IDS)

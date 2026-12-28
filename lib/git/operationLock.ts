@@ -11,12 +11,12 @@ function isDead(pid: number) {
 }
 /** App processes share a lease; native Git retains authority over index/ref locks. */
 export async function withWorkspaceOperationLock<T>(commonDir: string, action: () => Promise<T>): Promise<T> {
-  const path = join(commonDir, 'agent-viewer-operation.lock'), owner = { pid: process.pid, token: randomUUID() }
+  const path = join(commonDir, 'brumby-operation.lock'), owner = { pid: process.pid, token: randomUUID() }
   let handle
   try { handle = await open(path, 'wx', 0o600) } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
     const previous = await ownerAt(path)
-    if (!previous || !isDead(previous.pid)) throw new Error('Another Agent Viewer Git operation is running. Wait, then refresh.')
+    if (!previous || !isDead(previous.pid)) throw new Error('Another Brumby Git operation is running. Wait, then refresh.')
     // Serialize recovery so a second recovering process cannot remove the new
     // owner's lease after the dead owner's file has been removed.
     const recoveryPath = `${path}.recovery`

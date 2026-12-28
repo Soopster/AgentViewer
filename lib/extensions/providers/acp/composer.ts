@@ -17,7 +17,7 @@ export const composer: ProviderComposerConfig = {
   ],
   tuiAccentKey: 'green',
   welcomeTitle: '> ACP agent',
-  welcomeSubtitle: 'Any agent that speaks the Agent Client Protocol · set AGENT_VIEWER_ACP_COMMAND',
+  welcomeSubtitle: 'Any agent that speaks the Agent Client Protocol · set BRUMBY_ACP_COMMAND',
   welcomeBullets: [
     'summarise this repository',
     'explain this error message',

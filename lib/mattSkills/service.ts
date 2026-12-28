@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { skillPackLibrary } from '../skillPacks/library'
 
-export const mattLibrary = skillPackLibrary('matt-skills', 'AGENT_VIEWER_MATT_SKILLS_DIR')
+export const mattLibrary = skillPackLibrary('matt-skills', 'BRUMBY_MATT_SKILLS_DIR')
 
 export interface MattSkill { name: string; description: string; userInvoked: boolean }
 export interface MattSkillsState {

@@ -15,7 +15,7 @@ import path from 'node:path'
 import type { TuiTranscriptCard } from '../format'
 import { TRANSCRIPT_VIEWS } from '../viewSpec'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-continuous-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-continuous-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
 const { mock } = await import(bunTestSpecifier) as {

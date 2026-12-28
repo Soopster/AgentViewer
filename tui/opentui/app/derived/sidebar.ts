@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import type { WaitingSession } from '../../../../lib/sessionRuntime'
-import type { ViewerAttentionNote } from '../../../../lib/viewerAttention'
+import type { BrumbyAttentionNote } from '../../../../lib/brumbyAttention'
 import type { RefObject } from 'react'
 import React from 'react'
 import { type RunningSessionRef } from '../../../../lib/types'
@@ -11,13 +11,13 @@ export type SidebarSessionActivityContext = {
   attentionItems: AttentionItem[]
   runningSessions: RunningSessionRef[]
   waitingSessions: WaitingSession[]
-  viewerAttentionNotes: ViewerAttentionNote[]
+  brumbyAttentionNotes: BrumbyAttentionNote[]
   sidebarSessionActivityRef: React.RefObject<Map<string, 'waiting' | 'needs-input' | 'running'>>
 }
 
 export function runSidebarSessionActivity(ctx: SidebarSessionActivityContext) {
   const {
-    attentionItems, runningSessions, waitingSessions, viewerAttentionNotes,
+    attentionItems, runningSessions, waitingSessions, brumbyAttentionNotes,
     sidebarSessionActivityRef,
   } = ctx
   const needsInputKeys = new Set(
@@ -32,7 +32,7 @@ export function runSidebarSessionActivity(ctx: SidebarSessionActivityContext) {
     const key = sessionKey(waiting)
     if (!activity.has(key)) activity.set(key, needsInputKeys.has(key) ? 'needs-input' : 'waiting')
   }
-  for (const note of viewerAttentionNotes) {
+  for (const note of brumbyAttentionNotes) {
     const key = sessionKey(note)
     if (!activity.has(key)) activity.set(key, 'needs-input')
   }

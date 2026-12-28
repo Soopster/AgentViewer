@@ -3,12 +3,12 @@
 ## Schedules (`lib/schedules/`, `plugins/schedules`)
 
 Recurring prompts: a trigger (own 5-field cron with time zone, or `every <n><m|h|d>`) and an action
-(prompt a session, start a new one, start a playbook run). `agent-viewer schedule list|add|rm|run|pause|resume`,
+(prompt a session, start a new one, start a playbook run). `brumby schedule list|add|rm|run|pause|resume`,
 `/schedule every 1h <prompt>` or `/schedule "0 9 * * 1-5" <prompt>` (targets the typing session), and a list view in both UIs.
 
 - **One process fires, chosen by a lease file** (`schedules.lease.json`, pid + heartbeat, stale after 45s). A
-  daemon plus a TUI would otherwise double-fire. An attached TUI never boots the engine; `agent-viewer web` starts it
-  from `instrumentation.ts` and the AHP sidecar is spawned with `AGENT_VIEWER_SCHEDULES=0`. `AGENT_VIEWER_SCHEDULES=0`
+  daemon plus a TUI would otherwise double-fire. An attached TUI never boots the engine; `brumby web` starts it
+  from `instrumentation.ts` and the AHP sidecar is spawned with `BRUMBY_SCHEDULES=0`. `BRUMBY_SCHEDULES=0`
   turns it off anywhere. `lib/schedules/boot.ts` defers startup so it is never on a boot path.
 - **`nextRunAt` advances before the turn starts**, so a crash mid-turn cannot replay it. A run missed by more than two
   ticks follows `catchUp` (`once` fires once, `skip` records a skip); `overlap: skip` records a skipped run when the target
@@ -21,7 +21,7 @@ Recurring prompts: a trigger (own 5-field cron with time zone, or `every <n><m|h
 - **The send path loads only when something fires** (`engine.ts` imports it lazily); browsing never loads it.
 - **A plugin may declare `schedules[]`**, which `syncDeclaredSchedules` registers *disabled* and never rewrites once the
   user has touched them; one the plugin stops declaring is removed. A plugin must not start recurring spend by itself.
-- Failed runs raise a viewer-attention note on the target session. A `plugin-command` action runs unattended only if it
+- Failed runs raise a brumby-attention note on the target session. A `plugin-command` action runs unattended only if it
   is listed in `lib/schedules/pluginCommands.ts` (server work, loaded when it fires); any other records a failed run
   saying so. A corner widget (`plugins/schedules/{tui,web}/widget.tsx`) shows the next enabled run.
 

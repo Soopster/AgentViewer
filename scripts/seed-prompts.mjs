@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Seeds a few example prompts into .agent-viewer-data/prompts/ so the prompt
+// Seeds a few example prompts into .brumby-data/prompts/ so the prompt
 // library has something to show on a fresh checkout. Skips entirely if any
 // prompt files already exist — never overwrites user-authored prompts.
 import { mkdir, readdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-const PROMPTS_DIR = path.join(process.cwd(), '.agent-viewer-data', 'prompts')
+const PROMPTS_DIR = path.join(process.cwd(), '.brumby-data', 'prompts')
 
 const SEEDS = [
   {
@@ -64,7 +64,7 @@ async function main() {
   await mkdir(PROMPTS_DIR, { recursive: true })
   const existing = (await readdir(PROMPTS_DIR)).filter((name) => name.endsWith('.md'))
   if (existing.length > 0) {
-    console.log(`Prompt library already has ${existing.length} prompt(s) under .agent-viewer-data/prompts/ — skipping seed.`)
+    console.log(`Prompt library already has ${existing.length} prompt(s) under .brumby-data/prompts/ — skipping seed.`)
     return
   }
   const now = new Date().toISOString()

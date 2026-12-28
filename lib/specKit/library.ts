@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { skillPackLibrary } from '../skillPacks/library'
 
-const pack = skillPackLibrary('spec-kit', 'AGENT_VIEWER_SPEC_KIT_DIR')
+const pack = skillPackLibrary('spec-kit', 'BRUMBY_SPEC_KIT_DIR')
 export const specKitLibrary = {
   dir: pack.dir,
   libraryDir: pack.libraryDir,

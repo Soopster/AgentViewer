@@ -74,7 +74,7 @@ try {
   const replacement = await workerTurn('inherited')
   assert.notEqual(replacement.sessionId, inherited.sessionId)
   const recoveredAgent = (await coord.readExternalProtocolStatus(identity)).snapshot.agents.find(agent => agent.name === 'inherited')!
-  const newIdentity = globalThis.__agentViewerCoordinatorControllers!.get(identity.runId)!.sdkIdentities.get(recoveredAgent.id)!
+  const newIdentity = globalThis.__brumbyCoordinatorControllers!.get(identity.runId)!.sdkIdentities.get(recoveredAgent.id)!
   assert.notEqual(newIdentity.token, oldIdentity.token)
   await assert.rejects(coord.readExternalProtocolStatus(oldIdentity), /token|credential|participant/i)
   assert.equal((await coord.readExternalProtocolStatus(newIdentity)).snapshot.run.id, identity.runId)
@@ -100,7 +100,7 @@ try {
 const recovery = await instances.withProviderInstance('codex-source', 'codex', () => coord.startProtocolRun({ provider: 'codex', teammateProviders: ['claude', 'codex'], prompt: 'Atomic SDK recovery', baseCwd: cwd, maxAgents: 2, useWorktrees: false }))
 const recoveryIdentity = await instances.withProviderInstance('codex-source', 'codex', () => coord.sessionCoordinatorIdentity(recovery.sessions[0]!.sessionId, 'codex'))
 const { Database } = await (0, eval)('import("bun:sqlite")')
-const database = new Database('.agent-viewer-data/agent-coordination/coordination.sqlite')
+const database = new Database('.brumby-data/agent-coordination/coordination.sqlite')
 try {
   await coord.createExternalProtocolTask(recoveryIdentity, { assignTo: 'auto', teammateName: 'rollback', title: 'Rollback', detail: 'Preserve identity when credential write fails' })
   const worker = (await coord.readExternalProtocolStatus(recoveryIdentity)).snapshot.agents.find(agent => agent.name === 'rollback')!
@@ -123,7 +123,7 @@ try {
   assert.ok(after.events.some(event => event.detail?.includes('fixture credential rejection')))
   assert.equal((await coord.readExternalProtocolStatus(oldIdentity)).snapshot.run.id, recoveryIdentity.runId)
   assert.strictEqual(sdk.getCoordinatorCodexIdentity(worker.sessionId, 'codex-source'), oldIdentity)
-  assert.equal(globalThis.__agentViewerCoordinatorControllers!.get(recoveryIdentity.runId)!.sessionIds.get(worker.id), worker.sessionId)
+  assert.equal(globalThis.__brumbyCoordinatorControllers!.get(recoveryIdentity.runId)!.sessionIds.get(worker.id), worker.sessionId)
   assert.equal(sdk.getCoordinatorMcpServers(`model-session-${created}`, 'claude'), undefined)
   assert.equal(database.prepare('SELECT COUNT(*) AS n FROM protocol_participant_tokens WHERE run_id = ? AND agent_id = ?').get(recoveryIdentity.runId, worker.id).n, 1)
   console.log('Model inheritance/recovery passed: managed transport defaults by account, changed-model effort reset, successful token rotation, healthy defaults preserved, explicit selection blocked on failure, and fault-injected atomic rollback preserving the original session/tools/token.')
@@ -144,7 +144,7 @@ try {
   beforeReplacement = async () => { await coord.stopProtocolRun(stoppedIdentity.runId); replacementReturned = true }
   turns.find(turn => turn.sessionId === worker.sessionId)!.release(startRejection())
   await until(() => replacementReturned)
-  await until(() => !globalThis.__agentViewerCoordinatorControllers!.has(stoppedIdentity.runId))
+  await until(() => !globalThis.__brumbyCoordinatorControllers!.has(stoppedIdentity.runId))
   // Allow the replacement promise continuation and transaction to finish.
   await new Promise(resolve => setTimeout(resolve, 30))
   const after = (await coord.readExternalProtocolStatus(stoppedIdentity)).snapshot

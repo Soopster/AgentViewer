@@ -7,8 +7,8 @@ import path from 'node:path'
 import type { Session } from '../../lib/types'
 import { act, testRender } from './testRender'
 
-const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'agent-viewer-fast-mode-')))
-const data = path.join(root, '.agent-viewer-data')
+const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'brumby-fast-mode-')))
+const data = path.join(root, '.brumby-data')
 mkdirSync(data, { recursive: true })
 writeFileSync(path.join(data, 'provider.json'), JSON.stringify({ provider: 'claude', providerInstanceId: 'claude' }))
 const sessions: Session[] = Array.from({ length: 3 }, (_, index) => ({

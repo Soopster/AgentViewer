@@ -32,7 +32,7 @@ function SidebarProvider({
 
   React.useEffect(() => {
     try {
-      const stored = window.localStorage.getItem("agentViewer:sidebarOpen")
+      const stored = window.localStorage.getItem("brumby:sidebarOpen")
       if (stored == null) return
       setOpen(stored === "1")
     } catch {
@@ -42,7 +42,7 @@ function SidebarProvider({
 
   React.useEffect(() => {
     try {
-      window.localStorage.setItem("agentViewer:sidebarOpen", open ? "1" : "0")
+      window.localStorage.setItem("brumby:sidebarOpen", open ? "1" : "0")
     } catch {
       // ignore storage failures
     }
@@ -50,7 +50,7 @@ function SidebarProvider({
 
   React.useEffect(() => {
     try {
-      const stored = Number(window.localStorage.getItem("agentViewer:sidebarWidth"))
+      const stored = Number(window.localStorage.getItem("brumby:sidebarWidth"))
       if (Number.isFinite(stored) && stored >= 220 && stored <= 640) {
         setWidth(stored)
       }
@@ -61,7 +61,7 @@ function SidebarProvider({
 
   React.useEffect(() => {
     try {
-      window.localStorage.setItem("agentViewer:sidebarWidth", String(width))
+      window.localStorage.setItem("brumby:sidebarWidth", String(width))
     } catch {
       // ignore storage failures
     }

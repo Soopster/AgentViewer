@@ -212,8 +212,8 @@ async function callWithFallback(primary: AdvisorModelRef, fallback: AdvisorModel
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerAdvisor: ReturnType<typeof createAdvisorService> | undefined
+  var __brumbyAdvisor: ReturnType<typeof createAdvisorService> | undefined
 }
 
 /** One per process, surviving a Next dev reload, so the budget and follow-ups outlive the module. */
-export const nativeAdvisor = () => (globalThis.__agentViewerAdvisor ??= createAdvisorService())
+export const nativeAdvisor = () => (globalThis.__brumbyAdvisor ??= createAdvisorService())

@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { AgentProtocolEvent, ProtocolRunSnapshot } from '../../lib/agentProtocol'
 
-const smokeCwd = mkdtempSync(path.join(tmpdir(), 'agent-viewer-coord-remote-'))
+const smokeCwd = mkdtempSync(path.join(tmpdir(), 'brumby-coord-remote-'))
 process.chdir(smokeCwd)
-process.env.AGENT_VIEWER_ATTACH = 'https://daemon.example.test/'
+process.env.BRUMBY_ATTACH = 'https://daemon.example.test/'
 
 const snapshot: ProtocolRunSnapshot = {
   run: {
@@ -164,7 +164,7 @@ try {
       || JSON.stringify(first.body) !== JSON.stringify({ provider: 'codex', ...request })) throw new Error('Interactive action left the remote session boundary')
   }
   if (requests[interactiveOffset]?.url !== 'https://daemon.example.test/api/sessions/session%20%2F%20remote/coordination?provider=codex') throw new Error('Interactive read lost its provider')
-  if (existsSync(path.join(smokeCwd, '.agent-viewer-data'))) {
+  if (existsSync(path.join(smokeCwd, '.brumby-data'))) {
     throw new Error('Attached Coordinator calls created local state instead of remaining daemon-owned')
   }
 

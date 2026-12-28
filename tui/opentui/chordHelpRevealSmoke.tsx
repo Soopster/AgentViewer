@@ -10,7 +10,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-chord-help-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-chord-help-smoke-')))
 const { CHORD_HELP_REVEAL_MS } = await import('./chordHelp')
 const { default: OpenTuiApp } = await import('./App')
 

@@ -15,10 +15,10 @@ const git = (cwd: string, args: string[]) => new Promise<string>((resolve, rejec
   execFile('git', args, { cwd, maxBuffer: 64 * 1024 * 1024 }, (error, stdout) => (error ? reject(error) : resolve(stdout)))
 })
 
-/** `.agent-viewer/code-graph.json`: `{ "exclude": ["vendor/**"], "include": ["scripts/**"] }`. A bad file means no config. */
+/** `.brumby/code-graph.json`: `{ "exclude": ["vendor/**"], "include": ["scripts/**"] }`. A bad file means no config. */
 export async function readCodeGraphConfig(root: string): Promise<CodeGraphConfig> {
   try {
-    const parsed = JSON.parse(await readFile(path.join(root, '.agent-viewer', 'code-graph.json'), 'utf8').then(text => text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1')))
+    const parsed = JSON.parse(await readFile(path.join(root, '.brumby', 'code-graph.json'), 'utf8').then(text => text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1')))
     const strings = (value: unknown) => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [])
     return { exclude: strings(parsed.exclude), include: strings(parsed.include) }
   } catch { return { exclude: [], include: [] } }

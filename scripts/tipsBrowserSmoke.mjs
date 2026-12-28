@@ -7,7 +7,7 @@ import { createServer } from 'node:http'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 
-const directory = await mkdtemp(path.join(tmpdir(), 'agent-viewer-tips-'))
+const directory = await mkdtemp(path.join(tmpdir(), 'brumby-tips-'))
 let browser, server
 try {
   await build({ entryPoints: ['scripts/tipsBrowserFixture.tsx'], bundle: true, format: 'esm', platform: 'browser', jsx: 'automatic', outfile: path.join(directory, 'fixture.js'), logLevel: 'silent', loader: { '.wasm': 'file' }, define: { 'process.env.NODE_ENV': '"development"' } })
@@ -39,7 +39,7 @@ try {
   assert.equal(await draft.inputValue(), 'My unchanged draft')
   const bounds = await draft.boundingBox(), hint = await tip.boundingBox()
   assert.ok(hint.y >= bounds.y + bounds.height, 'tip belongs below the input')
-  await page.screenshot({ path: '/private/tmp/agent-viewer-tips-web.png' })
+  await page.screenshot({ path: '/private/tmp/brumby-tips-web.png' })
   await page.setViewportSize({ width: 280, height: 300 })
   assert.ok(await tip.evaluate(element => element.scrollWidth > element.clientWidth), 'long tip truncates at narrow widths')
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal page overflow')

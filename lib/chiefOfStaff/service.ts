@@ -28,7 +28,7 @@ async function repoRootOf(cwd: string): Promise<string> {
 }
 
 export function rulesFileFor(repoRoot: string): string {
-  return path.join(repoRoot, '.agent-viewer', 'chief-of-staff.json')
+  return path.join(repoRoot, '.brumby', 'chief-of-staff.json')
 }
 
 async function readRulesSource(repoRoot: string): Promise<string | null> {
@@ -125,8 +125,8 @@ export async function startChiefOfStaff(params: { cwd: string; provider: string;
   if (request) {
     // The first turn can run for minutes: the caller gets the session now, a failure becomes an attention note.
     void sendChiefOfStaffTurn(sessionId, provider, request).catch(async error => {
-      const { postViewerAttention } = await import('../viewerAttention')
-      postViewerAttention({ sessionId, title: 'Chief of Staff could not start', detail: error instanceof Error ? error.message : String(error) })
+      const { postBrumbyAttention } = await import('../brumbyAttention')
+      postBrumbyAttention({ sessionId, title: 'Chief of Staff could not start', detail: error instanceof Error ? error.message : String(error) })
     })
   }
   return { sessionId, provider, created }

@@ -17,7 +17,7 @@ function assert(condition: unknown, message: string): asserts condition {
 }
 
 const LINE = '\tfoo 中foo bar'
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-wide-text-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-wide-text-'))
 const filePath = join(cwd, 'main.txt')
 let keyHandler: ((key: EditorKeyEvent) => boolean) | null = null
 const syntaxStyleDefinitions = { default: { fg: RGBA.fromHex(DARK_THEME.text) } }

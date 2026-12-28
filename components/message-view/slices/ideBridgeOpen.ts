@@ -14,8 +14,8 @@ export function useIdeBridgeOpenGroup(ctx: UseIdeBridgeOpenGroupContext) {
     projectView, session,
   } = ctx
 
-  // IDE bridge — the third Claude composer flow (agentViewer hosts an IDE
-  // endpoint an external `claude` connects to; see channels/agentviewer-ide.ts).
+  // IDE bridge — the third Claude composer flow (brumby hosts an IDE
+  // endpoint an external `claude` connects to; see channels/brumby-ide.ts).
   // Shares the Claude-only availability gate with the channel bridge.
   const idePresentation = usePresentationInterest()
   const canUseIdeBridge = !projectView && !!session && (session.provider ?? 'claude') === 'claude'

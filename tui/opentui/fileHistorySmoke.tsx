@@ -27,7 +27,7 @@ function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
 }
 
-const repo = await realpath(await mkdtemp(join(tmpdir(), 'agent-viewer-file-history-')))
+const repo = await realpath(await mkdtemp(join(tmpdir(), 'brumby-file-history-')))
 const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim()
 const file = join(repo, 'a.txt')
 const lines = (edits: Record<number, string> = {}) =>

@@ -57,8 +57,8 @@ text before publication. Writes preserve an existing destination's file mode.
 Create-only publication refuses an intervening file. History shows change
 receipts and backup paths. Request IDs make completed apply retries idempotent.
 
-Backups and receipts live in `~/.agent-viewer/instructions-manager/`.
-`AGENT_VIEWER_INSTRUCTIONS_DATA_DIR` overrides that location. A manager-wide lock
+Backups and receipts live in `~/.brumby/instructions-manager/`.
+`BRUMBY_INSTRUCTIONS_DATA_DIR` overrides that location. A manager-wide lock
 serializes its writes. If a process crashes, inspect backups and any reported
 `.previous` recovery file before manually removing `write.lock`. An unexpected
 external write during replacement is not overwritten; an error names any retained

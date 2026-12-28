@@ -1,6 +1,6 @@
 'use client'
 
-// What's new in Agent Viewer on the Web: features by date as the list, how to
+// What's new in Brumby on the Web: features by date as the list, how to
 // use the selected one as the detail. A narrow panel shows one at a time.
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { getPluginCommand } from '@/lib/plugins/catalog'
@@ -157,7 +157,7 @@ export function FeatureGuideView({ docked, onClose, entries }: { docked: boolean
           </div>
           <p style={{ fontSize: 14, lineHeight: 1.6, margin: '14px 0 0' }}>{entry.summary}</p>
           {entry.web.length === 0
-            ? <p style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 16 }}>This one is in the terminal app only (<code>npx @soopster/agent-viewer</code>).</p>
+            ? <p style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 16 }}>This one is in the terminal app only (<code>npx @soopster/brumby</code>).</p>
             : <Steps title="How to use it here" items={entry.web} />}
           <Steps title="In the terminal app" items={entry.tui} />
           <Steps title="Good to know" items={entry.notes ?? []} bullet="·" />
@@ -178,7 +178,7 @@ export function FeatureGuideView({ docked, onClose, entries }: { docked: boolean
   const body = (
     <div ref={rootRef} data-plugin-view="feature-guide" style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: 'var(--surface)', color: 'var(--text)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 14px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
-        <span style={{ fontWeight: 600, fontSize: 14 }}>What&apos;s new in Agent Viewer</span>
+        <span style={{ fontWeight: 600, fontSize: 14 }}>What&apos;s new in Brumby</span>
         <span style={{ fontSize: 12, color: muted }}>{all.length} features{newCount ? ` · ${newCount} new this week` : ''}</span>
         <span style={{ flex: 1 }} />
         <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search features" aria-label="Search features"
@@ -198,7 +198,7 @@ export function FeatureGuideView({ docked, onClose, entries }: { docked: boolean
   )
   if (docked) return body
   return (
-    <div role="dialog" aria-label="What's new in Agent Viewer" onClick={onClose}
+    <div role="dialog" aria-label="What's new in Brumby" onClick={onClose}
       style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)' }}>
       <div onClick={event => event.stopPropagation()}
         style={{ width: 'min(1040px, calc(100vw - 32px))', height: 'min(720px, calc(100vh - 48px))', border: '1px solid var(--border-2)', borderRadius: 12, overflow: 'hidden', boxShadow: '0 16px 48px var(--shadow, rgba(0,0,0,0.3))' }}>

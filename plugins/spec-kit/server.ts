@@ -44,8 +44,8 @@ export const behavior: PluginBehaviorModule = {
     const result = await settleSpecPipeline(id, specKitSessionKey(target))
     if (!result) return
     if (result.follow) return { action: 'follow-up', message: '/speckit /continue' }
-    const { postViewerAttention } = await import('../../lib/viewerAttention')
+    const { postBrumbyAttention } = await import('../../lib/brumbyAttention')
     const { status, stage, reason, feature } = result.pipeline
-    postViewerAttention({ sessionId: target.sessionId, provider: target.provider, providerInstanceId: target.providerInstanceId, title: `Spec Kit ${status === 'done' ? 'finished' : status === 'gate' ? `gate: ${stage}` : `paused at ${stage}`} · ${feature}`, detail: reason })
+    postBrumbyAttention({ sessionId: target.sessionId, provider: target.provider, providerInstanceId: target.providerInstanceId, title: `Spec Kit ${status === 'done' ? 'finished' : status === 'gate' ? `gate: ${stage}` : `paused at ${stage}`} · ${feature}`, detail: reason })
   },
 }

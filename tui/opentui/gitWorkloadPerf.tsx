@@ -15,8 +15,8 @@ import { DARK_THEME } from '../theme'
 import { act, testRender } from './testRender'
 
 const cwd = await mkdtemp(join(tmpdir(), 'git-workload-'))
-const previousReviewDirectory = process.env.AGENT_VIEWER_REVIEW_DIR
-process.env.AGENT_VIEWER_REVIEW_DIR = join(cwd, '.git', 'review-store')
+const previousReviewDirectory = process.env.BRUMBY_REVIEW_DIR
+process.env.BRUMBY_REVIEW_DIR = join(cwd, '.git', 'review-store')
 const snapshot = transport.snapshot, preview = transport.preview
 const size = { width: 130, height: 40 }
 const props = { ...size, cwd, theme: DARK_THEME, onClose() {}, onKeyHandlerReady() {} }
@@ -83,7 +83,7 @@ try {
 } finally {
   transport.snapshot = snapshot
   transport.preview = preview
-  if (previousReviewDirectory === undefined) delete process.env.AGENT_VIEWER_REVIEW_DIR
-  else process.env.AGENT_VIEWER_REVIEW_DIR = previousReviewDirectory
+  if (previousReviewDirectory === undefined) delete process.env.BRUMBY_REVIEW_DIR
+  else process.env.BRUMBY_REVIEW_DIR = previousReviewDirectory
   await rm(cwd, { recursive: true, force: true })
 }

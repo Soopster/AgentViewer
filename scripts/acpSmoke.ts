@@ -6,7 +6,7 @@ import { PROTOCOL_VERSION } from '@agentclientprotocol/sdk/unstable'
 
 const child = spawn(process.execPath, [
   'run',
-  'bin/agent-viewer-acp.ts',
+  'bin/brumby-acp.ts',
   '--provider',
   'claude',
 ], {
@@ -44,7 +44,7 @@ try {
   const initialized = await request(1, 'initialize', {
     protocolVersion: PROTOCOL_VERSION,
     clientCapabilities: {},
-    clientInfo: { name: 'agent-viewer-acp-smoke', version: '1.0.0' },
+    clientInfo: { name: 'brumby-acp-smoke', version: '1.0.0' },
   })
   const result = initialized.result as Record<string, unknown>
   assert.equal(result.protocolVersion, PROTOCOL_VERSION)

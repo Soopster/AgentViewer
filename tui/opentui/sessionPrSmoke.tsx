@@ -12,8 +12,8 @@ import type { Session, SessionMessage } from '../../lib/types'
 import { formatTranscriptCards } from '../format'
 import { act, testRender } from './testRender'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-session-pr-')))
-delete process.env.AGENT_VIEWER_ATTACH
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-session-pr-')))
+delete process.env.BRUMBY_ATTACH
 
 const session: Session = { sessionId: 'pr-session', provider: 'claude', summary: 'open a pull request', firstPrompt: 'open a pull request', cwd: process.cwd(), lastModified: Date.now() - 3600_000 }
 const rawMessages = [

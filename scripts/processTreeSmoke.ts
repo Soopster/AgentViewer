@@ -17,7 +17,7 @@ const ALONE = new Set([
   'lib/processTree.mjs',
   'lib/ptyBridge.ts', 'lib/terminalSession.ts', // ConPTY
   'lib/acpClientPool.ts', // POSIX: descendants that left the group, by pid
-  'bin/agent-viewer-coord-admin.mjs', // POSIX: asks a worker, which stops its own child
+  'bin/brumby-coord-admin.mjs', // POSIX: asks a worker, which stops its own child
   'lib/git/command.ts', 'lib/git/workspaceService.ts', // git reads
   'tui/opentui/transcriptCompilerClient.ts', 'tui/opentui/app/clipboard.ts', 'tui/opentui/voiceRecorder.ts', 'plugins/editor/tui/editorProjectSearch.ts',
 ])
@@ -39,7 +39,7 @@ for (const file of ALONE) assert(used.has(file), `${file} no longer kills anythi
 console.log('every stop goes through killProcessTree')
 
 if (process.platform === 'win32') process.exit(0)
-const scratch = mkdtempSync(path.join(tmpdir(), 'agent-viewer-process-tree-'))
+const scratch = mkdtempSync(path.join(tmpdir(), 'brumby-process-tree-'))
 const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch { return false } }
 const until = async (check: () => boolean, what: string) => {
   for (let i = 0; i < 100; i++) { if (check()) return; await new Promise(resolve => setTimeout(resolve, 50)) }

@@ -35,7 +35,7 @@ const FALLBACK_IGNORE = new Set([
   '.turbo',
   '.parcel-cache',
   '.svelte-kit',
-  '.agent-viewer-data',
+  '.brumby-data',
   '.venv',
   'venv',
   '__pycache__',

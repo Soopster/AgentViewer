@@ -31,7 +31,7 @@ export default function CodeThemeToggle() {
         aria-expanded={open}
         variant="outline"
         size="sm"
-        className="av-hover-control"
+        className="brumby-hover-control"
         style={{
           display: 'flex',
           alignItems: 'center',

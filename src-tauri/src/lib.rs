@@ -33,13 +33,13 @@ fn capture_to_draft(app: &tauri::AppHandle, port: u16) {
     };
     if local() {
         let _ = window.eval(format!(
-            "if(location.origin === '{origin}' && window.dispatchEvent(new CustomEvent('agent-viewer:insert-context', {{cancelable:true,detail:{payload}}}))) alert('Open a session before adding a window capture.')"
+            "if(location.origin === '{origin}' && window.dispatchEvent(new CustomEvent('brumby:insert-context', {{cancelable:true,detail:{payload}}}))) alert('Open a session before adding a window capture.')"
         ));
     }
 }
 
 /// Holds every spawned backend child (the web server, and — in dev mode
-/// only — nothing else directly, since `bin/agent-viewer.mjs` self-manages
+/// only — nothing else directly, since `bin/brumby.mjs` self-manages
 /// its own AHP grandchild there) so they can be torn down from the tray
 /// "Quit" item and on app exit.
 struct BackendState {
@@ -47,7 +47,7 @@ struct BackendState {
 }
 
 /// `src-tauri/Cargo.toml`'s directory, one level up = the repo root that
-/// holds `bin/agent-viewer.mjs`. Only used in dev mode, against a live
+/// holds `bin/brumby.mjs`. Only used in dev mode, against a live
 /// checkout — a packaged build uses `packaged_resources` instead.
 fn repo_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -145,7 +145,7 @@ fn fix_path_env() {
 fn fix_path_env() {}
 
 /// Whether `name --version` runs successfully, i.e. `name` resolves on PATH.
-/// Mirrors the presence check `bin/agent-viewer.mjs`'s `resolveBunLauncher`/
+/// Mirrors the presence check `bin/brumby.mjs`'s `resolveBunLauncher`/
 /// `failMissingBun` already do for the CLI.
 fn runtime_present(name: &str) -> bool {
     std::process::Command::new(name)
@@ -237,7 +237,7 @@ fn forward_events(label: &'static str, mut rx: tauri::async_runtime::Receiver<Co
 }
 
 /// PIDs of `pid`'s direct and indirect children, via `pgrep -P` (present on
-/// macOS/Linux). In dev mode, `bin/agent-viewer.mjs` spawns the AHP
+/// macOS/Linux). In dev mode, `bin/brumby.mjs` spawns the AHP
 /// Coordinator as a grandchild, so `CommandChild::kill()` alone (which only
 /// signals the direct child) leaves it orphaned — confirmed by testing an
 /// external SIGTERM against a running dev instance. In packaged mode this
@@ -315,25 +315,25 @@ fn spawn_packaged_backend(
     // lib/parentWatchdog.ts. Confirmed happening in practice: an app
     // instance died unexpectedly and left both children reparented under
     // launchd with nothing left to signal them.
-    envs.push(("AGENT_VIEWER_PARENT_PID".to_string(), own_pid.clone()));
+    envs.push(("BRUMBY_PARENT_PID".to_string(), own_pid.clone()));
     let typescript_lsp_bin =
         resources
             .join("typescript-lsp")
             .join(if cfg!(windows) { "tsc.exe" } else { "tsc" });
     envs.push((
-        "AGENT_VIEWER_TYPESCRIPT_LSP_BIN".to_string(),
+        "BRUMBY_TYPESCRIPT_LSP_BIN".to_string(),
         typescript_lsp_bin.to_string_lossy().to_string(),
     ));
     // Point the embedded-terminal route (lib/terminalSession.ts) at the TUI
     // binary bundled as a sidecar, so packaged installs need only Node (no
     // Bun) to run the OpenTUI terminal inside the app.
-    if let Ok(tui_cmd) = app_handle.shell().sidecar("agent-viewer-tui") {
+    if let Ok(tui_cmd) = app_handle.shell().sidecar("brumby-tui") {
         // Extract the resolved sidecar path without spawning it — the web
         // server (not Rust) owns the terminal process lifecycle. The std
         // Command -> OsStr conversion is the plugin's only public path to it.
         let program: std::process::Command = tui_cmd.into();
         let program = program.get_program().to_string_lossy().to_string();
-        envs.push(("AGENT_VIEWER_TUI_BIN".to_string(), program));
+        envs.push(("BRUMBY_TUI_BIN".to_string(), program));
     } else {
         log::warn!("embedded-terminal TUI sidecar not found; terminal page will fall back to Bun");
     }
@@ -352,10 +352,10 @@ fn spawn_packaged_backend(
 
     let (ahp_rx, ahp_child) = app_handle
         .shell()
-        .sidecar("agent-viewer-ahp")
+        .sidecar("brumby-ahp")
         .map_err(|err| format!("failed to resolve AHP sidecar: {err}"))?
         .args(["--ws", &format!("127.0.0.1:{ahp_port}")])
-        .env("AGENT_VIEWER_PARENT_PID", &own_pid)
+        .env("BRUMBY_PARENT_PID", &own_pid)
         .spawn()
         .map_err(|err| format!("failed to spawn AHP sidecar: {err}"))?;
     forward_events("ahp", ahp_rx);
@@ -363,11 +363,11 @@ fn spawn_packaged_backend(
     Ok(vec![web_child, ahp_child])
 }
 
-/// Spawns the backend against a live dev checkout: `bin/agent-viewer.mjs
+/// Spawns the backend against a live dev checkout: `bin/brumby.mjs
 /// web`, which self-manages its own `next dev` + Bun AHP child exactly as
 /// the CLI does.
 fn spawn_dev_backend(app_handle: &tauri::AppHandle, port: u16, ahp_port: u16) -> Result<Vec<CommandChild>, String> {
-    let entrypoint = repo_root().join("bin").join("agent-viewer.mjs");
+    let entrypoint = repo_root().join("bin").join("brumby.mjs");
     let args = vec![
         entrypoint.to_string_lossy().to_string(),
         "web".to_string(),
@@ -386,11 +386,11 @@ fn spawn_dev_backend(app_handle: &tauri::AppHandle, port: u16, ahp_port: u16) ->
         // (e.g. nvm-managed node); pass it through explicitly so the "node"
         // lookup succeeds.
         .envs(std::env::vars())
-        // bin/agent-viewer.mjs doesn't strip env when it spawns `next dev`
+        // bin/brumby.mjs doesn't strip env when it spawns `next dev`
         // and the Bun AHP child, so this reaches both of them too — each
         // self-terminates via lib/parentWatchdog.ts if this app dies
         // without running kill_backend() first (crash, SIGKILL, etc.).
-        .env("AGENT_VIEWER_PARENT_PID", std::process::id().to_string())
+        .env("BRUMBY_PARENT_PID", std::process::id().to_string())
         .spawn()
         .map_err(|err| format!("failed to spawn dev backend: {err}"))?;
     forward_events("backend", rx);
@@ -427,7 +427,7 @@ pub fn run() {
             }
             // Packaged installs run the AHP Coordinator as a precompiled
             // sidecar binary (see spawn_packaged_backend) — only dev mode
-            // still needs Bun on PATH to run bin/agent-viewer-ahp.ts directly.
+            // still needs Bun on PATH to run bin/brumby-ahp.ts directly.
             if !is_packaged && !runtime_present("bun") {
                 missing_runtimes.push("Bun — https://bun.sh");
             }
@@ -437,7 +437,7 @@ pub fn run() {
                     &app_handle,
                     "Missing required runtime",
                     &format!(
-                        "Agent Viewer needs the following on your PATH:\n\n{}\n\nInstall them, then relaunch Agent Viewer.",
+                        "Brumby needs the following on your PATH:\n\n{}\n\nInstall them, then relaunch Brumby.",
                         missing_runtimes.join("\n")
                     ),
                 );
@@ -467,7 +467,7 @@ pub fn run() {
             };
 
             log::info!(
-                "spawned agent-viewer backend on port {port} (ahp {ahp_port}, packaged={is_packaged})"
+                "spawned brumby backend on port {port} (ahp {ahp_port}, packaged={is_packaged})"
             );
             app.manage(BackendState {
                 children: Mutex::new(children),
@@ -490,12 +490,12 @@ pub fn run() {
                         }
                     }
                     if Instant::now() > deadline {
-                        log::error!("agent-viewer backend did not become ready within 60s");
+                        log::error!("brumby backend did not become ready within 60s");
                         show_splash_message(
                             &health_handle,
                             "Backend did not start",
                             &format!(
-                                "Agent Viewer's backend didn't respond on port {port} within 60s.\n\nCheck the app log, or try relaunching."
+                                "Brumby's backend didn't respond on port {port} within 60s.\n\nCheck the app log, or try relaunching."
                             ),
                         );
                         return;
@@ -513,8 +513,8 @@ pub fn run() {
             // Tray: closing the window hides it (agent turns may still be
             // running in the background); Quit here or via Cmd+Q fully exits
             // and tears down the backend.
-            let show_item = MenuItem::with_id(app, "show", "Show Agent Viewer", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "Quit Agent Viewer", true, None::<&str>)?;
+            let show_item = MenuItem::with_id(app, "show", "Show Brumby", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", "Quit Brumby", true, None::<&str>)?;
             #[cfg(target_os = "macos")]
             let capture_item = MenuItem::with_id(app, "capture", "Capture window…", true, None::<&str>)?;
             #[cfg(target_os = "macos")]

@@ -11,7 +11,7 @@ function CompoundStrip(props: ComposerAccessoryProps) {
   const rows = !strip ? 0 : strip.skills.length ? 2 : 1
   useEffect(() => props.report({ rows }), [props.report, rows])
   if (!strip) return null
-  return <div className="av-ce-strip" data-warn={strip.warn || undefined}>
+  return <div className="brumby-ce-strip" data-warn={strip.warn || undefined}>
     {strip.skills.length ? <div>{strip.skills.map(item => <button key={item.name} type="button" onClick={item.run}>/{item.name}</button>)}</div> : null}
     <div><span title={strip.text}>{strip.text}</span>{strip.actions.map(action => <button key={action.id} type="button" disabled={props.disabled && action.id === 'approve'} onClick={action.run}>{action.label}</button>)}</div>
   </div>

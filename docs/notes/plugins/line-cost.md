@@ -19,7 +19,7 @@ Nothing is new in the index, and it makes no model calls.
   only. Schema v6 forces the re-sync.
 - **Sessions belong to a repository through any checkout** (`git rev-parse --git-common-dir`, cached per directory).
   Edit paths are made relative to the checkout they were made in, so a worktree's edit lands on the main checkout's
-  file. Paths outside the checkout, and `.agent-viewer-data/`, are not this repository's cost.
+  file. Paths outside the checkout, and `.brumby-data/`, are not this repository's cost.
 - Reports are cached per repository until the index moves (`readLineCostSignature`: newest edit and message rows) or
   an edited file's size or mtime changes. At most `LINE_COST_MAX_FILES` files are read, busiest first.
 - **Codex usage is recorded by the send path, because Codex keeps none.** `thread/read` and `thread/turns/list`

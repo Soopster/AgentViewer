@@ -197,8 +197,8 @@ try {
     assert.equal(trailingFailures(currentTurn(failing)), 3); assert.equal(detectGate(failing, gates)?.trigger, 'failure')
     assert.equal(detectGate([prompt, use('Bash'), result(true), use('Bash'), result(true), use('Bash'), result(false), use('Bash'), result(true)], gates), null, 'a success breaks the streak')
     assert.equal(detectGate([msg('user', 'earlier'), ...failing, msg('user', 'next prompt'), msg('assistant', 'looking')], gates), null, 'only the current turn counts')
-    assert.equal(turnConsultedAdvisor([use('mcp__agent-viewer__advisor_ask')]), true); assert.equal(turnConsultedAdvisor([use('Bash', { command: 'agent-viewer advisor ask --question x' })]), true)
-    assert.equal(detectGate([prompt, use('mcp__agent-viewer__advisor_ask'), msg('assistant', 'All done, the implementation is complete.')], gates), null, 'a turn that already consulted is not consulted again')
+    assert.equal(turnConsultedAdvisor([use('mcp__brumby__advisor_ask')]), true); assert.equal(turnConsultedAdvisor([use('Bash', { command: 'brumby advisor ask --question x' })]), true)
+    assert.equal(detectGate([prompt, use('mcp__brumby__advisor_ask'), msg('assistant', 'All done, the implementation is complete.')], gates), null, 'a turn that already consulted is not consulted again')
     assert(claimsDone('The fix is now complete.') && !claimsDone('I fixed the first part; next I will do the rest'))
 
     // service: loop gate holds once per streak (advise) or every repeat (block); asking resets; a gate fires once and never inside a follow-up
@@ -239,7 +239,7 @@ try {
         assert(answer.text.includes('fake') && answer.text.includes('TRANSCRIPT'), `${provider}: the prompt reaches the CLI on stdin`)
         const seen = JSON.parse(await readFile(path.join(bin, `${provider}.log`), 'utf8')) as { argv: string[]; cwd: string }
         assert(!seen.argv.join(' ').includes('TRANSCRIPT'), `${provider}: the prompt is never on argv`)
-        assert(seen.cwd.includes('agent-viewer-advisor-') && seen.cwd !== process.cwd(), `${provider}: runs in a scratch directory`)
+        assert(seen.cwd.includes('brumby-advisor-') && seen.cwd !== process.cwd(), `${provider}: runs in a scratch directory`)
         assert(seen.argv.includes('m1'), `${provider}: the chosen model is passed`)
         if (provider === 'pi') assert(seen.argv.includes('--no-tools') && seen.argv.includes('--no-session') && seen.argv.includes('high'), 'pi: no tools, no session, effort as thinking')
         else assert(['shell', 'write', 'url'].every(tool => seen.argv.includes(tool)) && seen.argv.includes('--deny-tool'), 'copilot: shell, write and url are denied')
@@ -282,8 +282,8 @@ try {
   {
     // accepting through the panel applies the change; dismissing and unknown ids do not
     const { mkdtemp } = await import('node:fs/promises'); const { tmpdir } = await import('node:os'); const path = await import('node:path')
-    const adir = await mkdtemp(path.join(tmpdir(), 'advisor-accept-')); const previous = process.env.AGENT_VIEWER_ADVISOR_DIR
-    process.env.AGENT_VIEWER_ADVISOR_DIR = adir
+    const adir = await mkdtemp(path.join(tmpdir(), 'advisor-accept-')); const previous = process.env.BRUMBY_ADVISOR_DIR
+    process.env.BRUMBY_ADVISOR_DIR = adir
     try {
       const { nativeAdvisorPanel } = await import('../lib/advisor/panel')
       await addProposal(adir, { setting: 'maxCallsPerSession', value: '12', reason: 'ran out' }, cfg()); await addProposal(adir, { setting: 'loopGate', value: 'on', reason: 'loops' }, cfg())
@@ -292,7 +292,7 @@ try {
       assert.equal((await nativeAdvisorPanel.resolve(older!.id, false)).maxCallsPerSession, 5, 'dismissing changes nothing')
       await assert.rejects(nativeAdvisorPanel.resolve('nope', true), /gone or expired/)
       assert.equal((await nativeAdvisorPanel.read(null)).proposals.length, 0)
-    } finally { if (previous === undefined) delete process.env.AGENT_VIEWER_ADVISOR_DIR; else process.env.AGENT_VIEWER_ADVISOR_DIR = previous }
+    } finally { if (previous === undefined) delete process.env.BRUMBY_ADVISOR_DIR; else process.env.BRUMBY_ADVISOR_DIR = previous }
   }
   pass('suggestions')
 

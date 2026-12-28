@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import type { RefObject } from 'react'
 import type { WaitingSession } from '../../../../lib/sessionRuntime'
-import type { ViewerAttentionNote } from '../../../../lib/viewerAttention'
+import type { BrumbyAttentionNote } from '../../../../lib/brumbyAttention'
 import React from 'react'
 import { formatSessionTitle } from '../../../format'
 import { type AgentProvider, type Session } from '../../../../lib/types'
@@ -16,14 +16,14 @@ export type AttentionItemsContext = {
   composerTargetSession: Session | null
   sessionsByKeyRef: React.RefObject<Map<string, Session>>
   waitingSessions: WaitingSession[]
-  viewerAttentionNotes: ViewerAttentionNote[]
+  brumbyAttentionNotes: BrumbyAttentionNote[]
   attentionDone: { key: string; sessionId: string; provider: AgentProvider; sessionKey: string; title: string; createdAt: number; }[]
 }
 
 export function runAttentionItems(ctx: AttentionItemsContext) {
   const {
     pendingPermissions, backgroundPrompts, composerTargetSession, sessionsByKeyRef,
-    waitingSessions, viewerAttentionNotes, attentionDone,
+    waitingSessions, brumbyAttentionNotes, attentionDone,
   } = ctx
   const items: AttentionItem[] = []
   const seenPromptIds = new Set<string>()
@@ -74,12 +74,12 @@ export function runAttentionItems(ctx: AttentionItemsContext) {
       createdAt: waiting.updatedAt,
     })
   }
-  for (const note of viewerAttentionNotes) {
+  for (const note of brumbyAttentionNotes) {
     const key = sessionKey(note)
     const session = sessionsByKeyRef.current.get(key)
     items.push({
-      key: `viewer:${note.id}`,
-      kind: 'viewer-note',
+      key: `brumby:${note.id}`,
+      kind: 'brumby-note',
       sessionId: note.sessionId,
       provider: note.provider,
       sessionKey: key,

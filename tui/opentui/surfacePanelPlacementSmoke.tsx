@@ -13,7 +13,7 @@ function assert(condition: unknown, message: string): asserts condition {
 }
 
 // Hermetic: state files resolve from process.cwd(). Import App AFTER chdir.
-const workspace = mkdtempSync(path.join(tmpdir(), 'agent-viewer-surface-placement-'))
+const workspace = mkdtempSync(path.join(tmpdir(), 'brumby-surface-placement-'))
 process.chdir(workspace)
 const { default: OpenTuiApp } = await import('./App')
 
@@ -64,7 +64,7 @@ try {
   assert(taller.height === rows + 2 && shorterReader.height === reader.height - 2, `+ did not trade two reader rows for panel rows: ${describe(taller)} / ${describe(shorterReader)}`)
   console.log('+ and - resize it in rows when it is under the reader.')
 
-  const stored = JSON.parse(readFileSync(path.join(workspace, '.agent-viewer-data', 'tui.json'), 'utf8')) as { surfacePanelPlacement?: string }
+  const stored = JSON.parse(readFileSync(path.join(workspace, '.brumby-data', 'tui.json'), 'utf8')) as { surfacePanelPlacement?: string }
   assert(stored.surfacePanelPlacement === 'bottom', `placement was not stored: ${JSON.stringify(stored.surfacePanelPlacement)}`)
 
   await press('|')

@@ -36,7 +36,7 @@ export async function installChiefOfStaffAssets(repoRoot: string): Promise<Insta
     await mkdir(path.dirname(skillFile), { recursive: true })
     await writeFile(skillFile, COS_SKILL_TEXT, { encoding: 'utf-8', flag: 'wx' }).then(() => { done.skill = true }, () => {})
   }
-  const roleFile = path.join(repoRoot, '.agent-viewer', 'roles', 'chief-of-staff.json')
+  const roleFile = path.join(repoRoot, '.brumby', 'roles', 'chief-of-staff.json')
   if (!existsSync(roleFile)) {
     await mkdir(path.dirname(roleFile), { recursive: true })
     const now = new Date().toISOString()

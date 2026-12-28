@@ -121,7 +121,7 @@ const CODE_VIEW_CSS = `
 function loadStoredOptions(): { diffStyle: 'unified' | 'split'; wrap: boolean; lineNumbers: boolean } {
   if (typeof window !== 'undefined') {
     try {
-      const raw = window.localStorage.getItem('agent-viewer:pr-review-options')
+      const raw = window.localStorage.getItem('brumby:pr-review-options')
       if (raw) return { diffStyle: 'unified', wrap: true, lineNumbers: true, ...JSON.parse(raw) }
     } catch { /* fall through to defaults */ }
   }
@@ -329,7 +329,7 @@ function HeaderIconButton({ title, onClick, disabled, children, href }: {
   if (href) {
     return <a href={href} target="_blank" rel="noreferrer" title={title} style={style}>{children}</a>
   }
-  return <button type="button" className="av-hover-control" title={title} onClick={onClick} disabled={disabled} style={style}>{children}</button>
+  return <button type="button" className="brumby-hover-control" title={title} onClick={onClick} disabled={disabled} style={style}>{children}</button>
 }
 
 function Chip({ color, children, mono }: { color: string; children: ReactNode; mono?: boolean }) {
@@ -418,20 +418,20 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
   useDomDiffSeen(diffMainRef, seenPatch, cwd, open && tab === 'files')
 
   useEffect(() => {
-    try { window.localStorage.setItem('agent-viewer:pr-review-options', JSON.stringify(viewOptions)) } catch { /* ignore */ }
+    try { window.localStorage.setItem('brumby:pr-review-options', JSON.stringify(viewOptions)) } catch { /* ignore */ }
   }, [viewOptions])
 
   // Viewed + pending state persists per PR so an in-progress review survives closing the dialog.
   useEffect(() => {
     if (!prStoreKey) return
-    setViewedFiles(new Set(loadStoredList<string>(`agent-viewer:pr-viewed:${prStoreKey}`)))
-    setPending(loadStoredList<PendingComment>(`agent-viewer:pr-pending:${prStoreKey}`))
+    setViewedFiles(new Set(loadStoredList<string>(`brumby:pr-viewed:${prStoreKey}`)))
+    setPending(loadStoredList<PendingComment>(`brumby:pr-pending:${prStoreKey}`))
   }, [prStoreKey])
   useEffect(() => {
-    if (prStoreKey) saveStoredList(`agent-viewer:pr-viewed:${prStoreKey}`, [...viewedFiles])
+    if (prStoreKey) saveStoredList(`brumby:pr-viewed:${prStoreKey}`, [...viewedFiles])
   }, [prStoreKey, viewedFiles])
   useEffect(() => {
-    if (prStoreKey) saveStoredList(`agent-viewer:pr-pending:${prStoreKey}`, pending)
+    if (prStoreKey) saveStoredList(`brumby:pr-pending:${prStoreKey}`, pending)
   }, [pending, prStoreKey])
 
   const refresh = useCallback(async (number?: number) => {
@@ -818,7 +818,7 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
     return (
       <button
         type="button"
-        className="av-hover-control"
+        className="brumby-hover-control"
         disabled={empty}
         aria-expanded={!empty && item.collapsed !== true}
         aria-label={item.collapsed ? 'Expand diff' : 'Collapse diff'}
@@ -918,7 +918,7 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
     <button
       key={id}
       type="button"
-      className="av-hover-control"
+      className="brumby-hover-control"
       onClick={() => setTab(id)}
       style={{
         height: 34, display: 'inline-flex', alignItems: 'center', gap: 7, padding: '0 12px', borderRadius: 8,
@@ -977,7 +977,7 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
               <button
                 type="button"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 id="pr-view-title"
                 onClick={() => setPrPickerOpen((value) => !value)}
                 aria-expanded={prPickerOpen}
@@ -1004,7 +1004,7 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
                     ) : (
                       <button
                         type="button"
-                        className="av-hover-control"
+                        className="brumby-hover-control"
                         title="Link this pull request to the active session, so it settles when the PR merges"
                         onClick={() => onLinkToSession({ repo: workspace.repo as string, number: pr.number, url: pr.url, cwd })}
                         style={{
@@ -1030,7 +1030,7 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
                   <button
                     key={item.number}
                     type="button"
-                    className="av-hover-control"
+                    className="brumby-hover-control"
                     onClick={() => { setPrPickerOpen(false); if (item.number !== pr?.number) void refresh(item.number) }}
                     style={{ display: 'block', width: '100%', padding: '9px 12px', border: 0, borderLeft: item.number === pr?.number ? '3px solid var(--violet)' : '3px solid transparent', background: item.number === pr?.number ? 'var(--surface-3)' : 'transparent', color: 'var(--text)', textAlign: 'left', cursor: 'pointer' }}
                   >
@@ -1070,7 +1070,7 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
               <div style={{ position: 'relative' }}>
                 <button
                   type="button"
-                  className="av-hover-control"
+                  className="brumby-hover-control"
                   onClick={() => setViewOptionsOpen((value) => !value)}
                   aria-expanded={viewOptionsOpen}
                   style={{
@@ -1090,7 +1090,7 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
                         <button
                           key={style}
                           type="button"
-                          className="av-hover-control"
+                          className="brumby-hover-control"
                           aria-pressed={viewOptions.diffStyle === style}
                           onClick={() => setViewOptions((options) => ({ ...options, diffStyle: style }))}
                           style={{ flex: 1, padding: '6px 10px', border: 0, background: viewOptions.diffStyle === style ? 'var(--surface-3)' : 'transparent', color: viewOptions.diffStyle === style ? 'var(--text)' : 'var(--text-3)', fontSize: 11, fontWeight: 650, cursor: 'pointer' }}
@@ -1113,7 +1113,7 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
               {leftPaneHidden ? (
                 <button
                   type="button"
-                  className="av-hover-control"
+                  className="brumby-hover-control"
                   onClick={() => setPresetLeftPaneWidth('normal')}
                   title="Show file tree"
                   style={{ height: 34, display: 'inline-flex', alignItems: 'center', gap: 7, padding: '0 11px', borderRadius: 8, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-2)', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
@@ -1133,7 +1133,7 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
             <div style={{ position: 'relative' }}>
               <button
                 type="button"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 onClick={() => setReviewPanelOpen((value) => !value)}
                 aria-expanded={reviewPanelOpen}
                 style={{
@@ -1177,7 +1177,7 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                     {pending.length > 0 ? (
-                      <button type="button" className="av-hover-control" onClick={discardPending} style={{ border: 'none', background: 'transparent', color: 'var(--red)', cursor: 'pointer', padding: 0, fontSize: 11, fontWeight: 600 }}>
+                      <button type="button" className="brumby-hover-control" onClick={discardPending} style={{ border: 'none', background: 'transparent', color: 'var(--red)', cursor: 'pointer', padding: 0, fontSize: 11, fontWeight: 600 }}>
                         Discard pending
                       </button>
                     ) : <span />}
@@ -1211,7 +1211,7 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
                 <div style={{ width: leftPaneWidth, flexShrink: 0, borderRight: '1px solid var(--border)', display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--surface)', position: 'relative' }}>
                   <button
                     type="button"
-                    className="av-hover-control"
+                    className="brumby-hover-control"
                     aria-label="Resize file tree"
                     title="Drag to resize file tree"
                     onPointerDown={startLeftPaneResize}
@@ -1337,7 +1337,7 @@ function authorInitials(author: string): string {
 
 function ConversationMarker({ author, children }: { author?: string; children?: ReactNode }) {
   return (
-    <div className="av-pr-timeline-marker" title={author} aria-hidden="true">
+    <div className="brumby-pr-timeline-marker" title={author} aria-hidden="true">
       {children ?? authorInitials(author ?? '')}
     </div>
   )
@@ -1369,16 +1369,16 @@ function ConversationTab({
     return <div style={{ margin: 'auto', color: 'var(--text-3)' }}>{loading ? 'Loading pull requests…' : 'Select an open pull request.'}</div>
   }
   return (
-    <div className="av-pr-conversation-layout">
-      <div className="av-pr-conversation-main">
-        <div className="av-pr-timeline-item">
+    <div className="brumby-pr-conversation-layout">
+      <div className="brumby-pr-conversation-main">
+        <div className="brumby-pr-timeline-item">
           <ConversationMarker author={pr.author.login} />
-          <article className="av-pr-timeline-card">
-            <div className="av-pr-timeline-card-header">
+          <article className="brumby-pr-timeline-card">
+            <div className="brumby-pr-timeline-card-header">
               <strong>{pr.author.login}</strong>
               <span>opened this pull request · {timeAgo(pr.updatedAt)}</span>
             </div>
-            <div className="av-pr-timeline-card-body">
+            <div className="brumby-pr-timeline-card-body">
               {pr.body || <span style={{ color: 'var(--text-3)' }}>No description provided.</span>}
             </div>
           </article>
@@ -1387,10 +1387,10 @@ function ConversationTab({
         {conversation.map((item) => {
           const meta = item.state ? reviewStateMeta(item.state) : null
           return (
-            <div key={item.id} className="av-pr-timeline-item">
+            <div key={item.id} className="brumby-pr-timeline-item">
               <ConversationMarker author={item.author} />
-              <article className="av-pr-timeline-card">
-                <div className="av-pr-timeline-card-header">
+              <article className="brumby-pr-timeline-card">
+                <div className="brumby-pr-timeline-card-header">
                   <strong>{item.author}</strong>
                   {meta ? (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: meta.color, fontWeight: 650 }}>
@@ -1400,7 +1400,7 @@ function ConversationTab({
                   ) : <span>commented</span>}
                   <span style={{ marginLeft: 'auto' }}>{timeAgo(item.createdAt)}</span>
                 </div>
-                <div className="av-pr-timeline-card-body av-pr-timeline-card-body--compact">
+                <div className="brumby-pr-timeline-card-body brumby-pr-timeline-card-body--compact">
                   {item.body || <span style={{ color: 'var(--text-3)' }}>(no review message)</span>}
                 </div>
               </article>
@@ -1409,12 +1409,12 @@ function ConversationTab({
         })}
 
         {inlineThreads.map((thread) => (
-          <div key={thread.path} className="av-pr-timeline-item">
+          <div key={thread.path} className="brumby-pr-timeline-item">
             <ConversationMarker><FileDiff size={15} /></ConversationMarker>
-            <section className="av-pr-timeline-card">
+            <section className="brumby-pr-timeline-card">
               <button
                 type="button"
-                className={cn('av-pr-inline-thread-header', 'av-hover-control')}
+                className={cn('brumby-pr-inline-thread-header', 'brumby-hover-control')}
                 onClick={() => onJumpToFile(thread.path)}
                 title="Open in Files changed"
               >
@@ -1426,7 +1426,7 @@ function ConversationTab({
 <button
                   key={item.id}
                   type="button"
-                  className={cn('av-pr-inline-thread-comment', 'av-hover-control')}
+                  className={cn('brumby-pr-inline-thread-comment', 'brumby-hover-control')}
                   onClick={() => onJumpToComment(thread.path, item)}
                   title={item.line != null ? 'Jump to line in Files changed' : 'Comment on an outdated diff'}
                 >
@@ -1441,9 +1441,9 @@ function ConversationTab({
           </div>
         ))}
 
-        <div className="av-pr-timeline-item">
+        <div className="brumby-pr-timeline-item">
           <ConversationMarker><MessageSquare size={15} /></ConversationMarker>
-          <section className="av-pr-conversation-composer">
+          <section className="brumby-pr-conversation-composer">
           <div>
             <div style={{ fontSize: 13, fontWeight: 700 }}>Continue the conversation</div>
             <div style={{ marginTop: 2, color: 'var(--text-3)', fontSize: 11 }}>Post to GitHub or bring the active agent into the review.</div>
@@ -1457,19 +1457,19 @@ function ConversationTab({
               <Send data-icon="inline-start" />{busyAction === 'comment' ? 'Posting…' : 'Comment'}
             </Button>
           </div>
-          <div className="av-pr-agent-assist">
-            <div className="av-pr-agent-assist-header">
-              <span className="av-pr-agent-assist-icon"><Bot aria-hidden="true" /></span>
+          <div className="brumby-pr-agent-assist">
+            <div className="brumby-pr-agent-assist-header">
+              <span className="brumby-pr-agent-assist-icon"><Bot aria-hidden="true" /></span>
               <div>
                 <label htmlFor="pr-agent-question">Ask the active agent</label>
                 <div>Add the PR and changed files to your next agent prompt.</div>
               </div>
-              <span className="av-pr-agent-assist-badge">AI assist</span>
+              <span className="brumby-pr-agent-assist-badge">AI assist</span>
             </div>
-            <Textarea id="pr-agent-question" className="av-pr-agent-assist-input px-3! py-2!" value={question} onChange={(event) => onQuestionChange(event.target.value)} placeholder="What should the agent investigate?" rows={3} />
-            <div className="av-pr-agent-assist-footer">
-              <span>Private to this Agent Viewer session</span>
-              <Button className="av-pr-agent-assist-button min-w-32 px-4!" size="sm" disabled={!question.trim()} onClick={onAskAgent}>
+            <Textarea id="pr-agent-question" className="brumby-pr-agent-assist-input px-3! py-2!" value={question} onChange={(event) => onQuestionChange(event.target.value)} placeholder="What should the agent investigate?" rows={3} />
+            <div className="brumby-pr-agent-assist-footer">
+              <span>Private to this Brumby session</span>
+              <Button className="brumby-pr-agent-assist-button min-w-32 px-4!" size="sm" disabled={!question.trim()} onClick={onAskAgent}>
                 <Bot data-icon="inline-start" />
                 Ask agent
               </Button>
@@ -1479,7 +1479,7 @@ function ConversationTab({
         </div>
       </div>
 
-      <aside className="av-pr-conversation-sidebar">
+      <aside className="brumby-pr-conversation-sidebar">
         <div>
           <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'capitalize', color: 'var(--text-3)', letterSpacing: '0.02em', marginBottom: 6 }}>Reviewers</div>
           {reviewers.length === 0 ? <div style={{ color: 'var(--text-3)' }}>No reviews yet.</div> : reviewers.map((reviewer) => {
@@ -1510,7 +1510,7 @@ function ConversationTab({
         <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
           <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'capitalize', color: 'var(--text-3)', letterSpacing: '0.02em', marginBottom: 6 }}>Checks</div>
           {pr.checks.length === 0 ? <div style={{ color: 'var(--text-3)' }}>No checks reported.</div> : (
-            <button type="button" className="av-hover-control" onClick={onOpenChecks} style={{ display: 'flex', alignItems: 'center', gap: 8, border: 0, background: 'transparent', color: 'var(--text-2)', cursor: 'pointer', padding: 0, font: 'inherit' }}>
+            <button type="button" className="brumby-hover-control" onClick={onOpenChecks} style={{ display: 'flex', alignItems: 'center', gap: 8, border: 0, background: 'transparent', color: 'var(--text-2)', cursor: 'pointer', padding: 0, font: 'inherit' }}>
               {checkSummary && checkSummary.failure > 0
                 ? <>{checkStateIcon('failure')} <span>{checkSummary.failure} failing · {checkSummary.success} passing</span></>
                 : checkSummary && checkSummary.pending > 0
@@ -1640,7 +1640,7 @@ function FileTreeLevel({ entries, depth, activePath, collapsedDirs, viewedFiles,
             <div key={`dir-${entry.path}`}>
               <button
                 type="button"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 onClick={() => onToggleDir(entry.path)}
                 aria-expanded={!collapsed}
                 style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%', padding: `3px 6px 3px ${8 + depth * 14}px`, border: 0, background: 'transparent', color: 'var(--text-3)', fontSize: 12, cursor: 'pointer', textAlign: 'left' }}
@@ -1661,7 +1661,7 @@ function FileTreeLevel({ entries, depth, activePath, collapsedDirs, viewedFiles,
           <button
             key={`file-${entry.file.filename}`}
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={() => onSelectFile(entry.file.filename)}
             aria-current={active}
             title={entry.file.filename}
@@ -1731,7 +1731,7 @@ function PendingCommentCard({ message, onDelete }: { message: string; onDelete: 
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '1px 8px', borderRadius: 999, background: 'color-mix(in srgb, var(--amber) 20%, var(--surface-3))', color: 'var(--amber)', fontSize: 10, fontWeight: 700 }}>
           Pending
         </span>
-        <button type="button" className="av-hover-control" onClick={onDelete} style={{ border: 'none', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer', padding: 0, fontSize: 11 }}>
+        <button type="button" className="brumby-hover-control" onClick={onDelete} style={{ border: 'none', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer', padding: 0, fontSize: 11 }}>
           Delete
         </button>
       </div>

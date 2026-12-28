@@ -1,7 +1,7 @@
 import type { GuardianApprovalReviewAction, ItemGuardianApprovalReviewCompletedNotification, ModelReroutedNotification } from './codex-schema/v2'
 import type { CodexNotification } from './codexProtocol'
 import { revealRuleText } from './claudeSessionPolicy'
-import { postViewerAttention } from './viewerAttention'
+import { postBrumbyAttention } from './brumbyAttention'
 
 // Codex can answer approvals itself ("auto review"): a second model allows or refuses the action and the
 // person is never asked. A refusal reaches the turn only as a failed step, so it is said here.
@@ -36,12 +36,12 @@ export function reportCodexDecision(sessionId: string, notification: CodexNotifi
   if (notification.method === 'item/autoApprovalReview/completed') {
     const notice = codexReviewNotice(notification.params as ItemGuardianApprovalReviewCompletedNotification)
     if (!notice) return false
-    postViewerAttention({ sessionId, provider: 'codex', ...notice })
+    postBrumbyAttention({ sessionId, provider: 'codex', ...notice })
     return true
   }
   if (notification.method === 'model/rerouted') {
     const { fromModel, toModel } = notification.params as ModelReroutedNotification
-    postViewerAttention({ sessionId, provider: 'codex', title: `Codex answered with ${toModel}`, detail: `This turn asked for ${fromModel}, and Codex moved it to ${toModel}.` })
+    postBrumbyAttention({ sessionId, provider: 'codex', title: `Codex answered with ${toModel}`, detail: `This turn asked for ${fromModel}, and Codex moved it to ${toModel}.` })
     return true
   }
   return false

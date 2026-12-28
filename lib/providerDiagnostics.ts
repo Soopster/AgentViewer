@@ -2,9 +2,9 @@
  * Reading diagnostics must never activate a provider or create SDK resources. */
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerProviderDiagnostics: Map<string, () => Record<string, number>> | undefined
+  var __brumbyProviderDiagnostics: Map<string, () => Record<string, number>> | undefined
 }
-const readers = globalThis.__agentViewerProviderDiagnostics ??= new Map()
+const readers = globalThis.__brumbyProviderDiagnostics ??= new Map()
 
 export function registerProviderDiagnostics(id: string, read: () => Record<string, number>): void {
   readers.set(id, read)

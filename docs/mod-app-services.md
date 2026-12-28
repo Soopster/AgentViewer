@@ -50,8 +50,8 @@ The [live sessions example](examples/mods/live-sessions/plugin.json) provides a 
 ## Check a mod
 
 ```sh
-agent-viewer mods check /path/to/mod --json
-agent-viewer mods check /path/to/trusted-mod --render --json
+brumby mods check /path/to/mod --json
+brumby mods check /path/to/trusted-mod --render --json
 ```
 
 Default checks parse the manifest, detect reserved/duplicate IDs and incompatible APIs, check entry files and source syntax, and report renderer availability. They never import the mod. TypeScript syntax checks do not prove runtime compatibility; `server.ts` requires Bun in the app runtime.
@@ -63,16 +63,16 @@ Exit codes: 0 passed, 1 validation/execution failure, 2 usage error.
 ## Inspect running apps
 
 ```sh
-agent-viewer app status
-agent-viewer app status --instance tui-INSTANCE --json
-agent-viewer mods status --instance web-INSTANCE --json
+brumby app status
+brumby app status --instance tui-INSTANCE --json
+brumby mods status --instance web-INSTANCE --json
 ```
 
 Each Web tab and OpenTUI process has its own ID. Inspection includes selection, focus, open plugin surfaces, mod enablement/refusals and up to 50 recent errors. Errors identify their contribution and include a repeat count. Plugin managers show the same errors.
 
 Snapshots publish on changes and every five seconds. After fifteen seconds without an update they are marked stale/disconnected; terminal focus stays null when unknown. Inspection does not resume sessions, load providers or execute mods. Web background throttling may make an inactive tab stale until it becomes active again.
 
-Files are atomic, user-scoped and private under the OS runtime/temp directory. `AGENT_VIEWER_INSPECTION_DIR` selects another directory for testing. Inspection lists all published instances, including stale ones, or selects an exact ID. No matching explicit ID exits 1. A daemon without a connected renderer does not claim a renderer's focus/layout.
+Files are atomic, user-scoped and private under the OS runtime/temp directory. `BRUMBY_INSPECTION_DIR` selects another directory for testing. Inspection lists all published instances, including stale ones, or selects an exact ID. No matching explicit ID exits 1. A daemon without a connected renderer does not claim a renderer's focus/layout.
 
 ## SDK and configuration
 

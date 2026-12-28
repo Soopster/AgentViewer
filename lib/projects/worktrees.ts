@@ -32,7 +32,7 @@ export function runSetupCommand(command: string, worktree: ProjectWorktree, sign
     if (signal.aborted) { resolve('The setup command was stopped'); return }
     let output = '', stopped = ''
     // Its own process group, so stopping it also stops what it started.
-    const child = spawn(command, { shell: true, cwd: worktree.path, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, AGENT_VIEWER_REPOSITORY: worktree.repoRoot } })
+    const child = spawn(command, { shell: true, cwd: worktree.path, detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, BRUMBY_REPOSITORY: worktree.repoRoot } })
     const kill = (name: NodeJS.Signals) => killProcessTree(child, name)
     const stop = (why: string) => { if (stopped) return; stopped = why; kill('SIGTERM'); setTimeout(() => kill('SIGKILL'), 3_000).unref?.() }
     const abort = () => stop('The setup command was stopped')

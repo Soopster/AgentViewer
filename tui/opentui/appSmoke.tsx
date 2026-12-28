@@ -12,14 +12,14 @@ import path from 'path'
 
 // Hermetic: state files resolve from process.cwd(), so run against a temp
 // data dir rather than the user's real preferences. Import App AFTER chdir.
-const repoPlaybooks = path.join(process.cwd(), '.agent-viewer', 'playbooks')
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-app-smoke-')))
+const repoPlaybooks = path.join(process.cwd(), '.brumby', 'playbooks')
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-app-smoke-')))
 // The workflow launcher lists the session's repository's playbooks; give it the repository's own two.
-mkdirSync(path.join('.agent-viewer', 'playbooks'), { recursive: true })
-for (const file of readdirSync(repoPlaybooks)) if (file.endsWith('.json')) copyFileSync(path.join(repoPlaybooks, file), path.join('.agent-viewer', 'playbooks', file))
+mkdirSync(path.join('.brumby', 'playbooks'), { recursive: true })
+for (const file of readdirSync(repoPlaybooks)) if (file.endsWith('.json')) copyFileSync(path.join(repoPlaybooks, file), path.join('.brumby', 'playbooks', file))
 // Windows (and so fullscreen) need a session: seed one in a private Claude store.
 {
-  const configDir = mkdtempSync(path.join(tmpdir(), 'agent-viewer-app-smoke-claude-'))
+  const configDir = mkdtempSync(path.join(tmpdir(), 'brumby-app-smoke-claude-'))
   process.env.CLAUDE_CONFIG_DIR = configDir
   const cwd = realpathSync(process.cwd())
   const projectDir = path.join(configDir, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'))
@@ -66,8 +66,8 @@ if (!hasDock(frame)) {
 }
 const initialSpans = captureSpans().lines.flatMap((line) => line.spans)
 const sessionHeaderSpan = initialSpans.find((span) => span.text.includes('SESSION'))
-const configuredProvider = ['all', 'codex', 'opencode', 'copilot', 'pi', 'lmstudio'].includes(process.env.AGENT_VIEWER_PROVIDER ?? '')
-  ? process.env.AGENT_VIEWER_PROVIDER!
+const configuredProvider = ['all', 'codex', 'opencode', 'copilot', 'pi', 'lmstudio'].includes(process.env.BRUMBY_PROVIDER ?? '')
+  ? process.env.BRUMBY_PROVIDER!
   : 'claude'
 const providerBadgeLabel = configuredProvider.toUpperCase()
 // The badge is a menu button now (" CLAUDE ▾ "): its label, a caret, and a cell of padding each side.
@@ -224,7 +224,7 @@ await act(async () => {
   await setup.flush()
 })
 // With a session open the composer may already be closed, and Esc then asks to exit.
-if (captureCharFrame().includes('EXIT AGENT VIEWER?')) {
+if (captureCharFrame().includes('EXIT BRUMBY?')) {
   act(() => { setup.mockInput.pressEscape() })
   await act(async () => { await setup.flush() })
 }

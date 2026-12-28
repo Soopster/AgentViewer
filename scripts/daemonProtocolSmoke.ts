@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { DAEMON_FEATURES, DAEMON_PROTOCOL, daemonCompatibilityWarning, type DaemonStatus } from '../lib/daemonProtocol'
 
-const current: DaemonStatus = { name: 'agent-viewer', version: '0.1.0', protocol: DAEMON_PROTOCOL, features: [...DAEMON_FEATURES] }
+const current: DaemonStatus = { name: 'brumby', version: '0.1.0', protocol: DAEMON_PROTOCOL, features: [...DAEMON_FEATURES] }
 assert.equal(daemonCompatibilityWarning(current), null, 'a current daemon is usable')
 assert.equal(daemonCompatibilityWarning({ ...current, protocol: DAEMON_PROTOCOL + 5, features: [...DAEMON_FEATURES, 'future.thing'] }), null,
   'a newer daemon is usable: this client only asks for what it knows')
@@ -17,7 +17,7 @@ assert.equal(daemonCompatibilityWarning({ ...current, features: ['coordination.i
 // The route's shape is the contract; a client reads these three fields.
 const route = await import('../app/api/version/route')
 const payload = await (await route.GET()).json() as DaemonStatus
-assert.equal(payload.name, 'agent-viewer')
+assert.equal(payload.name, 'brumby')
 assert.equal(payload.protocol, DAEMON_PROTOCOL)
 assert.deepEqual(payload.features, [...DAEMON_FEATURES])
 assert.equal(daemonCompatibilityWarning(payload), null, 'the route answers its own client')

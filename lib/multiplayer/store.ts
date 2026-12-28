@@ -9,7 +9,7 @@ import path from 'node:path'
 import { withFileLock } from '../fileLock'
 import { livePresence, MAX_COMMENT_CHARS, type Presence, type SessionComment } from './model'
 
-const DIR = path.join('.agent-viewer-data', 'multiplayer')
+const DIR = path.join('.brumby-data', 'multiplayer')
 const MAX_COMMENTS_READ = 2_000
 
 function file(name: string): string {

@@ -22,7 +22,7 @@ const bytesPerSecond = positive(process.env.OUTPUT_BYTES_PER_SECOND, Infinity)
 const scenario = process.env.OUTPUT_SCENARIO ?? 'stream'
 const resizing = scenario === 'resize' || scenario === 'resize-direct'
 if (!resizing && scenario !== 'stream' && scenario !== 'scroll') throw new Error('OUTPUT_SCENARIO must be stream, scroll, resize or resize-direct')
-const fullRepaint = process.env.AGENT_VIEWER_FULL_REPAINT === '1'
+const fullRepaint = process.env.BRUMBY_FULL_REPAINT === '1'
 let bytes = 0
 let writes = 0
 let escapes = 0

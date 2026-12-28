@@ -4,11 +4,11 @@ import { mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-const testCwd = mkdtempSync(path.join(tmpdir(), 'agent-viewer-a2a-facade-'))
+const testCwd = mkdtempSync(path.join(tmpdir(), 'brumby-a2a-facade-'))
 process.chdir(testCwd)
 execFileSync('git', ['init', '-q'], { cwd: testCwd })
 
-const coordinationDir = path.join(testCwd, '.agent-viewer-data', 'agent-coordination')
+const coordinationDir = path.join(testCwd, '.brumby-data', 'agent-coordination')
 mkdirSync(coordinationDir, { recursive: true })
 const { Database } = await (0, eval)('import("bun:sqlite")') as {
   Database: new (file: string) => {
@@ -42,13 +42,13 @@ assert.ok(migratedColumns.has('auth_scheme'))
 assert.ok(migratedColumns.has('auth_credentials'))
 assert.ok(migratedColumns.has('last_task_updated_at'))
 
-delete process.env.AGENT_VIEWER_A2A_ENABLED
-delete process.env.AGENT_VIEWER_A2A_TOKEN
+delete process.env.BRUMBY_A2A_ENABLED
+delete process.env.BRUMBY_A2A_TOKEN
 const disabled = await a2a.handleA2AHttpRequest(new Request('http://localhost/api/a2a', { method: 'POST' }))
 assert.equal(disabled.status, 404)
 
-process.env.AGENT_VIEWER_A2A_ENABLED = '1'
-process.env.AGENT_VIEWER_A2A_TOKEN = 'facade-smoke-token'
+process.env.BRUMBY_A2A_ENABLED = '1'
+process.env.BRUMBY_A2A_TOKEN = 'facade-smoke-token'
 
 const cardResponse = a2a.handleA2AAgentCardRequest(new Request('http://localhost/.well-known/agent-card.json'))
 assert.equal(cardResponse.status, 200)

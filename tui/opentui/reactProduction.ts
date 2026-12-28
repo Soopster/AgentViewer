@@ -17,7 +17,7 @@
 // `jsx` and `jsxs` are the same function; the extra dev arguments are
 // debug-only).
 //
-// AGENT_VIEWER_TUI_REACT_DEV=1 keeps the development build, for debugging.
+// BRUMBY_TUI_REACT_DEV=1 keeps the development build, for debugging.
 import path from 'node:path'
 
 const REACT_ENTRIES: Record<string, string> = {
@@ -29,12 +29,12 @@ const REACT_ENTRIES: Record<string, string> = {
 }
 
 export function installReactProductionBuild(): boolean {
-  if (process.env.AGENT_VIEWER_TUI_REACT_DEV === '1') return false
+  if (process.env.BRUMBY_TUI_REACT_DEV === '1') return false
   if (process.env.NODE_ENV && process.env.NODE_ENV !== 'production') return false
   const bun = (globalThis as { Bun?: { plugin(plugin: unknown): void } }).Bun
   if (!bun) return false
   bun.plugin({
-    name: 'agent-viewer-react-production',
+    name: 'brumby-react-production',
     setup(build: {
       onLoad(options: { filter: RegExp }, callback: (args: { path: string }) => { contents: string; loader: 'js' } | undefined): void
     }) {

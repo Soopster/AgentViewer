@@ -19,7 +19,7 @@ try {
   process.exit(0)
 }
 
-const dir = mkdtempSync(path.join(tmpdir(), 'agent-viewer-oc-subagent-'))
+const dir = mkdtempSync(path.join(tmpdir(), 'brumby-oc-subagent-'))
 execFileSync('git', ['init', '-q'], { cwd: dir })
 writeFileSync(path.join(dir, 'opencode.json'), JSON.stringify({ $schema: 'https://opencode.ai/config.json', permission: { bash: 'ask' } }))
 process.chdir(dir)

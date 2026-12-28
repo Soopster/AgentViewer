@@ -23,7 +23,7 @@ import { getCoordinatorMcpServers } from './agentCoordinationSdkTools'
 
 /**
  * Coordinator-owned Claude sessions must not inherit the user's ordinary MCP
- * configuration. A separately configured agent-viewer bridge exposes the same
+ * configuration. A separately configured brumby bridge exposes the same
  * coord_* names but has no participant identity, so Claude can select it on a
  * later turn and receive the misleading "Join, create, or resume" error even
  * though the run-bound in-process server is still healthy.
@@ -40,7 +40,7 @@ export function coordinatorClaudeMcpOptions(sessionId: string): {
  * Coordinator tools are an MCP server plus strictMcpConfig, and neither can be
  * applied to a running subprocess. A session warmed before it became a
  * Coordinator lead would otherwise keep the user's own MCP config, whose
- * agent-viewer bridge has no identity, and answer every coord_* call with
+ * brumby bridge has no identity, and answer every coord_* call with
  * "Join, create, or resume" for the rest of the conversation.
  */
 export function claudeCoordinatorBindingCurrent(
@@ -127,7 +127,7 @@ import { claudeArtifactStore } from './claudeArtifactStore'
 import { clearClaudeSubagents, noteClaudeSubagentMessage } from './liveSubagents'
 import { noteShellEdit } from './claudeShellEditNotes'
 import { noteClaudeCommandsChanged } from './claudeCommandsStore'
-import { createClaudeViewerQueryExtensions, reportClaudeLoginEnding, reportClaudeLostWrites, reportClaudePluginLoadFailures } from './claudeViewerIntegration'
+import { createClaudeBrumbyQueryExtensions, reportClaudeLoginEnding, reportClaudeLostWrites, reportClaudePluginLoadFailures } from './claudeBrumbyIntegration'
 import {
   claudeAgentPolicyKey,
   claudeAgentPolicyOptions,
@@ -153,26 +153,26 @@ export function claudeIntegratedMcpServers(context: {
   getSessionId(): string
   getCwd(): string | undefined
 }, sessionId: string) {
-  const viewer = createClaudeViewerQueryExtensions(context)
+  const brumby = createClaudeBrumbyQueryExtensions(context)
   const coordinator = coordinatorClaudeMcpOptions(sessionId)
   return {
-    ...(viewer.mcpServers ?? {}),
+    ...(brumby.mcpServers ?? {}),
     ...(coordinator.mcpServers ?? {}),
-    'agent-viewer-messaging': createMessagingMcpServer(sessionId),
+    'brumby-messaging': createMessagingMcpServer(sessionId),
     ...createClaudePluginMcpServers(context),
     ...getClaudeDynamicMcpServers(sessionId),
   }
 }
 
-/** Keep Agent Viewer's SDK MCP tools and run-bound Coordinator tools together. */
+/** Keep Brumby's SDK MCP tools and run-bound Coordinator tools together. */
 export function claudeIntegratedQueryExtensions(context: {
   getSessionId(): string
   getCwd(): string | undefined
 }, sessionId: string) {
-  const viewer = createClaudeViewerQueryExtensions(context)
+  const brumby = createClaudeBrumbyQueryExtensions(context)
   const coordinator = coordinatorClaudeMcpOptions(sessionId)
   return {
-    ...viewer,
+    ...brumby,
     ...coordinator,
     mcpServers: claudeIntegratedMcpServers(context, sessionId),
   }
@@ -217,7 +217,7 @@ const MAX_TURN_HARD_TIMEOUT_MS = 30 * 60 * 1000
 // the inactivity watchdog and keeps the existing turn/subscriber alive.
 const TURN_TIMEOUT_RECOVERY_GRACE_MS = 30_000
 function claudeTurnHardTimeoutMs(model?: string): number {
-  const configured = Number(process.env.AGENT_VIEWER_CLAUDE_TURN_TIMEOUT_MS)
+  const configured = Number(process.env.BRUMBY_CLAUDE_TURN_TIMEOUT_MS)
   if (Number.isFinite(configured) && configured > 0) {
     return Math.min(MAX_TURN_HARD_TIMEOUT_MS, Math.max(30_000, Math.trunc(configured)))
   }
@@ -722,7 +722,7 @@ class ClaudePool {
   }
 
   async prepareNative(opts: ClaudePoolAcquireOptions): Promise<boolean> {
-    if (process.env.AGENT_VIEWER_CLAUDE_NATIVE_PREWARM !== '1') { this.nativeSpare.discard(); return false }
+    if (process.env.BRUMBY_CLAUDE_NATIVE_PREWARM !== '1') { this.nativeSpare.discard(); return false }
     if (!opts.isPendingSession || opts.forkSession || opts.resumeSessionAt) return false
     // Custom/SSH transports need a parking directory on the target host. Keep
     // their established startup path until that contract is implemented.
@@ -757,7 +757,7 @@ class ClaudePool {
   }
 
   private async claimNativeOnce(opts: ClaudePoolAcquireOptions, signal: AbortSignal): Promise<void> {
-    if (process.env.AGENT_VIEWER_CLAUDE_NATIVE_PREWARM !== '1') { this.nativeSpare.discard(); return }
+    if (process.env.BRUMBY_CLAUDE_NATIVE_PREWARM !== '1') { this.nativeSpare.discard(); return }
     const key = this.nativeKey(opts)
     const setup = this.nativeSpare.take(key)
     if (!setup) return
@@ -809,7 +809,7 @@ class ClaudePool {
   }
 
   nativeDiagnostics() {
-    return { enabled: process.env.AGENT_VIEWER_CLAUDE_NATIVE_PREWARM === '1', ...this.nativeSpare.diagnostics() }
+    return { enabled: process.env.BRUMBY_CLAUDE_NATIVE_PREWARM === '1', ...this.nativeSpare.diagnostics() }
   }
 
   private spawn(opts: ClaudePoolAcquireOptions, native?: ReturnType<ClaudePool['querySetup']> & { query: Query }): InternalEntry {
@@ -1695,7 +1695,7 @@ export function adoptClaudeSession(args: {
   return getPool().adopt(args)
 }
 
-export { reportClaudeLoginEnding, reportClaudeLostWrites, reportClaudePluginLoadFailures } from './claudeViewerIntegration'
+export { reportClaudeLoginEnding, reportClaudeLostWrites, reportClaudePluginLoadFailures } from './claudeBrumbyIntegration'
 
 /**
  * Build the wire-format SDKUserMessage from either a plain text prompt or a

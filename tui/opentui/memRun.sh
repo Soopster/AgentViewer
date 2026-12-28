@@ -4,8 +4,8 @@ STEPS=${1:-16}
 export NODE_ENV=${2:-development}
 : "${REPO:?set REPO to the repo root}"
 cd "$(mktemp -d)" || exit 1
-export AGENT_VIEWER_TUI_MEM=${AGENT_VIEWER_TUI_MEM:-0}
-export AGENT_VIEWER_TUI_MEM_LOG="$PWD/tui-mem.log"
+export BRUMBY_TUI_MEM=${BRUMBY_TUI_MEM:-0}
+export BRUMBY_TUI_MEM_LOG="$PWD/tui-mem.log"
 # As the launcher starts it (lib/tuiAllocatorEnv.mjs).
 export MIMALLOC_PURGE_DELAY=${MIMALLOC_PURGE_DELAY:-0} MallocLargeCache=${MallocLargeCache:-0}
 # KEYS overrides the drive sequence (one char per step, cycled). The default
@@ -47,5 +47,5 @@ done
 # swings by 100MB+ between identical runs. Footprint is what macOS charges the
 # process and is what actually moves when the app allocates less.
 echo "NODE_ENV=$NODE_ENV steps=$STEPS  footprintPeak=$((FPEAK/1024))MB  footprintFinal=$((FLAST/1024))MB  rssPeak=$((PEAK/1024))MB"
-[ "$AGENT_VIEWER_TUI_MEM" = "1" ] && [ -s "$AGENT_VIEWER_TUI_MEM_LOG" ] && cat "$AGENT_VIEWER_TUI_MEM_LOG"
+[ "$BRUMBY_TUI_MEM" = "1" ] && [ -s "$BRUMBY_TUI_MEM_LOG" ] && cat "$BRUMBY_TUI_MEM_LOG"
 kill "$PID" 2>/dev/null; kill $DRIVER 2>/dev/null; wait 2>/dev/null; exit 0

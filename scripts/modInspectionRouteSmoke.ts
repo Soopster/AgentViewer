@@ -5,9 +5,9 @@ import path from 'node:path'
 import { NextRequest } from 'next/server'
 import { EMPTY_MOD_APP } from '../lib/plugins/modApp'
 const temp = mkdtempSync(path.join(tmpdir(), 'mod-inspection-route-'))
-process.env.AGENT_VIEWER_INSPECTION_DIR = path.join(temp, 'inspection')
-process.env.AGENT_VIEWER_PLUGINS_DIR = path.join(temp, 'mods')
-process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(temp, 'settings.json')
+process.env.BRUMBY_INSPECTION_DIR = path.join(temp, 'inspection')
+process.env.BRUMBY_PLUGINS_DIR = path.join(temp, 'mods')
+process.env.BRUMBY_PLUGIN_SETTINGS = path.join(temp, 'settings.json')
 mkdirSync(path.join(temp, 'mods', 'route-mod'), { recursive: true })
 writeFileSync(path.join(temp, 'mods', 'route-mod', 'plugin.json'), JSON.stringify({ id: 'route-mod', appServices: ['data'], views: [{ id: 'board' }], widgets: [{ id: 'state' }] }))
 writeFileSync(path.join(temp, 'mods', 'route-mod', 'server.mjs'), `export const views = { board: ({ app }) => ({ title: app.instanceId, blocks: [] }) }; export const widgets = { state: ({ app }) => ({ text: app.instanceId }) };`)

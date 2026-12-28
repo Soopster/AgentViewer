@@ -1,6 +1,6 @@
 .next/
 node_modules/
-.agent-viewer-data/
+.brumby-data/
 memory/
 *.tsbuildinfo
 .DS_Store

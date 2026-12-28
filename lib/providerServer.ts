@@ -19,7 +19,7 @@ exit $code`
  */
 export function spawnOwnedServer(command: string, args: string[], env: NodeJS.ProcessEnv): ChildProcess {
   if (process.platform === 'win32') return spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'] })
-  return spawn('/bin/sh', ['-c', GUARD, 'agent-viewer-server', command, ...args], {
+  return spawn('/bin/sh', ['-c', GUARD, 'brumby-server', command, ...args], {
     env, detached: true, stdio: ['pipe', 'pipe', 'pipe'],
   })
 }

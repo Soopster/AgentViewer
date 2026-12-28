@@ -78,11 +78,11 @@ try {
     return `${JSON.stringify(entry)}\n`
   }
   writeFileSync(transcript, Array.from({ length: 60 }, (_, index) => line(index)).join(''))
-  const cache = path.join(cwd, '.agent-viewer-data', 'prepared-transcripts')
+  const cache = path.join(cwd, '.brumby-data', 'prepared-transcripts')
   const open = (what: string, env: Record<string, string> = {}) => {
     const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url), what], {
       cwd, encoding: 'utf8', maxBuffer: 64e6,
-      env: { ...process.env, CLAUDE_CONFIG_DIR: store, AGENT_VIEWER_TUI_BUILD_ID: 'one', AGENT_VIEWER_PLUGINS_DIR: path.join(dir, 'mods'), AGENT_VIEWER_UI_RECIPES_DIR: path.join(dir, 'recipes'), SMOKE_TRANSCRIPT: transcript, ...env },
+      env: { ...process.env, CLAUDE_CONFIG_DIR: store, BRUMBY_TUI_BUILD_ID: 'one', BRUMBY_PLUGINS_DIR: path.join(dir, 'mods'), BRUMBY_UI_RECIPES_DIR: path.join(dir, 'recipes'), SMOKE_TRANSCRIPT: transcript, ...env },
     })
     assert.equal(run.status, 0, run.stderr || run.stdout)
     return run.stdout.trim() && JSON.parse(run.stdout.trim().split('\n').at(-1)!)
@@ -90,7 +90,7 @@ try {
   // A stored file keeps its inode when it is read and gets another when it is written.
   const stored = () => existsSync(cache) ? readdirSync(cache).sort().map(name => `${name}:${statSync(path.join(cache, name)).ino}`) : []
 
-  const uncached = open('read', { AGENT_VIEWER_PREPARED_TRANSCRIPTS: '0' })
+  const uncached = open('read', { BRUMBY_PREPARED_TRANSCRIPTS: '0' })
   assert.deepEqual(stored(), [], 'turned off, it still stored a transcript')
   assert.equal(uncached.raw.length, 60)
   // Made ready before it is opened (the session list's read-ahead): opening it writes nothing.
@@ -117,7 +117,7 @@ try {
   // Everything that changes how cards are drawn is part of the question.
   assert.notDeepEqual(open('dense').cards, undefined)
   assert.equal(stored().length, 2, 'another density was answered with these cards')
-  open('read', { AGENT_VIEWER_TUI_BUILD_ID: 'two' })
+  open('read', { BRUMBY_TUI_BUILD_ID: 'two' })
   assert.equal(stored().length, 3, 'another build was answered with these cards')
 
   assert.deepEqual(open('grow', { SMOKE_LINE: line(60) + line(61) })[0], 62, 'a poll after a reopen missed what was written')

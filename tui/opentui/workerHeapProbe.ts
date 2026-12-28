@@ -5,12 +5,12 @@
 // which isolate is holding what. heapStats() is per-VM, so calling this from
 // inside one attributes its share.
 //
-// Off unless AGENT_VIEWER_TUI_MEM=1. A fullscreen TUI cannot write to
+// Off unless BRUMBY_TUI_MEM=1. A fullscreen TUI cannot write to
 // stdout/stderr without corrupting the render, so output goes to the file named
-// by AGENT_VIEWER_TUI_MEM_LOG when that is set, and to stderr otherwise (which
+// by BRUMBY_TUI_MEM_LOG when that is set, and to stderr otherwise (which
 // suits the test-renderer harnesses).
-const enabled = process.env.AGENT_VIEWER_TUI_MEM === '1'
-const logPath = process.env.AGENT_VIEWER_TUI_MEM_LOG
+const enabled = process.env.BRUMBY_TUI_MEM === '1'
+const logPath = process.env.BRUMBY_TUI_MEM_LOG
 const INTERVAL_MS = 1000
 
 let last = 0
@@ -58,11 +58,11 @@ export function reportWorkerHeap(label: string, force = false): void {
  * size is one periodic job; that is how the list cache's expiry was caught
  * re-deriving a 45MB page on a timer.
  *
- * On behind AGENT_VIEWER_TUI_MEM_RAW=1, writing to AGENT_VIEWER_TUI_MEM_LOG.
+ * On behind BRUMBY_TUI_MEM_RAW=1, writing to BRUMBY_TUI_MEM_LOG.
  */
 export function startRawHeapSampler(label: string): void {
-  if (process.env.AGENT_VIEWER_TUI_MEM_RAW !== '1') return
-  const path = process.env.AGENT_VIEWER_TUI_MEM_LOG
+  if (process.env.BRUMBY_TUI_MEM_RAW !== '1') return
+  const path = process.env.BRUMBY_TUI_MEM_LOG
   setInterval(() => {
     void (async () => {
       try {

@@ -28,8 +28,8 @@ export function portableRows(messages: SessionMessage[]): HistoryRow[] {
     }
     text = readComposerContext(text).text.trim()
     if (row.type === 'user') {
-      text = text.replace(/<agent_viewer_(project_memory|corrections|beads|code_graph|project)(?: [^>]*)?>[\s\S]*?<\/agent_viewer_\1>/g, '')
-        .replace(/\[([^\]\n]{1,200})\]\(av-context:\/\/[\w-]+\)/g, '[$1]').trim()
+      text = text.replace(/<([a-z_]{4,14}_(?:project_memory|corrections|beads|code_graph|project))(?: [^>]*)?>[\s\S]*?<\/\1>/g, '')
+        .replace(/\[([^\]\n]{1,200})\]\([a-z]{2,8}-context:\/\/[\w-]+\)/g, '[$1]').trim()
     }
     if (!text || /^<(system-reminder|command-name|task-notification|bash-input|local-command)/.test(text)) continue
     rows.push({ role: row.type, timestamp: row.timestamp, text: text.replace(/Bearer [\w.-]+/gi, 'Bearer [redacted]') })

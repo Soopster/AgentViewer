@@ -78,10 +78,10 @@ console.log('Ghost candidates mirror what acceptance does, and are re-checked ag
 
 // --- on screen, against the real editor --------------------------------------
 
-const workspace = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-ghost-'))
+const workspace = await mkdtemp(join(tmpdir(), 'brumby-editor-ghost-'))
 const sourcePath = join(workspace, 'main.ts')
 const serverPath = join(workspace, 'fake-lsp')
-const originalServer = process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
+const originalServer = process.env.BRUMBY_TYPESCRIPT_LSP_BIN
 let handleKey: ((key: EditorKeyEvent) => boolean) | null = null
 
 const GHOST_HEX = DARK_THEME.dim
@@ -123,7 +123,7 @@ process.stdin.on('data', (chunk) => {
 })
 `, 'utf8')
   await chmod(serverPath, 0o755)
-  process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = serverPath
+  process.env.BRUMBY_TYPESCRIPT_LSP_BIN = serverPath
   await writeFile(sourcePath, 'const seed = 0\n', 'utf8')
 
   const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<EditorPopover
@@ -324,8 +324,8 @@ process.stdin.on('data', (chunk) => {
     act(() => setup.renderer.destroy())
   }
 } finally {
-  if (originalServer == null) delete process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
-  else process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = originalServer
+  if (originalServer == null) delete process.env.BRUMBY_TYPESCRIPT_LSP_BIN
+  else process.env.BRUMBY_TYPESCRIPT_LSP_BIN = originalServer
   syntaxStyle.destroy()
   await rm(workspace, { recursive: true, force: true })
 }

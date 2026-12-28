@@ -3,7 +3,7 @@
 ## Multiplayer sessions (`lib/multiplayer/`, `plugins/multiplayer`)
 
 Who has which session open, and comments on a session, shared by every client on the machine and every paired
-device. Two files under `.agent-viewer-data/multiplayer/`: `presence.json` is rewritten under `withFileLock` and
+device. Two files under `.brumby-data/multiplayer/`: `presence.json` is rewritten under `withFileLock` and
 pruned of entries past `PRESENCE_TTL_MS`, and `comments.jsonl` is appended to. The TUI writes them in process
 (`client.tui.ts`), and browsers and phones go through `/api/multiplayer/*` (`client.web.ts`), so a terminal and a
 phone on the same daemon see each other. Sessions are keyed by `sessionIdentityKey` in both renderers.

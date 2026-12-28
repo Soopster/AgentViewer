@@ -9,11 +9,11 @@ type DiagnosticsReporter = () => Record<string, number>
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerDiagReporters: Set<DiagnosticsReporter> | undefined
+  var __brumbyDiagReporters: Set<DiagnosticsReporter> | undefined
 }
 
 function registry(): Set<DiagnosticsReporter> {
-  return (globalThis.__agentViewerDiagReporters ??= new Set())
+  return (globalThis.__brumbyDiagReporters ??= new Set())
 }
 
 export function registerDiagnosticsReporter(reporter: DiagnosticsReporter): void {

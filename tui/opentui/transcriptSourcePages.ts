@@ -83,7 +83,7 @@ const batch = minimumRows - tail
 // has settled, include it in that suffix once so growing sessions also page
 // their history. Never skip an earlier edit, or widen an unchanged poll.
 export function sourceDeliveryPrefix(shared: number, previous: number, next: number) {
-  if (next <= previous || next < minimumRows || process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS === '0') return shared
+  if (next <= previous || next < minimumRows || process.env.BRUMBY_TUI_PAGED_TRANSCRIPTS === '0') return shared
   const prior = Math.max(0, Math.floor((previous - tail) / batch) * batch)
   return next >= prior + minimumRows ? Math.min(shared, prior) : shared
 }
@@ -104,7 +104,7 @@ function packPages(
   // decoding the pages when only the raw side was long enough to be packed.
   const pullRequest = findSessionPullRequest(fullThread)
   if (!jsc || !bun?.zstdCompressSync || !bun.zstdDecompressSync
-    || process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS === '0') return { rawMessages, threadedMessages, transcriptCards, pullRequest }
+    || process.env.BRUMBY_TUI_PAGED_TRANSCRIPTS === '0') return { rawMessages, threadedMessages, transcriptCards, pullRequest }
   if (Math.max(rawMessages.length, threadedMessages.length, transcriptCards.length) < minimumRows) {
     return { rawMessages, threadedMessages, transcriptCards, pullRequest }
   }

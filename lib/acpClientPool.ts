@@ -2,9 +2,9 @@ import { killProcessTree } from './processTree.mjs'
 import { readAcpPermissionRule } from './acpPermissionRules'
 import { registerProviderDiagnostics } from './providerDiagnostics'
 // Persistent ACP (Agent Client Protocol) subprocess pool for the main
-// session backend — the viewer-facing counterpart to lib/claudePool.ts.
+// session backend — the Brumby-facing counterpart to lib/claudePool.ts.
 //
-// Unlike bin/agent-viewer-acp-client.mjs (one fresh `session/new` per
+// Unlike bin/brumby-acp-client.mjs (one fresh `session/new` per
 // coordinator tick, auto-approved, torn down immediately after), sessions
 // here are long-lived: one subprocess + one ACP session survives across the
 // web/TUI's repeated polling requests, and permission/elicitation requests
@@ -342,23 +342,23 @@ class AcpClientPool {
       }) as never
     }
 
-    const clientApp = client({ name: 'agent-viewer' })
+    const clientApp = client({ name: 'brumby' })
       .onRequest('session/request_permission', async (reqCtx) => ruleApproval(sessionId, reqCtx.params)
         ?? await pluginApproval(agentKind, sessionId, reqCtx.params)
         ?? queueClientRequest('session/request_permission', reqCtx.params))
       .onRequest('elicitation/create', async (reqCtx) => queueClientRequest('elicitation/create', reqCtx.params))
       .onRequest('fs/read_text_file', async () => {
-        throw new Error('agent-viewer does not expose client-side filesystem access over ACP')
+        throw new Error('brumby does not expose client-side filesystem access over ACP')
       })
       .onRequest('fs/write_text_file', async () => {
-        throw new Error('agent-viewer does not expose client-side filesystem access over ACP')
+        throw new Error('brumby does not expose client-side filesystem access over ACP')
       })
 
     const connectPromise = clientApp.connectWith(stream, async (ctx) => {
       await ctx.request('initialize', {
         protocolVersion: PROTOCOL_VERSION,
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false } },
-        clientInfo: { name: 'agent-viewer', title: 'Agent Viewer', version: '0.1.0' },
+        clientInfo: { name: 'brumby', title: 'Brumby', version: '0.1.0' },
       })
       // Servers are declared at session/new and cannot be added later, so a
       // session that predates its Coordinator binding keeps whatever it had.
@@ -669,7 +669,7 @@ class AcpClientPool {
    * specific request, by matching against the option kinds the agent
    * actually offered in its session/request_permission call — mirrors
    * lib/acpAgent.ts's resolvePermission, direction reversed (there,
-   * agentViewer issues the request; here, it answers one).
+   * brumby issues the request; here, it answers one).
    */
   respondPermissionDecision(sessionId: string, requestId: string, decision: 'once' | 'always' | 'reject'): void {
     const entry = this.entries.get(sessionId)
@@ -733,14 +733,14 @@ declare global {
   // Preserve the pool across Next.js development reloads so a module refresh
   // cannot orphan live agent processes behind an unreachable local singleton.
   // eslint-disable-next-line no-var
-  var __agentViewerAcpClientPool: AcpClientPool | undefined
+  var __brumbyAcpClientPool: AcpClientPool | undefined
 }
 
 function getPool(): AcpClientPool {
-  if (!globalThis.__agentViewerAcpClientPool) {
-    globalThis.__agentViewerAcpClientPool = new AcpClientPool()
+  if (!globalThis.__brumbyAcpClientPool) {
+    globalThis.__brumbyAcpClientPool = new AcpClientPool()
   }
-  return globalThis.__agentViewerAcpClientPool
+  return globalThis.__brumbyAcpClientPool
 }
 
 export function acquireAcpSession(sessionId: string, agentKind: AcpAgentKind, cwd: string, mcpServers?: AcpMcpServer[]): Promise<AcpPoolEntry> {

@@ -52,7 +52,7 @@ export default function TabBar({ tabs, activeId, onSelect, onClose, pinned = [] 
 
   return (
     <div
-      className="scrollbar-none av-tab-strip"
+      className="scrollbar-none brumby-tab-strip"
       style={{
         display: 'flex',
         flexDirection: 'row',
@@ -82,7 +82,7 @@ export default function TabBar({ tabs, activeId, onSelect, onClose, pinned = [] 
             title={title}
             aria-current={isActive ? 'page' : undefined}
             data-provider={session.provider}
-            className={isActive ? 'av-session-tab av-hover-control av-active' : 'av-session-tab av-hover-control'}
+            className={isActive ? 'brumby-session-tab brumby-hover-control brumby-active' : 'brumby-session-tab brumby-hover-control'}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -108,7 +108,7 @@ export default function TabBar({ tabs, activeId, onSelect, onClose, pinned = [] 
             }}
           >
             <span
-              className="av-session-tab-title"
+              className="brumby-session-tab-title"
               style={{
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -122,7 +122,7 @@ export default function TabBar({ tabs, activeId, onSelect, onClose, pinned = [] 
               {view.tabTruncate === 'middle' && title.length > 28 ? `${title.slice(0, 13)}…${title.slice(-13)}` : title}
             </span>
             {isPinned || view.tabClose === 'never' ? null : <span
-              className="av-session-tab-close"
+              className="brumby-session-tab-close"
               data-active={isActive || undefined}
               role="button"
               aria-label="Close tab"

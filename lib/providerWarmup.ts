@@ -18,12 +18,12 @@ function configuredTimeout(name: string, fallback: number): number {
 }
 
 export const DEFAULT_PROVIDER_STARTUP_TIMEOUT_MS = configuredTimeout(
-  'AGENT_VIEWER_PROVIDER_STARTUP_TIMEOUT_MS',
+  'BRUMBY_PROVIDER_STARTUP_TIMEOUT_MS',
   30_000,
 )
 
 export const EXPLICIT_MODEL_STARTUP_TIMEOUT_MS = configuredTimeout(
-  'AGENT_VIEWER_EXPLICIT_MODEL_STARTUP_TIMEOUT_MS',
+  'BRUMBY_EXPLICIT_MODEL_STARTUP_TIMEOUT_MS',
   120_000,
 )
 
@@ -32,7 +32,7 @@ export const EXPLICIT_MODEL_STARTUP_TIMEOUT_MS = configuredTimeout(
 // model service from blocking the picker/send gate for the full turn-start
 // allowance.
 export const PROVIDER_MODEL_DISCOVERY_TIMEOUT_MS = configuredTimeout(
-  'AGENT_VIEWER_MODEL_DISCOVERY_TIMEOUT_MS',
+  'BRUMBY_MODEL_DISCOVERY_TIMEOUT_MS',
   60_000,
 )
 

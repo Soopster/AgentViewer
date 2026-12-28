@@ -19,7 +19,7 @@ export type KeptTail = { revision: string; total: number; messages: SessionMessa
 
 type State = { build: string | null; tails: Map<string, KeptTail>; writes: Map<string, { timer: ReturnType<typeof setTimeout>; tail: KeptTail }> }
 // Next gives the startup hook and each route their own copy of this module.
-const state = ((globalThis as { __agentViewerPreparedWindows?: State }).__agentViewerPreparedWindows ??= {
+const state = ((globalThis as { __brumbyPreparedWindows?: State }).__brumbyPreparedWindows ??= {
   build: null, tails: new Map(), writes: new Map(),
 })
 
@@ -28,7 +28,7 @@ export function enablePreparedWindows(build: string | null): void {
 }
 /** Production only: a build's id stands for the code that mapped the rows. */
 export async function startPreparedWindows(): Promise<void> {
-  if (process.env.NODE_ENV !== 'production' || process.env.AGENT_VIEWER_PREPARED_TRANSCRIPTS === '0') return
+  if (process.env.NODE_ENV !== 'production' || process.env.BRUMBY_PREPARED_TRANSCRIPTS === '0') return
   enablePreparedWindows((await readFile(/* turbopackIgnore: true */ '.next/BUILD_ID', 'utf8')).trim() || null)
 }
 export const preparedWindowsEnabled = () => state.build !== null

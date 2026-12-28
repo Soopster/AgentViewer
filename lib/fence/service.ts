@@ -24,11 +24,11 @@ type FenceMemory = { warned: Map<string, number>; settled: Set<string> }
 declare global {
   // Survives a Next dev reload, like the behavior host that calls it.
   // eslint-disable-next-line no-var
-  var __agentViewerFenceMemory: FenceMemory | undefined
+  var __brumbyFenceMemory: FenceMemory | undefined
 }
 
 function memory(): FenceMemory {
-  return (globalThis.__agentViewerFenceMemory ??= { warned: new Map(), settled: new Set() })
+  return (globalThis.__brumbyFenceMemory ??= { warned: new Map(), settled: new Set() })
 }
 
 function remember<T>(collection: Map<string, T> | Set<string>, key: string, value?: T): void {

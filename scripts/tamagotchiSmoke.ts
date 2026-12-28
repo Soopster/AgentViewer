@@ -14,9 +14,9 @@ import { behavior } from '../plugins/tamagotchi/server'
 import { classifyCheck, observeTurn } from '../plugins/tamagotchi/signals'
 
 const root = await mkdtemp(path.join(tmpdir(), 'tamagotchi-'))
-process.env.AGENT_VIEWER_TAMAGOTCHI_DIR = root
-process.env.AGENT_VIEWER_PLUGIN_SETTINGS = path.join(root, 'plugins.json')
-process.env.AGENT_VIEWER_PLUGINS_DIR = path.join(root, 'mods')
+process.env.BRUMBY_TAMAGOTCHI_DIR = root
+process.env.BRUMBY_PLUGIN_SETTINGS = path.join(root, 'plugins.json')
+process.env.BRUMBY_PLUGINS_DIR = path.join(root, 'mods')
 const target = { provider: 'codex', providerInstanceId: 'work', sessionId: 'same-session' } as const
 const signal = new AbortController().signal
 

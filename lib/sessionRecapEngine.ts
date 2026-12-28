@@ -36,16 +36,16 @@ type RecapEngineState = {
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerSessionRecapEngineState: RecapEngineState | undefined
+  var __brumbySessionRecapEngineState: RecapEngineState | undefined
 }
 
 function engineState(): RecapEngineState {
-  globalThis.__agentViewerSessionRecapEngineState ??= {
+  globalThis.__brumbySessionRecapEngineState ??= {
     installed: false,
     timers: new Map(),
     generating: new Set(),
   }
-  return globalThis.__agentViewerSessionRecapEngineState
+  return globalThis.__brumbySessionRecapEngineState
 }
 
 /** Register the turn-settled observer. Idempotent; call from any route that reads or toggles recaps. */
@@ -57,7 +57,7 @@ export function ensureSessionRecapEngine(): void {
 }
 
 function recapModel(): string {
-  return process.env.AGENT_VIEWER_RECAP_MODEL?.trim() || RECAP_DEFAULT_MODEL
+  return process.env.BRUMBY_RECAP_MODEL?.trim() || RECAP_DEFAULT_MODEL
 }
 
 function targetOf(event: TurnSettledEvent): SessionRecapTarget {
@@ -107,7 +107,7 @@ export async function generateRecap(event: TurnSettledEvent): Promise<SessionRec
   const target = targetOf(event)
   // The user resumed while the timer ran: the next settle re-arms it.
   if (getRunningSession(event.sessionId, { provider: event.provider, providerInstanceId: event.providerInstanceId })) return null
-  // A goal's continuation turns are the viewer talking to the agent; the goal
+  // A goal's continuation turns are Brumby talking to the agent; the goal
   // card already says where it stands.
   if (isSessionGoalLive(await readSessionGoal(target))) return null
   // A subagent's transcript is its parent's concern.

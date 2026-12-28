@@ -17,7 +17,7 @@ import { sourcePageMetrics } from './transcriptSourcePages'
 import type { WindowSplitNode } from './windowSplitTree'
 import { TranscriptPages, type PageQuery } from './transcriptPages'
 
-const CWD = mkdtempSync(path.join(tmpdir(), 'agent-viewer-transcript-parity-'))
+const CWD = mkdtempSync(path.join(tmpdir(), 'brumby-transcript-parity-'))
 process.env.SHELL = '/bin/sh'
 process.chdir(CWD)
 execFileSync('git', ['init', '-q'])
@@ -46,7 +46,7 @@ if (realWorker) {
   }))
 }
 const paging = process.env.TUI_PARITY_LIGHTWEIGHT === '1'
-const displayEnabled = process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS !== '0'
+const displayEnabled = process.env.BRUMBY_TUI_PAGED_TRANSCRIPTS !== '0'
 const pageReads: string[] = []
 const fullReads: string[] = []
 const NAMES = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot']

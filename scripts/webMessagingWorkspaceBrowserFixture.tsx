@@ -6,7 +6,7 @@ import { usePluginDashboards, usePluginDashboardCommands } from '../components/s
 import { dispatchPluginCommand } from '../lib/plugins/commandBus'
 import { applyPluginSettings, readPluginSettings, withPluginEnabled } from '../lib/plugins/enablement'
 import { useDisabledPlugins } from '../lib/plugins/useDisabledPlugins'
-import type { DashboardTab } from '../components/viewer-navigation/model'
+import type { DashboardTab } from '../components/brumby-navigation/model'
 import type { PluginDashboardId } from '../lib/plugins/dashboard'
 import PluginPage from '../components/shell/PluginPage'
 

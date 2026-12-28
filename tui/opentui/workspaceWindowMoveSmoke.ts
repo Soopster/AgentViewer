@@ -10,7 +10,7 @@ import { placeWindowSplit, computeWindowSplitTree, validWindowSplitTree, type Wi
 import { closeWorkspaceResources, workspaceResources } from './workspaceResources'
 import { startShell, reassignShell, getShells, writeShell, shellTerminal, resetShellsForTest } from './shellStore'
 
-const cwd = mkdtempSync(path.join(tmpdir(), 'av-window-move-'))
+const cwd = mkdtempSync(path.join(tmpdir(), 'brumby-window-move-'))
 const controller = new SpacesController(cwd)
 const source = controller.activeWorkspace()!, space = controller.activeSpace()!
 const destination = controller.addWorkspace(space.id)!

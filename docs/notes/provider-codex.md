@@ -37,7 +37,7 @@ from *holding* a thread:
 - **Resume with `excludeTurns: true`.** Callers read only the model; the full response carried the
   transcript — 230KB and ~224ms per resume against 3KB and ~17ms — serially ahead of `turn/start`.
 - **A learned model is persisted and keyed on the thread's last turn** (`codexThreadActivityAt`,
-  `.agent-viewer-data/codex-thread-models.json`). Even a released resume boots the thread's MCP
+  `.brumby-data/codex-thread-models.json`). Even a released resume boots the thread's MCP
   servers for a minute — ~1.1s of child CPU per selection — so a thread already seen must not be
   resumed again to show a model it has not changed. **Not `updatedAt`: codex-cli 0.157's
   `thread/resume` bumps it**, so a key on it made every learning resume invalidate its own answer.
@@ -45,7 +45,7 @@ from *holding* a thread:
   → 10 / 0.74GB. (`lastModified` still maps from `updatedAt`, because the TUI's cached-open fast
   path needs it to move when a turn *finishes*, which `recencyAt` does not — but a resume's own
   bump is subtracted: `resumeCodexThread` records the `updatedAt` it left in
-  `.agent-viewer-data/codex-resume-touches.json` (`lib/codexResumeTouch.ts`), and a listing that
+  `.brumby-data/codex-resume-touches.json` (`lib/codexResumeTouch.ts`), and a listing that
   still sees exactly that value reports `recencyAt`. A file, because the TUI resumes in the main
   isolate and lists in the worker. Before this, opening a Codex session made it read as active a
   minute ago. `codexResumeTouchSmoke.ts`; verified live against codex-cli.)

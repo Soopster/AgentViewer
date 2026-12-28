@@ -6,7 +6,7 @@ import os from 'node:os'
 import { randomUUID } from 'node:crypto'
 export type ModReloadRequest = { readonly revision: string; readonly developmentDirs: readonly string[] }
 export function modReloadPath(): string {
-  const plugins = process.env.AGENT_VIEWER_PLUGINS_DIR ? path.resolve(process.env.AGENT_VIEWER_PLUGINS_DIR) : path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'agent-viewer', 'plugins')
+  const plugins = process.env.BRUMBY_PLUGINS_DIR ? path.resolve(process.env.BRUMBY_PLUGINS_DIR) : path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'brumby', 'plugins')
   return path.join(path.dirname(plugins), 'mods-reload.json')
 }
 export function readModReloadRequest(): ModReloadRequest {

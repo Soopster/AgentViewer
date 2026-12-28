@@ -25,11 +25,11 @@ type WorkerState = {
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerSqliteWorker: WorkerState | undefined
+  var __brumbySqliteWorker: WorkerState | undefined
 }
 
 function state(): WorkerState {
-  return (globalThis.__agentViewerSqliteWorker ??= {
+  return (globalThis.__brumbySqliteWorker ??= {
     worker: null,
     pending: new Map(),
     nextId: 1,
@@ -38,7 +38,7 @@ function state(): WorkerState {
 }
 
 const WORKER_TIMEOUT_MS = 10_000
-const WORKER_DISABLED = process.env.AGENT_VIEWER_DISABLE_SQLITE_WORKER === '1'
+const WORKER_DISABLED = process.env.BRUMBY_DISABLE_SQLITE_WORKER === '1'
   || Boolean((process.versions as Record<string, string | undefined>).bun)
 
 async function ensureWorker(dbFile: string): Promise<NodeWorker | null> {

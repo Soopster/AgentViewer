@@ -4,7 +4,7 @@ export async function register() {
   const { installPeerGuard } = await import('./lib/peerGuard')
   installPeerGuard()
   // The packaged app starts the Next server directly rather than through
-  // bin/agent-viewer.mjs, so the server scrubs its own inherited identity.
+  // bin/brumby.mjs, so the server scrubs its own inherited identity.
   const { scrubInheritedAgentIdentity } = await import('./lib/inheritedIdentityEnv.mjs')
   scrubInheritedAgentIdentity()
   const { dropTuiAllocatorEnv } = await import('./lib/tuiAllocatorEnv.mjs')
@@ -23,7 +23,7 @@ export async function register() {
     console.warn('[instrumentation] schedule engine failed to start:', err)
   }
   try {
-    // Opt-in RSS/heap + cache-size logger (AGENT_VIEWER_MEM_LOG=1). No-op otherwise.
+    // Opt-in RSS/heap + cache-size logger (BRUMBY_MEM_LOG=1). No-op otherwise.
     const { startMemoryLogger } = await import('./lib/memoryLogger')
     startMemoryLogger()
     // Start continuous event-loop-delay + GC monitors when diagnostics are on so

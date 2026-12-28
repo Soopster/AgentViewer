@@ -126,7 +126,7 @@ const SLASH_COMMANDS_BY_PROVIDER = {
     { command: '/mode', description: 'Switch Copilot interaction mode', argumentHint: '[interactive|plan|autopilot|shell]' },
   ],
   pi: [
-    { command: '/help', description: 'Show available AgentViewer Pi commands' },
+    { command: '/help', description: 'Show available Brumby Pi commands' },
     { command: '/new', description: 'Start a fresh conversation' },
     { command: '/model', description: 'Show or switch the active model', argumentHint: '[provider/model]' },
     { command: '/thinking', description: 'Show or change thinking effort', argumentHint: '[off|minimal|low|medium|high|xhigh|max]' },
@@ -136,33 +136,33 @@ const SLASH_COMMANDS_BY_PROVIDER = {
   ],
   lmstudio: [],
   // ACP-transport sessions go through claude-agent-acp/codex-acp's own
-  // session/prompt handling, not agentViewer's native slash-command
+  // session/prompt handling, not brumby's native slash-command
   // dispatch — leave empty until that subprocess's own command set is known.
   'claude-acp': [],
   'codex-acp': [],
   acp: [],
 }
 
-const AGENT_VIEWER_SESSION_COMMANDS: SlashCommandSuggestion[] = [
+const BRUMBY_SESSION_COMMANDS: SlashCommandSuggestion[] = [
   { command: '/sessions', description: 'List sessions available for direct messaging' },
   { command: '/message', description: 'Send a message to another agent session', argumentHint: '<session-name> <message>' },
 ]
 
 const SLASH_COMMANDS_WITH_SESSION_MESSAGING: Partial<Record<AgentProvider, SlashCommandSuggestion[]>> = {
-  claude: [...AGENT_VIEWER_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER.claude],
-  codex: [...AGENT_VIEWER_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER.codex],
-  opencode: [...AGENT_VIEWER_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER.opencode],
-  copilot: [...AGENT_VIEWER_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER.copilot],
-  pi: [...AGENT_VIEWER_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER.pi],
-  lmstudio: [...AGENT_VIEWER_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER.lmstudio],
-  'claude-acp': [...AGENT_VIEWER_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER['claude-acp']],
-  'codex-acp': [...AGENT_VIEWER_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER['codex-acp']],
-  acp: [...AGENT_VIEWER_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER.acp],
+  claude: [...BRUMBY_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER.claude],
+  codex: [...BRUMBY_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER.codex],
+  opencode: [...BRUMBY_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER.opencode],
+  copilot: [...BRUMBY_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER.copilot],
+  pi: [...BRUMBY_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER.pi],
+  lmstudio: [...BRUMBY_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER.lmstudio],
+  'claude-acp': [...BRUMBY_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER['claude-acp']],
+  'codex-acp': [...BRUMBY_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER['codex-acp']],
+  acp: [...BRUMBY_SESSION_COMMANDS, ...SLASH_COMMANDS_BY_PROVIDER.acp],
 }
 
 export function getSlashCommandSuggestions(provider: AgentProvider | undefined | null): SlashCommandSuggestion[] {
   if (!provider) return SLASH_COMMANDS_WITH_SESSION_MESSAGING.claude!
-  return SLASH_COMMANDS_WITH_SESSION_MESSAGING[provider] ?? AGENT_VIEWER_SESSION_COMMANDS
+  return SLASH_COMMANDS_WITH_SESSION_MESSAGING[provider] ?? BRUMBY_SESSION_COMMANDS
 }
 
 export function filterSlashCommands(entries: SlashCommandSuggestion[], rawQuery: string): SlashCommandSuggestion[] {

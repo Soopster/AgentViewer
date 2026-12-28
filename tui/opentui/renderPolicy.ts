@@ -6,13 +6,13 @@ export function resolveRenderPolicy(
   // A Windows Terminal profile may run Linux under WSL. Terminal delivery is
   // still through the Windows host when it passes its session marker through.
   const windowsTerminal = platform === 'win32' || Boolean(env.WT_SESSION?.trim())
-  const requested = Number(env.AGENT_VIEWER_TUI_MAX_FPS)
+  const requested = Number(env.BRUMBY_TUI_MAX_FPS)
   const maxFps = Number.isFinite(requested) && requested >= 10 && requested <= 240
     ? requested
     : windowsTerminal ? 60 : 120
   // Compacting rewrites each frame in JS and gives up the native writer thread; it is
   // worth it where the terminal's cost is per escape sequence (ConPTY), and opt-in elsewhere.
-  const compactRequested = env.AGENT_VIEWER_COMPACT_OUTPUT
+  const compactRequested = env.BRUMBY_COMPACT_OUTPUT
   const compactOutput = compactRequested === '1' ? true : compactRequested === '0' ? false : windowsTerminal
   return {
     maxFps,

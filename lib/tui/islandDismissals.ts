@@ -5,7 +5,7 @@ import type { ActivityDismissal, ActivityDismissalStore } from '../plugins/activ
 
 // Activity-island dismissals, kept so a dismissed row stays dismissed after the TUI restarts.
 // Presentation only. Temp-and-rename, so a torn write reads back as "nothing dismissed" rather than half a list.
-const DATA_DIR = path.join(process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(process.cwd(), '.brumby-data')
 const FILE = path.join(DATA_DIR, 'island-dismissals.json')
 
 export const tuiIslandDismissals: ActivityDismissalStore = {

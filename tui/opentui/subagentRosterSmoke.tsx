@@ -55,7 +55,7 @@ clearClaudeSubagents('ours', 'claude')
 assert.deepEqual(await subagentsOfExternalSession('ours', 'claude', stored), [], 'agents end with the process that ran them')
 assert.equal((await subagentsOfExternalSession('ours', 'claude', async () => [{ ...(await stored())[0]!, lastAt: Date.now() + 5 }])).length, 1, 'and it may be continued elsewhere')
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-roster-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-roster-')))
 const session: Session = { sessionId: 'roster', provider: 'claude', cwd: process.cwd(), summary: 'Roster', lastModified: 1700000000000 }
 const row = (uuid: string, type: 'user' | 'assistant', content: string) => ({
   type, uuid, session_id: session.sessionId, parent_tool_use_id: null, message: { role: type, content },

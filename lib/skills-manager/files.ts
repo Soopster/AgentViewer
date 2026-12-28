@@ -7,7 +7,7 @@ import { skillDigest } from './roots'
 export const MAX_SKILL_BYTES = 16 * 1024 * 1024
 export const MAX_SKILL_FILES = 1000
 export type SkillBundle = { hash: string; files: (SkillFile & { content: Buffer })[] }
-export const safeSkillKey = (key: string) => key.length <= 1024 && key.split('/').every(part => /^[A-Za-z0-9_.-]+$/.test(part) && part !== '.' && part !== '..' && !part.startsWith('.agent-viewer-'))
+export const safeSkillKey = (key: string) => key.length <= 1024 && key.split('/').every(part => /^[A-Za-z0-9_.-]+$/.test(part) && part !== '.' && part !== '..' && !part.startsWith('.brumby-'))
 export function withinSkillRoot(root: string, file: string) { const relative = path.relative(root, file); return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative)) }
 /** Never follow resource symlinks or execute package scripts. The top-level skill may be a read-only link. */
 export async function readSkillBundle(directory: string, signal?: AbortSignal, rejectExcluded = false): Promise<SkillBundle> {
@@ -79,7 +79,7 @@ export async function inventorySkills(roots: SkillRoot[], signal?: AbortSignal):
         return
       }
       for (const entry of await readdir(canonical, { withFileTypes: true })) {
-        if (entry.name === '.git' || entry.name === 'node_modules' || entry.name.startsWith('.agent-viewer-')) continue
+        if (entry.name === '.git' || entry.name === 'node_modules' || entry.name.startsWith('.brumby-')) continue
         if (!entry.isDirectory() && !entry.isSymbolicLink()) continue
         const childKey = key ? `${key}/${entry.name}` : entry.name
         if (!safeSkillKey(childKey)) continue

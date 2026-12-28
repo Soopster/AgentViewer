@@ -29,25 +29,25 @@ export function ComposerMoreOptions({
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '0 0 auto' }}>
       {claude && taskBudgetTokens !== null && (
-        <button type="button" className="av-web-composer-option-chip av-hover-control" onClick={() => setTaskBudgetTokens(null)} title="Remove the token budget">
+        <button type="button" className="brumby-web-composer-option-chip brumby-hover-control" onClick={() => setTaskBudgetTokens(null)} title="Remove the token budget">
           Budget {taskBudgetTokens.toLocaleString()} ×
         </button>
       )}
       {claude && enableWorkflow && (
-        <button type="button" className="av-web-composer-option-chip av-hover-control" onClick={() => setEnableWorkflow(false)} title="Turn Workflow off">
+        <button type="button" className="brumby-web-composer-option-chip brumby-hover-control" onClick={() => setEnableWorkflow(false)} title="Turn Workflow off">
           Workflow ×
         </button>
       )}
       {hasFast && fastMode && (
-        <button type="button" className="av-web-composer-option-chip av-hover-control" onClick={() => setFastMode(false)} title={fastAvailable === false ? 'This model has no fast mode, so turns run at standard speed. Click to turn it off.' : 'Turn fast mode off'}>
+        <button type="button" className="brumby-web-composer-option-chip brumby-hover-control" onClick={() => setFastMode(false)} title={fastAvailable === false ? 'This model has no fast mode, so turns run at standard speed. Click to turn it off.' : 'Turn fast mode off'}>
           Fast{fastAvailable === false ? ' (not on this model)' : ''} ×
         </button>
       )}
       <Popover>
         <PopoverTrigger asChild>
-          <button type="button" className="av-web-composer-more-trigger av-hover-control" aria-label="More options" title="More options">⋯</button>
+          <button type="button" className="brumby-web-composer-more-trigger brumby-hover-control" aria-label="More options" title="More options">⋯</button>
         </PopoverTrigger>
-        <PopoverContent align="start" side="top" className="av-web-composer-more w-72">
+        <PopoverContent align="start" side="top" className="brumby-web-composer-more w-72">
           {claude && (
             <>
               <label title="The model paces itself toward this cap. Leave blank for no budget.">

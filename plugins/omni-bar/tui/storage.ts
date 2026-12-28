@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { createLayoutStore } from '../layout'
 
-const file = () => path.join(process.cwd(), '.agent-viewer-data', 'omni-bar.json')
+const file = () => path.join(process.cwd(), '.brumby-data', 'omni-bar.json')
 
 /** The TUI's layout lives beside the other local state; written temp-and-rename so a torn write never reads as a layout. */
 export const omniLayoutStore = createLayoutStore({

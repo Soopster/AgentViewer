@@ -21,7 +21,7 @@ export const manifest = {
   }],
   commands: [{
     id: 'about',
-    label: 'About Agent Viewer',
+    label: 'About Brumby',
     category: 'View',
     opens: 'about',
     requires: null,

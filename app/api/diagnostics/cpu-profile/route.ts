@@ -6,7 +6,7 @@ export const maxDuration = 120
 // Capture a CPU profile over ?ms=<duration> (default 5000, max 60000) and return
 // it as a downloadable .cpuprofile (Chrome DevTools → Performance → "Load
 // profile"). Drive load against the server while this runs to see where CPU
-// goes. Gated behind AGENT_VIEWER_DIAG=1.
+// goes. Gated behind BRUMBY_DIAG=1.
 export async function GET(request: Request) {
   if (!diagnosticsEnabled()) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     return new Response(profile, {
       headers: {
         'Content-Type': 'application/json',
-        'Content-Disposition': `attachment; filename="agent-viewer-${stamp}.cpuprofile"`,
+        'Content-Disposition': `attachment; filename="brumby-${stamp}.cpuprofile"`,
         'Cache-Control': 'no-store',
       },
     })

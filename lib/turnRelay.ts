@@ -20,9 +20,9 @@ type Relay = { turnRequestId: string; startedAt: number; message: string; chunks
 declare global {
   // Route handlers and development reloads each get their own copy of this module.
   // eslint-disable-next-line no-var
-  var __agentViewerTurnRelays: Map<string, Relay> | undefined
+  var __brumbyTurnRelays: Map<string, Relay> | undefined
 }
-const turns = globalThis.__agentViewerTurnRelays ??= new Map<string, Relay>()
+const turns = globalThis.__brumbyTurnRelays ??= new Map<string, Relay>()
 
 /** Only the web server has watchers to serve. The terminal app's own turns are not kept. */
 export const turnRelayEnabled = () => process.env.NEXT_RUNTIME === 'nodejs'

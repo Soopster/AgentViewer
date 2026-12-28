@@ -23,7 +23,7 @@ left alone, drafts are excluded, and repeated injection is avoided. No backgroun
 model calls or retrospective transcript ingestion occur.
 
 Notes and preferences are stored in a repository-keyed SQLite database under
-`~/.agent-viewer/project-memory/`. `AGENT_VIEWER_PROJECT_MEMORY_DIR` overrides the
+`~/.brumby/project-memory/`. `BRUMBY_PROJECT_MEMORY_DIR` overrides the
 location for fixtures. Optimistic versions reject stale updates; persistent note
 generations also prevent a deleted note being resurrected by an old creation
 request. Up to 500 notes of 20,000 characters each are supported. Unsaved editor
@@ -46,7 +46,7 @@ Escape leaves it with the view's draft intact.
 
 The data/retrieval design is inspired by
 [Claude-Mem](https://github.com/thedotmack/claude-mem), implemented independently
-using Agent Viewer's shared plugin behavior and navigation contracts. This first
+using Brumby's shared plugin behavior and navigation contracts. This first
 version emphasizes user-reviewed project knowledge; it does not install or vendor
 Claude-Mem's capture/compression services.
 

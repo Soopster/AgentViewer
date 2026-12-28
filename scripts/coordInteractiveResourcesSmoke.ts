@@ -47,7 +47,7 @@ try {
   await until(() => turns.length === 1)
   const snapshot = (await coord.readExternalProtocolStatus(identity)).snapshot
   const task = snapshot.tasks[0]!
-  const controller = globalThis.__agentViewerCoordinatorControllers!.get(identity.runId)!
+  const controller = globalThis.__brumbyCoordinatorControllers!.get(identity.runId)!
   await coord.recordProtocolEvent({ version: '1.0', runId: identity.runId, agentId: task.ownerAgentId!, taskId: task.id, type: 'usage.observed', payload: { delta: { totalTokens: 11 }, source: 'fixture' } })
   turns[0]!.release()
   await until(() => controller.turnInFlight.size === 0)
@@ -94,6 +94,6 @@ try {
 
   console.log('Interactive resources smoke passed: missing usage labels, competing capacity, retained ownership on pause, pre-allocation budget rejection, explicit limit resume and exact-key replay.')
 } finally {
-  for (const controller of globalThis.__agentViewerCoordinatorControllers!.values()) controller.stopped = true
+  for (const controller of globalThis.__brumbyCoordinatorControllers!.values()) controller.stopped = true
 }
 process.exit(0)

@@ -200,7 +200,7 @@ raw = []
 const empty = await read()
 assert.deepEqual(empty.rawMessages, [])
 assert.deepEqual(empty.transcriptCards, [])
-if (process.env.AGENT_VIEWER_TUI_PAGED_TRANSCRIPTS !== '0') {
+if (process.env.BRUMBY_TUI_PAGED_TRANSCRIPTS !== '0') {
   // Cross two paging thresholds one row at a time. Older pages survive,
   // and the next small append immediately resumes suffix-only delivery.
   raw = Array.from({ length: 511 }, (_, i) => makeMessage(i))

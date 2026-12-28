@@ -30,7 +30,7 @@ const goldenDir = path.resolve(process.env.VIEW_PARITY_DIR)
 const view = process.env.VIEW_PARITY_VIEW ?? 'conversation'
 const record = process.env.VIEW_PARITY_RECORD === '1'
 // A fixed basename: the spaces bar names the workspace after its directory.
-const workdir = path.join(mkdtempSync(path.join(tmpdir(), 'agent-viewer-view-parity-')), 'parity')
+const workdir = path.join(mkdtempSync(path.join(tmpdir(), 'brumby-view-parity-')), 'parity')
 mkdirSync(workdir)
 process.chdir(workdir)
 

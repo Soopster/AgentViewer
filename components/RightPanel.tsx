@@ -120,7 +120,7 @@ function TabStrip(props: RightPanelProps) {
   }, [addOpen])
 
   return (
-    <div className="av-panel-strip"
+    <div className="brumby-panel-strip"
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -139,7 +139,7 @@ function TabStrip(props: RightPanelProps) {
         {(['diff', 'files', 'pull-request'] as const).map((kind, index) => {
           if (!props.availability[kind] || props.surfaces.some(surface => surface.kind === kind)) return null
           const Icon = SURFACE_ICONS[kind]!
-          return <button key={kind} className="av-panel-shortcut" type="button" style={{ order: index }}
+          return <button key={kind} className="brumby-panel-shortcut" type="button" style={{ order: index }}
             title={surfaceKindLabel(kind)} onClick={() => props.onOpenSurface(kind)}>
             <Icon size={12} />{kind === 'pull-request' ? 'PR' : surfaceKindLabel(kind)}
           </button>
@@ -170,7 +170,7 @@ function TabStrip(props: RightPanelProps) {
                 onClick={() => props.onActivate(surface.id)}
                 title={props.surfaceTitle(surface)}
                 aria-pressed={selected}
-                className="av-hover-control"
+                className="brumby-hover-control"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -195,7 +195,7 @@ function TabStrip(props: RightPanelProps) {
                 onClick={() => props.onClose(surface.id)}
                 aria-label={`Close ${props.surfaceTitle(surface)}`}
                 title="Close"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 style={{
                   display: 'grid',
                   placeItems: 'center',
@@ -216,7 +216,7 @@ function TabStrip(props: RightPanelProps) {
         })}
       </div>
 
-      <div ref={addRef} className="av-panel-add"
+      <div ref={addRef} className="brumby-panel-add"
         onBlur={event => {
           if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setAddOpen(false)
         }}
@@ -247,13 +247,13 @@ function TabStrip(props: RightPanelProps) {
           title="Open a surface"
           aria-label="Open a surface"
           aria-expanded={addOpen}
-          className="av-hover-control"
+          className="brumby-hover-control"
           style={iconButtonStyle}
         >
           <Plus size={13} aria-hidden />
         </button>
         {addOpen ? (
-          <div className="av-surface-menu" data-all={showAll}
+          <div className="brumby-surface-menu" data-all={showAll}
             style={{
               position: 'absolute',
               top: 26,
@@ -279,7 +279,7 @@ function TabStrip(props: RightPanelProps) {
                   data-shortcut={surfaceKindShortcut(kind)?.toUpperCase() ?? ''}
                   disabled={!available}
                   onClick={() => { props.onOpenSurface(kind); setAddOpen(false) }}
-                  className="av-hover-control"
+                  className="brumby-hover-control"
                   title={available ? undefined : props.unavailableHints[kind]}
                   style={{
                     display: 'flex',
@@ -303,7 +303,7 @@ function TabStrip(props: RightPanelProps) {
               )
             })}
             {RIGHT_PANEL_SURFACE_KINDS.some(kind => !surfaceKindShortcut(kind)) && (
-              <button className="av-surface-more" data-shortcut="" type="button" aria-expanded={showAll}
+              <button className="brumby-surface-more" data-shortcut="" type="button" aria-expanded={showAll}
                 onClick={() => setShowAll(value => !value)}>{showAll ? 'Show fewer' : 'More tools…'}</button>
             )}
           </div>
@@ -316,7 +316,7 @@ function TabStrip(props: RightPanelProps) {
         title={props.expanded ? 'Restore panel width' : 'Expand panel'}
         aria-label={props.expanded ? 'Restore panel width' : 'Expand panel'}
         aria-pressed={props.expanded}
-        className="av-hover-control"
+        className="brumby-hover-control"
         style={{ ...iconButtonStyle, color: props.expanded ? 'var(--cyan)' : 'var(--text-3)' }}
       >
         {props.expanded ? <Minimize2 size={12} aria-hidden /> : <Maximize2 size={12} aria-hidden />}
@@ -327,7 +327,7 @@ function TabStrip(props: RightPanelProps) {
         onClick={props.onCollapse}
         title="Hide panel"
         aria-label="Hide panel"
-        className="av-hover-control"
+        className="brumby-hover-control"
         style={iconButtonStyle}
       >
         <PanelRightClose size={13} aria-hidden />
@@ -476,7 +476,7 @@ function Launcher(props: RightPanelProps) {
               <button
                 key={action.kind}
                 type="button"
-                className="av-hover-control"
+                className="brumby-hover-control"
                 onClick={() => props.onOpenSurface(action.kind)}
                 onMouseEnter={() => setHighlight(availableActions.findIndex((entry) => entry.kind === action.kind))}
                 onMouseLeave={() => setHighlight(-1)}

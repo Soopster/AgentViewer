@@ -22,7 +22,7 @@ import { allocateEditCosts, costByModel, fileCost, turnsForSession, type FileCos
 const execFileAsync = promisify(execFile)
 const MAX_FILE_BYTES = 2 * 1024 * 1024
 export const LINE_COST_MAX_FILES = 2_000
-const DATA_DIR = '.agent-viewer-data/'
+const DATA_DIR = '.brumby-data/'
 
 type Checkout = { repoRoot: string; toplevel: string } | null
 
@@ -31,14 +31,14 @@ export type RepoEditedFile = { path: string; lines: string[] | null; records: Pe
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerLineCost: {
+  var __brumbyLineCost: {
     checkouts: Map<string, Promise<Checkout>>
     reports: Map<string, { signature: string; stamps: string; report: LineCostReport; files: RepoEditedFile[] }>
   } | undefined
 }
 
 function state() {
-  return (globalThis.__agentViewerLineCost ??= { checkouts: new Map(), reports: new Map() })
+  return (globalThis.__brumbyLineCost ??= { checkouts: new Map(), reports: new Map() })
 }
 
 async function realpathOr(value: string): Promise<string> {

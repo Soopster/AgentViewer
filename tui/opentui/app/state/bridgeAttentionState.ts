@@ -45,7 +45,7 @@ export function useBridgeAttentionState() {
   const [worktreeModalOpen, setWorktreeModalOpen] = useDistinctState(false)
   const worktreeDraftCell = useCell(''), setWorktreeDraft = worktreeDraftCell.set
   const worktreeBusyCell = useCell(false), setWorktreeBusy = worktreeBusyCell.set
-  // The selected session's worktree task (cwd inside .agent-viewer-worktrees),
+  // The selected session's worktree task (cwd inside .brumby-worktrees),
   // or null. Drives the composer badge and gates merge/discard.
   const selectedWorktreeTaskCell = useCell<WorktreeTask | null>(null), setSelectedWorktreeTask = selectedWorktreeTaskCell.set
   const selectedWorktreeTaskCacheRef = useRef(new Map<string, WorktreeTask | null>())

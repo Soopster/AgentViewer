@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), 'code-graph-smoke-')))
-process.env.AGENT_VIEWER_CODE_GRAPH_DIR = path.join(scratch, 'index')
+process.env.BRUMBY_CODE_GRAPH_DIR = path.join(scratch, 'index')
 const repo = path.join(scratch, 'repo')
 mkdirSync(repo, { recursive: true })
 

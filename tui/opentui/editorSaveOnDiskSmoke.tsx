@@ -14,7 +14,7 @@ import { disposeAllLspSessions } from '../../plugins/editor/tui/editorLspSession
 // asserted by reading the file back, not by reading the screen: a buffer that
 // looks trimmed and a file that is trimmed are different claims.
 
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-save-hygiene-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-editor-save-hygiene-'))
 const filePath = join(cwd, 'main.ts')
 
 const syntaxStyleDefinitions = { default: { fg: RGBA.fromHex(DARK_THEME.text) } }

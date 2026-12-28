@@ -64,12 +64,12 @@ type TurnSettledListener = (event: TurnSettledEvent) => void
 declare global {
   // Listeners outlive a Next dev reload with the registries they observe.
   // eslint-disable-next-line no-var
-  var __agentViewerTurnSettledListeners: Set<TurnSettledListener> | undefined
+  var __brumbyTurnSettledListeners: Set<TurnSettledListener> | undefined
 }
 
 function turnSettledListeners(): Set<TurnSettledListener> {
-  globalThis.__agentViewerTurnSettledListeners ??= new Set()
-  return globalThis.__agentViewerTurnSettledListeners
+  globalThis.__brumbyTurnSettledListeners ??= new Set()
+  return globalThis.__brumbyTurnSettledListeners
 }
 
 /** Observe settled turns. Returns an unsubscribe function. */
@@ -112,21 +112,21 @@ declare global {
   // control closures on globalThis so the new routes can reattach, steer, and
   // interrupt instead of observing a fresh empty registry.
   // eslint-disable-next-line no-var
-  var __agentViewerSessionRuntimeState: SessionRuntimeState | undefined
+  var __brumbySessionRuntimeState: SessionRuntimeState | undefined
 }
 
 function getSessionRuntimeState(): SessionRuntimeState {
-  if (!globalThis.__agentViewerSessionRuntimeState) {
-    globalThis.__agentViewerSessionRuntimeState = {
+  if (!globalThis.__brumbySessionRuntimeState) {
+    globalThis.__brumbySessionRuntimeState = {
       runningSessions: new Map(),
       waitingSessions: new Map(),
       pendingInterrupts: new Map(),
       steerReceipts: new Map(),
     }
   }
-  globalThis.__agentViewerSessionRuntimeState.steerReceipts ??= new Map()
-  globalThis.__agentViewerSessionRuntimeState.waitingObservations ??= new Map()
-  return globalThis.__agentViewerSessionRuntimeState
+  globalThis.__brumbySessionRuntimeState.steerReceipts ??= new Map()
+  globalThis.__brumbySessionRuntimeState.waitingObservations ??= new Map()
+  return globalThis.__brumbySessionRuntimeState
 }
 
 const { runningSessions, waitingSessions, pendingInterrupts, steerReceipts } = getSessionRuntimeState()

@@ -1,4 +1,4 @@
-// Client for the local agentViewer channel bridge (channels/agentviewer-channel.ts),
+// Client for the local brumby channel bridge (channels/brumby-channel.ts),
 // shared by the web composer (components/ChannelBridgePanel.tsx) and the OpenTUI
 // composer (tui/opentui/ChannelBridgePopover.tsx).
 //
@@ -63,13 +63,13 @@ export function advanceChannelDeliveryState(
 // to leave unused in the browser bundle; it only touches process.env when called.
 export function readBridgeConfigFromEnv(): ChannelBridgeConfig {
   const baseUrl =
-    (typeof process !== 'undefined' && process.env?.AGENTVIEWER_CHANNEL_URL?.trim()) || DEFAULT_CHANNEL_BRIDGE_URL
-  const token = (typeof process !== 'undefined' && process.env?.AGENTVIEWER_CHANNEL_TOKEN?.trim()) || undefined
+    (typeof process !== 'undefined' && process.env?.BRUMBY_CHANNEL_URL?.trim()) || DEFAULT_CHANNEL_BRIDGE_URL
+  const token = (typeof process !== 'undefined' && process.env?.BRUMBY_CHANNEL_TOKEN?.trim()) || undefined
   return { baseUrl, token }
 }
 
 function authHeaders(config: ChannelBridgeConfig): Record<string, string> {
-  return config.token ? { 'x-agentviewer-token': config.token } : {}
+  return config.token ? { 'x-brumby-token': config.token } : {}
 }
 
 // EventSource can't set custom headers, so the SSE subscriber also carries the

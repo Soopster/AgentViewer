@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-const cwd = mkdtempSync(path.join(tmpdir(), 'agent-viewer-theme-follow-smoke-'))
+const cwd = mkdtempSync(path.join(tmpdir(), 'brumby-theme-follow-smoke-'))
 process.chdir(cwd)
 
 const bunTestSpecifier = 'bun:test'
@@ -85,7 +85,7 @@ await act(async () => { setup.mockInput.pressKey('t') })
 await settle(300)
 await act(async () => { setup.mockInput.pressEnter() })
 await settle(300)
-const chosen = JSON.parse(readFileSync(path.join(cwd, '.agent-viewer-data', 'tui.json'), 'utf8')) as {
+const chosen = JSON.parse(readFileSync(path.join(cwd, '.brumby-data', 'tui.json'), 'utf8')) as {
   theme?: string
   themeFollowsTerminal?: boolean
 }

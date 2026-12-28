@@ -2,7 +2,7 @@ import { PLUGIN_API_VERSION, type PluginManifest } from '../../lib/plugins/types
 
 // Projects: one coordinator conversation and the threads it hands work to, modelled on Claude
 // Projects but local and for every provider. In-app Claude sessions get the tools below; other
-// agents are told to use `agent-viewer project`.
+// agents are told to use `brumby project`.
 const project = { t: 'string', max: 80, optional: true, description: 'Project id or name; leave out when your session belongs to one' } as const
 const thread = { t: 'string', min: 1, max: 120, description: 'Thread id, such as a1b2c3' } as const
 const title = { t: 'string', min: 1, max: 120 } as const
@@ -41,5 +41,5 @@ export const manifest = {
   behavior: { hooks: ['beforeTurn', 'afterTurn', 'permission'], order: 52, permissionMode: 'policy' },
   inAppTools: true,
   tools: TOOLS,
-  blocks: [{ kind: 'context', pattern: '<agent_viewer_project role="([a-z]{1,20})" project="([^"]{0,80})">[\\s\\S]{0,60000}?</agent_viewer_project>', title: 'Project {2} · {1} briefing', tone: 'info' }],
+  blocks: [{ kind: 'context', pattern: '<[a-z_]{4,14}_project role="([a-z]{1,20})" project="([^"]{0,80})">[\\s\\S]{0,60000}?</[a-z_]{4,14}_project>', title: 'Project {2} · {1} briefing', tone: 'info' }],
 } as const satisfies PluginManifest

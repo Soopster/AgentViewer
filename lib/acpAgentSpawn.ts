@@ -1,6 +1,6 @@
 // Spawn resolution for ACP agent subprocesses, shared by two callers with
 // different process lifetimes:
-//   - bin/agent-viewer-acp-client.mjs (coordinator worker): spawns fresh per
+//   - bin/brumby-acp-client.mjs (coordinator worker): spawns fresh per
 //     tick, no resume. It re-declares the built-in table in plain ESM.
 //   - lib/acpClientPool.ts (main session backend): spawns once per session,
 //     kept alive across polling requests, resumable.
@@ -21,11 +21,11 @@ const ACP_AGENT_DEFAULTS: Record<Exclude<AcpAgentKind, 'custom'>, { command: str
   codex: { command: 'codex-acp', envVar: 'CODEX_ACP_PATH' },
 }
 
-export const CUSTOM_ACP_COMMAND_ENV = 'AGENT_VIEWER_ACP_COMMAND'
+export const CUSTOM_ACP_COMMAND_ENV = 'BRUMBY_ACP_COMMAND'
 
 export const CUSTOM_ACP_UNCONFIGURED =
   `No ACP agent is configured. Set ${CUSTOM_ACP_COMMAND_ENV} to its command (for example "gemini --experimental-acp"), `
-  + 'or add an "acp" entry with an "executable" to .agent-viewer-data/provider-instances.json.'
+  + 'or add an "acp" entry with an "executable" to .brumby-data/provider-instances.json.'
 
 // The provider id the UI uses and the agent kind the spawner uses are different
 // vocabularies, and conflating them is a real mistake rather than a typo: the

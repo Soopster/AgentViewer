@@ -5,7 +5,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const root = mkdtempSync(join(tmpdir(), 'adaptive-learn-'))
-process.env.AGENT_VIEWER_UI_RECIPES_DIR = join(root, 'recipes'); process.env.AGENT_VIEWER_ADAPTIVE_UI_DIR = join(root, 'state'); process.env.AGENT_VIEWER_PLUGIN_SETTINGS = join(root, 'plugins.json')
+process.env.BRUMBY_UI_RECIPES_DIR = join(root, 'recipes'); process.env.BRUMBY_ADAPTIVE_UI_DIR = join(root, 'state'); process.env.BRUMBY_PLUGIN_SETTINGS = join(root, 'plugins.json')
 process.chdir(root)
 const { learnFromHistory, adaptiveUiSnapshot, designHere } = await import('../lib/adaptiveUi/runtime')
 const { writeCardRule } = await import('../lib/adaptiveUi/store')

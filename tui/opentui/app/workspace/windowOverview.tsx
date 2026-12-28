@@ -442,7 +442,7 @@ export function useWindowOverview({ props, shell, selection, interaction, lifecy
   later.focusedControlKey = focusedControlKey
   later.enterWindowControls = enterWindowControls
   later.openWindowControlMenu = openWindowControlMenu
-  // The window menu's own actions, for `agent-viewer terminal windows|window` (windowControlBridge.ts).
+  // The window menu's own actions, for `brumby terminal windows|window` (windowControlBridge.ts).
   useEffect(() => {
     registerWindowBridge({
       list: () => readControlWindows().map(({ number, key, title, focused }) => ({ number, key, title, focused })),

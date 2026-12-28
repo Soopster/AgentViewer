@@ -7,8 +7,8 @@ import { coordinatorToolSpecsForRole } from './coordinatorToolContract.mjs';
 import { zodShape } from './coordinatorZodShape';
 /** Build the coord_* tool set bound to one participant identity (Copilot SDK's Tool[]). */
 const COPILOT_COORDINATOR_NAMESPACE: ToolNamespace = {
-    name: 'agent_viewer_coordinator',
-    description: 'Coordinate this participant: tasks, mailbox, findings, and path locks in the current Agent Viewer run.',
+    name: 'brumby_coordinator',
+    description: 'Coordinate this participant: tasks, mailbox, findings, and path locks in the current Brumby run.',
 };
 // Board/mailbox entry points and completion must be callable before discovery.
 const COPILOT_EAGER_COORDINATOR_TOOLS = new Set(['coord_status', 'coord_read_inbox', 'coord_claim_task', 'coord_complete_task', 'coord_send_message']);

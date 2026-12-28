@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { SpacesAction, WebSpace, WebSpacesSnapshot, WebWorkspace, WebWorkspaceState } from '@/lib/spaces/web'
 
 /** Which space and workspace the Web shows. Per browser: the file's active ids are the terminal app's. */
-const ACTIVE_KEY = 'agentViewer:activeSpace'
+const ACTIVE_KEY = 'brumby:activeSpace'
 const POLL_MS = 10_000
 
 type Active = { spaceId: string | null; workspaces: Record<string, string> }

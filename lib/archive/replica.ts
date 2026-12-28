@@ -8,7 +8,7 @@ import { redactText } from './secrets'
 import type { SessionMessage } from '../types'
 import type { ArchiveRecord } from './types'
 
-const TABLE = 'agent_viewer_sessions'
+const TABLE = 'brumby_sessions'
 const COLUMNS: [name: string, pg: string, clickhouse: string, of: (row: SessionRow) => string | number | null][] = [
   ['provider', 'text', 'String', (r) => r.provider], ['session_id', 'text', 'String', (r) => r.sessionId], ['project', 'text', 'Nullable(String)', (r) => r.project],
   ['started_at', 'timestamptz', 'Nullable(String)', (r) => r.startedAt], ['ended_at', 'timestamptz', 'Nullable(String)', (r) => r.endedAt],
@@ -37,10 +37,10 @@ export async function pushPostgres(url: string, records: ArchiveRecord[]): Promi
   await psql(url, [], postgresSql(records))
 }
 
-const RECORDS = 'agent_viewer_records'
+const RECORDS = 'brumby_records'
 
 /** Whole report records (titles, paths, counts and redacted findings, no
- * transcripts), so any `agent-viewer web` pointed at the database shows them. */
+ * transcripts), so any `brumby web` pointed at the database shows them. */
 export function postgresRecordsSql(records: ArchiveRecord[], machine = hostname()): string {
   return [
     'SET standard_conforming_strings = on;',
@@ -76,7 +76,7 @@ export async function readPostgresRecords(url: string): Promise<ArchiveRecord[]>
   return output.split('\n').filter(Boolean).map((line) => JSON.parse(line) as ArchiveRecord)
 }
 
-const TRANSCRIPTS = 'agent_viewer_transcripts'
+const TRANSCRIPTS = 'brumby_transcripts'
 export type SharedChat = { id: string; source: string; title: string; updatedAt: number; messages: { role: 'user' | 'assistant'; text: string; at: number }[] }
 
 /** A session as what was said, secrets redacted; tool calls and output stay home. */

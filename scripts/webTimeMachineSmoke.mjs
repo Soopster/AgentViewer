@@ -127,7 +127,7 @@ try {
   if (process.env.TIME_MACHINE_CAPTURE) await page.screenshot({ path: process.env.TIME_MACHINE_CAPTURE + '-legacy.png' })
   for(let i=0;i<24;i++)writeFileSync(join(cwd,'render-'+i+'.ts'),Array.from({length:1+i*i},(_,n)=>'export const value'+n+' = '+i).join('\n'))
   const old=await createTurnCheckpoint(cwd,{provider:'claude',message:'Review the renderer'})
-  const refs=Array.from({length:56},(_,i)=>'create refs/agent-viewer-checkpoints/'+(Date.now()-Math.floor(i/4)*3600000-i*1000)+'-fixture '+(i%3===0?old.sha:original.sha)).join('\n')
+  const refs=Array.from({length:56},(_,i)=>'create refs/brumby-checkpoints/'+(Date.now()-Math.floor(i/4)*3600000-i*1000)+'-fixture '+(i%3===0?old.sha:original.sha)).join('\n')
   execFileSync('git',['update-ref','--stdin'],{cwd,input:refs+'\n'})
   await page.evaluate(()=>document.body.removeAttribute('style'))
   await click('Refresh')

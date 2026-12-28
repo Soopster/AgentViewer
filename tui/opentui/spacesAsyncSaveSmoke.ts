@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { SpacesController } from './spacesStore'
 
-const root = mkdtempSync(path.join(tmpdir(), 'agent-viewer-spaces-async-'))
+const root = mkdtempSync(path.join(tmpdir(), 'brumby-spaces-async-'))
 const controller = new SpacesController(root)
 const runtime = controller.runtime(controller.activeWorkspace()!)
 const file = (controller as unknown as { file: string }).file

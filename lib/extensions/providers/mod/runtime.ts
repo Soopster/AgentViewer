@@ -13,7 +13,7 @@ const SSE_HEADERS = { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache
 export const runtime: ProviderRuntime = {
   async createSession({ cwd, title }) {
     const mod = await currentModProvider(currentProviderExecutable(''))
-    if (!mod) throw new Error('No provider mod is installed. Add one under ~/.config/agent-viewer/plugins (see the plugin authoring guide).')
+    if (!mod) throw new Error('No provider mod is installed. Add one under ~/.config/brumby/plugins (see the plugin authoring guide).')
     const resolvedCwd = cwd?.trim() ? cwd : process.cwd()
     const created = await mod.provider.createSession({ cwd: resolvedCwd, ...(title ? { title } : {}) })
     if (!created || typeof created.id !== 'string' || !created.id) throw new Error(`Mod "${mod.pluginId}" createSession returned no id`)

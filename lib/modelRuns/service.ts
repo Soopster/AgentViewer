@@ -108,7 +108,7 @@ export const modelRuns: ModelRunsService = async (cwd, request, signal) => {
   if (readPluginSettingsFile().disabled.includes('model-runs')) throw new Error('Model runs disabled')
   if (!cwd || !path.isAbsolute(cwd)) throw new Error('Choose a Git repository.')
   const root = await checkoutRoot(cwd)
-  const dir = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'model-runs', createHash('sha256').update(root).digest('hex'))
+  const dir = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'model-runs', createHash('sha256').update(root).digest('hex'))
   const instances = await listProviderInstances()
   const account = (id: string) => {
     const found = instances.find(i => i.id === id)

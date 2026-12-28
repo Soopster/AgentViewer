@@ -64,7 +64,7 @@ export const widgets = {
   broken: () => { throw new Error('widget fixture failure') },
   hangs: () => new Promise(() => {}),
 }`)
-  process.env.AGENT_VIEWER_PLUGINS_DIR = dir
+  process.env.BRUMBY_PLUGINS_DIR = dir
   const { resetLocalPluginDiscovery } = await import('../../lib/plugins/localPlugins')
   resetLocalPluginDiscovery()
   const originalError = console.error

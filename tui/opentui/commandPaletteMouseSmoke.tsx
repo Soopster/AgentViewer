@@ -9,7 +9,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-palette-mouse-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-palette-mouse-')))
 const { default: OpenTuiApp } = await import('./App')
 const setup = await testRender(<OpenTuiApp />, { width: 120, height: 36, kittyKeyboard: true })
 const settle = async (ms = 150) => { await act(async () => { await new Promise(resolve => setTimeout(resolve, ms)) }); await act(async () => { await setup.flush() }) }

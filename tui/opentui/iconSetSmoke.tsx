@@ -31,7 +31,7 @@ check(tuiIcons('nerd-font') === tuiIcons('nerd-font'), 'icon helpers must be sta
 for (const [name, glyph] of Object.entries(NERD_FONT_ICONS)) check(glyph.length === 1, `${name} is not a single BMP codepoint`)
 
 // Rendered: the Git review in each set.
-const cwd = await realpath(await mkdtemp(join(tmpdir(), 'agent-viewer-icons-')))
+const cwd = await realpath(await mkdtemp(join(tmpdir(), 'brumby-icons-')))
 const git = (...args: string[]) => execFileAsync('git', args, { cwd })
 await git('init', '-q', '-b', 'main')
 await git('config', 'user.email', 'smoke@example.com'); await git('config', 'user.name', 'Smoke')

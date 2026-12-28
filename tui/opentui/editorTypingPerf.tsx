@@ -73,11 +73,11 @@ async function settle(setup: Awaited<ReturnType<typeof testRender>>, durationMs:
 
 async function runSize(lines: number): Promise<void> {
   const position = process.env.EDITOR_TYPING_POSITION ?? 'end'
-  const workspace = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-typing-perf-'))
+  const workspace = await mkdtemp(join(tmpdir(), 'brumby-editor-typing-perf-'))
   // No language server: this measures the editor's own per-keystroke cost, and
   // a real tsserver's latency would swamp it.
-  const originalServer = process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
-  process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = join(workspace, 'absent-language-server')
+  const originalServer = process.env.BRUMBY_TYPESCRIPT_LSP_BIN
+  process.env.BRUMBY_TYPESCRIPT_LSP_BIN = join(workspace, 'absent-language-server')
   // A `.txt` file has no tree-sitter filetype, so nothing highlights: running
   // the same scenario both ways separates the highlighter's cost from the rest
   // of the editor's per-keystroke work.
@@ -215,8 +215,8 @@ async function runSize(lines: number): Promise<void> {
   } finally {
     act(() => setup.renderer.destroy())
     syntaxStyle.destroy()
-    if (originalServer == null) delete process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
-    else process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = originalServer
+    if (originalServer == null) delete process.env.BRUMBY_TYPESCRIPT_LSP_BIN
+    else process.env.BRUMBY_TYPESCRIPT_LSP_BIN = originalServer
     await rm(workspace, { recursive: true, force: true })
   }
 }

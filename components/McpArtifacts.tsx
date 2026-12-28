@@ -31,7 +31,7 @@ function McpAppFrame({ html, input, result, fullscreen }: { fullscreen: boolean;
       const post = (value: unknown) => target.postMessage(value, '*') // sandbox has an opaque origin
       if (message.method === 'ui/initialize' && (typeof message.id === 'string' || typeof message.id === 'number')) {
         post({ jsonrpc: '2.0', id: message.id, result: {
-          protocolVersion: '2026-01-26', hostInfo: { name: 'Agent Viewer', version: '0.1.0' },
+          protocolVersion: '2026-01-26', hostInfo: { name: 'Brumby', version: '0.1.0' },
           hostCapabilities: {}, hostContext: { displayMode: fullscreen ? 'fullscreen' : 'inline' },
         } })
       } else if (message.method === 'ui/notifications/initialized') {

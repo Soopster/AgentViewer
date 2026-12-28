@@ -10,7 +10,7 @@ import { SpacesController } from './spacesStore'
 import { WorkspaceOverview } from './WorkspaceOverview'
 import type { OverviewNode } from './workspaceOverviewData'
 
-const cwd = mkdtempSync(path.join(tmpdir(), 'av-overview-actions-'))
+const cwd = mkdtempSync(path.join(tmpdir(), 'brumby-overview-actions-'))
 let handleKey: ((key: { name: string; sequence: string; ctrl: boolean; shift: boolean }) => boolean) | null = null
 const applied: { current: { action: string; nodes: OverviewNode[] } | null } = { current: null }
 const readApplied = () => (applied as { current: { action: string; nodes: OverviewNode[] } | null }).current

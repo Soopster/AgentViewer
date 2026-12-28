@@ -848,7 +848,7 @@ function StatPill({
   tone?: string
 }) {
   return (
-    <div className="av-session-viz-stat">
+    <div className="brumby-session-viz-stat">
       <Icon aria-hidden="true" style={{ width: 14, height: 14, color: tone ?? 'var(--text-3)', flexShrink: 0 }} />
       <span>{label}</span>
       <strong style={{ color: tone ?? 'var(--text)' }}>{value}</strong>
@@ -860,9 +860,9 @@ function RoleSplit({ stats }: { stats: VisualizerStats }) {
   const total = Math.max(stats.userCount + stats.assistantCount + stats.systemCount, 1)
 
   return (
-    <div className="av-session-viz-panel">
-      <div className="av-session-viz-panel-title">ROLE SPLIT</div>
-      <div className="av-session-viz-rolebar" aria-hidden="true">
+    <div className="brumby-session-viz-panel">
+      <div className="brumby-session-viz-panel-title">ROLE SPLIT</div>
+      <div className="brumby-session-viz-rolebar" aria-hidden="true">
         {stats.roleSegments.map((segment) => (
           <div
             key={segment.key}
@@ -874,7 +874,7 @@ function RoleSplit({ stats }: { stats: VisualizerStats }) {
           />
         ))}
       </div>
-      <div className="av-session-viz-legend">
+      <div className="brumby-session-viz-legend">
         {stats.roleSegments.map((segment) => (
           <span key={segment.key}>
             <i aria-hidden="true" style={{ background: segment.color }} />
@@ -890,9 +890,9 @@ function ActivitySparkline({ buckets }: { buckets: number[] }) {
   const max = Math.max(...buckets, 1)
 
   return (
-    <div className="av-session-viz-panel">
-      <div className="av-session-viz-panel-title">ACTIVITY SIGNATURE</div>
-      <div className="av-session-viz-sparkline" aria-hidden="true">
+    <div className="brumby-session-viz-panel">
+      <div className="brumby-session-viz-panel-title">ACTIVITY SIGNATURE</div>
+      <div className="brumby-session-viz-sparkline" aria-hidden="true">
         {buckets.map((value, index) => (
           <span
             key={`${index}-${value}`}
@@ -919,17 +919,17 @@ function ToolMix({
   const max = Math.max(...stats.topTools.map((tool) => tool.count), 1)
 
   return (
-    <div className="av-session-viz-panel">
-      <div className="av-session-viz-panel-title">TOOL MIX</div>
+    <div className="brumby-session-viz-panel">
+      <div className="brumby-session-viz-panel-title">TOOL MIX</div>
       {stats.topTools.length === 0 ? (
-        <div className="av-session-viz-muted">No tools in this view.</div>
+        <div className="brumby-session-viz-muted">No tools in this view.</div>
       ) : (
-        <div className="av-session-viz-toolmix">
+        <div className="brumby-session-viz-toolmix">
           {stats.topTools.map((tool) => (
             <button
               key={tool.name}
               type="button"
-              className={cn('av-session-viz-toolmix-row', activeTool === tool.name && 'av-active', 'av-hover-control')}
+              className={cn('brumby-session-viz-toolmix-row', activeTool === tool.name && 'brumby-active', 'brumby-hover-control')}
               onClick={() => onSelectTool(tool.name)}
               title={`Focus turns using ${tool.name}`}
             >
@@ -965,7 +965,7 @@ function InsightCard({
   tone: string
 }) {
   return (
-    <div className="av-session-viz-insight">
+    <div className="brumby-session-viz-insight">
       <Icon aria-hidden="true" style={{ color: tone }} />
       <span>
         <b>{label}</b>
@@ -982,9 +982,9 @@ function InsightStack({ stats }: { stats: VisualizerStats }) {
   const longest = stats.longestEntry ? `Turn ${stats.longestEntry.index + 1}` : 'None'
 
   return (
-    <div className="av-session-viz-panel">
-      <div className="av-session-viz-panel-title">SESSION READOUT</div>
-      <div className="av-session-viz-insights">
+    <div className="brumby-session-viz-panel">
+      <div className="brumby-session-viz-panel-title">SESSION READOUT</div>
+      <div className="brumby-session-viz-insights">
         <InsightCard
           icon={Gauge}
           label="tool density"
@@ -1030,23 +1030,23 @@ function PhaseStrip({
   onSelectPhase: (phase: SessionPhase) => void
 }) {
   return (
-    <div className="av-session-viz-blueprint">
-      <div className="av-session-viz-blueprint-head">
+    <div className="brumby-session-viz-blueprint">
+      <div className="brumby-session-viz-blueprint-head">
         <span>
           <Sparkles aria-hidden="true" />
           Session blueprint
         </span>
         <em>{phases.length} phases</em>
       </div>
-      <div className="av-session-viz-phasebar">
+      <div className="brumby-session-viz-phasebar">
         {phases.map((phase, index) => (
           <button
             key={`${phase.key}-${phase.startIndex}-${index}`}
             type="button"
-            className={cn('av-session-viz-phase', activePhaseId === phaseFocusId(phase) && 'av-active', 'av-hover-control')}
+            className={cn('brumby-session-viz-phase', activePhaseId === phaseFocusId(phase) && 'brumby-active', 'brumby-hover-control')}
             onClick={() => onSelectPhase(phase)}
             style={{
-              '--av-phase-color': phase.color,
+              '--brumby-phase-color': phase.color,
               flexGrow: Math.max(phase.count, 1),
               flexBasis: `${Math.max(8, (phase.count / Math.max(total, 1)) * 100)}%`,
             } as CSSProperties}
@@ -1055,7 +1055,7 @@ function PhaseStrip({
             <strong>{PHASE_META[phase.key].shortLabel}</strong>
             <span>{phase.count}</span>
             {phase.toolCount > 0 && <b>{phase.toolCount} tools</b>}
-            {phase.errorCount > 0 && <b className="av-error">{phase.errorCount} errors</b>}
+            {phase.errorCount > 0 && <b className="brumby-error">{phase.errorCount} errors</b>}
           </button>
         ))}
       </div>
@@ -1073,19 +1073,19 @@ function HotTurns({
   onInspectEntry: (entryId: string) => void
 }) {
   return (
-    <div className="av-session-viz-panel">
-      <div className="av-session-viz-panel-title">HOT TURNS</div>
+    <div className="brumby-session-viz-panel">
+      <div className="brumby-session-viz-panel-title">HOT TURNS</div>
       {entries.length === 0 ? (
-        <div className="av-session-viz-muted">No standout turns yet.</div>
+        <div className="brumby-session-viz-muted">No standout turns yet.</div>
       ) : (
-        <div className="av-session-viz-hotlist">
+        <div className="brumby-session-viz-hotlist">
           {entries.map((entry) => (
             <button
               key={entry.key}
               type="button"
-              className={cn(selectedEntryId === entry.id && 'av-active', 'av-hover-control')}
+              className={cn(selectedEntryId === entry.id && 'brumby-active', 'brumby-hover-control')}
               onClick={() => onInspectEntry(entry.id)}
-              style={{ '--av-hot-color': ROLE_META[entry.role].color } as CSSProperties}
+              style={{ '--brumby-hot-color': ROLE_META[entry.role].color } as CSSProperties}
             >
               <span>{String(entry.index + 1).padStart(2, '0')}</span>
               <strong>{entry.roleLabel}</strong>
@@ -1100,24 +1100,24 @@ function HotTurns({
 
 function EntryTools({ entry }: { entry: VisualizerEntry }) {
   if (entry.toolSummaries.length === 0) {
-    return <span className="av-session-viz-no-tools">No tools</span>
+    return <span className="brumby-session-viz-no-tools">No tools</span>
   }
 
   return (
-    <span className="av-session-viz-toolchips">
+    <span className="brumby-session-viz-toolchips">
       {entry.toolSummaries.slice(0, 4).map((tool, index) => (
         <span
           key={`${entry.id}-${tool.name}-${index}`}
-          className={cn('av-session-viz-toolchip', tool.error && 'av-error', tool.pending && 'av-pending')}
+          className={cn('brumby-session-viz-toolchip', tool.error && 'brumby-error', tool.pending && 'brumby-pending')}
           title={[tool.name, tool.target].filter(Boolean).join(': ')}
-          style={{ '--av-tool-color': tool.error ? 'var(--red)' : tool.pending ? 'var(--amber)' : toolColor(tool.name) } as CSSProperties}
+          style={{ '--brumby-tool-color': tool.error ? 'var(--red)' : tool.pending ? 'var(--amber)' : toolColor(tool.name) } as CSSProperties}
         >
           <i aria-hidden="true" />
           {tool.name}
         </span>
       ))}
       {entry.toolSummaries.length > 4 && (
-        <b className="av-session-viz-toolmore">+{entry.toolSummaries.length - 4}</b>
+        <b className="brumby-session-viz-toolmore">+{entry.toolSummaries.length - 4}</b>
       )}
     </span>
   )
@@ -1150,38 +1150,38 @@ function FlowEntry({
   return (
     <button
       type="button"
-      className={cn('av-session-viz-entry', entry.dimmed && 'av-dimmed', entry.errorCount > 0 && 'av-has-error', selected && 'av-selected', 'av-hover-control')}
+      className={cn('brumby-session-viz-entry', entry.dimmed && 'brumby-dimmed', entry.errorCount > 0 && 'brumby-has-error', selected && 'brumby-selected', 'brumby-hover-control')}
       onClick={() => onInspectEntry(entry.id)}
       aria-label={`Inspect ${entry.roleLabel} message ${entry.index + 1}`}
       style={{
-        '--av-entry-color': meta.color,
-        '--av-entry-glow': flat ? 'transparent' : meta.glow,
-        '--av-entry-bg': meta.background,
-        '--av-phase-color': phaseMeta.color,
-        '--av-phase-bg': phaseMeta.background,
+        '--brumby-entry-color': meta.color,
+        '--brumby-entry-glow': flat ? 'transparent' : meta.glow,
+        '--brumby-entry-bg': meta.background,
+        '--brumby-phase-color': phaseMeta.color,
+        '--brumby-phase-bg': phaseMeta.background,
       } as CSSProperties}
     >
-      <span className="av-session-viz-index">{String(entry.index + 1).padStart(2, '0')}</span>
-      <span className="av-session-viz-entry-role">
+      <span className="brumby-session-viz-index">{String(entry.index + 1).padStart(2, '0')}</span>
+      <span className="brumby-session-viz-entry-role">
         <i aria-hidden="true" />
         <strong>{entry.roleLabel}</strong>
         {entry.timeLabel && <em>{entry.timeLabel}</em>}
       </span>
-      <span className="av-session-viz-entry-body">
-        <span className="av-session-viz-entry-head">
+      <span className="brumby-session-viz-entry-body">
+        <span className="brumby-session-viz-entry-head">
           <b>{phaseMeta.shortLabel}</b>
-          {entry.previewBadge && <b className="av-live">{entry.previewBadge}</b>}
-          {entry.errorCount > 0 && <b className="av-error">{entry.errorCount} ERROR</b>}
-          {entry.pendingToolCount > 0 && <b className="av-pending">{entry.pendingToolCount} PENDING</b>}
+          {entry.previewBadge && <b className="brumby-live">{entry.previewBadge}</b>}
+          {entry.errorCount > 0 && <b className="brumby-error">{entry.errorCount} ERROR</b>}
+          {entry.pendingToolCount > 0 && <b className="brumby-pending">{entry.pendingToolCount} PENDING</b>}
           {showSession && entry.sessionId && <em>{entry.sessionId.slice(0, 8)}</em>}
         </span>
-        <span className="av-session-viz-preview">{entry.preview}</span>
-        <span className="av-session-viz-activity" aria-hidden="true">
+        <span className="brumby-session-viz-preview">{entry.preview}</span>
+        <span className="brumby-session-viz-activity" aria-hidden="true">
           <i style={{ width: activityWidth }} />
         </span>
       </span>
       <EntryTools entry={entry} />
-      <span className="av-session-viz-entry-meta">
+      <span className="brumby-session-viz-entry-meta">
         {entry.toolCount > 0 && <span>{entry.toolCount} tools</span>}
         {entry.thinkingCount > 0 && <span>{entry.thinkingCount} thoughts</span>}
         {entry.imageCount > 0 && <span>{entry.imageCount} images</span>}
@@ -1207,14 +1207,14 @@ function GraphToolNode({
 
   return (
     <div
-      className={cn('av-session-viz-graph-node av-tool-node', tool.error && 'av-error', tool.pending && 'av-pending')}
+      className={cn('brumby-session-viz-graph-node brumby-tool-node', tool.error && 'brumby-error', tool.pending && 'brumby-pending')}
       style={{
-        '--av-node-color': nodeColor,
-        '--av-node-glow': flat ? 'transparent' : `color-mix(in srgb, ${nodeColor} 18%, transparent)`,
+        '--brumby-node-color': nodeColor,
+        '--brumby-node-glow': flat ? 'transparent' : `color-mix(in srgb, ${nodeColor} 18%, transparent)`,
       } as CSSProperties}
       title={[tool.name, tool.target].filter(Boolean).join(': ')}
     >
-      <span className="av-session-viz-graph-node-kind">
+      <span className="brumby-session-viz-graph-node-kind">
         <Wrench aria-hidden="true" />
         tool
       </span>
@@ -1247,18 +1247,18 @@ function GraphEntry({
     : `${compactNumber(entry.textChars)} chars`
 
   return (
-    <div className="av-session-viz-graph-unit">
+    <div className="brumby-session-viz-graph-unit">
       <button
         type="button"
-        className={cn('av-session-viz-graph-node av-message-node', entry.errorCount > 0 && 'av-error', selected && 'av-selected', 'av-hover-control')}
+        className={cn('brumby-session-viz-graph-node brumby-message-node', entry.errorCount > 0 && 'brumby-error', selected && 'brumby-selected', 'brumby-hover-control')}
         onClick={() => onInspectEntry(entry.id)}
         style={{
-          '--av-node-color': meta.color,
-          '--av-node-glow': flat ? 'transparent' : meta.glow,
-          '--av-phase-color': phaseMeta.color,
+          '--brumby-node-color': meta.color,
+          '--brumby-node-glow': flat ? 'transparent' : meta.glow,
+          '--brumby-phase-color': phaseMeta.color,
         } as CSSProperties}
       >
-        <span className="av-session-viz-graph-node-kind">
+        <span className="brumby-session-viz-graph-node-kind">
           <Network aria-hidden="true" />
           {phaseMeta.shortLabel}
         </span>
@@ -1279,11 +1279,11 @@ function GraphEntry({
           />
         ))
       ) : entry.toolCount > 0 ? (
-        <div className="av-session-viz-graph-tool-summary">
+        <div className="brumby-session-viz-graph-tool-summary">
           <Wrench aria-hidden="true" />
           <span>{entry.toolCount} tools</span>
-          {entry.errorCount > 0 && <b className="av-error">{entry.errorCount} errors</b>}
-          {entry.pendingToolCount > 0 && <b className="av-pending">{entry.pendingToolCount} pending</b>}
+          {entry.errorCount > 0 && <b className="brumby-error">{entry.errorCount} errors</b>}
+          {entry.pendingToolCount > 0 && <b className="brumby-pending">{entry.pendingToolCount} pending</b>}
         </div>
       ) : null}
     </div>
@@ -1311,7 +1311,7 @@ function NodeGraphView({
 }) {
   if (entries.length === 0) {
     return (
-      <div className="av-session-viz-no-results">
+      <div className="brumby-session-viz-no-results">
         No nodes match the current filter.
       </div>
     )
@@ -1323,16 +1323,16 @@ function NodeGraphView({
   const visibleErrorCount = entries.reduce((count, entry) => count + entry.errorCount + entry.pendingToolCount, 0)
 
   return (
-    <div className={cn('av-session-viz-nodegraph', density === 'compact' && 'av-compact')} aria-label="Execution graph">
-      <div className="av-session-viz-nodegraph-head">
+    <div className={cn('brumby-session-viz-nodegraph', density === 'compact' && 'brumby-compact')} aria-label="Execution graph">
+      <div className="brumby-session-viz-nodegraph-head">
         <span>
           <Network aria-hidden="true" />
           Node flow
         </span>
-        <div className="av-session-viz-nodegraph-actions">
+        <div className="brumby-session-viz-nodegraph-actions">
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={onToggleTools}
             title={showTools ? 'Hide tool nodes' : 'Show tool nodes'}
           >
@@ -1341,7 +1341,7 @@ function NodeGraphView({
           </button>
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             onClick={onToggleDensity}
             title={density === 'compact' ? 'Use comfortable graph spacing' : 'Use compact graph spacing'}
           >
@@ -1351,7 +1351,7 @@ function NodeGraphView({
           <em>{entries.length} turns / {visibleToolCount} tools</em>
         </div>
       </div>
-      <div className="av-session-viz-graph-readout">
+      <div className="brumby-session-viz-graph-readout">
         <span>
           {selectedEntry
             ? `Selected turn ${selectedEntry.index + 1} / ${selectedEntry.roleLabel} / ${selectedEntry.toolCount} tools`
@@ -1360,7 +1360,7 @@ function NodeGraphView({
         <div>
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             disabled={selectedIndex <= 0}
             onClick={() => {
               if (selectedIndex > 0) onInspectEntry(entries[selectedIndex - 1]!.id)
@@ -1371,7 +1371,7 @@ function NodeGraphView({
           </button>
           <button
             type="button"
-            className="av-hover-control"
+            className="brumby-hover-control"
             disabled={selectedIndex < 0 || selectedIndex >= entries.length - 1}
             onClick={() => {
               if (selectedIndex >= 0 && selectedIndex < entries.length - 1) onInspectEntry(entries[selectedIndex + 1]!.id)
@@ -1382,7 +1382,7 @@ function NodeGraphView({
           </button>
         </div>
       </div>
-      <div className="av-session-viz-nodechain">
+      <div className="brumby-session-viz-nodechain">
         {entries.map((entry) => (
           <GraphEntry
             key={entry.key}
@@ -1412,10 +1412,10 @@ function ExecutionNodeButton({
   return (
     <button
       type="button"
-      className={cn('av-session-viz-exec-node', node.error && 'av-error', node.pending && 'av-pending', selected && 'av-selected', 'av-hover-control')}
+      className={cn('brumby-session-viz-exec-node', node.error && 'brumby-error', node.pending && 'brumby-pending', selected && 'brumby-selected', 'brumby-hover-control')}
       onClick={() => onInspectEntry(node.entryId)}
       style={{
-        '--av-exec-node-color': node.tone,
+        '--brumby-exec-node-color': node.tone,
       } as CSSProperties}
       title={why}
     >
@@ -1426,7 +1426,7 @@ function ExecutionNodeButton({
       <strong>{node.title}</strong>
       <p>{node.detail}</p>
       {(node.error || node.pending) && <em>{node.error ? 'error' : 'pending'}</em>}
-      <small className="av-session-viz-exec-why">
+      <small className="brumby-session-viz-exec-why">
         <CircleHelp aria-hidden="true" />
         Why? {executionNodeWhyShort(node)}
       </small>
@@ -1448,7 +1448,7 @@ function ExecutionLane({
   onInspectEntry: (entryId: string) => void
 }) {
   return (
-    <div className="av-session-viz-exec-lane">
+    <div className="brumby-session-viz-exec-lane">
       <span>{label}</span>
       <div>
         {nodes.length === 0 ? (
@@ -1479,9 +1479,9 @@ function ExecutionTaskCard({
   const resultNodes = task.result ? [task.result] : []
   const statusTone = task.errorCount > 0 ? 'var(--red)' : task.pendingCount > 0 ? 'var(--amber)' : 'var(--green)'
   return (
-    <article className="av-session-viz-exec-task">
-      <div className="av-session-viz-exec-task-head">
-        <span style={{ '--av-exec-status': statusTone } as CSSProperties}>
+    <article className="brumby-session-viz-exec-task">
+      <div className="brumby-session-viz-exec-task-head">
+        <span style={{ '--brumby-exec-status': statusTone } as CSSProperties}>
           {task.errorCount > 0 ? <AlertTriangle aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}
           Task {task.index + 1}
         </span>
@@ -1492,7 +1492,7 @@ function ExecutionTaskCard({
           {task.pendingCount > 0 ? ` / ${task.pendingCount} pending` : ''}
         </em>
       </div>
-      <div className="av-session-viz-exec-chain">
+      <div className="brumby-session-viz-exec-chain">
         <ExecutionNodeButton
           node={task.request}
           selected={selectedEntryId === task.request.entryId}
@@ -1519,7 +1519,7 @@ function ExecutionFlowView({
 }) {
   if (tasks.length === 0) {
     return (
-      <div className="av-session-viz-no-results">
+      <div className="brumby-session-viz-no-results">
         No execution tasks match the current filter.
       </div>
     )
@@ -1529,15 +1529,15 @@ function ExecutionFlowView({
   const actionCount = tasks.reduce((total, task) => total + task.tools.length + task.edits.length + task.verification.length, 0)
 
   return (
-    <div className="av-session-viz-exec" aria-label="Execution timeline">
-      <div className="av-session-viz-exec-head">
+    <div className="brumby-session-viz-exec" aria-label="Execution timeline">
+      <div className="brumby-session-viz-exec-head">
         <span>
           <Network aria-hidden="true" />
           Execution timeline
         </span>
         <em>{tasks.length} requests / {actionCount} actions / {errorCount} issues</em>
       </div>
-      <div className="av-session-viz-exec-list">
+      <div className="brumby-session-viz-exec-list">
         {tasks.map((task) => (
           <ExecutionTaskCard
             key={task.id}
@@ -1580,15 +1580,15 @@ function ActiveFocusBar({
   if (!hasFocus) return null
 
   return (
-    <div className="av-session-viz-focusbar">
-      <span className="av-session-viz-focus-count">
+    <div className="brumby-session-viz-focusbar">
+      <span className="brumby-session-viz-focus-count">
         {shownCount} of {total} turns
       </span>
       {activeFilters.map((filter) => (
         <button
           key={filter}
           type="button"
-          className="av-session-viz-focus-chip av-hover-control"
+          className="brumby-session-viz-focus-chip brumby-hover-control"
           onClick={() => onClearFilter(filter)}
         >
           Filter: {FILTER_LABELS.get(filter) ?? filter}
@@ -1596,24 +1596,24 @@ function ActiveFocusBar({
         </button>
       ))}
       {phaseFocus && (
-        <button type="button" className="av-session-viz-focus-chip av-hover-control" onClick={onClearPhase}>
+        <button type="button" className="brumby-session-viz-focus-chip brumby-hover-control" onClick={onClearPhase}>
           Phase: {phaseFocus.label} {phaseFocus.startIndex + 1}-{phaseFocus.endIndex + 1}
           <X aria-hidden="true" />
         </button>
       )}
       {activeTool && (
-        <button type="button" className="av-session-viz-focus-chip av-hover-control" onClick={onClearTool}>
+        <button type="button" className="brumby-session-viz-focus-chip brumby-hover-control" onClick={onClearTool}>
           Tool: {activeTool}
           <X aria-hidden="true" />
         </button>
       )}
       {query.trim() && (
-        <button type="button" className="av-session-viz-focus-chip av-hover-control" onClick={onClearQuery}>
+        <button type="button" className="brumby-session-viz-focus-chip brumby-hover-control" onClick={onClearQuery}>
           Search: {query.trim()}
           <X aria-hidden="true" />
         </button>
       )}
-      <button type="button" className="av-session-viz-clear-focus av-hover-control" onClick={onClearAll}>
+      <button type="button" className="brumby-session-viz-clear-focus brumby-hover-control" onClick={onClearAll}>
         Clear all
       </button>
     </div>
@@ -1637,9 +1637,9 @@ function TurnInspector({
 
   if (!entry) {
     return (
-      <div className="av-session-viz-panel">
-        <div className="av-session-viz-panel-title">TURN INSPECTOR</div>
-        <div className="av-session-viz-muted">Select a turn to inspect it.</div>
+      <div className="brumby-session-viz-panel">
+        <div className="brumby-session-viz-panel-title">TURN INSPECTOR</div>
+        <div className="brumby-session-viz-muted">Select a turn to inspect it.</div>
       </div>
     )
   }
@@ -1656,16 +1656,16 @@ function TurnInspector({
       : 'clean'
 
   return (
-    <div className="av-session-viz-panel av-session-viz-inspector">
-      <div className="av-session-viz-panel-title av-session-viz-inspector-title">
+    <div className="brumby-session-viz-panel brumby-session-viz-inspector">
+      <div className="brumby-session-viz-panel-title brumby-session-viz-inspector-title">
         <span>{isPinned ? 'TURN INSPECTOR' : 'MOST ACTIVE TURN'}</span>
         {isPinned && (
-          <button type="button" className="av-hover-control" onClick={onClearSelection} title="Clear selected turn">
+          <button type="button" className="brumby-hover-control" onClick={onClearSelection} title="Clear selected turn">
             <X aria-hidden="true" />
           </button>
         )}
       </div>
-      <div className="av-session-viz-inspector-head">
+      <div className="brumby-session-viz-inspector-head">
         <span
           aria-hidden="true"
           style={{ background: roleMeta.color, boxShadow: flat ? 'none' : `0 0 14px ${roleMeta.glow}` }}
@@ -1675,19 +1675,19 @@ function TurnInspector({
           <em>{entry.roleLabel} / {phaseMeta.shortLabel}{entry.timeLabel ? ` / ${entry.timeLabel}` : ''}</em>
         </div>
       </div>
-      <p className="av-session-viz-inspector-preview">{entry.preview}</p>
-      <div className="av-session-viz-inspector-metrics">
+      <p className="brumby-session-viz-inspector-preview">{entry.preview}</p>
+      <div className="brumby-session-viz-inspector-metrics">
         <span><b>tools</b>{entry.toolCount}</span>
         <span><b>status</b>{statusLabel}</span>
         <span><b>tokens</b>{tokenLabel}</span>
         <span><b>size</b>{compactNumber(entry.textChars)} chars</span>
       </div>
       {entry.toolSummaries.length > 0 && (
-        <div className="av-session-viz-inspector-tools">
+        <div className="brumby-session-viz-inspector-tools">
           {entry.toolSummaries.slice(0, 6).map((tool, index) => (
             <span
               key={`${entry.id}:inspector-tool:${tool.name}:${index}`}
-              style={{ '--av-tool-color': tool.error ? 'var(--red)' : tool.pending ? 'var(--amber)' : toolColor(tool.name) } as CSSProperties}
+              style={{ '--brumby-tool-color': tool.error ? 'var(--red)' : tool.pending ? 'var(--amber)' : toolColor(tool.name) } as CSSProperties}
             >
               <i aria-hidden="true" />
               <b>{tool.name}</b>
@@ -1697,10 +1697,10 @@ function TurnInspector({
           {entry.toolSummaries.length > 6 && <strong>+{entry.toolSummaries.length - 6} more tools</strong>}
         </div>
       )}
-      <div className="av-session-viz-inspector-actions">
+      <div className="brumby-session-viz-inspector-actions">
         <button
           type="button"
-          className="av-hover-control"
+          className="brumby-hover-control"
           disabled={!onOpenMessage}
           onClick={() => onOpenMessage?.(entry.id)}
         >
@@ -1775,7 +1775,7 @@ function MessageSessionVisualizer({
 
   if (loading) {
     return (
-      <div className="av-session-viz-loading">
+      <div className="brumby-session-viz-loading">
         Loading...
       </div>
     )
@@ -1783,26 +1783,26 @@ function MessageSessionVisualizer({
 
   if (entries.length === 0) {
     return (
-      <div className="av-session-viz-empty">
+      <div className="brumby-session-viz-empty">
         No messages.
       </div>
     )
   }
 
   return (
-    <Card className="av-session-visualizer">
-      <div className="av-session-viz-fixed-header">
-        <CardHeader className="av-session-viz-header">
+    <Card className="brumby-session-visualizer">
+      <div className="brumby-session-viz-fixed-header">
+        <CardHeader className="brumby-session-viz-header">
           <div>
-            <CardTitle className="av-session-viz-title">
+            <CardTitle className="brumby-session-viz-title">
               <Network aria-hidden="true" style={{ width: 17, height: 17 }} />
               Session Visualiser
             </CardTitle>
-            <div className="av-session-viz-subtitle">
+            <div className="brumby-session-viz-subtitle">
               {stats.turns} turns / {stats.rawEventCount} events / {stats.durationLabel}
             </div>
           </div>
-          <div className="av-session-viz-stats">
+          <div className="brumby-session-viz-stats">
             <StatPill icon={MessageSquareText} label="turns" value={compactNumber(stats.turns)} tone="var(--cyan)" />
             <StatPill icon={Wrench} label="tools" value={compactNumber(stats.toolCount)} tone="var(--green)" />
             <StatPill icon={AlertTriangle} label="errors" value={compactNumber(stats.errorCount)} tone={stats.errorCount > 0 ? 'var(--red, #f87171)' : 'var(--text-3)'} />
@@ -1811,7 +1811,7 @@ function MessageSessionVisualizer({
             <StatPill icon={ImageIcon} label="media" value={compactNumber(stats.imageCount)} tone="var(--t-read)" />
           </div>
         </CardHeader>
-        <div className="av-session-viz-header-tools">
+        <div className="brumby-session-viz-header-tools">
           <PhaseStrip
             phases={phases}
             total={entries.length}
@@ -1822,8 +1822,8 @@ function MessageSessionVisualizer({
             }}
           />
 
-          <div className="av-session-viz-controls">
-            <label className="av-session-viz-search">
+          <div className="brumby-session-viz-controls">
+            <label className="brumby-session-viz-search">
               <Search aria-hidden="true" />
               <span>Search</span>
               <input
@@ -1832,14 +1832,14 @@ function MessageSessionVisualizer({
                 placeholder="Search turns, tools, paths, commands..."
               />
             </label>
-            <div className="av-session-viz-filterbar" aria-label="Visualiser filters">
+            <div className="brumby-session-viz-filterbar" aria-label="Visualiser filters">
               <Filter aria-hidden="true" />
               {FILTERS.map((filter) => (
                 <button
                   key={filter.key}
                   type="button"
                   aria-pressed={filter.key === 'all' ? activeFilters.length === 0 : activeFilters.includes(filter.key)}
-                  className={cn((filter.key === 'all' ? activeFilters.length === 0 : activeFilters.includes(filter.key)) && 'av-active', 'av-hover-control')}
+                  className={cn((filter.key === 'all' ? activeFilters.length === 0 : activeFilters.includes(filter.key)) && 'brumby-active', 'brumby-hover-control')}
                   onClick={() => {
                     if (filter.key === 'all') {
                       setActiveFilters([])
@@ -1857,10 +1857,10 @@ function MessageSessionVisualizer({
                 </button>
               ))}
             </div>
-            <div className="av-session-viz-view-toggle" aria-label="Visualiser view">
+            <div className="brumby-session-viz-view-toggle" aria-label="Visualiser view">
               <button
                 type="button"
-                className={cn(activeView === 'rows' && 'av-active', 'av-hover-control')}
+                className={cn(activeView === 'rows' && 'brumby-active', 'brumby-hover-control')}
                 onClick={() => setActiveView('rows')}
               >
                 <MessageSquareText aria-hidden="true" />
@@ -1868,7 +1868,7 @@ function MessageSessionVisualizer({
               </button>
               <button
                 type="button"
-                className={cn(activeView === 'graph' && 'av-active', 'av-hover-control')}
+                className={cn(activeView === 'graph' && 'brumby-active', 'brumby-hover-control')}
                 onClick={() => setActiveView('graph')}
               >
                 <Network aria-hidden="true" />
@@ -1876,7 +1876,7 @@ function MessageSessionVisualizer({
               </button>
               <button
                 type="button"
-                className={cn(activeView === 'execution' && 'av-active', 'av-hover-control')}
+                className={cn(activeView === 'execution' && 'brumby-active', 'brumby-hover-control')}
                 onClick={() => setActiveView('execution')}
               >
                 <Target aria-hidden="true" />
@@ -1884,7 +1884,7 @@ function MessageSessionVisualizer({
               </button>
               <button
                 type="button"
-                className={cn(timelineMaximized && 'av-active', 'av-hover-control')}
+                className={cn(timelineMaximized && 'brumby-active', 'brumby-hover-control')}
                 onClick={() => setTimelineMaximized((value) => !value)}
                 title={timelineMaximized ? 'Restore side readout' : 'Maximise timeline'}
               >
@@ -1892,7 +1892,7 @@ function MessageSessionVisualizer({
                 {timelineMaximized ? 'Details' : 'Maximise'}
               </button>
             </div>
-            <div className="av-session-viz-result-count">
+            <div className="brumby-session-viz-result-count">
               {filteredEntries.length} shown
             </div>
           </div>
@@ -1918,10 +1918,10 @@ function MessageSessionVisualizer({
           />
         </div>
       </div>
-      <CardContent className={cn('av-session-viz-content', timelineMaximized && 'av-maximized')}>
-        <div className={cn('av-session-viz-grid', timelineMaximized && 'av-maximized')}>
+      <CardContent className={cn('brumby-session-viz-content', timelineMaximized && 'brumby-maximized')}>
+        <div className={cn('brumby-session-viz-grid', timelineMaximized && 'brumby-maximized')}>
           {!timelineMaximized && (
-            <aside className="av-session-viz-side">
+            <aside className="brumby-session-viz-side">
               <InsightStack stats={stats} />
               <TurnInspector
                 entry={selectedEntry}
@@ -1944,7 +1944,7 @@ function MessageSessionVisualizer({
               />
             </aside>
           )}
-          <section className={cn('av-session-viz-flow', activeView === 'graph' && 'av-graph-mode', activeView === 'execution' && 'av-execution-mode')} aria-label="Message flow">
+          <section className={cn('brumby-session-viz-flow', activeView === 'graph' && 'brumby-graph-mode', activeView === 'execution' && 'brumby-execution-mode')} aria-label="Message flow">
             {activeView === 'execution' ? (
               <ExecutionFlowView
                 tasks={executionTasks}
@@ -1964,7 +1964,7 @@ function MessageSessionVisualizer({
               />
             ) : (
               <>
-                <div className="av-session-viz-lane-head" aria-hidden="true">
+                <div className="brumby-session-viz-lane-head" aria-hidden="true">
                   <span>#</span>
                   <span>ACTOR</span>
                   <span>FLOW</span>
@@ -1972,11 +1972,11 @@ function MessageSessionVisualizer({
                   <span>METRICS</span>
                 </div>
                 {filteredEntries.length === 0 ? (
-                  <div className="av-session-viz-no-results">
+                  <div className="brumby-session-viz-no-results">
                     No turns match the current filter.
                   </div>
                 ) : (
-                  <div className="av-session-viz-entries">
+                  <div className="brumby-session-viz-entries">
                     {filteredEntries.map((entry) => (
                       <FlowEntry
                         key={entry.key}

@@ -9,9 +9,9 @@ import { getThemePalette } from '../theme'
 import { act, testRender } from './testRender'
 import type { TuiPluginViewProps } from './shell/pluginTypes'
 
-const root = await mkdtemp(join(tmpdir(), 'av-find-'))
-process.env.AGENT_VIEWER_ARCHIVE_DIR = root
-delete process.env.AGENT_VIEWER_LANG
+const root = await mkdtemp(join(tmpdir(), 'brumby-find-'))
+process.env.BRUMBY_ARCHIVE_DIR = root
+delete process.env.BRUMBY_LANG
 process.chdir(root)
 await mkdir(root, { recursive: true })
 const { ARCHIVE_VERSION } = await import('../../lib/archive/store')

@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-// TUI entry for What's new in Agent Viewer: loaded on first open, never at boot.
+// TUI entry for What's new in Brumby: loaded on first open, never at boot.
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { TuiPluginView, TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
 import { FeatureGuidePopover } from './FeatureGuidePopover'

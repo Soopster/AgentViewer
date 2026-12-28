@@ -43,7 +43,7 @@ export function numberedTranscript(messages: SessionMessage[]): { text: string; 
 
 export type Extractor = (prompt: string) => Promise<unknown>
 const askModel: Extractor = async (prompt) => {
-  const result = await runStructuredQuery({ prompt, schema: SCHEMA, model: process.env.AGENT_VIEWER_INSIGHT_MODEL || 'claude-sonnet-5-5', signal: AbortSignal.timeout(180_000) })
+  const result = await runStructuredQuery({ prompt, schema: SCHEMA, model: process.env.BRUMBY_INSIGHT_MODEL || 'claude-sonnet-5-5', signal: AbortSignal.timeout(180_000) })
   return result.structuredOutput ?? parseJsonObject(result.text)
 }
 

@@ -10,7 +10,7 @@ import { providerPluginId } from './plugins/providerPlugins'
 import { pluginSettingsPath, readPluginSettingsFile } from './plugins/settingsFile'
 import { createSerialQueue } from './serialQueue'
 
-const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data')
 const INSTANCE_FILE = path.join(DATA_DIR, 'provider-instances.json')
 const INSTANCE_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/
 
@@ -49,13 +49,13 @@ declare global {
   // Keep one request context through Next.js module reloads. Provider clients
   // read this context when they choose their process/runtime pool.
   // eslint-disable-next-line no-var
-  var __agentViewerProviderInstanceStorage: AsyncLocalStorage<ProviderInstanceContext> | undefined
+  var __brumbyProviderInstanceStorage: AsyncLocalStorage<ProviderInstanceContext> | undefined
   // eslint-disable-next-line no-var
-  var __agentViewerProviderInstancesCache: { mtimeMs: number; instances: ProviderInstance[] } | undefined
+  var __brumbyProviderInstancesCache: { mtimeMs: number; instances: ProviderInstance[] } | undefined
 }
 
-const instanceStorage = globalThis.__agentViewerProviderInstanceStorage
-  ?? (globalThis.__agentViewerProviderInstanceStorage = new AsyncLocalStorage<ProviderInstanceContext>())
+const instanceStorage = globalThis.__brumbyProviderInstanceStorage
+  ?? (globalThis.__brumbyProviderInstanceStorage = new AsyncLocalStorage<ProviderInstanceContext>())
 
 const queueProcessEnvironment = createSerialQueue()
 // Swapping process.env is process-wide, so a read for the default instance
@@ -169,15 +169,15 @@ async function readConfiguredInstances(): Promise<ProviderInstance[]> {
   } catch {
     return []
   }
-  const cached = globalThis.__agentViewerProviderInstancesCache
+  const cached = globalThis.__brumbyProviderInstancesCache
   if (cached?.mtimeMs === fileStat.mtimeMs) return cached.instances
   try {
     const parsed = JSON.parse(await readFile(INSTANCE_FILE, 'utf8')) as unknown
     const instances = parseInstanceFile(parsed)
-    globalThis.__agentViewerProviderInstancesCache = { mtimeMs: fileStat.mtimeMs, instances }
+    globalThis.__brumbyProviderInstancesCache = { mtimeMs: fileStat.mtimeMs, instances }
     return instances
   } catch {
-    globalThis.__agentViewerProviderInstancesCache = { mtimeMs: fileStat.mtimeMs, instances: [] }
+    globalThis.__brumbyProviderInstancesCache = { mtimeMs: fileStat.mtimeMs, instances: [] }
     return []
   }
 }
@@ -289,5 +289,5 @@ export async function writeProviderInstancesFile(contents: ProviderInstanceFile)
     version: 1,
     instances: normalized.map(({ isDefault: _isDefault, ...instance }) => instance),
   }, null, 2), 'utf8')
-  globalThis.__agentViewerProviderInstancesCache = undefined
+  globalThis.__brumbyProviderInstancesCache = undefined
 }

@@ -27,7 +27,7 @@ declare global {
   // The managed OpenCode server is process-owned, not module-owned. Preserve
   // it across Next.js reloads so a route refresh cannot spawn a second server.
   // eslint-disable-next-line no-var
-  var __agentViewerOpenCodeRuntimePromise: Promise<OpenCodeRuntime> | undefined
+  var __brumbyOpenCodeRuntimePromise: Promise<OpenCodeRuntime> | undefined
 }
 
 function normalizeBaseUrl(value: string | undefined): string | null {
@@ -148,7 +148,7 @@ async function connectExistingServer(): Promise<OpenCodeRuntime | null> {
 // Every session on this managed server sees the coord_* tools this plugin
 // registers, coordinator participant or not — OpenCode's plugin API has no
 // per-session tool registration, only one static set for the whole server
-// (see lib/opencodePlugin/agentViewerCoordinator.mjs). A call from a session
+// (see lib/opencodePlugin/brumbyCoordinator.mjs). A call from a session
 // that isn't bound to a run degrades gracefully instead of failing. This
 // only reaches sessions on a server *this app* spawns — attaching to an
 // externally-managed `opencode serve` (OPENCODE_BASE_URL/OPENCODE_SERVER_URL)
@@ -163,10 +163,10 @@ async function connectExistingServer(): Promise<OpenCodeRuntime | null> {
 // spawn — so this asks the binary it is about to run, rather than the server it
 // has not started yet (which is what every other decision here asks).
 function coordinatorPluginPath(cliMajor: number): string {
-  const override = process.env.AGENT_VIEWER_OPENCODE_PLUGIN_PATH?.trim()
+  const override = process.env.BRUMBY_OPENCODE_PLUGIN_PATH?.trim()
   if (override) return override
   return fileURLToPath(new URL(
-    cliMajor >= 2 ? './opencodePlugin/agentViewerCoordinator2' : './opencodePlugin/agentViewerCoordinator.mjs',
+    cliMajor >= 2 ? './opencodePlugin/brumbyCoordinator2' : './opencodePlugin/brumbyCoordinator.mjs',
     import.meta.url,
   ))
 }
@@ -198,8 +198,8 @@ async function startManagedServer(): Promise<OpenCodeRuntime> {
   const timeout = Number(process.env.OPENCODE_START_TIMEOUT_MS) || 15_000
   // The spawned process inherits this environment, so the plugin file can read
   // the bridge URL back out on the other side.
-  process.env.AGENT_VIEWER_COORD_BRIDGE_URL = await getCoordinatorBridgeUrl()
-  process.env.AGENT_VIEWER_COORD_BRIDGE_SECRET = await getCoordinatorBridgeSecret()
+  process.env.BRUMBY_COORD_BRIDGE_URL = await getCoordinatorBridgeUrl()
+  process.env.BRUMBY_COORD_BRIDGE_SECRET = await getCoordinatorBridgeSecret()
   const child = spawnOwnedServer('opencode', ['serve', '--hostname=127.0.0.1', `--port=${port}`], {
     ...process.env, OPENCODE_CONFIG_CONTENT: JSON.stringify({ plugin: [coordinatorPluginPath(openCodeCliMajor())] }),
   })
@@ -221,7 +221,7 @@ async function startManagedServer(): Promise<OpenCodeRuntime> {
 
   // Asked for again, it is started again.
   const idle = createServerIdle(() => {
-    globalThis.__agentViewerOpenCodeRuntimePromise = undefined
+    globalThis.__brumbyOpenCodeRuntimePromise = undefined
     process.removeListener('exit', onExit)
     close()
   })
@@ -302,16 +302,16 @@ async function createRuntime(): Promise<OpenCodeRuntime> {
 }
 
 async function getOpenCodeRuntime(): Promise<OpenCodeRuntime> {
-  if (!globalThis.__agentViewerOpenCodeRuntimePromise) {
+  if (!globalThis.__brumbyOpenCodeRuntimePromise) {
     const runtime = createRuntime().catch((error) => {
-      if (globalThis.__agentViewerOpenCodeRuntimePromise === runtime) {
-        globalThis.__agentViewerOpenCodeRuntimePromise = undefined
+      if (globalThis.__brumbyOpenCodeRuntimePromise === runtime) {
+        globalThis.__brumbyOpenCodeRuntimePromise = undefined
       }
       throw error
     })
-    globalThis.__agentViewerOpenCodeRuntimePromise = runtime
+    globalThis.__brumbyOpenCodeRuntimePromise = runtime
   }
-  return globalThis.__agentViewerOpenCodeRuntimePromise
+  return globalThis.__brumbyOpenCodeRuntimePromise
 }
 
 export async function getOpenCodeClient(): Promise<OpencodeClient> {

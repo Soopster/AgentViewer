@@ -12,7 +12,7 @@ import { nativePlanReview, deliverPlan } from '../../lib/plan-review/service'
 import { latestPlan, planApproved, planNotes, type PlanReviewService } from '../../lib/plugins/planReview'
 import type { TuiPluginViewProps, TuiPluginKeyHandler } from './shell/pluginTypes'
 const temp = await realpath(await mkdtemp(path.join(tmpdir(), 'plan-review-tui-'))), cwd = path.join(temp, 'repo')
-await mkdir(cwd); process.env.AGENT_VIEWER_PLAN_REVIEW_DIR = path.join(temp, 'data')
+await mkdir(cwd); process.env.BRUMBY_PLAN_REVIEW_DIR = path.join(temp, 'data')
 const target = { provider: 'codex' as const, providerInstanceId: 'work', sessionId: 'review-source' }
 const source = { kind: 'message' as const, target, messageId: 'm1', automatic: true }
 await publishPlan(cwd, source, '# Terminal plan\n\nKeep the API.\nAdd tests.\n')

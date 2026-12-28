@@ -28,7 +28,7 @@ function SmokeApp() {
 
   return (
     <box flexDirection="column" width={48} height={6} paddingX={1}>
-      <text selectable>Agent Viewer TUI smoke</text>
+      <text selectable>Brumby TUI smoke</text>
       <text selectable>{`Paste: ${pasted}`}</text>
     </box>
   )
@@ -41,7 +41,7 @@ try {
     await setup.flush()
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
-  assertFrameIncludes(setup.captureCharFrame(), 'Agent Viewer TUI smoke')
+  assertFrameIncludes(setup.captureCharFrame(), 'Brumby TUI smoke')
 
   const keyInput = (setup.renderer as PasteCapableRenderer).keyInput
   if (!keyInput) throw new Error('OpenTUI test renderer did not expose paste input')

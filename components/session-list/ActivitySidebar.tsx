@@ -39,11 +39,11 @@ export function ActivitySidebar({ recentExpanded, settledExpanded, entries, sele
   }, [entries, selectedId, liveStates, openKeys, inboxVersion, version])
   const [expanded, setExpanded] = useState<{ Recent?: boolean; Settled?: boolean }>({})
   const list = (items: Session[]) => <SessionBatches items={items} sessionKey={sessionTabKey} revealKey={revealKey}>{renderRow}</SessionBatches>
-  return <div className="av-activity-list">
+  return <div className="brumby-activity-list">
     {error && <p role="alert">{error}</p>}
     {!entries.length && <p>{loading ? 'Loading sessions…' : 'No matching sessions'}</p>}
     {list(groups.active)}
-    <div className="av-activity-history">
+    <div className="brumby-activity-history">
       {(['Recent', 'Settled'] as const).map(label => {
         const items = groups[label]
         if (!items.length) return null

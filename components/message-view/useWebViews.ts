@@ -15,7 +15,7 @@ import type { TuiTranscriptView } from '@/tui/theme'
 import { readLocalStorageValue, writeLocalStorageValue } from './constants'
 import { publishWebViewStyle, webViewStyleOf } from './webViewStyle'
 
-export const WEB_ACTIVE_VIEW_KEY = 'agentViewer:transcriptView'
+export const WEB_ACTIVE_VIEW_KEY = 'brumby:transcriptView'
 
 export type WebViewRef = { kind: 'builtin'; view: TuiTranscriptView } | { kind: 'custom'; id: string }
 

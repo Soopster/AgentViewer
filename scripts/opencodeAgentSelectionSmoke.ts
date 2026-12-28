@@ -20,7 +20,7 @@ const client = createOpencodeClient({ baseUrl: 'http://agent.invalid', fetch: as
   }
   throw new Error(`Unexpected request: ${url}`)
 } })
-globalThis.__agentViewerOpenCodeRuntimePromise = Promise.resolve({ client,
+globalThis.__brumbyOpenCodeRuntimePromise = Promise.resolve({ client,
   clientV2: createQuestionClient({ baseUrl: 'http://unused.invalid' }), server: null, generation: 1,
 })
 globalThis.__openCodeHarness = {

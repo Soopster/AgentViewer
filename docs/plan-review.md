@@ -105,8 +105,8 @@ settled-turn discovery. Web uses the HTTP service and OpenTUI uses a native or
 remote adapter. Views and widgets load separately so the badge does not load the
 Markdown editor at startup.
 
-Repository-scoped SQLite databases live in `~/.agent-viewer/plan-reviews/`, keyed
-by canonical repository path. `AGENT_VIEWER_PLAN_REVIEW_DIR` overrides this for
+Repository-scoped SQLite databases live in `~/.brumby/plan-reviews/`, keyed
+by canonical repository path. `BRUMBY_PLAN_REVIEW_DIR` overrides this for
 fixtures. Immutable revisions, decisions, annotations, drafts, and delivery
 receipts are shared between processes. The existing review store's bundler-safe
 Node/Bun SQLite loading pattern is retained.
@@ -130,7 +130,7 @@ The design was informed by the source of
 - `packages/ui/hooks/useAnnotationDraft.ts`: persisted drafts and stale-save
   protection.
 
-This is an independent adaptation using Agent Viewer's renderer/service
+This is an independent adaptation using Brumby's renderer/service
 contracts, rather than a vendored Plannotator application. Upstream identifies
 its license as MIT OR Apache-2.0; its license files remain available at the pinned
 source. Image-region review, public sharing, and direct plan editing are deferred.

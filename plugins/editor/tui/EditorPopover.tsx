@@ -5281,7 +5281,7 @@ export function EditorPopover({
             </box>
           ) : (
             <box flexGrow={1} alignItems="center" justifyContent="center" flexDirection="column">
-              <text fg={theme.violet}>  Agent Viewer Editor</text>
+              <text fg={theme.violet}>  Brumby Editor</text>
               <text fg={theme.dim}>Select a file · Ctrl+P quick open · Ctrl+F find · Ctrl+Q close</text>
             </box>
           )}

@@ -4,7 +4,7 @@ import { KeyHints } from './mouseKeys'
 import { useTuiPopupTitle } from './iconContext'
 // The plugin manager: every bundled feature plugin, what it adds, and whether
 // it is on. Host code, not a plugin — turning plugins off must not depend on one.
-// The choice is written to .agent-viewer-data/plugins.json, which the web daemon
+// The choice is written to .brumby-data/plugins.json, which the web daemon
 // reads too, and applied at once: a plugin turned off closes its overlay and
 // its commands stop being offered.
 import { useModDiagnostics } from '../../lib/plugins/useModDiagnostics'

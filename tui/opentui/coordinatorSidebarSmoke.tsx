@@ -13,11 +13,11 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-coord-sidebar-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-coord-sidebar-smoke-')))
 const explorer = process.env.COORDINATOR_EXPLORER_SMOKE === '1'
 if (explorer) {
-  mkdirSync('.agent-viewer-data', { recursive: true })
-  writeFileSync('.agent-viewer-data/tui.json', JSON.stringify({
+  mkdirSync('.brumby-data', { recursive: true })
+  writeFileSync('.brumby-data/tui.json', JSON.stringify({
     transcriptView: 'conversation', builtinViewEdits: { conversation: { railStyle: 'explorer', railSections: 'top' } },
   }))
 }

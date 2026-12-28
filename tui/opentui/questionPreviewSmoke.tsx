@@ -20,7 +20,7 @@ import { mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-question-preview-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-question-preview-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
 const { mock } = await import(bunTestSpecifier) as {

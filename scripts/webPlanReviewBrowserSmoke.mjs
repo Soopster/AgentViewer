@@ -9,7 +9,7 @@ import { chromium } from 'playwright-core'
 import { publishPlan, readPlans } from '../lib/plan-review/store.ts'
 import { nativePlanReview, deliverPlan, resolvePlanFile } from '../lib/plan-review/service.ts'
 const temporary = await realpath(await mkdtemp(path.join(os.tmpdir(), 'plan-review-web-'))), cwd = path.join(temporary, 'repo')
-await mkdir(cwd); process.env.AGENT_VIEWER_PLAN_REVIEW_DIR = path.join(temporary, 'data')
+await mkdir(cwd); process.env.BRUMBY_PLAN_REVIEW_DIR = path.join(temporary, 'data')
 const source = { kind: 'message', target: { provider: 'codex', providerInstanceId: 'work', sessionId: 'review-session' }, messageId: 'm1', automatic: true }
 const initial = '# Safe API change\n\nKeep the API compatible.\n\nUse **bounded** retries.\n\nAdd focused tests.\n'
 await publishPlan(cwd, source, initial)

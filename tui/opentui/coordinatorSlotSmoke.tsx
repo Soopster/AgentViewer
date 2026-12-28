@@ -17,7 +17,7 @@ import { mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-coord-slot-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-coord-slot-smoke-')))
 
 const coordination = await import('../../lib/agentCoordination')
 const leadResult = await coordination.createExternalProtocolRun({

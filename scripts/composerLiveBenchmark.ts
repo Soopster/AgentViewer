@@ -5,7 +5,7 @@ import type { AgentProvider } from '../lib/types'
 
 type Target = { provider: AgentProvider; sessionId: string }
 type Sample = Target & {
-  surface: 'agentviewer'
+  surface: 'brumby'
   run: number
   ackMs: number
   firstEventMs: number | null
@@ -21,7 +21,7 @@ const args = new Map(process.argv.slice(2).flatMap((arg) => {
 }))
 if (process.argv.includes('--help')) {
   console.log([
-    'Usage: AGENT_VIEWER_ALLOW_LIVE_BENCHMARK=1 npm run composer:benchmark -- \\',
+    'Usage: BRUMBY_ALLOW_LIVE_BENCHMARK=1 npm run composer:benchmark -- \\',
     '  --base-url=http://127.0.0.1:3000 --runs=3 --claude=<session-id> [--codex=<session-id> ...]',
     '',
     'The default synthetic prompt is: Reply with exactly OK. Do not inspect files or use tools.',
@@ -37,8 +37,8 @@ const targets = PROVIDERS.flatMap((provider): Target[] => {
   return sessionId ? [{ provider, sessionId }] : []
 })
 
-if (process.env.AGENT_VIEWER_ALLOW_LIVE_BENCHMARK !== '1') {
-  throw new Error('Set AGENT_VIEWER_ALLOW_LIVE_BENCHMARK=1 to acknowledge that this sends synthetic prompts to configured providers.')
+if (process.env.BRUMBY_ALLOW_LIVE_BENCHMARK !== '1') {
+  throw new Error('Set BRUMBY_ALLOW_LIVE_BENCHMARK=1 to acknowledge that this sends synthetic prompts to configured providers.')
 }
 if (targets.length === 0) {
   throw new Error(`Pass at least one provider session, for example --claude=<session-id>. Supported: ${PROVIDERS.join(', ')}`)
@@ -109,11 +109,11 @@ async function runSample(target: Target, run: number): Promise<Sample> {
       const errorFrame = extracted.frames.find((frame) => frame.split('\n').some((line) => line.trim() === 'event: error'))
       if (errorFrame) throw new Error(errorFrame)
     }
-    return { ...target, surface: 'agentviewer', run, ackMs, firstEventMs, completeMs: performance.now() - startedAt, ok: true }
+    return { ...target, surface: 'brumby', run, ackMs, firstEventMs, completeMs: performance.now() - startedAt, ok: true }
   } catch (error) {
     return {
       ...target,
-      surface: 'agentviewer',
+      surface: 'brumby',
       run,
       ackMs,
       firstEventMs,
@@ -141,7 +141,7 @@ for (const target of targets) {
   const firstEvents = successful.flatMap((sample) => sample.firstEventMs == null ? [] : [sample.firstEventMs])
   console.log(JSON.stringify({
     type: 'summary',
-    surface: 'agentviewer',
+    surface: 'brumby',
     provider: target.provider,
     runs: providerSamples.length,
     successes: successful.length,

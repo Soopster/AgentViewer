@@ -6,11 +6,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 const base = realpathSync(mkdtempSync(path.join(tmpdir(), 'projects-')))
-process.env.AGENT_VIEWER_PROJECTS_DIR = path.join(base, 'projects')
-process.env.AGENT_VIEWER_SCHEDULES_DIR = path.join(base, 'schedules')
-process.env.AGENT_VIEWER_ARCHIVE_DIR = path.join(base, 'archive')
-process.env.AGENT_VIEWER_PR_WATCH_DIR = path.join(base, 'watches')
-process.env.AGENT_VIEWER_PROJECTS_HOST = '0'
+process.env.BRUMBY_PROJECTS_DIR = path.join(base, 'projects')
+process.env.BRUMBY_SCHEDULES_DIR = path.join(base, 'schedules')
+process.env.BRUMBY_ARCHIVE_DIR = path.join(base, 'archive')
+process.env.BRUMBY_PR_WATCH_DIR = path.join(base, 'watches')
+process.env.BRUMBY_PROJECTS_HOST = '0'
 const { threadGroup, AUTO_RESOLVE_MS, INSTRUCTIONS_MAX_CHARS } = await import('../lib/projects/model')
 const store = await import('../lib/projects/store')
 const { applyProject, projectView, readProjectDetail, resolveProject } = await import('../lib/projects/service')
@@ -76,7 +76,7 @@ const deps = {
   createSession: async (agent: { provider: string }) => ({ session: { provider: agent.provider as 'claude', sessionId: `s${++created}` }, isPending: true }),
   runTurn: async (session: { sessionId: string }, body: Record<string, unknown>) => {
     // Agent memory runs first and adds a block whose tag begins like ours.
-    const result = await before(session.sessionId, `${body.message}\n\n<agent_viewer_project_memory>\nA memory.\n</agent_viewer_project_memory>`)
+    const result = await before(session.sessionId, `${body.message}\n\n<brumby_project_memory>\nA memory.\n</brumby_project_memory>`)
     if (result?.action === 'block') { blocked = result.reason; return result.reason }
     live.set(session.sessionId, [])
     const failure = await new Promise<string | undefined>(resolve => turns.push({ sessionId: session.sessionId, body, message: result?.action === 'patch' ? String(result.body.message) : String(body.message), end: resolve }))
@@ -136,8 +136,8 @@ assert.equal(await permission(lead, 'Bash'), undefined)
 assert.equal(await permission(api.session!.sessionId, 'Edit'), undefined)
 assert.equal((await behavior.permission!({ target: target(lead), signal, request: { kind: 'file' } }))?.decision, 'deny', 'Codex names no tool for a file change')
 // The project's own operations need no approval; nothing else rides along.
-assert.equal((await permission(lead, 'mcp__agent-viewer-projects__projects_start_thread'))?.decision, 'allow')
-assert.equal(await permission('stranger', 'mcp__agent-viewer-projects__projects_start_thread'), undefined)
+assert.equal((await permission(lead, 'mcp__brumby-projects__projects_start_thread'))?.decision, 'allow')
+assert.equal(await permission('stranger', 'mcp__brumby-projects__projects_start_thread'), undefined)
 {
   const { projectsCommand } = await import('../lib/projects/context')
   const run = async (command: string, sessionId = lead) => (await behavior.permission!({ target: target(sessionId), signal, request: { kind: 'command', command } }))?.decision
@@ -318,7 +318,7 @@ assert.deepEqual((await readProjectDetail(id!)).usage.map(row => row.cost), [nul
   const lead = (await now()).coordinator.session!.sessionId; await finish(lead, 'Hello.')
 
   // It runs in the worktree before the first turn, and can reach the person's own checkout.
-  await applyProject({ type: 'update', project: at!, patch: { setupCommand: 'echo "$AGENT_VIEWER_REPOSITORY" > from.txt' } })
+  await applyProject({ type: 'update', project: at!, patch: { setupCommand: 'echo "$BRUMBY_REPOSITORY" > from.txt' } })
   await applyProject({ type: 'start-thread', project: at!, title: 'Prepared', task: 'x' }); await tick()
   const prepared = await thread('Prepared')
   assert.equal(readFileSync(path.join(prepared.cwd, 'from.txt'), 'utf8').trim(), repo)
@@ -359,7 +359,7 @@ assert.deepEqual((await readProjectDetail(id!)).usage.map(row => row.cost), [nul
 
   // A project repository is a thread's for the asking; any other is the person's to allow.
   const session = prepared.session!.sessionId, asThread = { sessionId: session }
-  const ask = async (repository: string) => (await behavior.permission!({ target: target(session), signal, request: { kind: 'tool', toolName: 'mcp__agent-viewer-projects__projects_add_repository', input: { repository } } }))?.decision
+  const ask = async (repository: string) => (await behavior.permission!({ target: target(session), signal, request: { kind: 'tool', toolName: 'mcp__brumby-projects__projects_add_repository', input: { repository } } }))?.decision
   assert.deepEqual([await ask('other'), await ask(other), await ask(stranger), await ask('')], ['allow', 'allow', undefined, undefined])
   const { projectsCommand } = await import('../lib/projects/context')
   const shell = async (word: string) => (await behavior.permission!({ target: target(session), signal, request: { kind: 'command', command: `${projectsCommand()} add-repository ${word} --session claude:${session}` } }))?.decision
@@ -399,7 +399,7 @@ assert.deepEqual([(await read()).suggestions.length, (await read()).threads.at(-
 await applyProject({ type: 'stop-thread', project: id!, thread: 'Tidy' })
 
 // The CLI is the same operations for an agent without the tools.
-const cli = (...args: string[]) => spawnSync('bun', ['bin/agent-viewer-project.ts', ...args], { encoding: 'utf8', env: process.env, input: 'From stdin' })
+const cli = (...args: string[]) => spawnSync('bun', ['bin/brumby-project.ts', ...args], { encoding: 'utf8', env: process.env, input: 'From stdin' })
 assert.match(cli('list-threads', '--session', `claude:${lead}`).stdout, /API/)
 assert.match(cli('suggest-thread', '--title', 'Piped', '--task', '-', '--session', `claude:${lead}`).stdout, /Suggested/)
 assert.equal((await read()).suggestions[0]!.task, 'From stdin')
@@ -444,8 +444,8 @@ assert.equal(cli('list-threads').status, 1)
   assert.deepEqual([(await now()).repositories, (await now()).instructions, (await now()).scheduleIds, (await now()).setup], [[repo, extra], 'Run the tests.', [], []])
 
   // Changing the project is the coordinator's to ask for and the person's to allow.
-  assert.equal(await permission(coordinator, 'mcp__agent-viewer-projects__projects_update_project'), undefined)
-  assert.equal((await permission(coordinator, 'mcp__agent-viewer-projects__projects_recommend_setup'))?.decision, 'allow')
+  assert.equal(await permission(coordinator, 'mcp__brumby-projects__projects_update_project'), undefined)
+  assert.equal((await permission(coordinator, 'mcp__brumby-projects__projects_recommend_setup'))?.decision, 'allow')
   await runProjectTool('update_project', { goal: 'New goal', remove_repository: extra }, asCoordinator)
   assert.deepEqual([(await now()).goal, (await now()).repositories, (await now()).instructions], ['New goal', [repo], 'Run the tests.'])
 
@@ -604,8 +604,8 @@ assert.equal(cli('list-threads').status, 1)
   const { conversationEntries } = await import('../lib/projects/conversation')
   const line = (type: 'user' | 'assistant', content: unknown, uuid: string) => ({ type, uuid, session_id: 's', message: { role: type, content }, parent_tool_use_id: null }) as unknown as SessionMessage
   const { entries, doing } = conversationEntries([
-    line('user', 'Add dark mode\n\n<agent_viewer_project role="coordinator" project="x">\nsecret briefing\n</agent_viewer_project>', '1'),
-    line('assistant', [{ type: 'text', text: 'I will split it.' }, { type: 'tool_use', name: 'mcp__agent-viewer-projects__projects_start_thread', input: { title: 'CSS' } }], '2'),
+    line('user', 'Add dark mode\n\n<brumby_project role="coordinator" project="x">\nsecret briefing\n</brumby_project>', '1'),
+    line('assistant', [{ type: 'text', text: 'I will split it.' }, { type: 'tool_use', name: 'mcp__brumby-projects__projects_start_thread', input: { title: 'CSS' } }], '2'),
     line('user', [{ type: 'tool_result', content: [{ type: 'text', text: 'Starting thread [a1b2c3] CSS on claude. Its report comes to the coordinator.' }] }], '3'),
     line('assistant', 'Started.', '4'), line('user', `${REPORTS_MESSAGE}`, '5'), line('assistant', 'CSS is done.', '6'),
   ], true)
@@ -644,7 +644,7 @@ assert.equal(blocked, '')
 // A plugin host built before this plugin existed (a dev server through a reload) is replaced, not kept.
 {
   let disposed = false
-  ;(globalThis as Record<string, unknown>).__agentViewerPluginBehaviorState = { host: { dispose: () => { disposed = true }, listTools: () => [] }, bundled: 'older', installed: true, followUps: new Map(), timers: new Map() }
+  ;(globalThis as Record<string, unknown>).__brumbyPluginBehaviorState = { host: { dispose: () => { disposed = true }, listTools: () => [] }, bundled: 'older', installed: true, followUps: new Map(), timers: new Map() }
   const { pluginBehaviorHost } = await import('../lib/plugins/serverBehaviors')
   assert.ok(pluginBehaviorHost().listTools().some(tool => tool.name === 'projects_start_thread') && disposed)
 }

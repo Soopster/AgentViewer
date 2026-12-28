@@ -21,10 +21,10 @@ export const WEB_STYLE_FIELDS = [
 ] as const satisfies readonly ViewSpecKey[]
 
 /** Fired when a view is applied that asks for a rail tab or a side panel: those are entered, not held. */
-export const WEB_VIEW_PANELS_EVENT = 'agent-viewer:view-panels'
+export const WEB_VIEW_PANELS_EVENT = 'brumby:view-panels'
 export type WebViewPanelsDetail = Pick<ViewSpec, 'sidebarView' | 'sidePanel'>
 
-const STORAGE_KEY = 'agentViewer:viewStyle'
+const STORAGE_KEY = 'brumby:viewStyle'
 const NONE: WebViewStyle = {}
 let current: WebViewStyle = NONE
 let loaded = false

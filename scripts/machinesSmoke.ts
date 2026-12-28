@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-const root = mkdtempSync(path.join(tmpdir(), 'agent-viewer-machines-smoke-'))
+const root = mkdtempSync(path.join(tmpdir(), 'brumby-machines-smoke-'))
 process.chdir(root)
 
 const CREDENTIAL = 'device-1.secret-abc'
@@ -31,10 +31,10 @@ const server = http.createServer((request, response) => {
       response.writeHead(401, { 'Content-Type': 'application/json' })
       return response.end(JSON.stringify({ error: 'Pairing token is invalid, expired, or already used' }))
     }
-    response.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': `agent_viewer_remote_token=${encodeURIComponent(CREDENTIAL)}; Path=/; HttpOnly; SameSite=Lax` })
+    response.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': `brumby_remote_token=${encodeURIComponent(CREDENTIAL)}; Path=/; HttpOnly; SameSite=Lax` })
     return response.end(JSON.stringify({ ok: true, scope: 'read-only' }))
   }
-  if (request.headers.cookie !== `agent_viewer_remote_token=${encodeURIComponent(CREDENTIAL)}`) {
+  if (request.headers.cookie !== `brumby_remote_token=${encodeURIComponent(CREDENTIAL)}`) {
     response.writeHead(401, { 'Content-Type': 'application/json' })
     return response.end(JSON.stringify({ error: 'unauthorized' }))
   }

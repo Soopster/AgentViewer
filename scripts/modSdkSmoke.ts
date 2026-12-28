@@ -14,8 +14,8 @@ import { applyWebLocalPlugins } from '../components/shell/localPlugins'
 import { listLocalPluginManifests } from '../lib/plugins/catalog'
 import { applyPluginSettings, DEFAULT_PLUGIN_SETTINGS, withPluginEnabled } from '../lib/plugins/enablement'
 const temp = mkdtempSync(path.join(tmpdir(), 'mod-sdk-'))
-const previousDir = process.env.AGENT_VIEWER_PLUGINS_DIR
-process.env.AGENT_VIEWER_PLUGINS_DIR = path.join(temp, 'plugins')
+const previousDir = process.env.BRUMBY_PLUGINS_DIR
+process.env.BRUMBY_PLUGINS_DIR = path.join(temp, 'plugins')
 const schema = parseModConfigSchema({ greeting: { type: 'string', title: 'Greeting', default: 'Hello' }, retries: { type: 'number', title: 'Retries', min: 0, max: 5, default: 2 }, token: { type: 'string', title: 'Token', secretEnv: 'MOD_FIXTURE_SECRET', required: true } })
 try {
   for (const bad of [{ bad: { type: 'number', title: 'Bad', default: '3' } }, { bad: { type: 'number', title: 'Bad', min: 5, max: 1 } }, { bad: { type: 'string', title: 'Bad', secretEnv: 'TOKEN', default: 'secret' } }]) assert.throws(() => parseModConfigSchema(bad))
@@ -30,7 +30,7 @@ try {
   assert.equal(readFileSync(modConfigPath('fixture'), 'utf8'), original)
   assert(!original.includes('fixture-only'))
   assert.throws(() => modConfigPath('../escape'))
-  const dir = path.join(process.env.AGENT_VIEWER_PLUGINS_DIR!, 'fixture'); mkdirSync(dir, { recursive: true })
+  const dir = path.join(process.env.BRUMBY_PLUGINS_DIR!, 'fixture'); mkdirSync(dir, { recursive: true })
   const raw = { id: 'fixture', title: 'Fixture', config: schema, behavior: { hooks: ['beforeTurn'] }, views: [{ id: 'board', title: 'Board' }], commands: [{ id: 'hello', services: ['notices'] }] }
   writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify(raw))
   writeFileSync(path.join(dir, 'server.mjs'), `export function beforeTurn({config}) { return {action:'patch',body:{message:config.greeting}} }; export const views = { board: ({config}) => ({title:config.greeting,blocks:[]}) }; export const commands = {hello: ({config}) => ({notice: config.greeting})}; export const actions = { echo: ({item,config}) => ({notice: item === '' ? 'empty' : config.greeting}) }`)
@@ -65,11 +65,11 @@ try {
   fixture.disable(); fixture.disable()
   await assert.rejects(pending); release(); assert.equal(deactivations, 1)
   await assert.rejects(fixture.render('board'))
-  const cli = (args: string[], input?: string) => spawnSync(process.execPath, ['run', 'bin/agent-viewer-mod-tools.ts', ...args], { encoding: 'utf8', input })
+  const cli = (args: string[], input?: string) => spawnSync(process.execPath, ['run', 'bin/brumby-mod-tools.ts', ...args], { encoding: 'utf8', input })
   const scaffold = path.join(temp, 'created')
   let result = cli(['create', 'created', '--path', scaffold]); assert.equal(result.status, 0, result.stderr)
   result = cli(['create', 'created', '--path', scaffold]); assert.notEqual(result.status, 0); assert(existsSync(path.join(scaffold, 'server.mjs')))
-  const dispatched = spawnSync(process.execPath, [process.cwd() + '/bin/agent-viewer.mjs', 'mods', 'check', scaffold, '--json'], { encoding: 'utf8' })
+  const dispatched = spawnSync(process.execPath, [process.cwd() + '/bin/brumby.mjs', 'mods', 'check', scaffold, '--json'], { encoding: 'utf8' })
   assert.equal(dispatched.status, 0, dispatched.stderr)
   result = cli(['test', scaffold]); assert.equal(result.status, 0, result.stderr); assert.match(result.stdout, /PASS main.test/)
   writeFileSync(path.join(scaffold, 'fail.test.mjs'), 'export default async function() { throw new Error("deliberate fixture failure") }')
@@ -78,11 +78,11 @@ try {
   writeFileSync(path.join(scaffold, 'config.test.mjs'), `import assert from 'node:assert/strict'; export const fixture={config:{greeting:'Fixture'}}; export default async h=>{assert.equal((await h.command('hello')).notice.text,'Fixture')}`)
   result = cli(['test', scaffold]); assert.equal(result.status, 0, result.stderr)
   result = cli(['configure', 'fixture', '--values-stdin'], '{"retries":4}'); assert.equal(result.status, 0, result.stderr); assert(!result.stdout.includes('fixture-only'))
-  const checked = spawnSync(process.execPath, ['run', 'bin/agent-viewer-mod-check.ts', scaffold, '--render', '--json'], { encoding: 'utf8' })
+  const checked = spawnSync(process.execPath, ['run', 'bin/brumby-mod-check.ts', scaffold, '--render', '--json'], { encoding: 'utf8' })
   assert.equal(checked.status, 0, checked.stdout + checked.stderr)
   console.log('Mod SDK: PASS (schema, atomic validation, secret references, generated settings, Web round trip, empty actions, hook config, disablement, author cancellation, scaffold/check/test/configure CLI)')
 } finally {
-  if (previousDir === undefined) delete process.env.AGENT_VIEWER_PLUGINS_DIR; else process.env.AGENT_VIEWER_PLUGINS_DIR = previousDir
+  if (previousDir === undefined) delete process.env.BRUMBY_PLUGINS_DIR; else process.env.BRUMBY_PLUGINS_DIR = previousDir
   delete process.env.MOD_FIXTURE_SECRET
   applyPluginSettings(DEFAULT_PLUGIN_SETTINGS); resetLocalPluginDiscovery(); rmSync(temp, { recursive: true, force: true })
 }

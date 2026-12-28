@@ -29,7 +29,7 @@
     "vscode"
   ],
   // Run from the repository root by scripts/projectsSmoke.ts, not imported.
-  "ignoreUnresolved": ["bin/agent-viewer-project.ts"],
+  "ignoreUnresolved": ["bin/brumby-project.ts"],
   "ignoreExportsUsedInFile": true,
   "rules": { "types": "off", "duplicates": "off", "binaries": "off" }
 }

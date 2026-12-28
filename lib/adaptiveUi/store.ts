@@ -42,7 +42,7 @@ let revision = 0
 export function cardRulesRevision(): number { return revision }
 
 export function recipesDir(): string {
-  return process.env.AGENT_VIEWER_UI_RECIPES_DIR || join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'agent-viewer', 'ui-recipes')
+  return process.env.BRUMBY_UI_RECIPES_DIR || join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'brumby', 'ui-recipes')
 }
 
 const cache = new Map<string, { signature: string; value: LoadedCardRules }>()

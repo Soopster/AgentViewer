@@ -1,6 +1,6 @@
 'use client'
 
-// Shared controller for the agentViewer IDE host (channels/agentviewer-ide.ts),
+// Shared controller for the brumby IDE host (channels/brumby-ide.ts),
 // the third Claude composer flow. A single instance owns the connection, the
 // persisted config, the live activity log, and the "route composer through IDE"
 // binding so both the dedicated panel (plugins/bridges/web/IdeBridgePanel.tsx) and the
@@ -8,11 +8,11 @@
 //
 // Unlike the channel bridge (a chat thread), the IDE protocol is one-way for
 // prose — it has no "Claude replied" message. So this log is a feed of the IDE
-// tool calls Claude makes against agentViewer (openFile, getDiagnostics, …) plus
+// tool calls Claude makes against brumby (openFile, getDiagnostics, …) plus
 // blocking openDiff cards the user accepts/rejects. The composer "send" pushes
 // the typed path as an at-mention into the running session.
 //
-// See lib/ideBridge.ts and channels/agentviewer-ide.ts. Mirrors useChannelBridge.
+// See lib/ideBridge.ts and channels/brumby-ide.ts. Mirrors useChannelBridge.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSteadyValue } from '@/lib/plugins/steady'
@@ -33,8 +33,8 @@ export type IdeLogEntry =
   | { kind: 'diff'; id: string; request: IdeOpenDiffEvent; resolved?: 'accept' | 'reject' }
   | { kind: 'lifecycle'; id: string; event: 'connected' | 'disconnected' | 'initialized' }
 
-const CONFIG_STORAGE_KEY = 'agentviewer:ide-bridge-config'
-const ROUTE_STORAGE_KEY = 'agentviewer:ide-bridge-route-composer'
+const CONFIG_STORAGE_KEY = 'brumby:ide-bridge-config'
+const ROUTE_STORAGE_KEY = 'brumby:ide-bridge-route-composer'
 
 type StoredConfig = { baseUrl: string; token: string }
 

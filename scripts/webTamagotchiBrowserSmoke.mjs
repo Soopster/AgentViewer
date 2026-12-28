@@ -29,13 +29,13 @@ const { outputFiles: [script] } = await build({
         <button onClick={() => setSelected(session)}>Select running task</button>
         <button onClick={() => setComposer(!composer)}>{composer ? 'Hide composer' : 'Show composer'}</button>
         <header ref={setHeaderStatusSlot} data-testid="header-slot" />
-        {composer && <div className="av-web-composer-status" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        {composer && <div className="brumby-web-composer-status" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <span role="status">Ready</span>
-          <span className="av-web-composer-strip">cost: $9.94 / src/agentViewer</span>
-          <span className="av-web-composer-meta">
-            <button type="button" className="av-web-composer-git-branch" onClick={() => setBranchClicks(branchClicks + 1)}>Branch main</button>
+          <span className="brumby-web-composer-strip">cost: $9.94 / src/brumby</span>
+          <span className="brumby-web-composer-meta">
+            <button type="button" className="brumby-web-composer-git-branch" onClick={() => setBranchClicks(branchClicks + 1)}>Branch main</button>
           </span>
-          <div ref={setComposerStatusSlot} className="av-web-composer-widget-slot" />
+          <div ref={setComposerStatusSlot} className="brumby-web-composer-widget-slot" />
         </div>}
         <output data-testid="branch-clicks">{branchClicks}</output>
         <PluginWidgetHost slot="corner" />
@@ -82,7 +82,7 @@ try {
   })
   await page.goto('https://tamagotchi.test/')
   await page.getByRole('button', { name: 'Enable pet' }).click()
-  const footerPet = page.locator('.av-web-composer-widget-slot').getByRole('button', { name: /Open Tamagotchi/ })
+  const footerPet = page.locator('.brumby-web-composer-widget-slot').getByRole('button', { name: /Open Tamagotchi/ })
   const branch = page.getByRole('button', { name: 'Branch main' })
   await footerPet.waitFor()
   for (const width of [840, 320]) {

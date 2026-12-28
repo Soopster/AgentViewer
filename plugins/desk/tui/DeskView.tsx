@@ -647,7 +647,7 @@ export function DeskView({
 
   // ── Title bar ──
   const actions = ' 91) Layout  92) Theme  93) Open  99) Exit '
-  const titleLeft = ' AGENT VIEWER ▸ DESK '
+  const titleLeft = ' BRUMBY ▸ DESK '
   const clockWidth = 34
   const titleRest = Math.max(0, width - titleLeft.length - actions.length - clockWidth)
 

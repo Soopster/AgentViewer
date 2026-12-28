@@ -118,7 +118,7 @@ export function useCrossSessionMessaging({ service, initialRecipient, onRecipien
     setSending(true)
     setDeliveryFeedback(null)
     try {
-      const result = await service.send({ toName: to, text, fromName: 'Agent Viewer' }, abort.signal)
+      const result = await service.send({ toName: to, text, fromName: 'Brumby' }, abort.signal)
       if (!result.delivered) throw new Error(result.error || 'Delivery failed.')
       if (abort.signal.aborted) return
       if (selectionVersion === selectionVersionRef.current) {

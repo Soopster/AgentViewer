@@ -5,7 +5,7 @@ The reported slow paths are streaming replies, scrolling, and resizing in Window
 ## Changes
 
 - Coalesce cumulative assistant text snapshots by provider/session/message identity. Preserve first-seen block order; flush pending text before structural transcript updates, EOF, and error handling. Cancel the send-owned timer in `finally`. Existing immediate tool/question/permission handling remains in place.
-- Use a 60 FPS on-demand cap on Windows and hosts advertising Windows Terminal through `WT_SESSION` (including WSL when the marker is passed through), retaining 120 elsewhere. Flush streaming text every 34 ms on Windows and 16 ms elsewhere by default. `AGENT_VIEWER_TUI_MAX_FPS=10..240` permits controlled comparisons and slower terminals.
+- Use a 60 FPS on-demand cap on Windows and hosts advertising Windows Terminal through `WT_SESSION` (including WSL when the marker is passed through), retaining 120 elsewhere. Flush streaming text every 34 ms on Windows and 16 ms elsewhere by default. `BRUMBY_TUI_MAX_FPS=10..240` permits controlled comparisons and slower terminals.
 - Add `terminalOutputPerf.ts` for native ANSI output/backpressure comparisons, including stream, wheel-flood-like scroll, and direct-resize stress workloads. Real terminal output is opt-in. Simulated Windows policy on macOS is explicitly labeled.
 - Keep the CPU benchmark's 8.33 ms gate unchanged.
 

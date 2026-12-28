@@ -15,10 +15,10 @@ export const REATTACH_POLL_MS = 1500
 const COORDINATOR_FALLBACK_POLL_MS = 2000
 const COORDINATOR_RECONCILE_MS = 30000
 const COORDINATOR_PUSH_DEBOUNCE_MS = 25
-// Remote attach (agent-viewer --attach <url>): backend calls route through a
+// Remote attach (brumby --attach <url>): backend calls route through a
 // running web daemon; shown in the footer so the mode is always visible.
 export const ATTACHED_DAEMON_HOST = (() => {
-  const raw = process.env.AGENT_VIEWER_ATTACH?.trim()
+  const raw = process.env.BRUMBY_ATTACH?.trim()
   if (!raw) return null
   try {
     return new URL(raw).host

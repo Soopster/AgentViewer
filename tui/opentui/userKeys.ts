@@ -1,8 +1,8 @@
 // The user's own ⌃K chords: rebinding the built-in ones and adding commands of
 // their own (herdr's keys.json and `[[keys.command]]`).
 //
-// Read from the USER's config only — `$AGENT_VIEWER_KEYS_FILE`, else
-// `$XDG_CONFIG_HOME/agent-viewer/keys.json` (~/.config/…). Never from the
+// Read from the USER's config only — `$BRUMBY_KEYS_FILE`, else
+// `$XDG_CONFIG_HOME/brumby/keys.json` (~/.config/…). Never from the
 // project: a command named by a cloned repository would run its author's code
 // the first time someone pressed a key, the same rule as coordinator command hooks.
 //
@@ -30,8 +30,8 @@ export const USER_COMMAND_PREFIX = 'user:'
 const RESERVED_KEYS = new Set(['?', 'escape'])
 
 export function userKeysPath(env: Record<string, string | undefined> = process.env): string {
-  if (env.AGENT_VIEWER_KEYS_FILE) return env.AGENT_VIEWER_KEYS_FILE
-  return path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'agent-viewer', 'keys.json')
+  if (env.BRUMBY_KEYS_FILE) return env.BRUMBY_KEYS_FILE
+  return path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'brumby', 'keys.json')
 }
 
 function parseLenient(raw: string): unknown {

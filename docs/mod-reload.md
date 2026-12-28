@@ -1,9 +1,9 @@
 # Reload local mods
 
 ```sh
-agent-viewer mods reload
-agent-viewer mods reload --dir /absolute/path/to/a/trusted-mod
-agent-viewer mods reload --clear-dev
+brumby mods reload
+brumby mods reload --dir /absolute/path/to/a/trusted-mod
+brumby mods reload --clear-dev
 ```
 
 Reload is explicit. It writes a revision marker beside the configured user plugin

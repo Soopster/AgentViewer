@@ -183,8 +183,8 @@ class CodexAppServerClient {
     const initialization = (async () => {
       await this.request('initialize', {
         clientInfo: {
-          name: 'agent-viewer',
-          title: 'Agent Viewer',
+          name: 'brumby',
+          title: 'Brumby',
           version: '0.1.0',
         },
         capabilities: CODEX_INITIALIZE_CAPABILITIES,
@@ -379,13 +379,13 @@ declare global {
   // Next.js development module reloads. A second client would spawn a competing
   // app-server while the first still owns in-flight turns and approvals.
   // eslint-disable-next-line no-var
-  var __agentViewerCodexClients: Map<string, CodexAppServerClient> | undefined
+  var __brumbyCodexClients: Map<string, CodexAppServerClient> | undefined
 }
 
 export function getCodexClient(): CodexAppServerClient {
   const instanceId = currentProviderInstanceId('codex')
-  const clients = globalThis.__agentViewerCodexClients
-    ?? (globalThis.__agentViewerCodexClients = new Map<string, CodexAppServerClient>())
+  const clients = globalThis.__brumbyCodexClients
+    ?? (globalThis.__brumbyCodexClients = new Map<string, CodexAppServerClient>())
   const existing = clients.get(instanceId)
   if (existing) return existing
   const client = new CodexAppServerClient(

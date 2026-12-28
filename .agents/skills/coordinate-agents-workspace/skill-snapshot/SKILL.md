@@ -1,6 +1,6 @@
 ---
 name: coordinate-agents
-description: Compatibility entry point for the canonical Agent Viewer Coordinator skill. Follow its maintained workflow when operating a Coordinator run.
+description: Compatibility entry point for the canonical Brumby Coordinator skill. Follow its maintained workflow when operating a Coordinator run.
 ---
 
 # Coordinate Agents

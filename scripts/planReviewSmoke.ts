@@ -7,7 +7,7 @@ import { publishPlan, readPlan, readPlans } from '../lib/plan-review/store'
 import { nativePlanReview, deliverPlan, resolvePlanFile, reconcilePlanDelivery } from '../lib/plan-review/service'
 import type { SessionMessage } from '../lib/types'
 const temp = await realpath(await mkdtemp(path.join(tmpdir(), 'plan-review-'))), cwd = path.join(temp, 'repo')
-process.env.AGENT_VIEWER_PLAN_REVIEW_DIR = path.join(temp, 'data')
+process.env.BRUMBY_PLAN_REVIEW_DIR = path.join(temp, 'data')
 await mkdir(cwd)
 const target: PlanTarget = { provider: 'codex', providerInstanceId: 'work', sessionId: 'same-id' }
 const source: PlanSource = { kind: 'message', target, messageId: 'm1', automatic: true }

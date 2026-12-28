@@ -2,7 +2,7 @@
 import { useDerived, type Cell, useDerivedCell, type ReadableCell } from '../../cell'
 import type { PluginSurfaceId } from '../../../../lib/plugins/catalog'
 import type { WaitingSession } from '../../../../lib/sessionRuntime'
-import type { ViewerAttentionNote } from '../../../../lib/viewerAttention'
+import type { BrumbyAttentionNote } from '../../../../lib/brumbyAttention'
 import type { RefObject } from 'react'
 import React, { useMemo, useRef } from 'react'
 import { isPluginSurfaceId } from '../../../../lib/plugins/catalog'
@@ -20,7 +20,7 @@ export type UseRecentlyWrittenKeysGroupContext = {
   attentionItemsCell: ReadableCell<AttentionItem[]>
   runningSessionsCell: Cell<RunningSessionRef[]>
   waitingSessionsCell: Cell<WaitingSession[]>
-  viewerAttentionNotesCell: Cell<ViewerAttentionNote[]>
+  brumbyAttentionNotesCell: Cell<BrumbyAttentionNote[]>
   pluginOverlay: PluginSurfaceId | null
   windowedPopoverKinds: Set<WindowSurfaceKind>
   sessionsByKeyRef: React.RefObject<Map<string, Session>>
@@ -34,15 +34,15 @@ export type UseRecentlyWrittenKeysGroupContext = {
 export function useRecentlyWrittenKeysGroup(ctx: UseRecentlyWrittenKeysGroupContext) {
   const {
     recentlyWrittenSessionsCell, attentionItemsCell, runningSessionsCell, waitingSessionsCell,
-    viewerAttentionNotesCell, pluginOverlay, windowedPopoverKinds, sessionsByKeyRef, attentionDoneCell,
+    brumbyAttentionNotesCell, pluginOverlay, windowedPopoverKinds, sessionsByKeyRef, attentionDoneCell,
     sessions, fleetStripEnabled, presentationFocusMode, fleetPageCell,
   } = ctx
 
   const recentlyWrittenKeysCell = useDerivedCell([recentlyWrittenSessionsCell], () => recentlyWrittenSessionsCell.get().keys, [])
 
   const sidebarSessionActivityRef = useRef(new Map<string, 'needs-input' | 'running' | 'waiting'>())
-  const sidebarSessionActivityCell = useDerivedCell([attentionItemsCell, runningSessionsCell, waitingSessionsCell, viewerAttentionNotesCell], () => runSidebarSessionActivity({
-    attentionItems: attentionItemsCell.get(), runningSessions: runningSessionsCell.get(), waitingSessions: waitingSessionsCell.get(), viewerAttentionNotes: viewerAttentionNotesCell.get(),
+  const sidebarSessionActivityCell = useDerivedCell([attentionItemsCell, runningSessionsCell, waitingSessionsCell, brumbyAttentionNotesCell], () => runSidebarSessionActivity({
+    attentionItems: attentionItemsCell.get(), runningSessions: runningSessionsCell.get(), waitingSessions: waitingSessionsCell.get(), brumbyAttentionNotes: brumbyAttentionNotesCell.get(),
     sidebarSessionActivityRef,
   }), [])
 
@@ -65,8 +65,8 @@ export function useRecentlyWrittenKeysGroup(ctx: UseRecentlyWrittenKeysGroupCont
   // Fleet strip: one cell per live session (running or blocked on input) plus
   // recent background completions — mission-control ambient awareness while
   // reading any single transcript. Digits 1-9 jump to a cell; ⇧A toggles.
-  const fleetEntriesCell = useDerivedCell([runningSessionsCell, waitingSessionsCell, viewerAttentionNotesCell, attentionItemsCell, attentionDoneCell], () => runFleetEntries({
-    attentionItems: attentionItemsCell.get(), runningSessions: runningSessionsCell.get(), sessionsByKeyRef, waitingSessions: waitingSessionsCell.get(), viewerAttentionNotes: viewerAttentionNotesCell.get(),
+  const fleetEntriesCell = useDerivedCell([runningSessionsCell, waitingSessionsCell, brumbyAttentionNotesCell, attentionItemsCell, attentionDoneCell], () => runFleetEntries({
+    attentionItems: attentionItemsCell.get(), runningSessions: runningSessionsCell.get(), sessionsByKeyRef, waitingSessions: waitingSessionsCell.get(), brumbyAttentionNotes: brumbyAttentionNotesCell.get(),
     attentionDone: attentionDoneCell.get(),
   }), [sessions])
   const fleetStripVisible = useDerived([fleetEntriesCell], () => fleetStripEnabled && !presentationFocusMode && fleetEntriesCell.get().length > 0)

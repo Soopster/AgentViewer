@@ -66,7 +66,7 @@ export function sanitizeSessionRecap(value: unknown): SessionRecap | null {
 }
 
 function isRecapPrompt(text: string): boolean {
-  // A goal continuation is the viewer talking to the agent, not the user.
+  // A goal continuation is Brumby talking to the agent, not the user.
   return text.length > 0 && !text.startsWith('[goal]')
 }
 

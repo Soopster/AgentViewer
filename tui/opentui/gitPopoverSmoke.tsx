@@ -10,7 +10,7 @@ import { DARK_THEME } from '../theme'
 import { GitReviewPopover as GitPopover } from '../../plugins/git/tui/GitPopover'
 
 const execFileAsync = promisify(execFile)
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-git-popover-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-git-popover-'))
 let handleKey: ((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => void) | null = null
 
 function modifiedFileRows(frame: string): string[] {
@@ -31,7 +31,7 @@ try {
   await writeFile(filePath, 'before\n')
   await execFileAsync('git', ['init', '-q'], { cwd })
   await execFileAsync('git', ['add', '.'], { cwd })
-  await execFileAsync('git', ['-c', 'user.name=Agent Viewer', '-c', 'user.email=agent-viewer@example.invalid', 'commit', '-qm', 'baseline'], { cwd })
+  await execFileAsync('git', ['-c', 'user.name=Brumby', '-c', 'user.email=brumby@example.invalid', 'commit', '-qm', 'baseline'], { cwd })
   await writeFile(filePath, 'after\n')
 
   const setup = await testRender(

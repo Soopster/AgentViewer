@@ -26,7 +26,7 @@ function stop() {
 }
 
 export async function compileColdDisplay(query: PageQuery, signal: AbortSignal, earlier: boolean) {
-  if (complete || !runtime || query.count === 'all' || !isRemoteAttached() || process.env.AGENT_VIEWER_TUI_INGEST === '0'
+  if (complete || !runtime || query.count === 'all' || !isRemoteAttached() || process.env.BRUMBY_TUI_INGEST === '0'
     || !import.meta.url.startsWith('file:') || /\$bunfs|~BUN/.test(import.meta.url)) return
   signal.throwIfAborted()
   clearTimeout(idle)

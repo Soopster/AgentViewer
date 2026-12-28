@@ -17,8 +17,8 @@ import { tmpdir } from 'os'
 import path from 'path'
 
 // Hermetic: state files resolve from process.cwd(). Import App AFTER chdir.
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-composer-status-smoke-')))
-process.env.AGENT_VIEWER_TAMAGOTCHI_DIR = path.join(process.cwd(), 'pet')
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-composer-status-smoke-')))
+process.env.BRUMBY_TAMAGOTCHI_DIR = path.join(process.cwd(), 'pet')
 const { default: OpenTuiApp } = await import('./App')
 
 const setup = await testRender(<OpenTuiApp />, { width: 180, height: 40, kittyKeyboard: true })

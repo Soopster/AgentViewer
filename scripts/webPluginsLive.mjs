@@ -1,6 +1,6 @@
 // Real-app browser check of the Web plugin migrations, against a running app.
 // Start one with a fixture mod first, e.g.
-//   AGENT_VIEWER_PLUGINS_DIR=<dir with an e2e-mod> AGENT_VIEWER_PLUGIN_SETTINGS=<tmp file> npx next dev -p 3917
+//   BRUMBY_PLUGINS_DIR=<dir with an e2e-mod> BRUMBY_PLUGIN_SETTINGS=<tmp file> npx next dev -p 3917
 // (the mod: a 'light' widget saying "mod widget is live", a 'hello' command
 // noticing "hello from the e2e mod", a toolCard for Bash calls, a 'tally' data
 // view, a 'gauge' component view in web.mjs, and an "Echo agent" provider). Use
@@ -14,7 +14,7 @@ const shots = process.env.E2E_SHOTS
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 // Switching provider writes the checkout's shared provider.json; put it back.
 import { readFileSync, writeFileSync, rmSync } from 'node:fs'
-const providerFile = '.agent-viewer-data/provider.json'
+const providerFile = '.brumby-data/provider.json'
 const savedProvider = existsSync(providerFile) ? readFileSync(providerFile, 'utf8') : null
 process.on('exit', () => { if (savedProvider === null) rmSync(providerFile, { force: true }); else writeFileSync(providerFile, savedProvider) })
 const browser = await chromium.launch({ headless: true, executablePath: existsSync(chrome) ? chrome : undefined })
@@ -383,7 +383,7 @@ try {
     await page.getByLabel('Provider').first().selectOption('mod-e2e-mod')
     await page.waitForTimeout(1500)
     await page.getByRole('button', { name: 'Start a new agent session' }).first().click()
-    const composer = page.locator('.av-web-composer-textarea').first()
+    const composer = page.locator('.brumby-web-composer-textarea').first()
     await composer.waitFor({ timeout: 30000 })
     await composer.click()
     await page.keyboard.type('hi mod')

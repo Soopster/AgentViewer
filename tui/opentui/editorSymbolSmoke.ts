@@ -16,7 +16,7 @@ function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
 }
 
-const cwd = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-symbols-'))
+const cwd = await mkdtemp(join(tmpdir(), 'brumby-editor-symbols-'))
 const sourcePath = join(cwd, 'main.ts')
 
 function serverSource(shape: 'hierarchical' | 'flat'): string {

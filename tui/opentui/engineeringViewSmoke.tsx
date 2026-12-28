@@ -23,13 +23,13 @@ if (!childSize) {
   process.exit(0)
 }
 
-const fixtureDirectory = path.join(mkdtempSync(path.join(tmpdir(), 'agent-viewer-engineering-view-')), 'agentViewer')
+const fixtureDirectory = path.join(mkdtempSync(path.join(tmpdir(), 'brumby-engineering-view-')), 'brumby')
 mkdirSync(fixtureDirectory)
 process.chdir(fixtureDirectory)
 const { spawnSync: runFixture } = await import('node:child_process')
 runFixture('git', ['init', '-q'], { cwd: fixtureDirectory })
 // The app writes its own state into the cwd; keep it out of the changes list so the file under review is the fixture's.
-writeFileSync(path.join(fixtureDirectory, '.gitignore'), '.agent-viewer-data/\n')
+writeFileSync(path.join(fixtureDirectory, '.gitignore'), '.brumby-data/\n')
 runFixture('git', ['add', '.gitignore'], { cwd: fixtureDirectory })
 runFixture('git', ['-c', 'user.email=smoke@example.com', '-c', 'user.name=smoke', 'commit', '-q', '-m', 'fixture'], { cwd: fixtureDirectory })
 writeFileSync(path.join(fixtureDirectory, 'review-me.ts'), 'export const fixture = true\n')
@@ -178,14 +178,14 @@ try {
     const unstaged = runFixture('git', ['status', '--porcelain'], { cwd: fixtureDirectory, encoding: 'utf8' }).stdout
     if (!unstaged.startsWith('?? review-me.ts')) throw new Error(`Unstage did not reach the index: ${unstaged}`)
     // Revert asks twice, and only the second press touches the file.
-    writeFileSync(path.join(fixtureDirectory, '.gitignore'), '.agent-viewer-data/\nlocal-edit\n')
+    writeFileSync(path.join(fixtureDirectory, '.gitignore'), '.brumby-data/\nlocal-edit\n')
     await settle(); await new Promise(resolve => setTimeout(resolve, 5200)); await settle()
     await press('k')
     await press('x')
     if (!setup.captureCharFrame().includes('x again reverts .gitignore')) throw new Error(`Revert did not ask first:\n${setup.captureCharFrame()}`)
     if (!readFileSync(path.join(fixtureDirectory, '.gitignore'), 'utf8').includes('local-edit')) throw new Error('First x already reverted')
     await press('x')
-    if (readFileSync(path.join(fixtureDirectory, '.gitignore'), 'utf8') !== '.agent-viewer-data/\n') throw new Error('Second x did not revert')
+    if (readFileSync(path.join(fixtureDirectory, '.gitignore'), 'utf8') !== '.brumby-data/\n') throw new Error('Second x did not revert')
     await act(async () => { setup.mockInput.pressEscape() })
     await settle()
   }

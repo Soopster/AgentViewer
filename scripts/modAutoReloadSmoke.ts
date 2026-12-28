@@ -5,8 +5,8 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 const temp = mkdtempSync(path.join(tmpdir(), 'mod-auto-reload-'))
-process.env.AGENT_VIEWER_PLUGINS_DIR = path.join(temp, 'plugins')
-delete process.env.AGENT_VIEWER_MODS_WATCH
+process.env.BRUMBY_PLUGINS_DIR = path.join(temp, 'plugins')
+delete process.env.BRUMBY_MODS_WATCH
 const { requestModReload, readModReloadRequest } = await import('../lib/plugins/modReload')
 const { localPluginDiscovery, resetLocalPluginDiscovery } = await import('../lib/plugins/localPlugins')
 const { runLocalPluginCommand } = await import('../lib/plugins/localPluginRuntime')

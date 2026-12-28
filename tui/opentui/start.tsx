@@ -27,7 +27,7 @@ installFrameRequests()
 // Mouse capture is what makes clicks, the wheel and in-app selection work, and
 // it is also what takes the terminal's own selection away — which is the one
 // people rely on inside tmux and over SSH. Opting out keeps everything else.
-const mouseDisabled = process.env.AGENT_VIEWER_DISABLE_MOUSE === '1'
+const mouseDisabled = process.env.BRUMBY_DISABLE_MOUSE === '1'
 
 // The user's own ⌃K chords (keys.json), installed before the first render.
 installTuiUiInteractionSink()
@@ -72,14 +72,14 @@ renderer.once('destroy', exitAfterClose)
 // asks for a whole-screen repaint every frame instead — more bytes, no residue.
 // The flag is the renderer's own resize/resume repaint request; OpenTUI
 // has no public switch for it, so it is feature-detected and reported if gone.
-if (process.env.AGENT_VIEWER_FULL_REPAINT === '1') {
+if (process.env.BRUMBY_FULL_REPAINT === '1') {
   const repaintable = renderer as unknown as { forceFullRepaintRequested?: boolean }
   if (typeof repaintable.forceFullRepaintRequested === 'boolean') {
     renderer.setFrameCallback(async () => {
       repaintable.forceFullRepaintRequested = true
     })
   } else {
-    console.warn('AGENT_VIEWER_FULL_REPAINT is not supported by this OpenTUI version')
+    console.warn('BRUMBY_FULL_REPAINT is not supported by this OpenTUI version')
   }
 }
 
@@ -99,9 +99,9 @@ if (TUI_RENDER_POLICY.compactOutput) {
   })
 }
 
-// The terminals this TUI holds can be driven from a shell: `agent-viewer terminal …`.
+// The terminals this TUI holds can be driven from a shell: `brumby terminal …`.
 // A socket that cannot be made is not worth a failed launch.
-if (process.env.AGENT_VIEWER_TERMINAL_CONTROL !== '0') {
+if (process.env.BRUMBY_TERMINAL_CONTROL !== '0') {
   void import('./terminalControl').then(({ startTerminalControl }) => startTerminalControl()).catch(() => {})
 }
 
@@ -116,7 +116,7 @@ try {
     const [{ default: OpenTuiApp }, { installWorkerSessionReads }] = await Promise.all([import('./App'), import('./workerSessionReads'), preloadLegacyDrafts()])
     installWorkerSessionReads()
     if (!renderer.isDestroyed) {
-      createRoot(renderer).render(<><OpenTuiApp startupCommand={process.env.AGENT_VIEWER_START_COMMAND} /><CoverWithStartup /></>)
+      createRoot(renderer).render(<><OpenTuiApp startupCommand={process.env.BRUMBY_START_COMMAND} /><CoverWithStartup /></>)
       startup?.closeWhen(startupReady)
     }
   }
@@ -128,6 +128,6 @@ try {
   throw error
 }
 
-// Boot footprint of the main isolate (AGENT_VIEWER_TUI_MEM=1 only).
+// Boot footprint of the main isolate (BRUMBY_TUI_MEM=1 only).
 setTimeout(() => reportWorkerHeap('main', true), 4000)
 startRawHeapSampler('main')

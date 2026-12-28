@@ -1,6 +1,6 @@
 /** Client-safe half of lib/scratchSessions.ts: no Node imports. */
 export const SCRATCH_PROJECT_LABEL = 'Scratch'
-const SCRATCH_MARKER = '/.agent-viewer-data/scratch/'
+const SCRATCH_MARKER = '/.brumby-data/scratch/'
 
 /** Whether `cwd` is a directory made for a scratch chat. */
 export function isScratchDir(cwd: string | undefined | null): boolean {

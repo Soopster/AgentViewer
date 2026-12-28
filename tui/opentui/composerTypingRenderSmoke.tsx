@@ -15,7 +15,7 @@ import { mkdtempSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-typing-render-smoke-')))
+process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-typing-render-smoke-')))
 // Keep provider discovery and real session activity out of the render count.
 const specifier: string = 'bun:test'
 const { mock } = await import(specifier) as { mock: { module(name: string, factory: () => unknown): void } }

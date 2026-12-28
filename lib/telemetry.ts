@@ -1,6 +1,6 @@
 // Local-debug telemetry: V8 heap snapshots, CPU profiles, event-loop delay, GC
 // pressure, heap-space breakdown, plus the perf/diagnostics rollups. Gated
-// behind AGENT_VIEWER_DIAG=1 so it is never exposed by default.
+// behind BRUMBY_DIAG=1 so it is never exposed by default.
 //
 // State that the continuous monitors write to (event-loop histogram, GC stats)
 // lives on globalThis because Next runs instrumentation.ts and route handlers
@@ -18,7 +18,7 @@ import { getServerPerfStats } from './perfLog'
 import { collectRuntimeDiagnostics } from './runtimeDiagnostics'
 
 export function diagnosticsEnabled(): boolean {
-  return process.env.AGENT_VIEWER_DIAG === '1'
+  return process.env.BRUMBY_DIAG === '1'
 }
 
 type GcStat = { count: number; totalMs: number; maxMs: number }
@@ -31,11 +31,11 @@ type TelemetryState = {
 
 declare global {
   // eslint-disable-next-line no-var
-  var __agentViewerTelemetry: TelemetryState | undefined
+  var __brumbyTelemetry: TelemetryState | undefined
 }
 
 function state(): TelemetryState {
-  return (globalThis.__agentViewerTelemetry ??= { gcByKind: new Map(), startedAt: Date.now() })
+  return (globalThis.__brumbyTelemetry ??= { gcByKind: new Map(), startedAt: Date.now() })
 }
 
 const GC_KIND_LABEL: Record<number, string> = {

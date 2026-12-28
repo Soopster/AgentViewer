@@ -171,7 +171,7 @@ export async function executeWorkflowAction(root: string, action: WorkflowAction
         paths.forEach(validateWorkspacePath)
         for (const path of paths) if (!state.files.some(file => file.path === path || file.previousPath === path)) throw new Error('Selected file is no longer changed.')
         const selectedPaths = [...new Set(paths.flatMap(path => { const file = state.files.find(file => file.path === path); return file?.previousPath ? [path, file.previousPath] : [path] }))]
-        output = await run(['stash', 'push', ...(action.mode === 'staged' ? ['--staged'] : action.mode === 'keep-index' ? ['--keep-index'] : []), ...(action.includeUntracked ? ['--include-untracked'] : []), '--message', action.message || 'Agent Viewer stash', '--', ...selectedPaths.map(path => `:(literal)${path}`)]); break
+        output = await run(['stash', 'push', ...(action.mode === 'staged' ? ['--staged'] : action.mode === 'keep-index' ? ['--keep-index'] : []), ...(action.includeUntracked ? ['--include-untracked'] : []), '--message', action.message || 'Brumby stash', '--', ...selectedPaths.map(path => `:(literal)${path}`)]); break
       }
       case 'stash-apply': case 'stash-pop': case 'stash-drop': {
         inactive(state); const stash = stashAt(state, action)
@@ -198,7 +198,7 @@ export async function executeWorkflowAction(root: string, action: WorkflowAction
           if (/^<{7,} /m.test(action.content) || /^={7,}\r?$/m.test(action.content) || /^>{7,} /m.test(action.content)) throw new Error('Resolve all conflict markers before saving.')
           const conflict = await readConflict(root, action.path)
           if (!conflict.editable || conflict.revision !== action.revision) throw new Error('Conflict is not editable or changed. Refresh it first.')
-          const target = await safeWorkingPath(root, action.path), stat = await lstat(target), temporary = `${target}.agent-viewer-${randomUUID()}`
+          const target = await safeWorkingPath(root, action.path), stat = await lstat(target), temporary = `${target}.brumby-${randomUUID()}`
           try { await writeFile(temporary, action.content, { mode: stat.mode & 0o777 }); await rename(temporary, target) } finally { await rm(temporary, { force: true }) }
         } else if (action.choice === 'ours' || action.choice === 'theirs') {
           const conflict = await readConflict(root, action.path), version = conflict[action.choice]

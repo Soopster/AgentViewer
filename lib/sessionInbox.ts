@@ -3,7 +3,7 @@ import path from 'node:path'
 import { readJson, updateJson } from './panels/jsonFile'
 import type { AgentProvider, LinkedPullRequest, ProviderInstanceId, SessionInboxState } from './types'
 
-const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
+const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data')
 const INBOX_FILE = path.join(DATA_DIR, 'session-inbox.json')
 
 type InboxFile = {

@@ -84,14 +84,14 @@ export function ComposerContextUsageRing({ usage }: { usage: ContextUsage | null
 
   return (
     <span
-      className="av-web-composer-context-ring"
+      className="brumby-web-composer-context-ring"
       role="img"
       aria-label={label}
       title={label}
       data-available={usage ? 'true' : 'false'}
       style={{
-        '--av-context-progress': `${percentage * 3.6}deg`,
-        '--av-context-color': ringColor,
+        '--brumby-context-progress': `${percentage * 3.6}deg`,
+        '--brumby-context-color': ringColor,
       } as React.CSSProperties} />
   )
 }
@@ -105,13 +105,13 @@ export function ComposerStatusBanner({
 }) {
   return (
     <div
-      className="av-web-composer-banner"
+      className="brumby-web-composer-banner"
       data-tone={tone}
       role={tone === 'error' ? 'alert' : 'status'}
     >
-      <span className="av-web-composer-banner-icon" aria-hidden="true">{icon}</span>
-      <span className="av-web-composer-banner-message">{children}</span>
-      {action ? <span className="av-web-composer-banner-action">{action}</span> : null}
+      <span className="brumby-web-composer-banner-icon" aria-hidden="true">{icon}</span>
+      <span className="brumby-web-composer-banner-message">{children}</span>
+      {action ? <span className="brumby-web-composer-banner-action">{action}</span> : null}
     </div>
   )
 }
@@ -129,7 +129,7 @@ export function LiveSpinner({ label }: { label: string} ) {
       }}
     >
       {/* Frames slide under a one-line window: a transform runs on the compositor, so waiting costs no renders or layouts. */}
-      <span aria-hidden="true" className="av-live-spinner">
+      <span aria-hidden="true" className="brumby-live-spinner">
         <span>{SPINNER_FRAMES.map(frame => <span key={frame}>{frame}</span>)}</span>
       </span>
       <span>{label}</span>

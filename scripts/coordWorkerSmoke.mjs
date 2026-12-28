@@ -6,11 +6,11 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { spawn as nodeSpawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { writeWorkerRecord } from '../bin/agent-viewer-coord-state.mjs'
+import { writeWorkerRecord } from '../bin/brumby-coord-state.mjs'
 
-process.env.AGENT_VIEWER_COORD_TRANSPORT = 'http'
+process.env.BRUMBY_COORD_TRANSPORT = 'http'
 
-const testDir = await mkdtemp(path.join(tmpdir(), 'agent-viewer-coord-worker-'))
+const testDir = await mkdtemp(path.join(tmpdir(), 'brumby-coord-worker-'))
 const spawnedChildren = new Set()
 function spawn(...args) {
   const child = nodeSpawn(...args)
@@ -135,7 +135,7 @@ process.on('SIGTERM', () => {})
 setTimeout(() => process.exit(0), 1_200)
 `)
 await chmod(slowVersionCli, 0o700)
-await writeFile(path.join(testDir, '.gitignore'), '.agent-viewer-data/\n')
+await writeFile(path.join(testDir, '.gitignore'), '.brumby-data/\n')
 await writeFile(path.join(testDir, 'README.md'), 'worker smoke\n')
 execFileSync('git', ['init', '-q'], { cwd: testDir })
 execFileSync('git', ['config', 'user.email', 'worker-smoke@example.test'], { cwd: testDir })
@@ -208,7 +208,7 @@ const daemon = createServer(async (request, response) => {
   const body = raw ? JSON.parse(raw) : {}
   requests.push(body)
   response.setHeader('Content-Type', 'application/json')
-  response.setHeader('X-Agent-Viewer-Coord-Protocol', '2')
+  response.setHeader('X-Brumby-Coord-Protocol', '2')
   if (body.action === 'join_run') {
     if (body.name === 'rejected-worker') {
       response.statusCode = 409
@@ -313,8 +313,8 @@ await once(daemon, 'listening')
 const address = daemon.address()
 if (!address || typeof address === 'string') throw new Error('worker smoke daemon did not bind')
 
-const worker = fileURLToPath(new URL('../bin/agent-viewer-coord-worker.mjs', import.meta.url))
-const admin = fileURLToPath(new URL('../bin/agent-viewer-coord-admin.mjs', import.meta.url))
+const worker = fileURLToPath(new URL('../bin/brumby-coord-worker.mjs', import.meta.url))
+const admin = fileURLToPath(new URL('../bin/brumby-coord-admin.mjs', import.meta.url))
 
 let invalidOptionRejected = false
 try {
@@ -339,16 +339,16 @@ try {
   await runNode([
     worker, '--join', 'run-worker', '--name', 'rejected-worker', '--provider', 'codex',
     '--attach', String(address.port), '--cwd', testDir, '--once',
-  ], { ...process.env, AGENT_VIEWER_COORD_HOME: coordHome, CODEX_PATH: fakeCodex })
+  ], { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: fakeCodex })
 } catch (error) {
   rejectedJoinFailed = String(error).includes('run is full')
 }
 if (!rejectedJoinFailed) throw new Error('rejected isolated join did not surface the Coordinator error')
-const rejectedWorktree = path.join(testDir, '.agent-viewer-data', 'coord-worktrees', 'run-worker', 'rejected-worker')
+const rejectedWorktree = path.join(testDir, '.brumby-data', 'coord-worktrees', 'run-worker', 'rejected-worker')
 if (await stat(rejectedWorktree).then(() => true).catch(() => false)) {
   throw new Error('rejected isolated join leaked its worktree')
 }
-const rejectedBranch = execFileSync('git', ['branch', '--list', 'agent-viewer/coord/run-work/rejected-worker'], { cwd: testDir, encoding: 'utf8' })
+const rejectedBranch = execFileSync('git', ['branch', '--list', 'brumby/coord/run-work/rejected-worker'], { cwd: testDir, encoding: 'utf8' })
 if (rejectedBranch.trim()) throw new Error('rejected isolated join leaked its branch')
 
 await new Promise((resolve, reject) => {
@@ -366,7 +366,7 @@ await new Promise((resolve, reject) => {
     env: {
       ...process.env,
       ...leadIdentityEnv,
-      AGENT_VIEWER_COORD_HOME: coordHome,
+      BRUMBY_COORD_HOME: coordHome,
       CODEX_PATH: fakeCodex,
       CODEX_ARGS_FILE: codexArgsFile,
       CODEX_ENV_FILE: codexEnvFile,
@@ -383,7 +383,7 @@ await new Promise((resolve, reject) => {
   const leaked = Object.keys(leadIdentityEnv).filter((key) => key !== 'IDENTITY_SMOKE_ORDINARY' && key in teammateEnv)
   if (leaked.length) throw new Error(`teammate inherited the lead's session identity: ${leaked.join(', ')}`)
   if (teammateEnv.IDENTITY_SMOKE_ORDINARY !== 'kept') throw new Error('identity scrub removed an ordinary variable')
-  if (teammateEnv.AGENT_VIEWER_COORD_WORKER !== '1') throw new Error('worker-managed variables did not reach the teammate')
+  if (teammateEnv.BRUMBY_COORD_WORKER !== '1') throw new Error('worker-managed variables did not reach the teammate')
 }
 const createRequest = requests.find((request) => request.action === 'create_run')
 if (createRequest?.maxAgents !== 8
@@ -404,7 +404,7 @@ await new Promise((resolve, reject) => {
     worker, '--join', 'run-worker', '--name', 'worker-smoke', '--provider', 'codex',
     '--attach', String(address.port), '--cwd', testDir, '--once', '--identity', identityFile,
   ], {
-    env: { ...process.env, AGENT_VIEWER_COORD_HOME: coordHome, CODEX_PATH: fakeCodex, CODEX_ARGS_FILE: codexArgsFile },
+    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: fakeCodex, CODEX_ARGS_FILE: codexArgsFile },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let stderr = ''
@@ -430,13 +430,13 @@ writeFileSync(${JSON.stringify(argsFile)}, JSON.stringify({ argv: process.argv.s
       const child = spawn(process.execPath, [
         worker, '--join', 'run-worker', '--name', `opencode-worker-${expectStandalone ? 2 : 1}`, '--provider', 'opencode',
         '--attach', String(address.port), '--cwd', testDir, '--once', '--identity', openCodeIdentity,
-      ], { env: { ...process.env, AGENT_VIEWER_COORD_HOME: coordHome, OPENCODE_PATH: fakeOpenCode }, stdio: 'ignore' })
+      ], { env: { ...process.env, BRUMBY_COORD_HOME: coordHome, OPENCODE_PATH: fakeOpenCode }, stdio: 'ignore' })
       child.on('exit', resolve)
       child.on('error', resolve)
     })
     const seenRun = JSON.parse(await readFile(argsFile, 'utf8'))
     if (seenRun.argv.includes('--standalone') !== expectStandalone) throw new Error(`OpenCode ${version}: --standalone ${expectStandalone ? 'missing' : 'passed to a CLI without it'}: ${seenRun.argv.join(' ')}`)
-    if (!seenRun.config?.mcp?.['agent-viewer']) throw new Error('OpenCode worker turn was not given the agent-viewer MCP server')
+    if (!seenRun.config?.mcp?.['brumby']) throw new Error('OpenCode worker turn was not given the brumby MCP server')
   }
 }
 
@@ -457,7 +457,7 @@ if (!codexArgs.some((arg) => typeof arg === 'string' && arg.includes(path.join(s
 // A worker's checkout is a worktree of the user's project, which has no copy of
 // the skill; without the shipped path the prompt names a file that is not there.
 const shippedSkill = fileURLToPath(new URL('../.agents/skills/coordinate-agents/SKILL.md', import.meta.url))
-if (!codexArgs.some((arg) => typeof arg === 'string' && arg.includes(`shipped with Agent Viewer at ${shippedSkill}`))) {
+if (!codexArgs.some((arg) => typeof arg === 'string' && arg.includes(`shipped with Brumby at ${shippedSkill}`))) {
   throw new Error('worker prompt did not name the shipped coordination skill as the fallback')
 }
 if (!codexArgs.some((arg) => typeof arg === 'string'
@@ -465,9 +465,9 @@ if (!codexArgs.some((arg) => typeof arg === 'string'
   && arg.includes('supervisor receives board changes'))) {
   throw new Error('worker prompt did not forbid model-turn coord_wait when the supervisor owns idle wakeups')
 }
-const approvalConfigIndex = codexArgs.indexOf('mcp_servers.agent-viewer.default_tools_approval_mode="approve"')
+const approvalConfigIndex = codexArgs.indexOf('mcp_servers.brumby.default_tools_approval_mode="approve"')
 if (approvalConfigIndex < 1 || codexArgs[approvalConfigIndex - 1] !== '-c') {
-  throw new Error('worker did not pre-approve Agent Viewer MCP tools for unattended Codex ticks')
+  throw new Error('worker did not pre-approve Brumby MCP tools for unattended Codex ticks')
 }
 const gitCommonDirIndex = codexArgs.indexOf('--add-dir')
 const grantedGitDir = gitCommonDirIndex >= 0 ? codexArgs[gitCommonDirIndex + 1] : null
@@ -484,10 +484,10 @@ await new Promise((resolve, reject) => {
   ], {
     env: {
       ...process.env,
-      AGENT_VIEWER_COORD_HOME: coordHome,
+      BRUMBY_COORD_HOME: coordHome,
       CODEX_PATH: oversizedCodex,
-      AGENT_VIEWER_COORD_PROVIDER_FRAME_MAX_BYTES: '1024',
-      AGENT_VIEWER_COORD_WORKER_LOG_MAX_BYTES: '4096',
+      BRUMBY_COORD_PROVIDER_FRAME_MAX_BYTES: '1024',
+      BRUMBY_COORD_WORKER_LOG_MAX_BYTES: '4096',
     },
     stdio: ['ignore', 'ignore', 'pipe'],
   })
@@ -509,7 +509,7 @@ for (const file of [oversizedState.logFile, `${oversizedState.logFile}.1`]) {
 // the replacement active file.
 await new Promise((resolve, reject) => {
   const child = spawn(process.execPath, [admin, 'logs', 'oversized-worker', '--follow', '-n', '1'], {
-    env: { ...process.env, AGENT_VIEWER_COORD_HOME: coordHome },
+    env: { ...process.env, BRUMBY_COORD_HOME: coordHome },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let stdout = ''
@@ -557,7 +557,7 @@ await new Promise((resolve, reject) => {
   ], {
     env: {
       ...process.env,
-      AGENT_VIEWER_COORD_HOME: coordHome,
+      BRUMBY_COORD_HOME: coordHome,
       CODEX_PATH: continuationCodex,
       CONTINUATION_COUNT_FILE: continuationCountFile,
     },
@@ -584,7 +584,7 @@ await new Promise((resolve, reject) => {
     worker, '--join', 'run-worker', '--name', 'once-owned-worker', '--provider', 'codex',
     '--attach', String(address.port), '--cwd', testDir, '--shared', '--once', '--identity', onceOwnedIdentityFile,
   ], {
-    env: { ...process.env, AGENT_VIEWER_COORD_HOME: coordHome, CODEX_PATH: fakeCodex, CODEX_ARGS_FILE: codexArgsFile },
+    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: fakeCodex, CODEX_ARGS_FILE: codexArgsFile },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let stderr = ''
@@ -606,7 +606,7 @@ await new Promise((resolve, reject) => {
     worker, '--join', 'run-worker', '--name', 'once-checkpoint-recovery-worker', '--provider', 'codex',
     '--attach', String(address.port), '--cwd', testDir, '--shared', '--once', '--identity', onceCheckpointRecoveryIdentityFile,
   ], {
-    env: { ...process.env, AGENT_VIEWER_COORD_HOME: coordHome, CODEX_PATH: fakeCodex, CODEX_ARGS_FILE: codexArgsFile },
+    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: fakeCodex, CODEX_ARGS_FILE: codexArgsFile },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let stderr = ''
@@ -635,11 +635,11 @@ await new Promise((resolve, reject) => {
   ], {
     env: {
       ...process.env,
-      AGENT_VIEWER_COORD_HOME: coordHome,
+      BRUMBY_COORD_HOME: coordHome,
       CODEX_PATH: shutdownCodex,
       SHUTDOWN_READY_FILE: shutdownReadyFile,
       SHUTDOWN_MARKER_FILE: shutdownMarkerFile,
-      AGENT_VIEWER_COORD_PROVIDER_STOP_GRACE_MS: '150',
+      BRUMBY_COORD_PROVIDER_STOP_GRACE_MS: '150',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -681,12 +681,12 @@ await new Promise((resolve, reject) => {
   ], {
     env: {
       ...process.env,
-      AGENT_VIEWER_COORD_HOME: coordHome,
+      BRUMBY_COORD_HOME: coordHome,
       CODEX_PATH: shutdownCodex,
       SHUTDOWN_READY_FILE: timeoutReadyFile,
       SHUTDOWN_MARKER_FILE: timeoutMarkerFile,
-      AGENT_VIEWER_COORD_PROVIDER_TURN_TIMEOUT_MS: '750',
-      AGENT_VIEWER_COORD_PROVIDER_STOP_GRACE_MS: '150',
+      BRUMBY_COORD_PROVIDER_TURN_TIMEOUT_MS: '750',
+      BRUMBY_COORD_PROVIDER_STOP_GRACE_MS: '150',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -723,13 +723,13 @@ await new Promise((resolve, reject) => {
   ], {
     env: {
       ...process.env,
-      AGENT_VIEWER_COORD_HOME: coordHome,
+      BRUMBY_COORD_HOME: coordHome,
       CODEX_PATH: shutdownCodex,
       SHUTDOWN_READY_FILE: inactivityReadyFile,
       SHUTDOWN_MARKER_FILE: inactivityMarkerFile,
-      AGENT_VIEWER_COORD_PROVIDER_TURN_TIMEOUT_MS: '5000',
-      AGENT_VIEWER_COORD_PROVIDER_INACTIVITY_TIMEOUT_MS: '500',
-      AGENT_VIEWER_COORD_PROVIDER_STOP_GRACE_MS: '150',
+      BRUMBY_COORD_PROVIDER_TURN_TIMEOUT_MS: '5000',
+      BRUMBY_COORD_PROVIDER_INACTIVITY_TIMEOUT_MS: '500',
+      BRUMBY_COORD_PROVIDER_STOP_GRACE_MS: '150',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -758,14 +758,14 @@ await new Promise((resolve, reject) => {
   ], {
     env: {
       ...process.env,
-      AGENT_VIEWER_COORD_HOME: coordHome,
+      BRUMBY_COORD_HOME: coordHome,
       CODEX_PATH: shutdownCodex,
       SHUTDOWN_READY_FILE: activeTerminalReadyFile,
       SHUTDOWN_MARKER_FILE: activeTerminalMarkerFile,
-      AGENT_VIEWER_COORD_PROVIDER_TURN_TIMEOUT_MS: '5000',
-      AGENT_VIEWER_COORD_PROVIDER_INACTIVITY_TIMEOUT_MS: '5000',
-      AGENT_VIEWER_COORD_RUN_CHECK_INTERVAL_MS: '100',
-      AGENT_VIEWER_COORD_PROVIDER_STOP_GRACE_MS: '150',
+      BRUMBY_COORD_PROVIDER_TURN_TIMEOUT_MS: '5000',
+      BRUMBY_COORD_PROVIDER_INACTIVITY_TIMEOUT_MS: '5000',
+      BRUMBY_COORD_RUN_CHECK_INTERVAL_MS: '100',
+      BRUMBY_COORD_PROVIDER_STOP_GRACE_MS: '150',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -790,14 +790,14 @@ await new Promise((resolve, reject) => {
   ], {
     env: {
       ...process.env,
-      AGENT_VIEWER_COORD_HOME: coordHome,
+      BRUMBY_COORD_HOME: coordHome,
       CODEX_PATH: shutdownCodex,
       SHUTDOWN_READY_FILE: activeDeletedReadyFile,
       SHUTDOWN_MARKER_FILE: activeDeletedMarkerFile,
-      AGENT_VIEWER_COORD_PROVIDER_TURN_TIMEOUT_MS: '5000',
-      AGENT_VIEWER_COORD_PROVIDER_INACTIVITY_TIMEOUT_MS: '5000',
-      AGENT_VIEWER_COORD_RUN_CHECK_INTERVAL_MS: '100',
-      AGENT_VIEWER_COORD_PROVIDER_STOP_GRACE_MS: '150',
+      BRUMBY_COORD_PROVIDER_TURN_TIMEOUT_MS: '5000',
+      BRUMBY_COORD_PROVIDER_INACTIVITY_TIMEOUT_MS: '5000',
+      BRUMBY_COORD_RUN_CHECK_INTERVAL_MS: '100',
+      BRUMBY_COORD_PROVIDER_STOP_GRACE_MS: '150',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -821,7 +821,7 @@ await new Promise((resolve, reject) => {
     worker, '--join', 'run-worker', '--name', 'terminal-worker', '--provider', 'codex',
     '--attach', String(address.port), '--cwd', testDir, '--shared', '--identity', terminalIdentityFile,
   ], {
-    env: { ...process.env, AGENT_VIEWER_COORD_HOME: coordHome, CODEX_PATH: failingCodex },
+    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: failingCodex },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let stderr = ''
@@ -843,7 +843,7 @@ await new Promise((resolve, reject) => {
     worker, '--join', 'run-worker', '--name', 'once-failed-owned-worker', '--provider', 'codex',
     '--attach', String(address.port), '--cwd', testDir, '--shared', '--once', '--identity', onceFailedOwnedIdentityFile,
   ], {
-    env: { ...process.env, AGENT_VIEWER_COORD_HOME: coordHome, CODEX_PATH: failingCodex },
+    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: failingCodex },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let stderr = ''
@@ -869,7 +869,7 @@ await new Promise((resolve, reject) => {
     worker, '--join', 'run-worker', '--name', 'ownership-recovery-worker', '--provider', 'codex',
     '--attach', String(address.port), '--cwd', testDir, '--shared', '--once', '--identity', ownershipRecoveryIdentityFile,
   ], {
-    env: { ...process.env, AGENT_VIEWER_COORD_HOME: coordHome, CODEX_PATH: failingCodex },
+    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: failingCodex },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let stderr = ''
@@ -895,7 +895,7 @@ await new Promise((resolve, reject) => {
     worker, '--join', 'run-worker', '--name', 'once-failure-worker', '--provider', 'codex',
     '--attach', String(address.port), '--cwd', testDir, '--shared', '--once', '--identity', onceFailureIdentityFile,
   ], {
-    env: { ...process.env, AGENT_VIEWER_COORD_HOME: coordHome, CODEX_PATH: failingCodex },
+    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: failingCodex },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let stderr = ''
@@ -919,7 +919,7 @@ await new Promise((resolve, reject) => {
     worker, '--join', 'run-worker', '--name', 'zero-exit-error-worker', '--provider', 'pi',
     '--attach', String(address.port), '--cwd', testDir, '--shared', '--once', '--identity', zeroExitErrorIdentityFile,
   ], {
-    env: { ...process.env, AGENT_VIEWER_COORD_HOME: coordHome, PI_PATH: zeroExitErrorPi },
+    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, PI_PATH: zeroExitErrorPi },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let stderr = ''
@@ -943,7 +943,7 @@ await new Promise((resolve, reject) => {
     worker, '--join', 'run-worker', '--name', 'preclaim-failure-worker', '--provider', 'codex',
     '--attach', String(address.port), '--cwd', testDir, '--shared', '--identity', preclaimFailureIdentityFile,
   ], {
-    env: { ...process.env, AGENT_VIEWER_COORD_HOME: coordHome, CODEX_PATH: rateLimitedCodex },
+    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: rateLimitedCodex },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let stderr = ''
@@ -970,7 +970,7 @@ await new Promise((resolve, reject) => {
     worker, '--join', 'run-worker', '--name', 'handoff-worker', '--provider', 'codex',
     '--attach', String(address.port), '--cwd', testDir, '--shared', '--once', '--identity', handoffIdentityFile,
   ], {
-    env: { ...process.env, AGENT_VIEWER_COORD_HOME: coordHome, CODEX_PATH: rateLimitedCodex },
+    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: rateLimitedCodex },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let stderr = ''
@@ -986,17 +986,17 @@ if (handoffRequest?.taskId !== 'task-handoff' || handoffRequest?.failureClass !=
 }
 
 // Registry, logs, restart, and read-only doctor are real CLI surfaces.
-const launcher = fileURLToPath(new URL('../bin/agent-viewer.mjs', import.meta.url))
+const launcher = fileURLToPath(new URL('../bin/brumby.mjs', import.meta.url))
 const adminEnv = {
   ...process.env,
-  AGENT_VIEWER_COORD_HOME: coordHome,
+  BRUMBY_COORD_HOME: coordHome,
   CODEX_PATH: fakeCodex,
   CLAUDE_PATH: slowVersionCli,
   OPENCODE_PATH: fakeCodex,
   COPILOT_PATH: fakeCodex,
   COPILOT_CLI_PATH: fakeCodex,
   PI_PATH: slowVersionCli,
-  AGENT_VIEWER_COORD_CLI_TIMEOUT_MS: '1000',
+  BRUMBY_COORD_CLI_TIMEOUT_MS: '1000',
   CODEX_ARGS_FILE: codexArgsFile,
 }
 async function expectAdminFailure(commandArgs, marker) {
@@ -1012,7 +1012,7 @@ await expectAdminFailure(['workers', '--limt', '3'], 'Unknown workers option: --
 await expectAdminFailure(['doctor', '--limit', 'many'], '--limit must be an integer from 1 to 1000')
 await expectAdminFailure(['workers', '--status', 'strale'], '--status must be one of:')
 await expectAdminFailure(['workers', '--activity', 'busyish'], '--activity must be one of:')
-process.env.AGENT_VIEWER_COORD_HOME = coordHome
+process.env.BRUMBY_COORD_HOME = coordHome
 await writeWorkerRecord(path.join(testDir, 'stale-worker.json'), {
   runId: 'stale-run',
   agentId: 'stale-worker',

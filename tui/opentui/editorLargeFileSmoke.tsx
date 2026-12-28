@@ -18,9 +18,9 @@ import { MAX_EDITOR_BUFFER_CHARS } from '../../plugins/editor/tui/editorLargeFil
 import { EditorPopover } from '../../plugins/editor/tui/EditorPopover'
 
 const BUFFER_LIMIT_CHARS = 1024 * 1024
-const workspace = await mkdtemp(join(tmpdir(), 'agent-viewer-editor-large-file-'))
-const originalServer = process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
-process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = join(workspace, 'absent-language-server')
+const workspace = await mkdtemp(join(tmpdir(), 'brumby-editor-large-file-'))
+const originalServer = process.env.BRUMBY_TYPESCRIPT_LSP_BIN
+process.env.BRUMBY_TYPESCRIPT_LSP_BIN = join(workspace, 'absent-language-server')
 const syntaxStyleDefinitions = { default: { fg: RGBA.fromHex(DARK_THEME.text) } }
 let syntaxStyle!: SyntaxStyle
 
@@ -107,8 +107,8 @@ try {
   console.log('A file past the buffer limit opens read-only, labelled, holding a prefix that fits.')
   console.log('Editor large-file smoke passed')
 } finally {
-  if (originalServer == null) delete process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN
-  else process.env.AGENT_VIEWER_TYPESCRIPT_LSP_BIN = originalServer
+  if (originalServer == null) delete process.env.BRUMBY_TYPESCRIPT_LSP_BIN
+  else process.env.BRUMBY_TYPESCRIPT_LSP_BIN = originalServer
   syntaxStyle.destroy()
   await rm(workspace, { recursive: true, force: true })
 }

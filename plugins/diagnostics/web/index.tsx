@@ -42,7 +42,7 @@ function DiagnosticsView(props: WebPluginViewProps) {
                     <button
                       key={action}
                       type="button"
-                      className="av-hover-control"
+                      className="brumby-hover-control"
                       onClick={() => { void runClaudeSessionAction(action, {}, busyKey, notice) }}
                       disabled={claudeMcpBusy !== null}
                       title={title}
@@ -85,7 +85,7 @@ function DiagnosticsView(props: WebPluginViewProps) {
                       {section.id === 'mcp' && session && controls && (
                         <button
                           type="button"
-                          className="av-hover-control"
+                          className="brumby-hover-control"
                           onClick={() => { void addClaudeMcpServer() }}
                           disabled={claudeMcpBusy !== null}
                           title="Add a session-scoped MCP server"
@@ -106,7 +106,7 @@ function DiagnosticsView(props: WebPluginViewProps) {
                           />
                           <button
                             type="button"
-                            className="av-hover-control"
+                            className="brumby-hover-control"
                             onClick={() => { void searchClaudeHookEvents() }}
                             disabled={claudeHookSearching}
                             style={{ height: 18, padding: '0 5px', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--cyan)', background: 'transparent', border: '1px solid rgba(56,217,245,0.3)', borderRadius: 4, cursor: claudeHookSearching ? 'wait' : 'pointer' }}
@@ -180,7 +180,7 @@ function DiagnosticsView(props: WebPluginViewProps) {
                                 </select>
                                 <button
                                   type="button"
-                                  className="av-hover-control"
+                                  className="brumby-hover-control"
                                   onClick={() => runClaudeSessionAction('reconnectMcpServer', { serverName: name }, busyKey, `Reconnected ${name}.`)}
                                   disabled={busy}
                                   title={`Reconnect ${name}`}
@@ -202,7 +202,7 @@ function DiagnosticsView(props: WebPluginViewProps) {
                                 </button>
                                 <button
                                   type="button"
-                                  className="av-hover-control"
+                                  className="brumby-hover-control"
                                   onClick={() => runClaudeSessionAction('toggleMcpServer', { serverName: name, enabled: !enabled }, `mcp:toggle:${name}`, `${enabled ? 'Disabled' : 'Enabled'} ${name}.`)}
                                   disabled={busy}
                                   title={`${enabled ? 'Disable' : 'Enable'} ${name}`}
@@ -225,7 +225,7 @@ function DiagnosticsView(props: WebPluginViewProps) {
                                 {dynamic && (
                                   <button
                                     type="button"
-                                    className="av-hover-control"
+                                    className="brumby-hover-control"
                                     onClick={() => runClaudeSessionAction('setMcpServers', { operation: 'remove', serverName: name }, `mcp:remove:${name}`, `Removed dynamic MCP server ${name}.`)}
                                     disabled={busy}
                                     title={`Remove dynamic MCP server ${name}`}

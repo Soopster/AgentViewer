@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'second-opinion-smoke-'))
-process.env.AGENT_VIEWER_SECOND_OPINION_DIR = path.join(scratch, 'store')
+process.env.BRUMBY_SECOND_OPINION_DIR = path.join(scratch, 'store')
 const repo = path.join(scratch, 'repo')
 const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim()
 execFileSync('mkdir', ['-p', repo])
@@ -101,27 +101,27 @@ assert.equal((await service.read(repo)).reviews.find(record => record.id === don
 const settings = await service.configure(repo, { autoReview: true, reviewer: 'codex' })
 assert.equal(settings.autoReview, true)
 assert.equal((await service.read(repo)).settings.reviewer, 'codex')
-const stored = readdirSync(process.env.AGENT_VIEWER_SECOND_OPINION_DIR!)
+const stored = readdirSync(process.env.BRUMBY_SECOND_OPINION_DIR!)
 assert.equal(stored.length, 1, 'one store file per repository, no temp files left')
 
 // The app's own data inside an un-ignored repository is neither reviewed nor a reason to go stale.
-process.env.AGENT_VIEWER_SECOND_OPINION_DIR = path.join(repo, '.agent-viewer-data', 'second-opinion')
-const inRepo = createSecondOpinionService({ reviewers: { claude: async ({ prompt: text }) => { assert.ok(!text.includes('.agent-viewer-data'), 'the reviewer never reads the app\'s own state'); return { summary: 'ok', findings: [] } } } })
+process.env.BRUMBY_SECOND_OPINION_DIR = path.join(repo, '.brumby-data', 'second-opinion')
+const inRepo = createSecondOpinionService({ reviewers: { claude: async ({ prompt: text }) => { assert.ok(!text.includes('.brumby-data'), 'the reviewer never reads the app\'s own state'); return { summary: 'ok', findings: [] } } } })
 const selfHosted = await inRepo.run(repo, { checkpointSha: second.sha, reviewer: 'claude' })
 assert.equal(selfHosted.status, 'done')
-assert.ok(!selfHosted.review!.files.some(file => file.startsWith('.agent-viewer-data')), 'app data is not in the turn\'s files')
+assert.ok(!selfHosted.review!.files.some(file => file.startsWith('.brumby-data')), 'app data is not in the turn\'s files')
 assert.equal((await inRepo.read(repo)).reviews.find(record => record.id === selfHosted.id)!.stale, false, 'writing the review into the repository does not make it stale')
 // Checkpoints never hold, show, restore or offer to delete the app's own state (it now sits inside the repository).
 const { changesSinceCheckpoint, listWorkingDiffHunks, restoreCheckpoint } = await import('../lib/checkpoints')
-const appData = (paths: string[]) => paths.filter(entry => entry.includes('.agent-viewer-data'))
+const appData = (paths: string[]) => paths.filter(entry => entry.includes('.brumby-data'))
 const third = (await createTurnCheckpoint(repo, { sessionId: 's3', provider: 'claude', message: 'after data' }))!
 assert.deepEqual(appData((await changesSinceCheckpoint(repo, first.sha)).map(change => change.path)), [], 'app data is not a change since a checkpoint')
-assert.ok(!(await diffSinceCheckpoint(repo, first.sha)).includes('.agent-viewer-data'), 'nor in its diff')
-assert.ok(!execFileSync('git', ['ls-tree', '-r', '--name-only', third.sha], { cwd: repo, encoding: 'utf8' }).includes('.agent-viewer-data'), 'a new checkpoint does not snapshot it')
+assert.ok(!(await diffSinceCheckpoint(repo, first.sha)).includes('.brumby-data'), 'nor in its diff')
+assert.ok(!execFileSync('git', ['ls-tree', '-r', '--name-only', third.sha], { cwd: repo, encoding: 'utf8' }).includes('.brumby-data'), 'a new checkpoint does not snapshot it')
 assert.deepEqual(appData((await listWorkingDiffHunks(repo)).untracked), [], 'the review never offers it for deletion')
 await restoreCheckpoint(repo, first.sha)
-assert.ok(readdirSync(path.join(repo, '.agent-viewer-data', 'second-opinion')).length > 0, 'restoring the whole tree leaves the app\'s state alone')
-process.env.AGENT_VIEWER_SECOND_OPINION_DIR = path.join(scratch, 'store')
+assert.ok(readdirSync(path.join(repo, '.brumby-data', 'second-opinion')).length > 0, 'restoring the whole tree leaves the app\'s state alone')
+process.env.BRUMBY_SECOND_OPINION_DIR = path.join(scratch, 'store')
 
 // --- placement in other views' diffs (⇧U, the web checkpoints view) ---
 const { placeFindingsInDiff, findingsInHunk, findingsForRange, workingTreeFindings } = await import('../lib/plugins/secondOpinion')
@@ -154,7 +154,7 @@ process.stdin.on('end', () => {
 })
 `)
 chmodSync(path.join(bin, 'codex'), 0o755)
-process.env.AGENT_VIEWER_SECOND_OPINION_CODEX = path.join(bin, 'codex')
+process.env.BRUMBY_SECOND_OPINION_CODEX = path.join(bin, 'codex')
 const answer = await SECOND_OPINION_REVIEWER_CALLS.codex({ prompt: 'PROMPT; rm -rf $HOME', model: 'gpt-x', signal: new AbortController().signal })
 assert.deepEqual(answer, { summary: 'fake', findings: [] })
 const call = JSON.parse(readFileSync(record, 'utf8')) as { args: string[]; cwd: string; entries: string[]; stdin: string }
@@ -166,7 +166,7 @@ assert.ok(call.args.includes('-m') && call.args.includes('gpt-x'))
 assert.deepEqual(codexReviewArgs('s', 'o', '').includes('-m'), false, 'no model flag without a model')
 assert.ok(!call.args.some(arg => /trust/i.test(arg)), 'nothing that persists trust is passed')
 
-process.env.AGENT_VIEWER_SECOND_OPINION_CODEX = path.join(bin, 'missing-codex')
+process.env.BRUMBY_SECOND_OPINION_CODEX = path.join(bin, 'missing-codex')
 await assert.rejects(SECOND_OPINION_REVIEWER_CALLS.codex({ prompt: 'x', model: '', signal: new AbortController().signal }), ReviewerUnavailableError)
 
 rmSync(scratch, { recursive: true, force: true })

@@ -6,14 +6,14 @@ A native, dependency-aware issue tracker per repository, modelled on gastownhall
 
 - **State is derived** (`indexBeads` in `lib/beads/model.ts`, browser-safe): ready/blocked/waiting are never stored.
   All changes go through `applyBeadOperation`; the store (`store.ts`) is a locked read-modify-write, one file per repository root.
-- **Plugin MCP tools do not reach in-app agents**, so `beforeTurn` briefs them to use the daemon-free `agent-viewer beads`
-  CLI (`AGENT_VIEWER_BIN`). It stays quiet until a repository has open issues, and briefs a session once per set of linked issues.
+- **Plugin MCP tools do not reach in-app agents**, so `beforeTurn` briefs them to use the daemon-free `brumby beads`
+  CLI (`BRUMBY_BIN`). It stays quiet until a repository has open issues, and briefs a session once per set of linked issues.
 - **The Coordinator bridge** (`coordinate.ts`) layers a playbook from `index.blockers`, which includes blockers inherited
   from parent epics; layers computed from direct edges alone put a dependency in its own wave. Team results are written
   back by task title `[id]`, read through the read-only ledger.
 
 - **A silent claim earns one follow-up** (`session.ts`, `afterTurn`): once per claim, never after another follow-up, an
-  interrupt or a reply ending in a question, never for a person's or a team's claim; `AGENT_VIEWER_BEADS_REMIND=0` turns it off.
+  interrupt or a reply ending in a question, never for a person's or a team's claim; `BRUMBY_BEADS_REMIND=0` turns it off.
   A compaction since the briefing, or a typed `/compact`, briefs again. Claude's SDK history shows compaction only as the
   "continued from a previous conversation" user row; Copilot's automatic compaction is not detected.
 - **In-app Claude sessions get the tools** (`inAppTools` → `lib/claudePluginTools.ts`), called through the plugin host with the

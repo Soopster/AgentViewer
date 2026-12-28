@@ -31,7 +31,7 @@ try {
   const errors = []
   page.on('pageerror', error => errors.push(String(error)))
   await page.addInitScript(() => {
-    localStorage.setItem('agentViewer:viewStyle', JSON.stringify({ workingAnimation: 'flash' }))
+    localStorage.setItem('brumby:viewStyle', JSON.stringify({ workingAnimation: 'flash' }))
     const nativeFetch = window.fetch.bind(window)
     window.__composerSends = []
     window.__composerStreams = new Map()
@@ -58,12 +58,12 @@ try {
   }
   const send = async text => { const input = page.getByRole('textbox', { name: 'Message', exact: true }); await input.fill(text); await input.press('Enter') }
   await select('alpha')
-  const runningMarker = page.locator('.av-running-turn-marker')
+  const runningMarker = page.locator('.brumby-running-turn-marker')
   assert.equal(await runningMarker.count(), 0, 'idle transcript shows no running marker')
   await send('concurrent alpha')
   await page.waitForFunction(() => window.__composerSends.length === 1)
   await runningMarker.waitFor({ state: 'visible' })
-  assert.equal(await runningMarker.evaluate(marker => getComputedStyle(marker).animationName), 'av-running-turn-flash')
+  assert.equal(await runningMarker.evaluate(marker => getComputedStyle(marker).animationName), 'brumby-running-turn-flash')
   const opacities = await runningMarker.evaluate(marker => {
     const [animation] = marker.getAnimations()
     animation.pause()

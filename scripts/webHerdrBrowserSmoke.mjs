@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 
-const base = process.env.AGENT_VIEWER_SMOKE_URL ?? 'http://127.0.0.1:34571'
+const base = process.env.BRUMBY_SMOKE_URL ?? 'http://127.0.0.1:34571'
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
 const defaultEndpoint = '000000000000000000000001'

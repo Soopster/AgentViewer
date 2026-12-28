@@ -1,7 +1,7 @@
 import React, { useReducer, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Session } from '../lib/types'
-import { initialViewerNavigation, viewerNavigationReducer, viewerSessionKey } from '../components/viewer-navigation/model'
+import { initialBrumbyNavigation, brumbyNavigationReducer, brumbySessionKey } from '../components/brumby-navigation/model'
 import { useSpaces } from '../components/spaces/useSpaces'
 import { useWorkspaceNavigation } from '../components/spaces/useWorkspaceNavigation'
 import { SidebarSpaces, SpacesManager, WorkspaceBar, useSpacesShortcuts, type SpacesManagerRequest } from '../components/spaces/SpacesUi'
@@ -20,7 +20,7 @@ omniLayoutStore.set(omniLayoutStore.get().map(item => item.id === 'spaces' ? { .
 const session = (id: string): Session => ({ sessionId: id, provider: 'claude', summary: `Session ${id}` })
 function Fixture() {
   const spaces = useSpaces(true)
-  const [navigation, dispatch] = useReducer(viewerNavigationReducer, undefined, initialViewerNavigation)
+  const [navigation, dispatch] = useReducer(brumbyNavigationReducer, undefined, initialBrumbyNavigation)
   const [scope, setScope] = useState<'all' | 'project'>('all')
   useWorkspaceNavigation({ spaces, navigation, restore: (tabs, pinned, location) => dispatch({ type: 'restore', tabs, pinned, location }), scope, setScope })
   const [manager, setManager] = useState<SpacesManagerRequest | null>(null)
@@ -40,7 +40,7 @@ function Fixture() {
       <OmniBar slot="top-bar" services={{ 'shell-overview': overview }} />
       <WorkspaceBar spaces={spaces} badges={badges} onManage={setManager} />
       <button onClick={() => setStudio(true)}>Open View Studio</button>
-      <div aria-label="Session tabs">{navigation.tabs.map(tab => <span key={viewerSessionKey(tab)} data-testid="session-tab">{tab.sessionId}</span>)}</div>
+      <div aria-label="Session tabs">{navigation.tabs.map(tab => <span key={brumbySessionKey(tab)} data-testid="session-tab">{tab.sessionId}</span>)}</div>
       <div data-testid="selected">{navigation.location.kind === 'session' ? navigation.location.key : 'none'}</div>
       {['s1', 's2', 's3'].map(id => <button key={id} onClick={() => dispatch({ type: 'session', session: session(id), target: null })}>Open {id}</button>)}
       {manager ? <SpacesManager spaces={spaces} request={manager} projectDirs={[]} onClose={() => setManager(null)} /> : null}

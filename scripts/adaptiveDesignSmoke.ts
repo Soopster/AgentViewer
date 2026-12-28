@@ -5,8 +5,8 @@ import { mkdtempSync, readFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const root = mkdtempSync(join(tmpdir(), 'adaptive-design-'))
-process.env.AGENT_VIEWER_UI_RECIPES_DIR = join(root, 'recipes')
-process.env.AGENT_VIEWER_ADAPTIVE_UI_DIR = join(root, 'state')
+process.env.BRUMBY_UI_RECIPES_DIR = join(root, 'recipes')
+process.env.BRUMBY_ADAPTIVE_UI_DIR = join(root, 'state')
 const { designCardWithModel, extractRuleJson, DESIGN_DAILY_LIMIT, DESIGN_MAX_ATTEMPTS } = await import('../lib/adaptiveUi/design')
 const { designHere, recordShape } = await import('../lib/adaptiveUi/runtime')
 const { loadCardRules } = await import('../lib/adaptiveUi/store')

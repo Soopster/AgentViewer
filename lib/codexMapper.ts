@@ -499,7 +499,7 @@ export function mapCodexThreadToSessionInfo(thread: CodexThread, tag: string | n
 }
 
 /**
- * `turnUsage` is what Agent Viewer recorded for the turns it ran
+ * `turnUsage` is what Brumby recorded for the turns it ran
  * (`lib/codexTurnUsageStore.ts`); each lands on its turn's last assistant
  * message, with the model, since Codex's own history carries neither.
  */

@@ -1,6 +1,6 @@
 // Language servers for the Web editor, hosted by the web server: one
 // EditorLspClient per open buffer — the terminal editor's own client, so the
-// server table, project overrides (.agent-viewer/lsp.json), incremental sync,
+// server table, project overrides (.brumby/lsp.json), incremental sync,
 // restarts and session sharing are the same in both renderers. Positions are
 // LSP's UTF-16 units, which is what a browser string index already is.
 import { isAbsolute, relative, resolve, sep } from 'node:path'
@@ -16,13 +16,13 @@ type Entry = {
   capturing: EditorWorkspaceEdit[] | null
 }
 const IDLE_MS = 10 * 60_000
-const store = globalThis as typeof globalThis & { __agentViewerWebLsp?: Map<string, Entry>; __agentViewerWebLspReaper?: ReturnType<typeof setInterval> }
-const documents = (store.__agentViewerWebLsp ??= new Map())
+const store = globalThis as typeof globalThis & { __brumbyWebLsp?: Map<string, Entry>; __brumbyWebLspReaper?: ReturnType<typeof setInterval> }
+const documents = (store.__brumbyWebLsp ??= new Map())
 // A buffer nobody has touched for a while gives its server back (the session pool reaps the process).
-store.__agentViewerWebLspReaper ??= setInterval(() => {
+store.__brumbyWebLspReaper ??= setInterval(() => {
   for (const [key, entry] of documents) if (Date.now() - entry.usedAt > IDLE_MS) { entry.client.stop(); documents.delete(key) }
 }, 60_000)
-store.__agentViewerWebLspReaper.unref?.()
+store.__brumbyWebLspReaper.unref?.()
 
 /** The file a request names, refused unless it is inside the workspace it names. */
 function target(cwd: string, path: string): { root: string; file: string } {

@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 
 if (['--recover', '--verify-pending', '--upgrade'].includes(process.argv[2]!)) {
   process.chdir(process.argv[3]!)
-  const fixture = JSON.parse(readFileSync('.agent-viewer-data/lifecycle-fixture.json', 'utf8'))
+  const fixture = JSON.parse(readFileSync('.brumby-data/lifecycle-fixture.json', 'utf8'))
   const coord = await import('../lib/agentCoordination')
   const runtime = await import('../lib/sessionRuntime')
   const { executeExternalCoordinatorAction: execute } = await import('../lib/agentCoordinationExternal')
@@ -29,7 +29,7 @@ if (['--recover', '--verify-pending', '--upgrade'].includes(process.argv[2]!)) {
 const cwd = mkdtempSync(path.join(tmpdir(), 'coord-context-lifecycle-'))
 process.chdir(cwd)
 execFileSync('git', ['init', '-q'])
-writeFileSync('.gitignore', '.agent-viewer-data/\n')
+writeFileSync('.gitignore', '.brumby-data/\n')
 writeFileSync('README.md', 'portable handoff fixture\n')
 execFileSync('git', ['add', '.'])
 execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '-qm', 'baseline'])
@@ -41,17 +41,17 @@ const lead = (await coord.createExternalProtocolRun({ prompt: 'Portable task rec
 try {
   // Reconstruct a v24 ledger before any checkpoints exist, then reopen in a
   // second process. Existing runs survive and both new columns must appear.
-  mkdirSync('.agent-viewer-data', { recursive: true })
-  writeFileSync('.agent-viewer-data/lifecycle-fixture.json', JSON.stringify({ lead }))
+  mkdirSync('.brumby-data', { recursive: true })
+  writeFileSync('.brumby-data/lifecycle-fixture.json', JSON.stringify({ lead }))
   const { Database } = await (0, eval)('import("bun:sqlite")')
-  const migration = new Database('.agent-viewer-data/agent-coordination/coordination.sqlite')
+  const migration = new Database('.brumby-data/agent-coordination/coordination.sqlite')
   migration.exec('ALTER TABLE protocol_tasks DROP COLUMN context_handoff_json')
   migration.exec('ALTER TABLE protocol_agents DROP COLUMN pending_background_json')
   migration.exec('DROP TABLE protocol_context_handoffs')
   migration.prepare("UPDATE meta SET value = '24' WHERE key = 'schema_version'").run()
   migration.close()
   execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--upgrade', cwd], { cwd, stdio: 'pipe' })
-  const upgraded = new Database('.agent-viewer-data/agent-coordination/coordination.sqlite')
+  const upgraded = new Database('.brumby-data/agent-coordination/coordination.sqlite')
   assert.ok(Number(upgraded.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get().value) >= 26)
   assert.ok(upgraded.prepare('PRAGMA table_info(protocol_tasks)').all().some((column: { name: string }) => column.name === 'context_handoff_json'))
   assert.ok(upgraded.prepare('PRAGMA table_info(protocol_agents)').all().some((column: { name: string }) => column.name === 'pending_background_json'))
@@ -92,8 +92,8 @@ try {
   await assert.rejects(coord.completeExternalProtocolTask(worker, { taskId: task.id, summary: 'Premature parent completion' }), /waits for nested/)
   runtime.clearWaitingSession(agent.sessionId)
   await assert.rejects(coord.completeExternalProtocolTask(worker, { taskId: task.id, summary: 'Marker cleared' }), /waits for nested/, 'clearing a UI marker does not settle background work')
-  mkdirSync('.agent-viewer-data', { recursive: true })
-  writeFileSync('.agent-viewer-data/lifecycle-fixture.json', JSON.stringify({ lead, worker, taskId: task.id, sessionId: agent.sessionId, handoff }))
+  mkdirSync('.brumby-data', { recursive: true })
+  writeFileSync('.brumby-data/lifecycle-fixture.json', JSON.stringify({ lead, worker, taskId: task.id, sessionId: agent.sessionId, handoff }))
   execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--recover', cwd], { cwd, stdio: 'pipe' })
   assert.equal((await coord.readExternalProtocolRun(lead)).tasks.find(entry => entry.id === task.id)!.status, 'completed')
   const shellTask = (await coord.createExternalProtocolTask(lead, { assignTo: worker.agentId, title: 'Shell is not a child', detail: 'Do not wait for a dev server forever', paths: [] })).task!
@@ -101,8 +101,8 @@ try {
   assert.equal((await coord.completeExternalProtocolTask(worker, { taskId: shellTask.id, summary: 'Ready' })).accepted, true)
   const nativeTask = (await coord.createExternalProtocolTask(lead, { assignTo: native.agentId, title: 'Native children', detail: 'Wait for both children', paths: [] })).task!
   const nativeAgent = (await coord.readExternalProtocolRun(lead)).agents.find(entry => entry.id === native.agentId)!
-  const { createClaudeViewerQueryExtensions } = await import('../lib/claudeViewerIntegration')
-  const extensions = createClaudeViewerQueryExtensions({ getSessionId: () => nativeAgent.sessionId, getCwd: () => cwd })
+  const { createClaudeBrumbyQueryExtensions } = await import('../lib/claudeBrumbyIntegration')
+  const extensions = createClaudeBrumbyQueryExtensions({ getSessionId: () => nativeAgent.sessionId, getCwd: () => cwd })
   const hook = async (event: 'SubagentStart' | 'SubagentStop', id: string) => {
     const callback = extensions.hooks[event]![0]!.hooks[1]!
     await callback({ hook_event_name: event, session_id: nativeAgent.sessionId, agent_id: id, agent_type: 'reviewer', cwd, transcript_path: '/fixture', stop_hook_active: false, agent_transcript_path: '/fixture' } as never, undefined, { signal: new AbortController().signal })
@@ -110,7 +110,7 @@ try {
   await hook('SubagentStart', 'child-a')
   await hook('SubagentStart', 'child-b')
   await hook('SubagentStart', 'child-b')
-  writeFileSync('.agent-viewer-data/lifecycle-fixture.json', JSON.stringify({ lead, worker: native, taskId: nativeTask.id, sessionId: nativeAgent.sessionId, handoff }))
+  writeFileSync('.brumby-data/lifecycle-fixture.json', JSON.stringify({ lead, worker: native, taskId: nativeTask.id, sessionId: nativeAgent.sessionId, handoff }))
   execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--verify-pending', cwd], { cwd, stdio: 'pipe' })
   await assert.rejects(coord.completeExternalProtocolTask(native, { taskId: nativeTask.id, summary: 'Premature' }), /2 tasks/)
   await hook('SubagentStop', 'child-a')

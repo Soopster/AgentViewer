@@ -6,7 +6,7 @@ import { listProviderInstances, type ProviderInstance } from '../providerInstanc
 import type { InstructionFile, InstructionsSnapshot } from '../plugins/instructionsManager'
 export type InstructionsContext = { home: string; environment: Record<string, string | undefined>; instances: Pick<ProviderInstance, 'id' | 'provider' | 'displayName' | 'environment'>[]; dataDir: string }
 export const digest = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex')
-export const instructionsContext = async (): Promise<InstructionsContext> => ({ home: homedir(), environment: process.env, instances: await listProviderInstances(), dataDir: process.env.AGENT_VIEWER_INSTRUCTIONS_DATA_DIR || path.join(homedir(), '.agent-viewer', 'instructions-manager') })
+export const instructionsContext = async (): Promise<InstructionsContext> => ({ home: homedir(), environment: process.env, instances: await listProviderInstances(), dataDir: process.env.BRUMBY_INSTRUCTIONS_DATA_DIR || path.join(homedir(), '.brumby', 'instructions-manager') })
 const expand = (value: string, home: string, cwd: string) => path.resolve(cwd, value === '~' ? home : value.startsWith('~/') ? path.join(home, value.slice(2)) : value)
 export async function canonicalPath(file: string): Promise<string> {
   try { return await realpath(file) } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; const parent = path.dirname(file); return parent === file ? file : path.join(/* turbopackIgnore: true */ await canonicalPath(parent), path.basename(file)) }

@@ -6,9 +6,9 @@ import type {
 import { mkdir } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
-const STORE_MODE_ENV = 'AGENT_VIEWER_CLAUDE_SESSION_STORE'
-const STORE_PATH_ENV = 'AGENT_VIEWER_CLAUDE_SESSION_STORE_PATH'
-const DEFAULT_STORE_PATH = '.agent-viewer-data/claude-session-store/index.sqlite'
+const STORE_MODE_ENV = 'BRUMBY_CLAUDE_SESSION_STORE'
+const STORE_PATH_ENV = 'BRUMBY_CLAUDE_SESSION_STORE_PATH'
+const DEFAULT_STORE_PATH = '.brumby-data/claude-session-store/index.sqlite'
 
 type RunResult = { changes: number | bigint }
 type Statement = {
@@ -33,7 +33,7 @@ function assertKey(key: SessionKey): void {
 }
 
 /**
- * Durable Agent Viewer implementation of the Agent SDK's alpha SessionStore.
+ * Durable Brumby implementation of the Agent SDK's alpha SessionStore.
  *
  * Transcript blobs are deliberately opaque. Stable UUIDs are unique within a
  * transcript, making SDK retries/import replays idempotent; UUID-less metadata

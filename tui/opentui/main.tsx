@@ -8,14 +8,14 @@ import { dropTuiAllocatorEnv } from '../../lib/tuiAllocatorEnv.mjs'
 import { applyPluginSettings } from '../../lib/plugins/enablement'
 import { readPluginSettingsFile } from '../../lib/plugins/settingsFile'
 
-// `npm run tui:dev` bypasses bin/agent-viewer.mjs, so this entry scrubs too.
+// `npm run tui:dev` bypasses bin/brumby.mjs, so this entry scrubs too.
 scrubInheritedAgentIdentity()
 dropTuiAllocatorEnv()
 applyPluginSettings(readPluginSettingsFile())
 compileLessEagerly()
-if (process.env.AGENT_VIEWER_TUI_SELF_TEST !== undefined) {
+if (process.env.BRUMBY_TUI_SELF_TEST !== undefined) {
   const { selfTest } = await import('./selfTest')
-  await selfTest(process.env.AGENT_VIEWER_TUI_SELF_TEST.split(',').filter(Boolean)).then(() => process.exit(0), (error) => { console.error(error); process.exit(1) })
+  await selfTest(process.env.BRUMBY_TUI_SELF_TEST.split(',').filter(Boolean)).then(() => process.exit(0), (error) => { console.error(error); process.exit(1) })
 }
 startTranscriptWorkerEarly()
 

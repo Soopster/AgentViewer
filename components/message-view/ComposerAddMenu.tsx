@@ -20,20 +20,20 @@ export function ComposerAddMenu({ compact, attachmentPanelOpen, onToggleAttachme
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" className="av-web-composer-add av-hover-control" aria-label="Add to message" title="Add attachments and tools">{compact ? <Paperclip size={16} /> : '＋'}</button>
+        <button type="button" className="brumby-web-composer-add brumby-hover-control" aria-label="Add to message" title="Add attachments and tools">{compact ? <Paperclip size={16} /> : '＋'}</button>
       </PopoverTrigger>
       {/* The chosen action places focus itself; returning it to ＋ would take it back. */}
-      <PopoverContent align="start" side="top" className="av-web-composer-add-menu w-56 p-1" onCloseAutoFocus={(event) => event.preventDefault()}>
-        <button type="button" className="av-hover-fill" aria-expanded={attachmentPanelOpen} onClick={run(onToggleAttachments)}>
+      <PopoverContent align="start" side="top" className="brumby-web-composer-add-menu w-56 p-1" onCloseAutoFocus={(event) => event.preventDefault()}>
+        <button type="button" className="brumby-hover-fill" aria-expanded={attachmentPanelOpen} onClick={run(onToggleAttachments)}>
           <span><Paperclip size={14} /></span><span>{attachmentPanelOpen ? 'Hide attachments' : 'Add attachment'}</span>
         </button>
         {commands.map(command => (
-          <button type="button" key={command.id} className="av-hover-fill" data-plugin-command={command.id} title={command.label} onClick={run(() => dispatchPluginCommand(command.id))}>
+          <button type="button" key={command.id} className="brumby-hover-fill" data-plugin-command={command.id} title={command.label} onClick={run(() => dispatchPluginCommand(command.id))}>
             <span>{command.webComposerGlyph ?? <Plug size={14} />}</span><span>{command.webComposerLabel}</span>
           </button>
         ))}
         {onAddTeammates && (
-          <button type="button" className="av-hover-fill" onClick={run(onAddTeammates)}>
+          <button type="button" className="brumby-hover-fill" onClick={run(onAddTeammates)}>
             <span><Users size={14} /></span><span>Add teammates</span>
           </button>
         )}

@@ -1,13 +1,13 @@
 # opencode survey — 12 September 2026
 
 Survey of `~/Documents/src/opencode` (v1.18.30) for patterns worth bringing into
-agentViewer. The tree has changed substantially since the September 8 pass: there
+brumby. The tree has changed substantially since the September 8 pass: there
 is now a `packages/core` v2 runtime carrying `system-context/`,
 `session/context-epoch.ts`, `tool-output-store.ts`, `question.ts`, `policy.ts`,
 `background-job.ts` and a `run-coordinator.ts`, plus a separate `session-ui`
 package holding the shared web transcript renderer.
 
-Ranked by value against effort, given that agentViewer wraps five agent runtimes
+Ranked by value against effort, given that brumby wraps five agent runtimes
 and therefore does **not** own the model loop for any native provider. That
 constraint is what separates the first group from the second: several of the best
 ideas here are agent-runtime concerns the provider SDKs already own for us, and

@@ -23,7 +23,7 @@ const removed = scrubInheritedAgentIdentity(env)
 assert(removed.length === INHERITED_AGENT_IDENTITY_KEYS.length, 'scrub did not report every key it removed')
 for (const key of INHERITED_AGENT_IDENTITY_KEYS) assert(!(key in env), `${key} survived the scrub`)
 for (const [key, value] of Object.entries(ordinary)) assert(env[key] === value, `${key} was not kept`)
-// Agent Viewer's own terminal markers are how OpenTUI picks clipboard and
+// Brumby's own terminal markers are how OpenTUI picks clipboard and
 // passthrough behaviour for the user's real terminal; only a hosted PTY drops them.
 for (const key of INHERITED_TERMINAL_IDENTITY_KEYS) assert(env[key] === 'outer', `${key} was removed from our own process`)
 assert(scrubInheritedAgentIdentity(env).length === 0, 'a second scrub found something to remove')
@@ -32,12 +32,12 @@ const hosted = hostedTerminalEnv({ ...ordinary, ...outerAgent, ...outerTerminal,
 for (const key of [...INHERITED_AGENT_IDENTITY_KEYS, ...INHERITED_TERMINAL_IDENTITY_KEYS, 'TERM_PROGRAM_VERSION']) {
   assert(!(key in hosted), `${key} reached a hosted terminal`)
 }
-assert(hosted.TERM_PROGRAM === 'agent-viewer', 'a hosted terminal did not identify as agent-viewer')
+assert(hosted.TERM_PROGRAM === 'brumby', 'a hosted terminal did not identify as brumby')
 assert(hosted.ANTHROPIC_API_KEY === 'key' && hosted.DISPLAY === ':42', 'a hosted terminal lost an ordinary variable')
 
 // Anti-drift: each way this app's processes start must scrub, or the SDK's
 // default `process.env` hands the launcher's identity to every agent it spawns.
-for (const entry of ['bin/agent-viewer.mjs', 'bin/agent-viewer-coord-worker.mjs', 'tui/opentui/main.tsx', 'instrumentation.ts']) {
+for (const entry of ['bin/brumby.mjs', 'bin/brumby-coord-worker.mjs', 'tui/opentui/main.tsx', 'instrumentation.ts']) {
   const source = readFileSync(new URL(`../${entry}`, import.meta.url), 'utf8')
   assert(/^\s*scrubInheritedAgentIdentity\(\)/m.test(source), `${entry} does not scrub inherited agent identity`)
 }
@@ -52,7 +52,7 @@ const allocator = withTuiAllocatorEnv({ PATH: '/bin', MallocLargeCache: '1' })
 assert(allocator.MIMALLOC_PURGE_DELAY === '0' && allocator.MallocLargeCache === '1', 'allocator settings were not added, or replaced the user\'s own')
 dropTuiAllocatorEnv(allocator)
 assert(JSON.stringify(allocator) === JSON.stringify({ PATH: '/bin', MallocLargeCache: '1' }), 'the TUI passes its allocator settings on, or dropped the user\'s own')
-for (const launcher of ['bin/agent-viewer.mjs', 'lib/terminalSession.ts']) {
+for (const launcher of ['bin/brumby.mjs', 'lib/terminalSession.ts']) {
   assert(/withTuiAllocatorEnv\(\w/.test(readFileSync(new URL(`../${launcher}`, import.meta.url), 'utf8')), `${launcher} starts the TUI without its allocator settings`)
 }
 assert(/^dropTuiAllocatorEnv\(\)/m.test(readFileSync(new URL('../tui/opentui/main.tsx', import.meta.url), 'utf8')), 'the TUI keeps its allocator settings for what it starts')

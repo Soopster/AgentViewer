@@ -36,7 +36,7 @@ type PiActivityState = {
 declare global {
   // Keep status subscribers connected across Next.js development reloads.
   // eslint-disable-next-line no-var
-  var __agentViewerPiActivityState: PiActivityState | undefined
+  var __brumbyPiActivityState: PiActivityState | undefined
 }
 
 const MAX_EVENTS = 40
@@ -58,8 +58,8 @@ function createState(): PiActivityState {
   }
 }
 
-const state = globalThis.__agentViewerPiActivityState
-  ?? (globalThis.__agentViewerPiActivityState = createState())
+const state = globalThis.__brumbyPiActivityState
+  ?? (globalThis.__brumbyPiActivityState = createState())
 
 function publish(patch: Partial<Omit<PiActivitySnapshot, 'revision' | 'updatedAt'>>, event?: Omit<PiActivityEvent, 'id' | 'timestamp'>): void {
   const events = event

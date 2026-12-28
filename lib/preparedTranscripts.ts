@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 import { chmod, mkdir, readFile, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
-const DIRECTORY = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data', 'prepared-transcripts')
+const DIRECTORY = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'prepared-transcripts')
 export const PREPARED_TOTAL_BYTES = 192 * 1024 * 1024
 /** One transcript may not push out most of the others. */
 export const PREPARED_FILE_BYTES = 24 * 1024 * 1024

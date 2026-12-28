@@ -223,7 +223,7 @@ export function TaskRail({
         </span>
         <button
           type="button"
-          className="av-hover-control"
+          className="brumby-hover-control"
           onClick={onClose}
           aria-label="Close task panel"
           style={{
@@ -342,7 +342,7 @@ function WorkflowRunRow({
       {onStop && (
         <button
           type="button"
-          className="av-hover-control"
+          className="brumby-hover-control"
           onClick={(e) => { e.stopPropagation(); onStop() }}
           title={`Stop workflow ${run.name}`}
           aria-label={`Stop workflow ${run.name}`}
@@ -371,7 +371,7 @@ function WorkflowRunRow({
       )}
       <button
         type="button"
-        className="av-hover-control"
+        className="brumby-hover-control"
         onClick={onJump}
         title={[run.name, detail, meta.join(' · ')].filter(Boolean).join('\n')}
         style={{
@@ -497,7 +497,7 @@ function TaskRailRow({
       {onStop && (
         <button
           type="button"
-          className="av-hover-control"
+          className="brumby-hover-control"
           onClick={(e) => { e.stopPropagation(); onStop() }}
           title={`Stop task #${task.id}`}
           aria-label={`Stop task #${task.id}`}
@@ -526,7 +526,7 @@ function TaskRailRow({
       )}
       <button
         type="button"
-        className="av-hover-control"
+        className="brumby-hover-control"
         onClick={onJump}
         title={taskTooltip(task, title, detail, meta)}
         style={{
@@ -613,7 +613,7 @@ function TaskRailRow({
       </div>
       </button>
       {onReadOutput && (
-        <button type="button" className="av-hover-control" aria-expanded={showOutput} onClick={() => setShowOutput((open) => !open)}
+        <button type="button" className="brumby-hover-control" aria-expanded={showOutput} onClick={() => setShowOutput((open) => !open)}
           style={{ border: 'none', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer', padding: '0 12px 6px 32px', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10 }}>
           {showOutput ? '▾ output' : '▸ output'}
         </button>

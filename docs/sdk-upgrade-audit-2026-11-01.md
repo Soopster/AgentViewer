@@ -25,7 +25,7 @@ agent releases. Updating the coding SDK does not provide an upgraded Pi server.
 ## Compatibility changes included
 
 - ACP 2's default entry point now validates only stable ACP v1 features. All
-  Agent Viewer ACP imports explicitly select `/unstable`, preserving the
+  Brumby ACP imports explicitly select `/unstable`, preserving the
   existing resume, capability and elicitation contract. This does **not**
   change the negotiated protocol to ACP v2. See the installed SDK's
   `MIGRATION_STABLE_UNSTABLE.md` and the
@@ -42,7 +42,7 @@ agent releases. Updating the coding SDK does not provide an upgraded Pi server.
   actionable hint in live messages, saved messages and terminal result cards.
 
 OpenTUI 0.8.1 supports Bun >=1.3.14, or Node >=26.4.0 with its Node FFI setup.
-Agent Viewer's terminal entry point still runs on Bun; checks here used Bun
+Brumby's terminal entry point still runs on Bun; checks here used Bun
 1.4.2. Do not infer Node terminal-runtime support from the web type check.
 Some registry responses still label OpenTUI core 0.5.10 as `latest`; the
 verified 0.8.1 release matches the React package's exact core dependency.
@@ -72,7 +72,7 @@ Source: installed 0.3.316 `SDKControlGetContextUsageResponse` and `ModelUsage`;
 
 ### 2. Copilot deferred tool namespaces — implemented
 
-Coordinator tools declare the `agent_viewer_coordinator` namespace and retain
+Coordinator tools declare the `brumby_coordinator` namespace and retain
 individual names, handlers, role filtering and participant identity. Status,
 inbox, claim, completion and messaging are marked `defer: never`; secondary
 tools use the SDK's `auto` policy. Models without namespace/deferred discovery
@@ -113,7 +113,7 @@ and installed `AskUserQuestionOutput` / init capability documentation.
 
 ### 4. Claude native spare processes — opt-in prototype
 
-Set `AGENT_VIEWER_CLAUDE_NATIVE_PREWARM=1` on the web/TUI server process to
+Set `BRUMBY_CLAUDE_NATIVE_PREWARM=1` on the web/TUI server process to
 replace pending-chat composer prewarming with SDK-native `prewarm()` / `claim()`.
 Default behavior remains the existing persistent `query()` pool. The lighter
 `/core` import migration remains deferred.
@@ -139,7 +139,7 @@ Existing sessions are never resumed merely to prepare a native spare.
 
 `readMemoryDiagnostics()` exposes ready/initializing counts, hits, misses,
 failures, and last initialization/claim durations. The SDK documents roughly
-230–260 MB per parked spare; this has not been measured in Agent Viewer. This
+230–260 MB per parked spare; this has not been measured in Brumby. This
 alpha API also refuses some project settings (for example project-level `env`
 or `model`), so those projects may consistently fall back. Host configuration
 is a snapshot at preparation; restart after changing host settings or signing
@@ -202,7 +202,7 @@ Source: installed 2.4.0 skill extension declarations and the
 Pi 1.4 uses the model output limit for compaction/branch summaries, queues
 codemode work when workers are busy, fixes transcript recovery after truncated
 tool calls, and preserves prompt caches in more cases. These are runtime
-benefits of the package update, not new Agent Viewer UI features. Classifier
+benefits of the package update, not new Brumby UI features. Classifier
 image input is available too, but is lower priority for a session viewer.
 See the installed 1.3/1.4 changelog and
 [Pi 1.4 release notes](https://github.com/earendil-works/pi/releases/tag/v1.4.0).

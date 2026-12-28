@@ -62,7 +62,7 @@ async function acquireLock(dataDir: string) {
 async function installCopy(bundle: SkillBundle, root: SkillRoot, skill: InstalledSkill, target: SkillCopyTarget, backupDir: string, signal?: AbortSignal): Promise<SkillCopyReceipt['results'][number]> {
   const destination = await safeDestination(root, skill.key)
   await mkdir(root.path, { recursive: true })
-  const work = await mkdtemp(path.join(path.dirname(root.path), '.agent-viewer-skills-'))
+  const work = await mkdtemp(path.join(path.dirname(root.path), '.brumby-skills-'))
   const staged = path.join(work, 'new'), old = path.join(work, 'previous')
   let moved = false, installed = false, recoveryNeeded = false
   try {

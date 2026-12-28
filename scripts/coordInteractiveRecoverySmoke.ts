@@ -45,7 +45,7 @@ if (!phase) {
     const lead = await coord.sessionCoordinatorIdentity('lead-chat', 'codex')
     const delegated = await coord.createExternalProtocolTask(lead, { assignTo: 'auto', title: 'Inspect fixture', detail: 'Read-only review' })
     await until(() => starts === 1)
-    const controller = globalThis.__agentViewerCoordinatorControllers!.get(lead.runId)!
+    const controller = globalThis.__brumbyCoordinatorControllers!.get(lead.runId)!
     await coord.reportExternalProtocolProgress(controller.sdkIdentities.get(delegated.delegation!.agentId)!, { taskId: delegated.task!.id, status: 'working' })
     // Deliberately exit without stopping or settling the provider stream.
     process.exit(0)

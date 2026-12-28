@@ -3,8 +3,8 @@ import type { PluginBehaviorModule, PluginToolHandler } from '../../lib/plugins/
 
 /** How an agent runs the CLI from its shell. */
 const advisorCommand = (env: NodeJS.ProcessEnv = process.env) => {
-  const entry = env.AGENT_VIEWER_BIN
-  return entry ? `node ${/^[\w./:-]+$/.test(entry) ? entry : JSON.stringify(entry)} advisor` : 'agent-viewer advisor'
+  const entry = env.BRUMBY_BIN
+  return entry ? `node ${/^[\w./:-]+$/.test(entry) ? entry : JSON.stringify(entry)} advisor` : 'brumby advisor'
 }
 
 const advisor = () => import('../../lib/advisor/service').then(module => module.nativeAdvisor())

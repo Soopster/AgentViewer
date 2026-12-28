@@ -38,6 +38,6 @@ Plugins can supply the same options through `transcriptViews`. This example keep
 }
 ```
 
-Web themes can set `--av-system-font`, `--av-card-radius`, `--av-selected-card` and `--av-send-fill` in their CSS declarations.
+Web themes can set `--brumby-system-font`, `--brumby-card-radius`, `--brumby-selected-card` and `--brumby-send-fill` in their CSS declarations.
 
 Both renderers recognize usage limits during retries and in the last failed reply. On Web, the usage banner offers timed actions when a reset time is available. Snooze hides the session until reset. With Schedules enabled, Resume at reset creates a one-time continuation in the same session. The scheduler must be running at reset or within the following 15 minutes. Manage or cancel it in Schedules. If the provider already plans to resume, the banner shows that time and omits the scheduling action.

@@ -15,8 +15,8 @@ renderers, without shipping renderer code.
 5. A rule on disk is watched: editing it clears cached cards (a transcript already on screen updates when it
    next reloads its window).
 
-Recipes live in `$AGENT_VIEWER_UI_RECIPES_DIR`, else `$XDG_CONFIG_HOME/agent-viewer/ui-recipes`, else
-`~/.config/agent-viewer/ui-recipes`: one `<id>.json` per rule.
+Recipes live in `$BRUMBY_UI_RECIPES_DIR`, else `$XDG_CONFIG_HOME/brumby/ui-recipes`, else
+`~/.config/brumby/ui-recipes`: one `<id>.json` per rule.
 
 ## A rule
 ```json
@@ -42,8 +42,8 @@ lower count default`. There is no code and no expression language.
 
 ## Designing a card
 - **With an agent:** *Design card* (`g` in the TUI) puts the request in the composer. The agent writes the file,
-  runs `agent-viewer cards check <file>` (exit 1 and the reasons if it is not usable) and `agent-viewer cards preview <id>`,
-  and leaves it a draft. `agent-viewer cards list|enable|disable` flip rules from a shell. The `adaptive-ui` skill
+  runs `brumby cards check <file>` (exit 1 and the reasons if it is not usable) and `brumby cards preview <id>`,
+  and leaves it a draft. `brumby cards list|enable|disable` flip rules from a shell. The `adaptive-ui` skill
   (`.agents/skills/adaptive-ui`) teaches the format.
 - **In place:** *Design here* (`h`) asks a model with no tools, no persistence and no setting sources (the one-shot
   `lib/plugins/modelService.ts`), validates the reply as a rule, feeds refusals back for up to three tries and writes a
@@ -55,9 +55,9 @@ Ideas taken from a shared design for self-describing UIs (a capability contract 
 rewrites, explanations grounded in the spec, authority levels, an audit trail):
 
 - **One vocabulary, generated.** `lib/adaptiveUi/vocabulary.ts` describes each block (what it is for, when to use it),
-  binding and formatter once. The design request, `agent-viewer cards schema` and the docs come from it, and
+  binding and formatter once. The design request, `brumby cards schema` and the docs come from it, and
   `adaptiveVocabularySmoke` fails if the validator and the vocabulary disagree in either direction.
-- **Patches, not rewrites.** `agent-viewer cards show <id>` prints a rule with its `revision`; `cards patch <id> <file|->`
+- **Patches, not rewrites.** `brumby cards show <id>` prints a rule with its `revision`; `cards patch <id> <file|->`
   applies `{ "baseRevision": N, "operations": [set-title, set-tone, replace-block, insert-block, remove-block, set-rationale] }`.
   A patch against a stale revision is a conflict (exit 4), not an overwrite. A patched rule always goes back to `draft`,
   and no operation can change what it matches, add a control or replace a built-in card. In the gallery, **Change**
@@ -104,8 +104,8 @@ palette (**Adaptive UI cards**), from the side-panel launcher, or from the butto
 
 ## Learning from past sessions
 The live read path sees a call once and keeps three samples. **Learn from past sessions** (the gallery's button, `l` in the
-TUI, `agent-viewer cards learn`) reads the sessions already on this machine and keeps *statistics*, in
-`.agent-viewer-data/adaptive-ui/corpus.json`:
+TUI, `brumby cards learn`) reads the sessions already on this machine and keeps *statistics*, in
+`.brumby-data/adaptive-ui/corpus.json`:
 - per tool: calls, failures, how often results are JSON, typical and largest size, which argument sets it is called with,
   and a few representative redacted samples (one failure among them);
 - per result field: the share of results it is present in, its types, list lengths, and for a field whose values *repeat*
@@ -122,7 +122,7 @@ tools are not tracked. What it feeds:
   (`result.json.owner was never present in 213 past JSON results`) is refused and the model is told why; one present in
   under half the results is a warning in the gallery's Preview, `cards preview` and the Why view. Under 8 calls it says
   nothing: a handful is not evidence.
-- `agent-viewer cards profile <tool>` prints the profile.
+- `brumby cards profile <tool>` prints the profile.
 Only the default provider instance of each provider is read.
 
 ## Automatic drafts (opt-in)
@@ -135,7 +135,7 @@ state.
 ## Tools for agents
 Plugins and mods can give agents operations of their own (`lib/plugins/pluginTools.ts`). A manifest or `plugin.json` declares
 `tools: [{ name, description, scope: "read" | "write", fields }]`, with flat string / number / boolean / enum fields, and
-the plugin's server module exports `tools: { name: handler }`. The agent-viewer MCP bridge lists them at start-up and
+the plugin's server module exports `tools: { name: handler }`. The brumby MCP bridge lists them at start-up and
 every 30 s (so a plugin turned off or a mod reloaded changes the list, and the SDK sends `tools/list_changed`) and runs a
 call through `POST /api/plugins/tools`. An agent sees `<plugin_id>_<tool>`, typed from the declaration. Arguments are
 checked there too and an argument the declaration lacks is refused, never dropped; a result is bounded to 16,000 characters;
@@ -162,7 +162,7 @@ your own with the same id wins. Every mod needs a server module, so a rules-only
 
 ## Reload
 Mods reload when their files change (`lib/plugins/modWatch.ts`: source-like files only, at most one reload every
-3s, `AGENT_VIEWER_MODS_WATCH=0` turns it off), on **Reload mods** in the palette, or with `agent-viewer mods reload`.
+3s, `BRUMBY_MODS_WATCH=0` turns it off), on **Reload mods** in the palette, or with `brumby mods reload`.
 A rule file edited on disk clears cached cards. Bundled plugins' own code reloads through Next's dev reload (Web) or
 `npm run tui:dev`.
 
@@ -174,7 +174,7 @@ A rule file edited on disk clears cached cards. Bundled plugins' own code reload
 
 ## Not done
 `transcriptCard` for blocks other than system messages (text, thinking, slash commands), and plugin tools for sessions hosted inside
-the app (only the stdio MCP bridge carries them; the `agent-viewer cards` CLI and the skill cover those).
+the app (only the stdio MCP bridge carries them; the `brumby cards` CLI and the skill cover those).
 
-Project-scoped recipes (`<repo>/.agent-viewer/ui-recipes`) are deliberately not loaded: a cloned repository would decide how
+Project-scoped recipes (`<repo>/.brumby/ui-recipes`) are deliberately not loaded: a cloned repository would decide how
 your tool calls look. If they are added they should arrive as drafts to adopt, like a design from an agent.

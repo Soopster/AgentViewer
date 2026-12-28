@@ -10,18 +10,18 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
-const smokeRoot = mkdtempSync(path.join(tmpdir(), 'agent-viewer-coord-smoke-'))
+const smokeRoot = mkdtempSync(path.join(tmpdir(), 'brumby-coord-smoke-'))
 const smokeRepo = path.join(smokeRoot, 'main')
 const agentWorktreePath = path.join(smokeRoot, 'agent-worktree')
 mkdirSync(smokeRepo)
 execFileSync('git', ['init', '-q'], { cwd: smokeRepo })
 writeFileSync(path.join(smokeRepo, 'agent-change.txt'), 'baseline\n')
 execFileSync('git', ['add', '.'], { cwd: smokeRepo })
-execFileSync('git', ['-c', 'user.name=Agent Viewer', '-c', 'user.email=agent-viewer@example.invalid', 'commit', '-qm', 'baseline'], { cwd: smokeRepo })
+execFileSync('git', ['-c', 'user.name=Brumby', '-c', 'user.email=brumby@example.invalid', 'commit', '-qm', 'baseline'], { cwd: smokeRepo })
 execFileSync('git', ['worktree', 'add', '-q', '-b', 'agent/x', agentWorktreePath], { cwd: smokeRepo })
 writeFileSync(path.join(agentWorktreePath, 'agent-change.txt'), 'changed by nova\n')
 execFileSync('git', ['add', '.'], { cwd: agentWorktreePath })
-execFileSync('git', ['-c', 'user.name=Agent Viewer', '-c', 'user.email=agent-viewer@example.invalid', 'commit', '-qm', 'agent committed change'], { cwd: agentWorktreePath })
+execFileSync('git', ['-c', 'user.name=Brumby', '-c', 'user.email=brumby@example.invalid', 'commit', '-qm', 'agent committed change'], { cwd: agentWorktreePath })
 writeFileSync(path.join(agentWorktreePath, 'agent-change.txt'), 'changed again by nova\n')
 process.chdir(smokeRepo)
 
@@ -34,7 +34,7 @@ await listTuiProtocolRuns()
 // eval-indirected like agentCoordination's own opener: `bun:sqlite` has no
 // type declarations under tsconfig.opentui, and the bundler must not see it.
 const { Database } = await (0, eval)('import("bun:sqlite")') as { Database: new (file: string) => any }
-const db = new Database(path.join(process.cwd(), '.agent-viewer-data', 'agent-coordination', 'coordination.sqlite'))
+const db = new Database(path.join(process.cwd(), '.brumby-data', 'agent-coordination', 'coordination.sqlite'))
 const ts = new Date().toISOString()
 const oldTs = new Date(Date.now() - 60_000).toISOString()
 db.exec(`INSERT INTO protocol_runs (id, prompt, status, provider, base_cwd, max_agents, lead_agent_id, created_at, updated_at)
@@ -92,8 +92,8 @@ let openedSessionAgent: string | null = null
 let newRunRequests = 0
 let watchedRunId: string | null = null
 let handleKey: ((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => void) | null = null
-const smokeWidth = Number.parseInt(process.env.AGENT_VIEWER_COORD_SMOKE_WIDTH ?? '120', 10)
-const smokeHeight = Number.parseInt(process.env.AGENT_VIEWER_COORD_SMOKE_HEIGHT ?? '40', 10)
+const smokeWidth = Number.parseInt(process.env.BRUMBY_COORD_SMOKE_WIDTH ?? '120', 10)
+const smokeHeight = Number.parseInt(process.env.BRUMBY_COORD_SMOKE_HEIGHT ?? '40', 10)
 const { captureCharFrame, captureSpans, mockMouse } = await testRender(
   <CoordinationPopover
     theme={LIGHT_THEME}
@@ -204,7 +204,7 @@ if (missing.length > 0) {
 }
 
 const frame = captureCharFrame()
-if (process.env.AGENT_VIEWER_COORD_SMOKE_FRAME === '1') console.log(frame)
+if (process.env.BRUMBY_COORD_SMOKE_FRAME === '1') console.log(frame)
 if (!frame.includes('nova') || !frame.includes('finding') || !frame.includes('1 focus')) {
   console.error('Agent control center did not render agent, activity, and keyboard controls together')
   process.exit(1)

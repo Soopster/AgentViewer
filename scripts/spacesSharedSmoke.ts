@@ -1,4 +1,4 @@
-// The terminal app and the Web server both write .agent-viewer-data/spaces.json. A running
+// The terminal app and the Web server both write .brumby-data/spaces.json. A running
 // TUI holds the whole state in memory, so without merging it would write over every change
 // the Web made. This drives a real SpacesController and the Web route against one directory.
 import assert from 'node:assert/strict'
@@ -8,7 +8,7 @@ import path from 'node:path'
 import { SpacesController } from '../tui/opentui/spacesStore'
 import { mergeSpacesState, parseSpacesState, spacesFile, type SpacesState } from '../lib/spaces/state'
 
-const root = mkdtempSync(path.join(tmpdir(), 'agent-viewer-spaces-shared-'))
+const root = mkdtempSync(path.join(tmpdir(), 'brumby-spaces-shared-'))
 const other = path.join(root, 'other-project'); mkdirSync(other)
 process.chdir(root)
 const route = await import('../app/api/spaces/route')

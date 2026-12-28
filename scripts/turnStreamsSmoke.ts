@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createSseFrameReader, type SseFrame } from '../lib/composerStream'
 
-const root = mkdtempSync(path.join(tmpdir(), 'agent-viewer-turn-streams-'))
+const root = mkdtempSync(path.join(tmpdir(), 'brumby-turn-streams-'))
 const cwd = path.join(root, 'work')
 mkdirSync(cwd)
 process.chdir(cwd)

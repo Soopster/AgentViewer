@@ -1,4 +1,4 @@
-# Running Spec Kit inside Agent Viewer
+# Running Spec Kit inside Brumby
 
 The command files under `<spec-kit>/commands/` are GitHub Spec Kit's, unchanged. Read them with these translations.
 
@@ -18,4 +18,4 @@ The command files under `<spec-kit>/commands/` are GitHub Spec Kit's, unchanged.
 - **`handoffs`** in the front matter are suggestions for the next step; never run the next stage yourself.
 - **Questions** go to the user in your reply (or your ask-the-user tool). End your turn and wait for the answer.
 - Keep the artifact formats exactly: task lines `- [ ] T001 [P] [US1] description with file path`, requirement ids
-  `FR-001`, success criteria `SC-001`, unknowns `[NEEDS CLARIFICATION: question]`. Agent Viewer reads them.
+  `FR-001`, success criteria `SC-001`, unknowns `[NEEDS CLARIFICATION: question]`. Brumby reads them.

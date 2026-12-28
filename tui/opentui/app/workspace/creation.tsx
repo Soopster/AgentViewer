@@ -79,7 +79,7 @@ export function useSessionCreation({ props, shell, selection, interaction, lifec
     setComposerPreparingTargetKey, composerPreparingTargetKeyRef,
   } = shell
   const {
-    sessions, runningSessionsCell, waitingSessionsCell, viewerAttentionNotesCell, otherWorkspaceOpenSessions,
+    sessions, runningSessionsCell, waitingSessionsCell, brumbyAttentionNotesCell, otherWorkspaceOpenSessions,
     setSelectedSessionKey, sessionDetail,
   } = selection
   const {
@@ -328,8 +328,8 @@ export function useSessionCreation({ props, shell, selection, interaction, lifec
   }, target, text))
 
   const copyCoordinationJoinCommand = useStableEvent((runId: string) => {
-    const attachUrl = process.env.AGENT_VIEWER_ATTACH?.trim().replace(/\/+$/, '') || 'http://127.0.0.1:3000'
-    const command = `agent-viewer coord worker --join ${runId} --name <name> --provider codex --attach ${attachUrl}`
+    const attachUrl = process.env.BRUMBY_ATTACH?.trim().replace(/\/+$/, '') || 'http://127.0.0.1:3000'
+    const command = `brumby coord worker --join ${runId} --name <name> --provider codex --attach ${attachUrl}`
     if (NATIVE_OSC_ENABLED && renderer.capabilities?.osc52 !== false) {
       renderer.copyToClipboardOSC52(command)
       later.showNotice('info', 'External CLI join command copied', 4000)
@@ -384,7 +384,7 @@ export function useSessionCreation({ props, shell, selection, interaction, lifec
   const notifyTeamEvent = useStableEvent((title: string, body: string) => {
     if (NATIVE_OSC_ENABLED && renderer.capabilities?.notifications !== false) {
       try {
-        renderer.triggerNotification(toBmpSafe(body), toBmpSafe(`agent-viewer · ${title}`))
+        renderer.triggerNotification(toBmpSafe(body), toBmpSafe(`brumby · ${title}`))
       } catch {
         // terminal doesn't support OSC notifications — silently ignore
       }
@@ -429,13 +429,13 @@ export function useSessionCreation({ props, shell, selection, interaction, lifec
     return byKey
   }, [pendingPermissions])
   const { publish: publishApplicationActivity, observesActivity } = useApplicationPlugins('tui', tuiApplicationPlugins, applicationServices)
-  const activitySessionsCell = useDerivedCell([runningSessionsCell, waitingSessionsCell, viewerAttentionNotesCell], () => {
-    const runningSessions = runningSessionsCell.get(), waitingSessions = waitingSessionsCell.get(), viewerAttentionNotes = viewerAttentionNotesCell.get()
+  const activitySessionsCell = useDerivedCell([runningSessionsCell, waitingSessionsCell, brumbyAttentionNotesCell], () => {
+    const runningSessions = runningSessionsCell.get(), waitingSessions = waitingSessionsCell.get(), brumbyAttentionNotes = brumbyAttentionNotesCell.get()
     if (!runningRegistryReady || !observesActivity) return null
     // A turn in another workspace may be in neither this listing nor these tabs: it is named from that
     // workspace's open sessions, and failing that by the registry's own reference, so it can still be opened.
     const listed = new Map([...otherWorkspaceOpenSessions, ...openTabSessions, ...sessions].map(session => [sessionKey(session), { key: sessionKey(session), title: formatSessionTitle(session), cwd: session.cwd ?? null as string | null, target: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId } }]))
-    for (const ref of [...runningSessions, ...waitingSessions, ...viewerAttentionNotes]) {
+    for (const ref of [...runningSessions, ...waitingSessions, ...brumbyAttentionNotes]) {
       const key = sessionKey(ref)
       if (!listed.has(key)) listed.set(key, { key, title: '', cwd: null, target: { provider: ref.provider ?? 'claude', providerInstanceId: ref.providerInstanceId, sessionId: ref.sessionId } })
     }
