@@ -92,7 +92,7 @@ function Lines({ lines, empty }: { lines: ReadonlyArray<Line & { key: string }>;
   const theme = useTheme()
   const { bottom } = useSafeAreaInsets()
   const items = useMemo(() => lines.map(({ key, ...line }): ListItem<LineRows> => ({ type: 'line', key: `${key}:${line.text.length}:${line.detail ?? ''}`, data: line })), [lines])
-  const rows = useRows<LineRows>(items, ['line'])
+  const rows = useRows<LineRows>(items, ['line'], true)
   if (!lines.length) return <Text fontSize={16} color={theme.muted} textAlign="center" layout={{ paddingTop: 40, paddingHorizontal: 32 }}>{empty}</Text>
   return <List dataSource={rows} renderers={lineRenderers} estimatedItemSize={48} layout={{ flex: 1 }} contentPadding={{ top: 0, bottom: bottom + 16 }} />
 }

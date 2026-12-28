@@ -1,5 +1,6 @@
 import { addDefaultParsers } from '@opentui/core'
 import type { FiletypeParserOptions } from '@opentui/core'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 type ParserSpec = {
@@ -71,6 +72,9 @@ const MARKDOWN_INJECTION_MAP: NonNullable<FiletypeParserOptions['injectionMappin
 }
 
 function assetPath(dir: string, filename: string): string {
+  // The desktop app's compiled program has no files beside it. It runs in the web server's folder,
+  // where scripts/prepareDesktopResources.mjs puts them.
+  if (/\$bunfs|~BUN/.test(import.meta.url)) return join(process.cwd(), 'tui/tree-sitter-assets', dir, filename)
   return fileURLToPath(new URL(`../tree-sitter-assets/${dir}/${filename}`, import.meta.url))
 }
 

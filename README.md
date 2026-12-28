@@ -429,9 +429,9 @@ Performance and memory harnesses for the terminal app include `tui:navperf`, `tu
 
 ### Packaging checks
 
-Run `npm run prepack` to check npm's file selection and `npm run security:smoke` to test nested workspace folders, static assets and symlinks. Use `npm run build` to assemble the standalone distribution. Raw Next output can contain local files until the final packaging step runs. For desktop releases, run `npm run desktop:build` from a clean checkout. Tauri checks the staged server and frontend before building and bundling.
+Run `npm run prepack` to check npm's file selection and `npm run security:smoke` to test nested workspace folders, static assets and symlinks. Use `npm run build` to assemble the standalone distribution. Raw Next output can contain local files until the final packaging step runs. For desktop releases, run `npm run desktop:build` from a clean checkout; `npm run desktop:build -- --bundles app` skips the disk image. The staged server is checked before it is bundled.
 
-Distribute only freshly built artifacts. Running a server or desktop app can create local data inside its working directory. Avoid repackaging a previously launched app or an old Cargo target directory.
+Distribute only freshly built artifacts. Running a server creates local data inside its working directory. On macOS and Linux the desktop app keeps its data in the user's application data folder instead. Avoid repackaging a previously launched app or an old Cargo target directory.
 
 ## Troubleshooting
 

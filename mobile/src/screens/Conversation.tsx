@@ -32,7 +32,7 @@ import { useSwipe } from '../ui/useSwipe'
 import { useTheme, viewPalette, ViewTheme } from '../ui/theme'
 import { rowKey, useRows } from '../ui/useRows'
 import { Composer } from './Composer'
-import { EntryView, SCALE, shape, type Entry } from './Entries'
+import { EntryView, SCALE, shape, unfinished, type Entry } from './Entries'
 import { Panel, type PanelState } from './Panel'
 import { PermissionCard } from './PermissionCard'
 import { SessionMenu } from './SessionMenu'
@@ -133,7 +133,7 @@ function Open({ machine, first, views, view }: { machine: Machine; first: Sessio
     const entries = arrange(wanted, view.look, flipped, running).map((drawn): ListItem<Rows> => ({
       type: 'entry', key: `${drawn.key}:${view.id}:${scale}:${shape(drawn)}`,
       data: {
-        drawn, look: view.look, scale, running, client,
+        drawn, look: view.look, scale, running: running && unfinished(drawn), client,
         onUse: canAct ? quote : undefined,
         toggle: () => {
           if (drawn.type === 'row' && drawn.row.kind === 'tool' && drawn.row.agent) { openAgent(drawn.row.agent); return }
@@ -145,7 +145,7 @@ function Open({ machine, first, views, view }: { machine: Machine; first: Sessio
     if (running) entries.push({ type: 'live', key: 'live', data: { text: doing(parsed.at(-1)), since: started, waiting: asking, open: watch } })
     return entries
   }, [client, started, asking, watch, parsed, view, flipped, running, earlier, loadingEarlier, loadEarlier, settings.textSize, settings.toolCalls, canAct, quote, openAgent])
-  const rows = useRows<Rows>(items, ['entry', 'earlier', 'live'])
+  const rows = useRows<Rows>(items, ['entry', 'earlier', 'live'], true)
   const last = items.at(-1)
   const others = useOthers(machine, key)
   const headerHeight = insets.top + HEADER_HEIGHT + (others.length ? switcherHeight : 0)

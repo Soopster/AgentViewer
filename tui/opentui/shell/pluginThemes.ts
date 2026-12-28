@@ -7,7 +7,7 @@ import { THEMES, THEME_LABELS } from '../app/themes'
 import { allPluginManifests, subscribeLocalPlugins } from '../../../lib/plugins/catalog'
 import { isPluginEnabled, subscribePluginEnablement } from '../../../lib/plugins/enablement'
 import type { PluginThemeSpec } from '../../../lib/plugins/types'
-import { registerTuiPluginTheme } from '../app/themes'
+import { batchTuiThemes, registerTuiPluginTheme } from '../app/themes'
 
 const registered = new Map<string, () => void>()
 const registeredSpecs = new Map<string, PluginThemeSpec>()
@@ -23,16 +23,18 @@ export function syncTuiPluginThemes(): void {
       if (manifest.themeMenu) packs.set(theme.id, manifest.themeMenu)
     }
   }
-  for (const [id, unregister] of registered) {
-    if (!wanted.has(id)) { unregister(); registered.delete(id); registeredSpecs.delete(id) }
-  }
-  for (const [id, theme] of wanted) {
-    if (registeredSpecs.get(id) === theme) continue
-    registered.get(id)?.()
-    const pack = packs.get(id)
-    try { registered.set(id, registerTuiPluginTheme({ ...(pack ? { pack } : {}), id, label: theme.label, category: theme.category, ...theme.tui, ...(theme.tui.label ? { menuLabel: theme.tui.label } : {}) })); registeredSpecs.set(id, theme) }
-    catch { registered.delete(id); registeredSpecs.delete(id) }
-  }
+  batchTuiThemes(() => {
+    for (const [id, unregister] of registered) {
+      if (!wanted.has(id)) { unregister(); registered.delete(id); registeredSpecs.delete(id) }
+    }
+    for (const [id, theme] of wanted) {
+      if (registeredSpecs.get(id) === theme) continue
+      registered.get(id)?.()
+      const pack = packs.get(id)
+      try { registered.set(id, registerTuiPluginTheme({ ...(pack ? { pack } : {}), id, label: theme.label, category: theme.category, ...theme.tui, ...(theme.tui.label ? { menuLabel: theme.tui.label } : {}) })); registeredSpecs.set(id, theme) }
+      catch { registered.delete(id); registeredSpecs.delete(id) }
+    }
+  })
   setViewThemeOptions(THEMES, id => THEME_LABELS[id] ?? id)
 }
 

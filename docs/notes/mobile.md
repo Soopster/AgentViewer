@@ -41,6 +41,16 @@ It imports `lib/` by relative path. Import only modules that reach no Node API, 
 - A build prints one warning about `CKShareMetadata` from Nitro UI's own module. Importing CloudKit does not remove it.
 - `nitro-ui ios --build-only` drops entitlements, and the Keychain then fails with -34018. Build for the simulator with `xcodebuild` and ad-hoc signing (`CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO`).
 
+## Rows and repeated updates
+
+- **A list redraws a row whenever its object is new**, and every transcript update makes all rows again. `useRows(…, true)` compares by content (`src/api/same.ts`), which took an update of a 560-message session from 235 redrawn rows to about 1. Two functions count as equal there, so a row's callbacks may use only the row's own fields, state setters and stable events; leave it off where the machine can change under a screen.
+- `Entry.running` is true only for rows still without a result. Passing the session's own running state to every row redraws them all at each start and stop.
+- The server repeats an unchanged runtime frame every 5 seconds. `src/state/activity.ts` drops it.
+
+## TestFlight
+
+The app archives for a device (`xcodebuild archive`, Release) and has its privacy manifest. Uploading needs a paid Apple Developer team signed in to Xcode, or an App Store Connect API key on disk, and an app record for `com.soopster.brumby`.
+
 ## Icon
 
 The web icon's prompt mark, redrawn as vectors. iOS: `ios/NitroUI/AppIcon.icon` (Icon Composer; Xcode makes the dark, tinted and older sizes). Android: `drawable/ic_launcher_{background,foreground,monochrome}.xml`. The mark is the same outline in both, so change them together.

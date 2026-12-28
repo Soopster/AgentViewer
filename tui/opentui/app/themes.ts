@@ -75,6 +75,25 @@ export function isPluginThemeId(value: unknown): value is string { return typeof
 export function subscribePluginThemes(listener: () => void): () => void { pluginThemeListeners.add(listener); return () => { pluginThemeListeners.delete(listener) } }
 export function isRegisteredPluginTheme(id: string): boolean { return THEMES.includes(id) && !BUILTIN_THEME_IDS.has(id) }
 
+let batching = false
+let changed = false
+/** Sorts the menus and tells listeners once for all the themes `run` registers or removes, not once for each. */
+export function batchTuiThemes(run: () => void): void {
+  if (batching) { run(); return }
+  batching = true
+  try { run() } finally {
+    batching = false
+    if (changed) themesChanged()
+  }
+}
+
+function themesChanged(): void {
+  if (batching) { changed = true; return }
+  changed = false
+  sortThemeMenus()
+  for (const listener of pluginThemeListeners) listener()
+}
+
 /**
  * Menu order is by label within each group, never by registration order: which
  * plugin loaded first (or whether one was toggled) must not reshuffle the menu.
@@ -110,9 +129,8 @@ export function registerTuiPluginTheme(spec: TuiPluginThemeSpec): () => void {
   THEME_DESCRIPTIONS[spec.id] = spec.description ?? `Plugin theme · ${spec.label}`
   const known = THEMES.includes(spec.id)
   const modes = spec.pack ? packModes(spec.pack, spec.category) : spec.menu === 'omz' ? OMZ_MODES : spec.category === 'light' ? LIGHT_MODES : DARK_MODES
-  if (!known) modes.push(spec.id)
-  sortThemeMenus()
-  for (const listener of pluginThemeListeners) listener()
+  if (!known) { modes.push(spec.id); THEMES.push(spec.id) }
+  themesChanged()
   return () => unregisterTuiPluginTheme(spec.id)
 }
 
@@ -124,6 +142,6 @@ export function unregisterTuiPluginTheme(id: string): void {
   for (const list of modeLists()) { const at = list.indexOf(id); if (at >= 0) list.splice(at, 1) }
   const empty = THEME_GROUPS.findIndex(group => group.pack && !group.themes.length)
   if (empty >= 0) THEME_GROUPS.splice(empty, 1)
-  sortThemeMenus()
-  for (const listener of pluginThemeListeners) listener()
+  THEMES.splice(THEMES.indexOf(id), 1)
+  themesChanged()
 }

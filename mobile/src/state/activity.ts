@@ -2,6 +2,7 @@ import { extractPendingPermissions, type PendingPermission } from '../../../lib/
 import type { RunningSessionRef, Session } from '../../../lib/types'
 import { keepStream, type Connection } from '../api/liveStream'
 import type { Machine } from '../api/pairing'
+import { same } from '../api/same'
 import { sessionKey } from '../api/session'
 import { clientFor, machines, activeMachine } from './machines'
 import { createStore } from './store'
@@ -33,7 +34,11 @@ export async function refreshSessions(): Promise<void> {
   try {
     const answer = await clientFor(machine).json<{ sessions: Session[] }>('/api/sessions?provider=all&limit=200')
     if (activeMachine(machines.get()) !== machine) return
-    sessionList.set({ machine: machine.id, sessions: answer.sessions, loading: false })
+    // One that has not changed is kept, so nothing that shows it is drawn again.
+    const before = new Map(sessions?.map(session => [sessionKey(session), session]))
+    const next = answer.sessions.map(session => { const old = before.get(sessionKey(session)); return old && same(old, session) ? old : session })
+    const unchanged = sessions?.length === next.length && next.every((session, at) => session === sessions[at])
+    sessionList.set({ machine: machine.id, sessions: unchanged ? sessions : next, loading: false })
   } catch (error) {
     if (activeMachine(machines.get()) !== machine) return
     sessionList.set({ machine: machine.id, sessions, loading: false, error: error instanceof Error ? error.message : String(error) })
@@ -43,6 +48,7 @@ export async function refreshSessions(): Promise<void> {
 function follow(machine: Machine): () => void {
   activity.set({ machine: machine.id, connection: 'connecting', running: null })
   let runningKeys = ''
+  let shown = ''
   const stop = keepStream({
     client: clientFor(machine),
     path: () => '/api/sessions/running?stream=1',
@@ -56,8 +62,13 @@ function follow(machine: Machine): () => void {
     },
     onFrame: ({ event, data }) => {
       if (event !== 'runtime') return
+      const refs = (data as RuntimeFrame).running
+      // The computer repeats itself every few seconds. Saying it again would draw every screen again.
+      const said = JSON.stringify(refs)
+      if (said === shown && activity.get().running) return
+      shown = said
       const running = new Map<string, readonly PendingPermission[]>()
-      for (const ref of (data as RuntimeFrame).running) {
+      for (const ref of refs) {
         running.set(sessionKey(ref), extractPendingPermissions([...ref.pendingPrompts, ...ref.pendingPermissions], ref))
       }
       activity.set({ machine: machine.id, connection: 'live', running })

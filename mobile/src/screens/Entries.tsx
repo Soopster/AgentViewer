@@ -14,7 +14,7 @@ import { useStableEvent } from '../ui/useStableEvent'
 export const SCALE: Record<Settings['textSize'], number> = { small: 0.88, normal: 1, large: 1.18 }
 
 /** `onUse` puts text a person held in the message box; without one it can only be copied, read aloud or dragged. */
-export type Entry = { drawn: Drawn; look: Look; scale: number; running: boolean; toggle: () => void; /** Where pictures come from. */ client: Client; onUse?: ((text: string) => void) | undefined }
+export type Entry = { drawn: Drawn; look: Look; scale: number; /** Its turn is at work and it has no result yet. */ running: boolean; toggle: () => void; /** Where pictures come from. */ client: Client; onUse?: ((text: string) => void) | undefined }
 type NativeView = Parameters<NonNullable<typeof phone>['offerText']>[0]
 
 function Offered({ text, onUse, children }: { text: string; onUse: Entry['onUse']; children: ReactNode }) {
@@ -162,6 +162,9 @@ function Row({ entry }: { entry: Entry }) {
     }
   }
 }
+
+/** Only these look different while a turn runs, so only they are drawn again when it starts or ends. */
+export const unfinished = (drawn: Drawn) => drawn.type === 'calls' ? drawn.state === 'running' : drawn.type === 'row' && drawn.row.kind === 'tool' && drawn.row.state === 'running'
 
 /** Everything that can change a row's height, so it can go in the row's key. See useRows. */
 export function shape(drawn: Drawn): string {

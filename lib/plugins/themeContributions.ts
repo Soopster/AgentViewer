@@ -4,7 +4,7 @@ import { THEMES, THEME_META } from '../themes'
 // contribute themes: bundled or local, registered while enabled, removed when
 // the plugin is disabled, unloaded or stops declaring one. The terminal's twin
 // is tui/opentui/shell/pluginThemes.ts.
-import { registerTheme } from '../themes'
+import { batchThemes, registerTheme } from '../themes'
 import { allPluginManifests, PLUGIN_MANIFESTS, subscribeLocalPlugins } from './catalog'
 import { isPluginEnabled, subscribePluginEnablement } from './enablement'
 import { isLocalManifest } from './localManifest'
@@ -26,18 +26,20 @@ export function syncPluginThemes(): void {
     if (!manifest.themes || !isPluginEnabled(manifest.id)) continue
     for (const theme of manifest.themes) if (theme.css) wanted.set(theme.id, { spec: theme as WebTheme, menu: manifest.themeMenu, trusted: !isLocalManifest(manifest) })
   }
-  for (const [id, entry] of registered) {
-    if (!wanted.has(id)) { entry.unregister(); registered.delete(id) }
-  }
-  for (const [id, { spec, menu, trusted }] of wanted) {
-    if (registered.get(id)?.spec === spec) continue
-    try {
-      const unregister = registerTheme({ id, label: spec.label, category: spec.category, icon: spec.icon ?? '◆', css: spec.css, ...(menu ? { menu } : {}), ...(trusted && spec.rules ? { rules: spec.rules, trusted } : {}) })
-      registered.set(id, { spec, trusted, unregister })
-    } catch {
-      // A refused theme (built-in id, unsafe css) is skipped; the plugin's other contributions still load.
+  batchThemes(() => {
+    for (const [id, entry] of registered) {
+      if (!wanted.has(id)) { entry.unregister(); registered.delete(id) }
     }
-  }
+    for (const [id, { spec, menu, trusted }] of wanted) {
+      if (registered.get(id)?.spec === spec) continue
+      try {
+        const unregister = registerTheme({ id, label: spec.label, category: spec.category, icon: spec.icon ?? '◆', css: spec.css, ...(menu ? { menu } : {}), ...(trusted && spec.rules ? { rules: spec.rules, trusted } : {}) })
+        registered.set(id, { spec, trusted, unregister })
+      } catch {
+        // A refused theme (built-in id, unsafe css) is skipped; the plugin's other contributions still load.
+      }
+    }
+  })
   setViewThemeOptions(THEMES, id => THEME_META[id].label)
 }
 

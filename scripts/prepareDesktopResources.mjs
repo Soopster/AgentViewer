@@ -3,10 +3,10 @@
 //   - a pruned Next.js standalone server (from `next build`'s
 //     `output: 'standalone'`, plus the static/public assets it doesn't
 //     trace but still needs to serve)
-//   - the AHP Coordinator sidecar and the OpenTUI binary, each compiled to a
-//     single native binary via `bun build --compile` so packaged installs
-//     don't need Bun at all, only the Node.js already required for the web
-//     server. The TUI binary is what the app's embedded-terminal page runs.
+//   - one native program with the terminal app and the AHP host
+//     (scripts/buildDesktopBinary.ts), so packaged installs need only the
+//     Node.js the web server runs on, and not Bun. The app's embedded
+//     terminal page runs it.
 //
 // Run via `npm run desktop:prepare` (also wired into `desktop:build`).
 // Idempotent: safe to re-run, always rebuilds from the current .next output.
@@ -23,13 +23,8 @@ const staticDir = path.join(repoRoot, '.next', 'static')
 const publicDir = path.join(repoRoot, 'public')
 const resourcesDir = path.join(repoRoot, 'src-tauri', 'resources', 'next-standalone')
 const binariesDir = path.join(repoRoot, 'src-tauri', 'binaries')
-const typescriptLspSourceDir = path.join(
-  repoRoot,
-  'node_modules',
-  '@typescript',
-  `typescript-${process.platform}-${process.arch}`,
-  'lib',
-)
+/** The editor's TypeScript server, which next.config.ts has the build include. src-tauri/src/lib.rs names the same file. */
+const TYPESCRIPT_LSP = `node_modules/@typescript/typescript-${process.platform}-${process.arch}/lib/tsc${process.platform === 'win32' ? '.exe' : ''}`
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { stdio: 'inherit', ...options })
@@ -63,67 +58,20 @@ function main() {
   copyTree(standaloneDir, resourcesDir)
   copyTree(staticDir, resourcesDir, '.next/static')
   if (existsSync(publicDir)) copyTree(publicDir, resourcesDir, 'public')
-  if (!existsSync(typescriptLspSourceDir)) {
-    throw new Error(`TypeScript 7 LSP runtime not found at ${typescriptLspSourceDir} — run \`npm install\` first.`)
-  }
-  copyTree(typescriptLspSourceDir, resourcesDir, 'typescript-lsp')
+  // Next includes only the parsers the server uses; the terminal app colours every language.
+  copyTree(path.join(repoRoot, 'tui', 'tree-sitter-assets'), resourcesDir, 'tui/tree-sitter-assets')
+  if (!existsSync(path.join(resourcesDir, TYPESCRIPT_LSP))) throw new Error(`The build did not include ${TYPESCRIPT_LSP}`)
   run(process.execPath, ['scripts/checkPackage.mjs', 'desktop'], { cwd: repoRoot })
 
-  console.log('[prepare-desktop] compiling AHP sidecar with bun build --compile...')
+  console.log('[prepare-desktop] compiling the terminal app and AHP host...')
+  // What an earlier build left here would otherwise stay for good.
+  rmSync(binariesDir, { recursive: true, force: true })
   mkdirSync(binariesDir, { recursive: true })
-  const triple = rustcHostTriple()
-  const ahpOutfile = path.join(binariesDir, `brumby-ahp-${triple}`)
-  run('bun', [
-    'build',
-    path.join(repoRoot, 'bin', 'brumby-ahp.ts'),
-    '--compile',
-    '--outfile',
-    ahpOutfile,
-  ])
-
-  console.log('[prepare-desktop] compiling TUI with bun build --compile...')
-  const tuiOutfile = path.join(binariesDir, `brumby-tui-${triple}`)
-  // The workers are passed as extra entrypoints so `bun build --compile`
-  // embeds them in the binary under `$bunfs`, and `--root .` keys each one by
-  // its repository path (`root/tui/opentui/threadingWorker.js`,
-  // `root/plugins/analytics/tui/analyticsWorker.js`), which is what
-  // tui/opentui/workerUrl.ts resolves. Without `--root` Bun keys them from the
-  // entrypoints' common ancestor, which a plugin worker moves. Entrypoint paths
-  // must be RELATIVE (cwd at the repo root). scripts/tuiWorkerEntrypointsSmoke.ts
-  // checks this list against every worker the code starts.
-  run(
-    'bun',
-    [
-      'build',
-      'tui/opentui/main.tsx',
-      'tui/opentui/threadingWorker.ts',
-      'tui/opentui/transcriptTextWorker.ts',
-      'tui/opentui/skillPackWorker.ts',
-      'tui/opentui/markdownBlocksWorker.ts',
-      'plugins/analytics/tui/analyticsWorker.ts',
-      'plugins/dynamic-island/tui/taskWorker.ts',
-      'plugins/editor/tui/editorProjectSearchWorker.ts',
-      'lib/codeGraph/indexWorker.ts',
-      'lib/archive/scanWorker.ts',
-      'plugins/editor/tui/editorHighlightWorker.ts',
-      'tui/opentui/composerMentionWorker.ts',
-      'tui/opentui/gitDiffHighlightWorker.ts',
-      'tui/opentui/engineeringRepositoryWorker.ts',
-      // Pins each embedded worker at its repository path (tui/opentui/workerUrl.ts).
-      '--root',
-      '.',
-      // Playwright's optional BiDi adapter isn't used by the Chromium CDP preview.
-      '--external', 'chromium-bidi',
-      '--compile',
-      '--outfile',
-      tuiOutfile,
-    ],
-    { cwd: repoRoot },
-  )
+  const program = path.join(binariesDir, `brumby-tui-${rustcHostTriple()}${process.platform === 'win32' ? '.exe' : ''}`)
+  run('bun', ['scripts/buildDesktopBinary.ts', program], { cwd: repoRoot })
 
   console.log(`[prepare-desktop] done. resources: ${resourcesDir}`)
-  console.log(`[prepare-desktop] done. sidecar:   ${ahpOutfile}`)
-  console.log(`[prepare-desktop] done. tui binary: ${tuiOutfile}`)
+  console.log(`[prepare-desktop] done. program:   ${program}`)
 }
 
 main()

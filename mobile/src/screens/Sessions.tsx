@@ -216,7 +216,7 @@ export function Sessions({ machine, only = false, bottom }: { machine: Machine; 
     if (!rows.length && list.sessions) rows.push({ type: 'empty', key: `empty:${words}`, data: only ? 'Nothing is running. Sessions at work or waiting for you show here.' : list.sessions.length ? 'No session matches.' : 'No sessions on this computer yet.' })
     return rows
   }, [machine.id, list.sessions, live.running, query, inProject, withAgent, closed, unfolded, found.data, only, hiddenAgents, groupByProject, workingFirst, earlierAfterDays, rowDetail])
-  const rows = useRows<Rows>(items, ['section', 'session', 'heading', 'match', 'empty'])
+  const rows = useRows<Rows>(items, ['section', 'session', 'heading', 'match', 'empty'], true)
 
   const problem = live.connection === 'refused' || list.error ? connectionText(live, machine.name) ?? `Sessions could not be loaded. ${list.error}` : null
   const offline = live.connection === 'offline'

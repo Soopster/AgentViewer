@@ -95,11 +95,10 @@ fn common_runtime_dirs() -> Vec<PathBuf> {
     ];
     if let Ok(home) = std::env::var("HOME") {
         let home = PathBuf::from(home);
-        // nvm doesn't symlink a stable "current" path; use the lexically
-        // highest installed version (good enough — any modern Node works).
+        // nvm doesn't symlink a stable "current" path, so use the newest version.
         if let Ok(entries) = std::fs::read_dir(home.join(".nvm/versions/node")) {
             let mut versions: Vec<_> = entries.filter_map(|e| e.ok()).map(|e| e.path()).collect();
-            versions.sort();
+            versions.sort_by_key(|path| node_version(&path.file_name().unwrap_or_default().to_string_lossy()));
             if let Some(latest) = versions.last() {
                 dirs.push(latest.join("bin"));
             }
@@ -143,6 +142,20 @@ fn fix_path_env() {
 
 #[cfg(not(unix))]
 fn fix_path_env() {}
+
+/// `v22.5.1` as numbers, so v9 sorts before v22. Text that is no version sorts first.
+fn node_version(text: &str) -> (u32, u32) {
+    let mut parts = text.trim().trim_start_matches('v').split('.').map(|part| part.parse().unwrap_or(0));
+    (parts.next().unwrap_or(0), parts.next().unwrap_or(0))
+}
+
+/// Whether PATH has a Node that can run the web server, which needs `node:sqlite`.
+fn node_present() -> bool {
+    std::process::Command::new("node")
+        .arg("--version")
+        .output()
+        .is_ok_and(|output| output.status.success() && node_version(&String::from_utf8_lossy(&output.stdout)) >= (22, 5))
+}
 
 /// Whether `name --version` runs successfully, i.e. `name` resolves on PATH.
 /// Mirrors the presence check `bin/brumby.mjs`'s `resolveBunLauncher`/
@@ -293,33 +306,86 @@ fn kill_backend(app: &tauri::AppHandle) {
     }
 }
 
+/// The folder the packaged web server runs in. The server keeps its data in
+/// `.brumby-data` of its working folder and reads its own files from there
+/// too, so this one, among the user's application data, has the data and links
+/// to the app's files. Inside the app the data would go with each update, and
+/// writing there breaks the app's signature.
+#[cfg(unix)]
+fn server_folder(app_handle: &tauri::AppHandle, resources: &std::path::Path) -> Result<PathBuf, String> {
+    let link_all = || -> Result<PathBuf, Box<dyn std::error::Error>> {
+        let folder = app_handle.path().app_data_dir()?.join("server");
+        std::fs::create_dir_all(&folder)?;
+        // The app may have moved or been replaced since the last launch. Only links are removed.
+        for entry in std::fs::read_dir(&folder)? {
+            let entry = entry?;
+            if entry.file_type()?.is_symlink() {
+                std::fs::remove_file(entry.path())?;
+            }
+        }
+        for entry in std::fs::read_dir(resources)? {
+            let entry = entry?;
+            let link = folder.join(entry.file_name());
+            if link.symlink_metadata().is_err() {
+                std::os::unix::fs::symlink(entry.path(), link)?;
+            }
+        }
+        Ok(folder)
+    };
+    link_all().map_err(|err| format!("failed to prepare the server's folder: {err}"))
+}
+
+/// Windows allows links only to some users, so there the data stays with the app.
+#[cfg(not(unix))]
+fn server_folder(_: &tauri::AppHandle, resources: &std::path::Path) -> Result<PathBuf, String> {
+    Ok(resources.to_path_buf())
+}
+
+/// How bin/brumby.mjs starts the same server: WEB_NODE_ARGS in
+/// lib/tuiAllocatorEnv.mjs says why. scripts/tuiWorkerEntrypointsSmoke.ts
+/// fails when they differ. The last keeps the server in `server_folder`,
+/// which it would otherwise leave for the place its link points to.
+const WEB_NODE_ARGS: [&str; 4] = [
+    "--max-semi-space-size=8",
+    "--initial-old-space-size=128",
+    "--single-threaded-gc",
+    "--preserve-symlinks-main",
+];
+
 /// Spawns the backend against a bundled packaged build: the traced
-/// `next-standalone/server.js` run directly with system Node, and the AHP
-/// Coordinator as a real Tauri sidecar (`bun build --compile`'d ahead of
-/// time by `scripts/prepareDesktopResources.mjs`, so packaged installs need
-/// only Node on PATH, not Bun).
+/// `next-standalone/server.js` run directly with system Node. The terminal app
+/// and the AHP host are one program (bin/brumby-desktop.ts), so packaged
+/// installs need only Node on PATH, not Bun. The web server starts either when
+/// it is first used.
 fn spawn_packaged_backend(
     app_handle: &tauri::AppHandle,
     resources: &std::path::Path,
     port: u16,
     ahp_port: u16,
 ) -> Result<Vec<CommandChild>, String> {
-    let server_js = resources.join("server.js");
+    let folder = server_folder(app_handle, resources)?;
+    let server_js = folder.join("server.js");
     let own_pid = std::process::id().to_string();
 
     // Everything the child spawns inherits these, so build the env once.
     let mut envs: Vec<(String, String)> = std::env::vars().collect();
-    // Lets both children self-terminate if this app dies without running
+    // Lets the server self-terminate if this app dies without running
     // kill_backend() first (a crash or SIGKILL bypasses RunEvent::
     // ExitRequested and the signal-hook handler entirely) — see
     // lib/parentWatchdog.ts. Confirmed happening in practice: an app
-    // instance died unexpectedly and left both children reparented under
+    // instance died unexpectedly and left its children reparented under
     // launchd with nothing left to signal them.
-    envs.push(("BRUMBY_PARENT_PID".to_string(), own_pid.clone()));
-    let typescript_lsp_bin =
-        resources
-            .join("typescript-lsp")
-            .join(if cfg!(windows) { "tsc.exe" } else { "tsc" });
+    envs.push(("BRUMBY_PARENT_PID".to_string(), own_pid));
+    // macOS keeps freed large blocks mapped otherwise: withWebAllocatorEnv, beside WEB_NODE_ARGS.
+    if std::env::var_os("MallocLargeCache").is_none() {
+        envs.push(("MallocLargeCache".to_string(), "0".to_string()));
+        envs.push(("BRUMBY_TUI_ALLOCATOR_ENV".to_string(), "MallocLargeCache".to_string()));
+    }
+    let node_os = match std::env::consts::OS { "macos" => "darwin", "windows" => "win32", other => other };
+    let node_arch = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
+    let typescript_lsp_bin = resources
+        .join(format!("node_modules/@typescript/typescript-{node_os}-{node_arch}/lib"))
+        .join(if cfg!(windows) { "tsc.exe" } else { "tsc" });
     envs.push((
         "BRUMBY_TYPESCRIPT_LSP_BIN".to_string(),
         typescript_lsp_bin.to_string_lossy().to_string(),
@@ -333,6 +399,9 @@ fn spawn_packaged_backend(
         // Command -> OsStr conversion is the plugin's only public path to it.
         let program: std::process::Command = tui_cmd.into();
         let program = program.get_program().to_string_lossy().to_string();
+        // The server opens this port and starts the host for its first client (lib/ahpSidecar.ts).
+        let ahp = serde_json::json!({ "command": program, "args": ["ahp"], "cwd": folder, "port": ahp_port });
+        envs.push(("BRUMBY_AHP_ON_DEMAND".to_string(), ahp.to_string()));
         envs.push(("BRUMBY_TUI_BIN".to_string(), program));
     } else {
         log::warn!("embedded-terminal TUI sidecar not found; terminal page will fall back to Bun");
@@ -341,8 +410,9 @@ fn spawn_packaged_backend(
     let (web_rx, web_child) = app_handle
         .shell()
         .command("node")
+        .args(WEB_NODE_ARGS)
         .arg(&server_js)
-        .current_dir(resources)
+        .current_dir(&folder)
         .envs(envs)
         .env("PORT", port.to_string())
         .env("HOSTNAME", "127.0.0.1")
@@ -350,17 +420,7 @@ fn spawn_packaged_backend(
         .map_err(|err| format!("failed to spawn packaged web server: {err}"))?;
     forward_events("web", web_rx);
 
-    let (ahp_rx, ahp_child) = app_handle
-        .shell()
-        .sidecar("brumby-ahp")
-        .map_err(|err| format!("failed to resolve AHP sidecar: {err}"))?
-        .args(["--ws", &format!("127.0.0.1:{ahp_port}")])
-        .env("BRUMBY_PARENT_PID", &own_pid)
-        .spawn()
-        .map_err(|err| format!("failed to spawn AHP sidecar: {err}"))?;
-    forward_events("ahp", ahp_rx);
-
-    Ok(vec![web_child, ahp_child])
+    Ok(vec![web_child])
 }
 
 /// Spawns the backend against a live dev checkout: `bin/brumby.mjs
@@ -422,11 +482,11 @@ pub fn run() {
             show_splash_progress(&app_handle, 10.0);
 
             let mut missing_runtimes = Vec::new();
-            if !runtime_present("node") {
+            if !node_present() {
                 missing_runtimes.push("Node.js (>=22.5) — https://nodejs.org");
             }
-            // Packaged installs run the AHP Coordinator as a precompiled
-            // sidecar binary (see spawn_packaged_backend) — only dev mode
+            // Packaged installs run the AHP Coordinator from the precompiled
+            // program (see spawn_packaged_backend) — only dev mode
             // still needs Bun on PATH to run bin/brumby-ahp.ts directly.
             if !is_packaged && !runtime_present("bun") {
                 missing_runtimes.push("Bun — https://bun.sh");
@@ -500,7 +560,7 @@ pub fn run() {
                         );
                         return;
                     }
-                    std::thread::sleep(Duration::from_millis(250));
+                    std::thread::sleep(Duration::from_millis(40));
                 }
                 if let Some(window) = health_handle.get_webview_window("main") {
                     let url = format!("http://127.0.0.1:{port}/");
@@ -579,9 +639,16 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(|app_handle, event| {
-            if let tauri::RunEvent::ExitRequested { .. } = event {
-                kill_backend(app_handle);
+        .run(|app_handle, event| match event {
+            tauri::RunEvent::ExitRequested { .. } => kill_backend(app_handle),
+            // Closing the window only hides it, and a click on the Dock icon has to bring it back.
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { has_visible_windows: false, .. } => {
+                if let Some(window) = app_handle.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
             }
+            _ => {}
         });
 }

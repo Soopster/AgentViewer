@@ -17,6 +17,10 @@ fn main() {
             .status().unwrap().success());
         println!("cargo:rustc-link-search=native={out}");
         println!("cargo:rustc-link-lib=static=capture");
+        // `@available` calls into clang's own runtime, which rustc leaves out of the link.
+        let runtime = Command::new("clang").arg("-print-resource-dir").output().unwrap();
+        println!("cargo:rustc-link-search=native={}/lib/darwin", String::from_utf8(runtime.stdout).unwrap().trim());
+        println!("cargo:rustc-link-lib=static=clang_rt.osx");
         println!("cargo:rustc-link-lib=framework=AppKit");
         println!("cargo:rustc-link-lib=framework=ApplicationServices");
     }

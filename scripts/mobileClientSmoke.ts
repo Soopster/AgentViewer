@@ -1,4 +1,5 @@
 // The phone app's network code (mobile/src/api), run under Bun against a small server that behaves like the real one.
+import { same } from '../mobile/src/api/same'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { alertId, newAlerts, readAlertId } from '../mobile/src/api/alerts'
@@ -205,5 +206,11 @@ for (const name of readdirSync(skills).filter(name => name !== '.DS_Store')) {
   assert.equal(named, name)
   assert.ok(description && description.length <= 1024 && body && body.length <= 10_000, `${name} is over the limits for a Siri skill`)
 }
+
+// Rows made again from the same transcript must count as the same, or every update draws them all.
+const spoken = [{ type: 'user', uuid: 'u', message: { role: 'user', content: 'Hello' } }, { type: 'assistant', uuid: 'a', message: { role: 'assistant', content: [{ type: 'text', text: 'Hi' }] } }] as never
+assert.ok(same(buildRows(structuredClone(spoken)), buildRows(structuredClone(spoken))))
+assert.ok(same({ a: 1, run: () => 1 }, { a: 1, run: () => 2 }))
+assert.ok(!same({ a: 1 }, { a: 2 }) && !same({ a: 1 }, { b: 1 }) && !same([1], [1, 2]) && !same({ run: () => 1 }, { run: undefined }) && !same(null, {}))
 
 console.log('mobile client smoke passed')

@@ -38,6 +38,25 @@ export function themeStyleText(id: string, css: string, rules?: string, category
   return `[data-theme="${id}"] { ${readableThemeCss(css, category, id)} }${rules ? `\n${rules}` : ''}`
 }
 
+let batching = false
+let changed = false
+/** Sorts the menus and tells listeners once for all the themes `run` registers or removes, not once for each. */
+export function batchThemes(run: () => void): void {
+  if (batching) { run(); return }
+  batching = true
+  try { run() } finally {
+    batching = false
+    if (changed) themesChanged()
+  }
+}
+
+function themesChanged() {
+  if (batching) { changed = true; return }
+  changed = false
+  rebuildThemeGroups()
+  notifyThemeListeners()
+}
+
 function rebuildThemeGroups() {
   const packs = [...new Set(THEMES.flatMap(theme => THEME_META[theme].menu ?? []))].sort((a, b) => a.localeCompare(b))
   const groups = [undefined, ...packs].flatMap(pack => (['light', 'dark'] as const).map((category): ThemeGroup => {
@@ -84,7 +103,6 @@ export function registerTheme(theme: ThemeRegistration): () => void {
   const known = isKnownTheme(theme.id)
   THEME_META[theme.id] = { category: theme.category, icon: theme.icon, label: theme.label, ...(theme.menu ? { menu: theme.menu } : {}) }
   if (!known) THEMES.push(theme.id)
-  rebuildThemeGroups()
   if (typeof document !== 'undefined' && theme.css !== SERVER_STYLED_THEME_CSS) {
     const elementId = STYLE_ELEMENT_PREFIX + theme.id
     const style = document.getElementById(elementId) ?? document.createElement('style')
@@ -93,7 +111,7 @@ export function registerTheme(theme: ThemeRegistration): () => void {
     if (!style.isConnected) document.head.appendChild(style)
   }
   if (theme.id === viewOverride || theme.id === globalTheme()) renderTheme()
-  notifyThemeListeners()
+  themesChanged()
   return () => unregisterTheme(theme.id)
 }
 
@@ -101,12 +119,11 @@ export function unregisterTheme(id: string) {
   if (isBuiltinTheme(id) || !isKnownTheme(id)) return
   delete THEME_META[id]
   THEMES.splice(THEMES.indexOf(id), 1)
-  rebuildThemeGroups()
   if (typeof document !== 'undefined') {
     document.getElementById(STYLE_ELEMENT_PREFIX + id)?.remove()
     if (document.documentElement.dataset.theme === id) renderTheme()
   }
-  notifyThemeListeners()
+  themesChanged()
 }
 
 function isBuiltinTheme(id: string): boolean {

@@ -123,19 +123,34 @@ const executablePlugin = {
   },
 }
 
+const own = (file: string) => path.relative(root, file).replaceAll(path.sep, '/')
+
+/** What a build uses in place of a file. The result holds no path of this machine. */
+function replacement(file: string): LoadResult | Promise<LoadResult> {
+  if (/[\\/]node_modules[\\/](?:react|react-reconciler|scheduler)[\\/][^\\/]+\.js$/.test(file)) return reactProduction(file)
+  if (own(file) === 'tui/opentui/reactProduction.ts') return { loader: 'ts', contents: 'export {}' }
+  if (own(file) === 'tui/opentui/pierreLight.ts') {
+    const contents = pierreLight()
+    if (contents) return { loader: 'ts', contents }
+  }
+  return /^plugins\/[^/]+\/manifest\.ts$/.test(own(file)) ? manifestData(file) : undefined
+}
+
+/** For a program that runs on other machines (scripts/buildDesktopBinary.ts). */
+export const portablePlugin = {
+  name: 'brumby-portable',
+  setup(build: Build) {
+    build.onLoad({ filter: /(?:[\\/]node_modules[\\/](?:react|react-reconciler|scheduler)[\\/][^\\/]+\.js|[\\/]opentui[\\/](?:reactProduction|pierreLight)\.ts|[\\/]plugins[\\/][^\\/]+[\\/]manifest\.ts)$/ }, ({ path: file }) => replacement(file))
+  },
+}
+
 const plugin = {
   name: 'brumby-tui',
   setup(build: Build) {
     build.onLoad({ filter: /\.(?:[cm]?js|tsx?)$/ }, ({ path: file }) => {
-      if (/[\\/]node_modules[\\/](?:react|react-reconciler|scheduler)[\\/][^\\/]+\.js$/.test(file)) return reactProduction(file)
-      const own = path.relative(root, file).replaceAll(path.sep, '/')
-      if (own === 'tui/opentui/workerUrl.ts') return
-      if (own === 'tui/opentui/reactProduction.ts') return { loader: 'ts', contents: 'export {}' }
-      if (own === 'tui/opentui/pierreLight.ts') {
-        const contents = pierreLight()
-        if (contents) return { loader: 'ts', contents }
-      }
-      if (/^plugins\/[^/]+\/manifest\.ts$/.test(own)) return manifestData(file)
+      if (own(file) === 'tui/opentui/workerUrl.ts') return
+      const replaced = replacement(file)
+      if (replaced) return replaced
       const source = readFileSync(file, 'utf8')
       if (!source.includes('import.meta.')) return
       return { loader: file.endsWith('x') ? 'tsx' : file.endsWith('ts') ? 'ts' : 'js', contents: ownLocation(file, source) }

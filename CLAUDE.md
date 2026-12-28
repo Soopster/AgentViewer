@@ -84,6 +84,7 @@ This file holds only what applies everywhere. The design notes, with the traps a
 | GitHub plugin, PR links, watches, guides, session inbox | `github.md` |
 | Pairing, scopes, `proxy.ts`, other machines | `remote-access.md` |
 | Phone app (`mobile/`, Nitro UI) | `mobile.md` |
+| Desktop app (`src-tauri/`), what it bundles and how it starts the server | `desktop.md` |
 | A feature plugin | `plugins/<id>.md`: `agent-blame`, `analytics`, `beads`, `chestertons-fence`, `chief-of-staff`, `code-graph`, `compound-engineering`, `comprehension`, `corrections`, `desk`, `feature-guide`, `focus-mode`, `line-cost`, `matt-skills`, `multiplayer`, `open-in-ide`, `panels`, `project-memory`, `projects`, `pstack`, `schedules`, `second-opinion`, `skill-picker`, `spec-kit` |
 
 **Keep it this way**: write a new finding in the note for its area, never here. Add a line here only for a rule that applies across areas, or for a new note. This file is sent with every session.
