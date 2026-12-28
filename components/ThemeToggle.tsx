@@ -2,11 +2,41 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Button } from '@/components/ui/button'
-import { applyTheme, getCurrentTheme, subscribeTheme, THEME_GROUPS, THEME_META, THEMES, type Theme } from '@/lib/themes'
+import { applyTheme, getCurrentTheme, subscribeTheme, themeGroupId, THEME_GROUPS, THEME_META, THEMES, type Theme } from '@/lib/themes'
+
+function GroupTabs({ label, tabs, onChoose }: { label: string; tabs: Array<{ id: string; label: string; chosen: boolean }>; onChoose: (id: string) => void }) {
+  return (
+    <div role="tablist" aria-label={label} style={{ display: 'flex', gap: 2, padding: '2px 6px 6px', borderBottom: '1px solid var(--border)' }}>
+      {tabs.map(tab => (
+        <button
+          key={tab.id}
+          type="button"
+          role="tab"
+          aria-selected={tab.chosen}
+          onClick={() => { if (!tab.chosen) onChoose(tab.id) }}
+          style={{
+            padding: '4px 8px',
+            border: 0,
+            borderRadius: 5,
+            background: tab.chosen ? 'var(--surface-3)' : 'transparent',
+            color: tab.chosen ? 'var(--text)' : 'var(--text-2)',
+            cursor: 'pointer',
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: 11,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  )
+}
 
 export default function ThemeToggle() {
   const theme = useSyncExternalStore<Theme>(subscribeTheme, getCurrentTheme, () => 'dark')
   const [open, setOpen]     = useState(false)
+  const [groupId, setGroupId] = useState('dark')
   const [hovered, setHovered] = useState<Theme | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const selectedThemeRef = useRef<HTMLDivElement | null>(null)
@@ -25,20 +55,24 @@ export default function ThemeToggle() {
     requestAnimationFrame(() => {
       selectedThemeRef.current?.scrollIntoView({ block: 'center' })
     })
-  }, [open, theme])
+  }, [open, theme, groupId])
 
   function select(t: Theme) {
     applyTheme(t)
     setOpen(false)
   }
 
+  // The pack behind the chosen category can be turned off while the menu is open.
+  const group = THEME_GROUPS.find(({ id }) => id === groupId) ?? THEME_GROUPS[0]
+  // A pack is one category. Choosing it opens the half that suits the theme in use.
+  const categories = THEME_GROUPS.filter(({ pack, category }) => !pack || category === (THEME_META[theme]?.category ?? 'dark') || !THEME_GROUPS.some(other => other.pack === pack && other.category !== category))
   // A saved theme whose plugin is off or not yet loaded has no entry; show the default's.
   const meta = THEME_META[theme] ?? THEME_META.dark
 
   return (
     <div ref={ref} style={{ position: 'relative', flex: '0 0 auto' }}>
       <Button
-        onClick={() => setOpen(v => !v)}
+        onClick={() => { setGroupId(themeGroupId(theme)); setOpen(v => !v) }}
         aria-label={`Theme: ${meta.label}`}
         aria-expanded={open}
         aria-haspopup="listbox"
@@ -72,15 +106,11 @@ export default function ThemeToggle() {
 
       {open && (
         <div
-          role="listbox"
-          aria-label="Theme"
           style={{
             position: 'absolute',
             top: 'calc(100% + 6px)',
             right: 0,
-            minWidth: 180,
-            maxHeight: 360,
-            overflowY: 'auto',
+            width: 240,
             background: 'var(--surface-2)',
             border: '1px solid var(--border-2)',
             borderRadius: 7,
@@ -89,28 +119,9 @@ export default function ThemeToggle() {
             padding: '4px 0',
           }}
         >
-          {THEME_GROUPS.map((group, groupIndex) => (
-            <div key={group.category}>
-              {groupIndex > 0 && (
-                <div
-                  style={{
-                    margin: '4px 12px',
-                    borderTop: '1px solid var(--border)',
-                  }}
-                />
-              )}
-              <div
-                style={{
-                  padding: '6px 14px 4px',
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: 10,
-                  letterSpacing: '0.02em',
-                  textTransform: 'capitalize',
-                  color: 'var(--text-3)',
-                }}
-              >
-                {group.label}
-              </div>
+          <GroupTabs label="Theme category" tabs={categories.map(({ id, pack, label }) => ({ id, label: pack ?? label, chosen: pack ? pack === group.pack : id === group.id }))} onChoose={setGroupId} />
+          {group.pack ? <GroupTabs label={`${group.pack} themes`} tabs={THEME_GROUPS.filter(({ pack }) => pack === group.pack).map(({ id, category }) => ({ id, label: category === 'light' ? 'Light' : 'Dark', chosen: id === group.id }))} onChoose={setGroupId} /> : null}
+          <div role="listbox" aria-label={`${group.label} themes`} style={{ maxHeight: 320, overflowY: 'auto', paddingTop: 4 }}>
               {group.themes.map((t) => {
                 const m = THEME_META[t]
                 const isActive = t === theme
@@ -155,8 +166,7 @@ export default function ThemeToggle() {
                   </div>
                 )
               })}
-            </div>
-          ))}
+          </div>
         </div>
       )}
     </div>

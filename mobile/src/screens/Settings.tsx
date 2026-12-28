@@ -1,5 +1,5 @@
-import { useNavigation, type StackNavigationProp } from 'nitro-ui-navigation'
-import { ScrollView, ScrollViewContent, Text, TextInput, View } from 'nitro-ui-renderer'
+import { useNavigation, type SplitNavigationProp } from 'nitro-ui-navigation'
+import { ScrollView, ScrollViewContent, View } from 'nitro-ui-renderer'
 import { useState } from 'react'
 import type { Machine } from '../api/pairing'
 import type { Routes } from '../routes'
@@ -11,6 +11,7 @@ import { GlassButton } from '../ui/Glass'
 import { Group, GroupRow } from '../ui/Group'
 import { Header } from '../ui/Header'
 import type { IconName } from '../ui/Icon'
+import { Text, TextInput } from '../ui/Text'
 import { useTheme } from '../ui/theme'
 
 const CONNECTION = { connecting: 'Connecting…', live: 'Connected', offline: 'Reconnecting…', refused: 'Pair again' } as const
@@ -19,15 +20,15 @@ type Row = { icon: IconName; label: string; words: string; value?: string; onPre
 
 export function Settings({ machine, bottom }: { machine: Machine; bottom: number }) {
   const theme = useTheme()
-  const navigation = useNavigation<StackNavigationProp<Routes>>()
+  const navigation = useNavigation<SplitNavigationProp<Routes>>()
   const { list } = useStore(machines)
   const { connection } = useStore(activity)
   const [query, setQuery] = useState<string | null>(null)
-  const open = (page: Routes['SettingsPage']['page']) => () => navigation.push('SettingsPage', { page })
+  const open = (page: Routes['SettingsPage']['page']) => () => navigation.showDetail('SettingsPage', { page })
   const groups: Array<{ title?: string; rows: Row[] }> = [
     { title: 'Connections', rows: [
-      { icon: 'computer', label: 'Computers', words: 'environments machines remove', value: String(list.length), onPress: () => navigation.push('Machines') },
-      { icon: 'link', label: 'Pair a computer', words: 'scan qr code add', onPress: () => navigation.push('Machines', { pairing: true }) },
+      { icon: 'computer', label: 'Computers', words: 'environments machines remove', value: String(list.length), onPress: () => navigation.showDetail('Machines') },
+      { icon: 'link', label: 'Pair a computer', words: 'scan qr code add', onPress: () => navigation.showDetail('Machines', { pairing: true }) },
       ...(phone ? [{ icon: 'bell' as const, label: 'Notifications', words: 'alerts approvals finished', onPress: open('notifications') }] : []),
     ] },
     { rows: [
@@ -38,7 +39,7 @@ export function Settings({ machine, bottom }: { machine: Machine; bottom: number
       { icon: 'messages', label: 'Chat', words: 'queue steer last message tool calls photos resize vibrate haptics', onPress: open('chat') },
       { icon: 'tabs', label: 'Navigation tabs', words: 'activity pull requests usage start', onPress: open('tabs') },
       { icon: 'keyboard', label: 'Keyboard', words: 'return enter send hide', onPress: open('keyboard') },
-      ...(phone ? [{ icon: 'mic' as const, label: 'Voice', words: 'dictation microphone transcribe language speech', onPress: open('voice') }] : []),
+      ...(phone ? [{ icon: 'mic' as const, label: 'Voice', words: 'dictation microphone transcribe language speech', onPress: open('voice') }, { icon: 'chat' as const, label: 'Siri', words: 'shortcuts ask say phrases action button', onPress: open('siri') }] : []),
     ] },
     { title: 'Agents', rows: [
       { icon: 'agents', label: 'Providers', words: 'claude codex opencode copilot pi hide', onPress: open('providers') },
@@ -54,7 +55,7 @@ export function Settings({ machine, bottom }: { machine: Machine; bottom: number
   const shown = groups.map(group => ({ ...group, rows: group.rows.filter(row => `${row.label} ${row.words}`.toLowerCase().includes(words)) })).filter(group => group.rows.length)
   return (
     <View layout={{ flex: 1 }}>
-      <Header title="Settings"><GlassButton icon={query === null ? 'search' : 'close'} onPress={() => setQuery(query === null ? '' : null)} /></Header>
+      <Header title="Settings"><GlassButton icon={query === null ? 'search' : 'close'} label={query === null ? 'Search settings' : 'Close search'} onPress={() => setQuery(query === null ? '' : null)} /></Header>
       {query === null ? null : <TextInput placeholder="Search settings" onTextChanged={change => setQuery(change.text)} layout={{ height: 46, marginHorizontal: 16, marginBottom: 4, paddingHorizontal: 18 }} style={{ background: theme.card, cornerRadius: 23 }} />}
       <ScrollView layout={{ flex: 1 }} contentInsetAdjustmentBehavior="never">
         <ScrollViewContent layout={{ flexShrink: 0, paddingBottom: bottom }}>

@@ -1,6 +1,6 @@
 import { Linking } from 'nitro-links'
-import { useNavigation, type StackNavigationProp } from 'nitro-ui-navigation'
-import { List, Text, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
+import { useNavigation, type SplitNavigationProp } from 'nitro-ui-navigation'
+import { List, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
 import { useMemo, useState } from 'react'
 import { pathBasename } from '../../../lib/projectPaths'
 import type { Machine } from '../api/pairing'
@@ -16,6 +16,7 @@ import { Icon } from '../ui/Icon'
 import { ago } from '../ui/labels'
 import { Notice } from '../ui/Notice'
 import { ChoiceSheet } from '../ui/Sheet'
+import { Text } from '../ui/Text'
 import { useTheme } from '../ui/theme'
 import { useRows } from '../ui/useRows'
 
@@ -29,16 +30,16 @@ const EVERYWHERE = '/'
 
 function ItemRow({ item, machine, cwd }: Rows['item']) {
   const theme = useTheme()
-  const navigation = useNavigation<StackNavigationProp<Routes>>()
+  const navigation = useNavigation<SplitNavigationProp<Routes>>()
   const open = () => {
-    if (item.kind === 'pr' && item.number) navigation.push('PullRequest', { machine, cwd, repo: item.repo, number: item.number, title: item.title, url: item.url })
+    if (item.kind === 'pr' && item.number) navigation.showDetail('PullRequest', { machine, cwd, repo: item.repo, number: item.number, title: item.title, url: item.url })
     else if (item.url.startsWith('https://github.com/')) void Linking.openURL(item.url).catch(() => {})
   }
   return (
-    <Pressable onPress={open} layout={{ height: 64, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <Pressable onPress={open} layout={{ minHeight: 64, paddingVertical: 10, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View layout={{ width: 28, alignItems: 'center' }}><Icon name={item.kind === 'pr' ? 'pull' : item.kind === 'issue' ? 'alert' : 'bell'} size={19} color={item.isDraft ? theme.faint : theme.good} /></View>
       <View layout={{ flex: 1, gap: 3 }}>
-        <Text fontSize={16} fontWeight="medium" color={theme.text} numberOfLines={1} iosRenderer="core-text">{item.title}</Text>
+        <Text fontSize={17} color={theme.text} numberOfLines={2}>{item.title}</Text>
         <Text fontSize={13} color={theme.muted} numberOfLines={1} iosRenderer="core-text">{[`${item.repo}${item.number ? ` #${item.number}` : ''}`, item.isDraft ? 'Draft' : '', item.author ?? item.reason?.replace(/_/g, ' ')].filter(Boolean).join(' · ')}</Text>
       </View>
       <Text fontSize={14} color={theme.muted} numberOfLines={1} iosRenderer="core-text">{ago(Date.parse(item.updatedAt) || undefined)}</Text>
@@ -48,8 +49,8 @@ function ItemRow({ item, machine, cwd }: Rows['item']) {
 function Title({ text, count }: { text: string; count: number }) {
   const theme = useTheme()
   return (
-    <View layout={{ height: 48, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-      <Text fontSize={16} fontWeight="semibold" color={theme.text}>{text}</Text>
+    <View layout={{ minHeight: 48, paddingVertical: 8, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <Text heading fontSize={17} fontWeight="semibold" color={theme.text}>{text}</Text>
       <Text fontSize={15} color={theme.muted}>{String(count)}</Text>
     </View>
   )
@@ -81,7 +82,7 @@ export function PullRequests({ machine, bottom }: { machine: Machine; bottom: nu
   return (
     <View layout={{ flex: 1 }}>
       <Header title="Pull requests" />
-      <View layout={{ paddingHorizontal: 16, paddingBottom: 6, flexDirection: 'row' }}><Chip label={projects.find(project => project.id === place)?.label ?? ''} onPress={() => setChoosing(true)} /></View>
+      <View layout={{ paddingHorizontal: 16, paddingBottom: 6, flexDirection: 'row' }}><Chip name="Repository" label={projects.find(project => project.id === place)?.label ?? ''} onPress={() => setChoosing(true)} /></View>
       {problem ? <Notice text={problem} tone="warn" /> : null}
       {!inbox && loading ? <Notice text="Asking GitHub…" /> : null}
       {inbox?.availability.ok && !items.length ? <Text fontSize={16} color={theme.muted} textAlign="center" layout={{ paddingHorizontal: 36, paddingTop: 60 }}>Nothing on GitHub needs you.</Text> : null}

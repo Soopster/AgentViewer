@@ -525,7 +525,7 @@ export default function CommandPalette({
             <>
               <CommandSeparator />
               {themeItems.map((group) => (
-                <CommandGroup key={group.category} heading={`${group.label} themes`}>
+                <CommandGroup key={group.id} heading={`${group.label} themes`}>
                   {group.items.map((item) => (
                     <CommandItem
                       ref={captureItemRef(item.id)}

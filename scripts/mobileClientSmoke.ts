@@ -1,10 +1,14 @@
 // The phone app's network code (mobile/src/api), run under Bun against a small server that behaves like the real one.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { alertId, newAlerts, readAlertId } from '../mobile/src/api/alerts'
 import { arrange, chosenView, lookOf, PHONE_VIEW, readViews, spent, viewChoices } from '../mobile/src/api/look'
 import { DEFAULT_SETTINGS, readSettings } from '../mobile/src/api/settings'
 import { BUILTIN_VIEW_SPECS } from '../tui/viewSpec'
+import { contrastRatio, parseHexColor } from '../lib/themeReadability'
+import { dark, light, unpackTheme, type Theme } from '../mobile/src/ui/brumby'
+import { PLUGIN_MANIFESTS } from '../lib/plugins/catalog'
+import { THEME_PACKS } from '../mobile/src/ui/palettes'
 import { PALETTES_FILE, palettesSource } from './mobileThemes'
 import { createClient, ApiError, type Fetch } from '../mobile/src/api/client'
 import { keepStream, type Connection } from '../mobile/src/api/liveStream'
@@ -80,7 +84,7 @@ assert.deepEqual(readViews('nonsense'), { views: [], builtins: {} })
 const at = (row: (typeof rows)[number], seconds: number) => ({ ...row, at: seconds * 1000 })
 const timed = [at(rows[0]!, 0), at(rows[1]!, 5), at(rows[2]!, 6), at(rows[3]!, 72), at({ ...rows[0]!, key: 'u2' }, 100)]
 const claude = arrange(timed, lookOf(BUILTIN_VIEW_SPECS['claude-code']), new Set(), false)
-assert.deepEqual(claude.map(drawn => drawn.type === 'row' ? drawn.row.kind : drawn.text), ['user', 'text', 'Ran 1 command, read 1 file', 'Worked for 1m 12s', 'user'])
+assert.deepEqual(claude.map(drawn => drawn.type === 'row' ? drawn.row.kind : drawn.text), ['user', 'text', 'Ran a command, read a file', 'Worked for 1m 12s', 'user'])
 const calls = claude.find(drawn => drawn.type === 'calls')!
 assert.equal(arrange(timed, lookOf(BUILTIN_VIEW_SPECS['claude-code']), new Set([calls.key]), false).length, claude.length + 2, 'a run of calls unfolds')
 assert.deepEqual(arrange(timed, lookOf(BUILTIN_VIEW_SPECS.continue), new Set(), false).filter(drawn => drawn.type === 'row').length, 3, 'prose only')
@@ -100,6 +104,20 @@ assert.deepEqual(newAlerts(before, now, 'all'), [{ key: 'b', kind: 'needs' }, { 
 assert.deepEqual(readAlertId(alertId('mac', 'claude:1')), { machine: 'mac', key: 'claude:1' })
 assert.equal(readAlertId('x'), null)
 assert.equal(readFileSync(PALETTES_FILE, 'utf8'), palettesSource(), 'run npm run mobile:themes')
+
+// Contrast: 4.5:1 for text, 3:1 for shapes (WCAG AA, as Apple's Accessibility Inspector checks)
+const contrast = (a: string, b: string) => contrastRatio(parseHexColor(a)!, parseHexColor(b)!)
+const packed = THEME_PACKS.flatMap(pack => pack.themes)
+const shipped = PLUGIN_MANIFESTS.flatMap(manifest => 'themes' in manifest ? manifest.themes.map((theme: { id: string }) => theme.id) : [])
+assert.deepEqual(packed.map(([id]) => id).sort(), shipped.sort(), 'the phone offers every theme once')
+const palettes: Array<[string, Theme]> = [['Brumby light', light], ['Brumby dark', dark], ...packed.map(([id, , scheme, colors]): [string, Theme] => [id, unpackTheme(scheme, colors)])]
+for (const [name, theme] of palettes) {
+  for (const ground of ['screen', 'card', 'raised'] as const) {
+    for (const ink of ['text', 'muted', 'accent', 'good', 'warn', 'bad'] as const) assert.ok(contrast(theme[ink], theme[ground]) >= 4.5, `${name}: ${ink} on ${ground} is ${contrast(theme[ink], theme[ground]).toFixed(2)}`)
+    assert.ok(contrast(theme.faint, theme[ground]) >= 3, `${name}: faint on ${ground} is ${contrast(theme.faint, theme[ground]).toFixed(2)}`)
+  }
+  assert.ok(contrast(theme.text, theme.user) >= 4.5 && contrast(theme.onPrimary, theme.primary) >= 4.5, name)
+}
 
 // Against a server
 const sessionId = 'session/1'
@@ -178,4 +196,14 @@ assert.equal(await steerTurn(client, session, 'yes'), true)
 assert.equal(await steerTurn(client, session, 'no'), false)
 assert.equal(bodies.at(-1)!.allowInterrupt, false, 'steering never ends the turn instead')
 void server.stop(true)
+// Xcode drops the whole bundle from the app when one skill breaks these limits, and only Siri would show it.
+const skills = new URL('../mobile/ios/NitroUI/Siri/Skills.skillsbundle/Skills/', import.meta.url)
+for (const name of readdirSync(skills).filter(name => name !== '.DS_Store')) {
+  assert.match(name, /^(?=.{1,64}$)[a-z0-9]+(-[a-z0-9]+)*$/)
+  assert.deepEqual(readdirSync(new URL(`${name}/`, skills)).filter(file => file !== '.DS_Store'), ['SKILL.md'])
+  const [, named, description, body] = /^---\nname: (.+)\ndescription: (.+)\n---\n([\s\S]+)$/.exec(readFileSync(new URL(`${name}/SKILL.md`, skills), 'utf8')) ?? []
+  assert.equal(named, name)
+  assert.ok(description && description.length <= 1024 && body && body.length <= 10_000, `${name} is over the limits for a Siri skill`)
+}
+
 console.log('mobile client smoke passed')

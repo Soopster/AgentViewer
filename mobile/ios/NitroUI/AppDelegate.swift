@@ -11,6 +11,7 @@ final class AppDelegate: NitroUIAppDelegate {
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     PhoneNotifications.shared.install()
+    connectSiri()
     nitroUIRegisterAppModules()
     registerDevLoader()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)

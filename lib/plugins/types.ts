@@ -224,6 +224,8 @@ export type PluginManifest = {
   readonly mentions?: readonly PluginMentionSpec[]
   /** Themes this plugin contributes while enabled: bare CSS-variable declarations, never code. */
   readonly themes?: readonly PluginThemeSpec[]
+  /** Gives the themes a category of their own by this name in every theme menu, split there into light and dark. For a pack that belongs together; keep it short. */
+  readonly themeMenu?: string
   /** Operations for agents, called through the brumby MCP bridge (lib/plugins/pluginTools.ts). The handlers are the behavior module's `tools`. */
   readonly tools?: readonly import('./pluginTools').PluginToolSpec[]
   /** Bundled plugins: also give these tools to in-app Claude sessions, not only to CLIs on the MCP bridge. */

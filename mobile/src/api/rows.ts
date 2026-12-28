@@ -7,7 +7,9 @@ import type { SessionMessage } from '../../../lib/types'
 export type Row = { key: string; at?: number } & (
   | { kind: 'user' | 'text' | 'heading' | 'thinking'; text: string }
   | { kind: 'code'; text: string; language: string }
-  | { kind: 'tool'; name: string; summary: string; /** What a shell call ran. */ command?: string; state: 'running' | 'done' | 'failed'; input: string; output: string }
+  | { kind: 'tool'; name: string; summary: string; /** What a shell call ran. */ command?: string; state: 'running' | 'done' | 'failed'; input: string; output: string; /** The sub-agent this call started, once its result names it. */ agent?: string }
+  /** `path` is where its computer serves it. */
+  | { kind: 'image'; path: string }
   /** A notice comes from background work, not from the conversation. */
   | { kind: 'note'; text: string; notice?: true }
 )
@@ -85,6 +87,15 @@ export function splitCode(text: string): Array<{ code: boolean; text: string; la
   return parts
 }
 
+const STARTS_AGENT = /^(agent|task)$/i
+
+/** The pictures in some content. Only ones the computer sends by reference: see `media` in lib/web/wireMessages.ts. */
+function picturesIn(content: unknown): string[] {
+  if (!Array.isArray(content)) return []
+  return content.flatMap((block: { type?: string; source?: { type?: string; url?: unknown } }) =>
+    block?.type === 'image' && block.source?.type === 'url' && typeof block.source.url === 'string' && block.source.url.startsWith('/api/') ? [block.source.url] : [])
+}
+
 function noteFor(block: ThreadedBlock): string | null {
   switch (block.type) {
     case 'image': return 'Image'
@@ -96,6 +107,17 @@ function noteFor(block: ThreadedBlock): string | null {
     case 'coordinator_mail': return 'Messages from teammates'
     default: return null
   }
+}
+
+/** What the agent last read before answering, which is what its context held. Null when it does not say. */
+export function contextTokens(messages: readonly SessionMessage[]): number | null {
+  for (let at = messages.length - 1; at >= 0; at--) {
+    const usage = (messages[at]!.message as { usage?: Record<string, unknown> } | undefined)?.usage
+    if (!usage) continue
+    const count = ['input_tokens', 'cache_read_input_tokens', 'cache_creation_input_tokens'].reduce((sum, name) => sum + (typeof usage[name] === 'number' ? usage[name] : 0), 0)
+    if (count > 0) return count
+  }
+  return null
 }
 
 export function buildRows(messages: SessionMessage[]): Row[] {
@@ -116,6 +138,8 @@ export function buildRows(messages: SessionMessage[]): Row[] {
         })
       } else if (block.type === 'tool_thread') {
         const { toolUse, result } = block as Extract<ThreadedBlock, { type: 'tool_thread' }>
+        const answer = result ? contentText(result.content) : ''
+        const agent = STARTS_AGENT.test(toolUse.name) ? /\bagentId: ([\w-]+)/.exec(answer)?.[1] : undefined
         rows.push({
           kind: 'tool', key: `tool:${toolUse.id}:${key}`,
           name: toolUse.mcp ? `${toolUse.mcp.server} · ${toolUse.mcp.tool}` : toolUse.name,
@@ -124,11 +148,15 @@ export function buildRows(messages: SessionMessage[]): Row[] {
           // Whether a call without a result is running is only known with the turn, which the screen has.
           state: !result ? 'running' : result.is_error ? 'failed' : 'done',
           input: clip(JSON.stringify(toolUse.input ?? {}, null, 2)),
-          output: result ? clip(contentText(result.content)) : '',
+          output: clip(answer),
+          ...(agent ? { agent } : {}),
         })
+        if (result) picturesIn(result.content).forEach((path, at) => rows.push({ kind: 'image', key: `${key}:image:${at}`, path }))
       } else if (block.type === 'thinking') {
         const text = plainInline((block as { thinking?: string }).thinking ?? '').trim()
         if (text) rows.push({ kind: 'thinking', key, text: clip(text) })
+      } else if (picturesIn([block]).length) {
+        rows.push({ kind: 'image', key, path: picturesIn([block])[0]! })
       } else {
         const note = noteFor(block)
         if (note?.trim()) rows.push({ kind: 'note', key, text: note.trim(), ...(block.type === 'task_notification' || block.type === 'coordinator_mail' ? { notice: true } : {}) })

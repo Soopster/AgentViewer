@@ -1,9 +1,9 @@
 import { useNavigation, useRoute } from 'nitro-ui-navigation'
-import { List, Text, useSafeAreaInsets, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
+import { List, useSafeAreaInsets, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
 import { useMemo, useState } from 'react'
 import { pathBasename } from '../../../lib/projectPaths'
 import type { GitReviewData } from '../../../lib/gitProvider'
-import type { Machine } from '../api/pairing'
+import type { Client } from '../api/client'
 import type { Routes } from '../routes'
 import { clientFor, machines } from '../state/machines'
 import { useStore } from '../state/store'
@@ -12,6 +12,8 @@ import { Pressable } from '../ui/Button'
 import { Header } from '../ui/Header'
 import { Icon } from '../ui/Icon'
 import { Notice } from '../ui/Notice'
+import { Screen } from '../ui/Screen'
+import { Text } from '../ui/Text'
 import { useTheme } from '../ui/theme'
 import { useRows } from '../ui/useRows'
 
@@ -23,7 +25,7 @@ function FileView({ file }: { file: FileRow }) {
   const theme = useTheme()
   const folder = file.path.slice(0, -pathBasename(file.path).length)
   return (
-    <Pressable onPress={file.toggle} layout={{ height: 62, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+    <Pressable onPress={file.toggle} value={file.open ? 'Expanded' : 'Collapsed'} layout={{ minHeight: 62, paddingVertical: 8, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <View layout={{ flex: 1, gap: 2 }}>
         <Text fontSize={16} fontWeight="medium" color={theme.text} numberOfLines={1} iosRenderer="core-text">{pathBasename(file.path)}</Text>
         <Text fontSize={13} color={theme.muted} numberOfLines={1} iosRenderer="core-text">{[file.status, folder].filter(Boolean).join(' · ')}</Text>
@@ -50,14 +52,16 @@ const renderers: ListRenderers<Rows> = {
 export function Changes() {
   const { params } = useRoute() as { params: Routes['Changes'] }
   const machine = useStore(machines).list.find(held => held.id === params.machine)
-  return machine ? <Open machine={machine} cwd={params.cwd} /> : null
+  const navigation = useNavigation()
+  if (!machine) return null
+  return <Screen><Header title="Changed files" detail={pathBasename(params.cwd)} onBack={() => navigation.goBack()} /><ChangedFiles client={clientFor(machine)} cwd={params.cwd} /></Screen>
 }
 
-function Open({ machine, cwd }: { machine: Machine; cwd: string }) {
+/** What has changed in a folder since its last commit. */
+export function ChangedFiles({ client, cwd }: { client: Client; cwd: string }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
-  const navigation = useNavigation()
-  const { data, error, loading, reload } = useRemote<{ review: GitReviewData }>(clientFor(machine), `/api/git?action=review&cwd=${encodeURIComponent(cwd)}`)
+  const { data, error, loading, reload } = useRemote<{ review: GitReviewData }>(client, `/api/git?action=review&cwd=${encodeURIComponent(cwd)}`)
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
   const review = data?.review
   const items = useMemo(() => {
@@ -81,8 +85,8 @@ function Open({ machine, cwd }: { machine: Machine; cwd: string }) {
   const count = (review?.files.length ?? 0) + (review?.omittedFiles ?? 0)
   const total = (review?.files ?? []).reduce((sum, file) => ({ add: sum.add + file.additions, del: sum.del + file.deletions }), { add: 0, del: 0 })
   return (
-    <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
-      <Header title="Changed files" detail={review?.files.length ? `${pathBasename(cwd)} · ${count} ${count === 1 ? 'file' : 'files'} · +${total.add} −${total.del}` : pathBasename(cwd)} onBack={() => navigation.goBack()} />
+    <View layout={{ flex: 1 }}>
+      {review?.files.length ? <Text fontSize={14} color={theme.muted} textAlign="center" layout={{ paddingBottom: 6 }}>{`${count} ${count === 1 ? 'file' : 'files'} · +${total.add} −${total.del}`}</Text> : null}
       {error ? <Notice text={`Changes could not be read. ${error}`} tone="warn" /> : null}
       {!review && loading ? <Notice text="Loading…" /> : null}
       {review && !review.files.length ? <Text fontSize={16} color={theme.muted} textAlign="center" layout={{ paddingTop: 60, paddingHorizontal: 36 }}>No uncommitted changes.</Text> : null}

@@ -11,7 +11,7 @@ import { localManifestNeedsServer, parseLocalPluginManifest } from '../lib/plugi
 const before = THEMES.length
 const unregister = registerTheme({ id: 'smoke-theme', label: 'Smoke', category: 'light', icon: '◆', css: '--bg: #fff;' })
 assert.ok(isKnownTheme('smoke-theme') && THEMES.length === before + 1)
-assert.ok(THEME_GROUPS.find(group => group.category === 'light')!.themes.includes('smoke-theme'))
+assert.ok(THEME_GROUPS.find(group => group.id === 'light')!.themes.includes('smoke-theme'))
 assert.throws(() => registerTheme({ id: 'dark', label: 'x', category: 'dark', icon: '', css: '--a: 1;' }), /built in/)
 assert.throws(() => registerTheme({ id: 'evil', label: 'x', category: 'dark', icon: '', css: '} body { display:none' }), /bare declarations/)
 unregister()
@@ -77,6 +77,8 @@ assert.equal(pluginCategory({ ...PLUGIN_MANIFESTS[0], group: 'Themes' } as any),
 console.log('theme registry smoke passed')
 
 // The built-ins now live in plugins: a bundled pack registers them, and disabling it removes them.
+import { readFileSync } from 'node:fs'
+import { WES_MANIFEST, WES_THEMES, wesManifestSource } from './wesAndersonThemes'
 import { installPluginThemes, bundledWebThemes } from '../lib/plugins/themeContributions'
 import { syncTuiPluginThemes } from '../tui/opentui/shell/pluginThemes'
 import { applyPluginSettings } from '../lib/plugins/enablement'
@@ -84,7 +86,11 @@ assert.equal(THEMES.filter(id => id !== 'dark' && id !== 'light').length, 0, 'no
 installPluginThemes()
 syncTuiPluginThemes()
 assert.ok(isKnownTheme('nord') && isKnownTheme('metalterm') && isKnownTheme('stripe') && isKnownTheme('imessage'))
-assert.equal(THEMES.length, 119)
+assert.equal(THEMES.length, 119 + WES_THEMES.length)
+assert.equal(WES_THEMES.length, 68, 'every palette, light and dark')
+assert.equal(readFileSync(WES_MANIFEST, 'utf8'), wesManifestSource(), 'the Wes Anderson pack is out of date: npm run themes:wes')
+for (const theme of WES_THEMES) assert.ok(isKnownTheme(theme.id) && TUI_THEMES.includes(theme.id), theme.id)
+assert.equal(new Set(WES_THEMES.map(theme => theme.css)).size, WES_THEMES.length, 'two palettes came out the same')
 for (const id of ['canvas-black', 'canvas-slate', 'canvas-graphite']) assert.ok(isKnownTheme(id) && TUI_THEMES.includes(id))
 const offersGraphite = () => VIEW_SPEC_FIELDS.find(field => field.key === 'viewTheme')!.options.some(option => option.value === 'canvas-graphite')
 assert.ok(offersGraphite())
@@ -106,6 +112,19 @@ applyPluginSettings({ version: 1, disabled: ['themes-brand'] })
 assert.ok(!isKnownTheme('stripe') && isKnownTheme('nord'), 'disabling a pack removes only its themes')
 applyPluginSettings({ version: 1, disabled: [] })
 assert.ok(isKnownTheme('stripe'))
+for (const [menus, key] of [[THEME_GROUPS, 'web'], [TUI_GROUPS, 'terminal']] as const) {
+  assert.equal(menus.length, key === 'web' ? 4 : 5)
+  for (const [at, side] of [[-2, 'light'], [-1, 'dark']] as const) {
+    assert.deepEqual([...menus.at(at)!.themes].sort(), WES_THEMES.filter(theme => theme.category === side).map(theme => theme.id).sort(), `the ${key} menu keeps the pack's ${side} themes together`)
+  }
+  assert.ok(menus.slice(0, -2).every(group => !group.themes.some(id => id.startsWith('wes-'))), `${key}: a pack with its own category is in no other`)
+}
+assert.ok(isLightThemeMode('wes-nescaffier-light') && !isLightThemeMode('wes-nescaffier-dark'))
+applyPluginSettings({ version: 1, disabled: ['themes-wes-anderson'] })
+syncTuiPluginThemes()
+assert.ok(THEME_GROUPS.length === 2 && TUI_GROUPS.length === 3, 'an empty category is not offered')
+applyPluginSettings({ version: 1, disabled: [] })
+syncTuiPluginThemes()
 console.log('built-in theme packs ok')
 
 // Menu order is by label, whatever order plugins registered in.

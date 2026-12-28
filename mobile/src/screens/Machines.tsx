@@ -1,6 +1,6 @@
-import { useNavigation, useRoute, type StackNavigationProp } from 'nitro-ui-navigation'
+import { useNavigation, useRoute, type SplitNavigationProp } from 'nitro-ui-navigation'
 import { Platform } from 'nitro-ui-core'
-import { Keyboard, List, Text, TextInput, useSafeAreaInsets, View, type ListItem, type ListRenderers, type TextInputRef } from 'nitro-ui-renderer'
+import { Keyboard, List, useSafeAreaInsets, View, type ListItem, type ListRenderers, type TextInputRef } from 'nitro-ui-renderer'
 import { useMemo, useRef, useState } from 'react'
 import { parsePairingLink, type Machine } from '../api/pairing'
 import type { Routes } from '../routes'
@@ -12,6 +12,8 @@ import { GlassButton } from '../ui/Glass'
 import { Icon } from '../ui/Icon'
 import { Sheet } from '../ui/Sheet'
 import { Notice } from '../ui/Notice'
+import { Screen } from '../ui/Screen'
+import { Text, TextInput } from '../ui/Text'
 import { useTheme } from '../ui/theme'
 import { useRows } from '../ui/useRows'
 import { Scanner } from './Scanner'
@@ -19,14 +21,14 @@ import { Scanner } from './Scanner'
 /** The scanner is iPhone only so far. Elsewhere the phone's own camera app opens the code's link. */
 const CAN_SCAN = Platform.OS === 'ios'
 
-type MachineRow = { machine: Machine; active: boolean; removing: boolean; choose: () => void; askRemove: () => void; remove: () => void }
+type MachineRow = { machine: Machine; active: boolean; choose: () => void; remove: () => void }
 type Rows = { machine: MachineRow }
 
 function Item({ row }: { row: MachineRow }) {
   const theme = useTheme()
   return (
     <View layout={{ marginHorizontal: 16, marginBottom: 10, padding: 18, gap: 14 }} style={{ background: theme.card, cornerRadius: 26 }}>
-      <Pressable onPress={row.choose} layout={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <Pressable onPress={row.choose} selected={row.active} layout={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <Icon name="computer" size={24} color={theme.text} />
         <View layout={{ flex: 1, gap: 2 }}>
           <Text fontSize={17} fontWeight="semibold" color={theme.text}>{row.machine.name}</Text>
@@ -34,9 +36,7 @@ function Item({ row }: { row: MachineRow }) {
         </View>
         {row.active ? <Icon name="check" size={20} color={theme.accent} /> : null}
       </Pressable>
-      {row.removing
-        ? <Button label="Tap again to remove" tone="danger" onPress={row.remove} />
-        : <Button label="Remove" onPress={row.askRemove} />}
+      <Button label="Remove" onPress={row.remove} />
     </View>
   )
 }
@@ -46,7 +46,7 @@ export function Machines() {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const { params } = useRoute() as { params: Routes['Machines'] }
-  const navigation = useNavigation<StackNavigationProp<Routes>>()
+  const navigation = useNavigation<SplitNavigationProp<Routes>>()
   const state = useStore(machines)
   const offered = useStore(offeredLink)
   const input = useRef<TextInputRef>(null)
@@ -55,7 +55,7 @@ export function Machines() {
   const [scanning, setScanning] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [removing, setRemoving] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<Machine | null>(null)
 
   const connect = (from: string) => {
     if (busy) return
@@ -80,23 +80,22 @@ export function Machines() {
   const items = useMemo(() => state.list.map((machine): ListItem<Rows> => ({
     type: 'machine', key: machine.id,
     data: {
-      machine, active: machine.id === state.active, removing: removing === machine.id,
+      machine, active: machine.id === state.active,
       choose: () => { selectMachine(machine.id); navigation.popToTop() },
-      askRemove: () => setRemoving(machine.id),
-      remove: () => { setRemoving(null); removeMachine(machine.id) },
+      remove: () => setRemoving(machine),
     },
-  })), [state, removing, navigation])
+  })), [state, navigation])
   const rows = useRows<Rows>(items, ['machine'])
 
   return (
-    <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
-      <Header title="Computers" onBack={() => navigation.goBack()}><GlassButton icon="link" onPress={() => setPairing(true)} /></Header>
+    <Screen>
+      <Header title="Computers" onBack={() => navigation.goBack()}><GlassButton icon="link" label="Pair a computer" onPress={() => setPairing(true)} /></Header>
       {state.problem ? <Notice text={state.problem} tone="bad" /> : null}
       {error && !pairing ? <Notice text={error} tone="bad" /> : null}
       <List dataSource={rows} renderers={renderers} estimatedItemSize={130} layout={{ flex: 1 }} contentPadding={{ top: 8, bottom: insets.bottom + 16 }} />
       {offer ? (
         <Sheet
-          title="Pair this phone?" onClose={() => { if (!busy) offeredLink.set(null) }}
+          title="Pair this phone?" onClose={() => offeredLink.set(null)}
           text={'host' in offer ? `This gives the phone access to ${offer.host}. Only accept a link you just made yourself.` : offer.problem}
         >
           {'host' in offer ? <Button label={busy ? 'Pairing…' : 'Pair'} tone="primary" disabled={busy} onPress={() => connect(offered!)} /> : null}
@@ -104,16 +103,21 @@ export function Machines() {
         </Sheet>
       ) : pairing ? (
         <Sheet
-          title="Pair a computer" onClose={() => { if (!busy) setPairing(false) }}
+          title="Pair a computer" onClose={() => setPairing(false)}
           text={CAN_SCAN ? 'On your computer open Remote access and choose Phone app. Scan the code it shows, or paste its link.' : "On your computer open Remote access, choose Phone app, and scan the code with this phone's camera app. Or paste the link."}
         >
-          {CAN_SCAN ? <Button label="Scan QR code" icon="scan" tone="primary" disabled={busy} onPress={() => { void Keyboard.dismiss(); setError(null); setScanning(true) }} /> : null}
-          <TextInput ref={input} placeholder="https://…/pair#token=…" onTextChanged={change => setLink(change.text)} layout={{ height: 50, paddingHorizontal: 20 }} style={{ background: theme.card, cornerRadius: 25 }} />
+          {CAN_SCAN ? <Button label="Scan QR code" icon="scan" tone="primary" disabled={busy} onPress={() => { void Keyboard.dismiss(); setError(null); setPairing(false); setScanning(true) }} /> : null}
+          <TextInput ref={input} placeholder="https://…/pair#token=…" onTextChanged={change => setLink(change.text)} name="Pairing link" layout={{ height: 50, paddingHorizontal: 20 }} style={{ background: theme.card, cornerRadius: 25 }} />
           {error ? <Text fontSize={14} color={theme.bad} textAlign="center">{error}</Text> : null}
           <Button label={busy ? 'Pairing…' : 'Pair with link'} tone={CAN_SCAN ? 'plain' : 'primary'} disabled={busy || !link.trim()} onPress={() => connect(link)} />
         </Sheet>
+      ) : removing ? (
+        <Sheet title={`Remove ${removing.name}?`} text="This phone forgets its key. To use the computer again, pair it again." height={0.4} onClose={() => setRemoving(null)}>
+          <Button label="Remove" tone="danger" onPress={() => { removeMachine(removing.id); setRemoving(null) }} />
+          <Button label="Cancel" onPress={() => setRemoving(null)} />
+        </Sheet>
       ) : null}
-      {scanning ? <Scanner onClose={() => setScanning(false)} onLink={found => { setScanning(false); offeredLink.set(found) }} /> : null}
-    </View>
+      {scanning ? <Scanner onClose={() => { setScanning(false); setPairing(true) }} onLink={found => { setScanning(false); offeredLink.set(found) }} /> : null}
+    </Screen>
   )
 }

@@ -1,34 +1,45 @@
 import { useColorScheme } from 'nitro-ui-renderer'
 import { createContext, useContext } from 'react'
 import { useSettings } from '../state/settings'
-import { PACK_PALETTES, VIEW_PALETTES } from './palettes'
+import { useDisplay } from '../state/display'
+import { dark, light, unpackTheme, type Theme } from './brumby'
+import { THEME_PACKS } from './palettes'
 
-const dark = {
-  screen: '#0c0c0e', card: '#19191d', raised: '#232328', border: '#36363d',
-  text: '#f3f3f5', muted: '#a2a1ab', faint: '#6d6c76', accent: '#8ba6ff', primary: '#2f62ea', onPrimary: '#ffffff',
-  user: '#26262b', good: '#4ccf94', warn: '#f0a35a', bad: '#ff7b76', dim: '#000000a6',
-}
-const light: typeof dark = {
-  screen: '#fbfbfb', card: '#f3f3f4', raised: '#e9e9ec', border: '#d9d9de',
-  text: '#202024', muted: '#696871', faint: '#aeadb5', accent: '#2450d2', primary: '#265ee6', onPrimary: '#ffffff',
-  user: '#eeeef0', good: '#13774a', warn: '#ab4f15', bad: '#bf2626', dim: '#00000040',
-}
-export type Theme = typeof dark
-export type ThemeFamily = { id: string; label: string; light: Theme; dark: Theme }
+export type { Theme }
+export type Scheme = 'light' | 'dark'
+export type ThemeChoice = { id: string; label: string; scheme: Scheme; pack: string; swatches: readonly string[]; theme: Theme }
 
-export const THEMES: readonly ThemeFamily[] = [{ id: 'brumby', label: 'Brumby', light, dark }, ...PACK_PALETTES]
+const choice = (id: string, label: string, scheme: Scheme, pack: string, theme: () => Theme, given?: string): ThemeChoice => {
+  let held: Theme | undefined
+  return {
+    id, label, scheme, pack,
+    // Three hundred are listed and a few are ever drawn.
+    get theme() { return held ??= theme() },
+    get swatches() { return given ? given.split(' ').map(color => `#${color}`) : [this.theme.accent, this.theme.good, this.theme.warn, this.theme.bad, this.theme.raised] },
+  }
+}
+const OWN: Record<Scheme, ThemeChoice> = { light: choice('brumby', 'Brumby', 'light', 'Brumby', () => light), dark: choice('brumby', 'Brumby', 'dark', 'Brumby', () => dark) }
+const PACKED = THEME_PACKS.flatMap(pack => pack.themes.map(([id, label, scheme, colors, given]) => choice(id, label, scheme === 'dark' ? 'dark' : 'light', pack.label, () => unpackTheme(scheme, colors), given)))
+const byId = new Map(PACKED.map(held => [held.id, held]))
+
+/** Every theme Brumby ships for one scheme, its own first. */
+export const themesFor = (scheme: Scheme): ThemeChoice[] => [OWN[scheme], ...PACKED.filter(held => held.scheme === scheme)]
 
 /** A theme that is no longer shipped falls back to Brumby's own. */
-export const themeFamily = (id: string): ThemeFamily => THEMES.find(theme => theme.id === id) ?? THEMES[0]!
+export function chosenTheme(id: string, scheme: Scheme): ThemeChoice {
+  const held = byId.get(id)
+  return held?.scheme === scheme ? held : OWN[scheme]
+}
 
 /** The colours a transcript view brings with it, when this app has them. */
-export function viewPalette(id: string | null): { scheme: 'light' | 'dark'; theme: Theme } | null {
-  for (const family of PACK_PALETTES) {
-    if (family.lightId === id) return { scheme: 'light', theme: family.light }
-    if (family.darkId === id) return { scheme: 'dark', theme: family.dark }
-  }
-  const canvas = VIEW_PALETTES.find(held => held.id === id)
-  return canvas ? { scheme: canvas.scheme, theme: canvas.theme } : null
+export const viewPalette = (id: string | null): ThemeChoice | null => (id && byId.get(id)) || null
+
+const stronger = new WeakMap<Theme, Theme>()
+/** With Increase Contrast on, quiet text is no quieter than the rest and edges can be seen. */
+function strong(theme: Theme): Theme {
+  let held = stronger.get(theme)
+  if (!held) { held = { ...theme, muted: theme.text, faint: theme.muted, border: theme.muted }; stronger.set(theme, held) }
+  return held
 }
 
 /** Set around a conversation whose view has its own colours. */
@@ -36,8 +47,9 @@ export const ViewTheme = createContext<Theme | null>(null)
 
 export function useTheme(): Theme {
   const view = useContext(ViewTheme)
+  const { contrast } = useDisplay()
   const { lightTheme, darkTheme } = useSettings()
   const scheme = useColorScheme()
-  if (view) return view
-  return scheme === 'dark' ? themeFamily(darkTheme).dark : themeFamily(lightTheme).light
+  const theme = view ?? (scheme === 'dark' ? chosenTheme(darkTheme, 'dark') : chosenTheme(lightTheme, 'light')).theme
+  return contrast ? strong(theme) : theme
 }

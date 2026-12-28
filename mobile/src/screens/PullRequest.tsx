@@ -1,6 +1,6 @@
 import { Linking } from 'nitro-links'
 import { useRoute } from 'nitro-ui-navigation'
-import { Text, View } from 'nitro-ui-renderer'
+import { View } from 'nitro-ui-renderer'
 import { pathBasename } from '../../../lib/projectPaths'
 import type { Machine } from '../api/pairing'
 import { plainInline, splitHeadings } from '../api/rows'
@@ -13,6 +13,7 @@ import { Group, GroupRow, Page } from '../ui/Group'
 import { Icon } from '../ui/Icon'
 import { ago } from '../ui/labels'
 import { Notice } from '../ui/Notice'
+import { Text } from '../ui/Text'
 import { useTheme } from '../ui/theme'
 
 /** The part of lib/github/types.ts's GithubPrDetail read here. */
@@ -58,9 +59,9 @@ function Open({ machine, cwd, repo, number, title, url }: Omit<Routes['PullReque
     ...pr?.comments.map(comment => ({ key: comment.id, author: comment.author, time: comment.createdAt, text: comment.body })) ?? []]
     .filter(item => withoutHtml(item.text)).sort((a, b) => a.time.localeCompare(b.time)).slice(-30)
   return (
-    <Page title={`#${number}`} action={<GlassButton icon="external" onPress={open} />}>
+    <Page title={`#${number}`} action={<GlassButton icon="external" label="Open on GitHub" onPress={open} />}>
       <View layout={{ paddingHorizontal: 22, paddingTop: 8, gap: 6, flexShrink: 0 }}>
-        <Text fontSize={22} fontWeight="bold" color={theme.text}>{pr?.title ?? title}</Text>
+        <Text heading fontSize={22} fontWeight="bold" color={theme.text}>{pr?.title ?? title}</Text>
         <Text fontSize={14} color={theme.muted}>{pr ? `${repo} · ${pr.author} wants to merge ${pr.headRefName} into ${pr.baseRefName}` : repo}</Text>
       </View>
       {error ? <Notice text={`This pull request could not be read. ${error}`} tone="warn" /> : null}

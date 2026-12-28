@@ -40,12 +40,16 @@ public final class PhoneNotifications: NSObject, UNUserNotificationCenterDelegat
     _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
-    let id = response.notification.request.identifier
+    open(response.notification.request.identifier)
+    completionHandler()
+  }
+
+  /// Opens the session an alert's id names, once JavaScript is there to do it. Siri opens sessions this way too.
+  public func open(_ id: String) {
     let deliver = lock.withLock { () -> ((String) -> Void)? in
       if listener == nil { waiting = id }
       return listener
     }
     deliver?(id)
-    completionHandler()
   }
 }

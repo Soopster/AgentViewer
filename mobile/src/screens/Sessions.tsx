@@ -1,13 +1,17 @@
-import { useNavigation, type StackNavigationProp } from 'nitro-ui-navigation'
-import { List, ScrollView, ScrollViewContent, Text, TextInput, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
+import { useNavigation, useSplitView, type SplitNavigationProp } from 'nitro-ui-navigation'
+import { List, ScrollView, ScrollViewContent, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
 import { useEffect, useMemo, useState } from 'react'
 import { pathBasename } from '../../../lib/projectPaths'
 import type { AgentProvider, Session } from '../../../lib/types'
 import type { Machine } from '../api/pairing'
+import { alertId } from '../api/alerts'
 import { sessionKey } from '../api/session'
 import type { Routes } from '../routes'
 import { activity, refreshSessions, sessionList } from '../state/activity'
+import { askedSearch } from '../state/alerts'
+import { openSession } from '../state/openSession'
 import { useSettings } from '../state/settings'
+import { CHROME_SCALE, useScaled } from '../state/display'
 import { clientFor } from '../state/machines'
 import { useStore } from '../state/store'
 import { useRemote } from '../state/useRemote'
@@ -16,13 +20,15 @@ import { Chip, GlassButton } from '../ui/Glass'
 import { Header } from '../ui/Header'
 import { Icon, providerIcon } from '../ui/Icon'
 import { agentId, agentName, ago, sessionPlace, sessionTitle } from '../ui/labels'
+import { SessionMenu } from './SessionMenu'
 import { connectionText, Notice } from '../ui/Notice'
 import { ChoiceSheet, type Choice } from '../ui/Sheet'
+import { Text, TextInput } from '../ui/Text'
 import { useTheme } from '../ui/theme'
 import { useRows } from '../ui/useRows'
 
 type Status = 'waiting' | 'running' | 'idle'
-type SessionRow = { session: Session; machine: string; status: Status; time: string; earlier: boolean }
+type SessionRow = { session: Session; machine: string; status: Status; time: string; earlier: boolean; menu?: () => void }
 type Section = { title: string; project: boolean; count: number; open: boolean; toggle: () => void }
 type Match = { session: Session; machine: string; snippet: string }
 type Rows = { section: Section; session: SessionRow; heading: string; match: Match; empty: string }
@@ -41,7 +47,7 @@ const rank = (section: string) => section === NEEDS ? 0 : section === WORKING ? 
 function SectionRow({ section }: { section: Section }) {
   const theme = useTheme()
   return (
-    <Pressable onPress={section.toggle} layout={{ height: 54, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <Pressable onPress={section.toggle} value={section.open ? 'Expanded' : 'Collapsed'} layout={{ minHeight: 54, paddingVertical: 8, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       {section.project ? (
         <View layout={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }} style={{ background: theme.primary, cornerRadius: 8 }}>
           <Text fontSize={15} fontWeight="bold" color={theme.onPrimary} numberOfLines={1} iosRenderer="core-text">{section.title.slice(0, 1).toUpperCase()}</Text>
@@ -55,19 +61,22 @@ function SectionRow({ section }: { section: Section }) {
 }
 
 export function SessionItem({ row }: { row: SessionRow }) {
+  const { isCollapsed } = useSplitView()
+  const open = useStore(openSession) === alertId(row.machine, sessionKey(row.session)) && !isCollapsed
   const theme = useTheme()
-  const navigation = useNavigation<StackNavigationProp<Routes>>()
+  const navigation = useNavigation<SplitNavigationProp<Routes>>()
   const { rowIcon, rowTime, rowDetail } = useSettings()
   const detail = rowDetail === 'agent' ? sessionPlace(row.session) : rowDetail === 'folder' ? row.session.cwd ?? '' : ''
   const status = row.status === 'waiting' ? { text: 'Needs you', color: theme.warn } : row.status === 'running' ? { text: 'Working', color: theme.good } : null
   return (
     <Pressable
-      onPress={() => navigation.push('Conversation', { machine: row.machine, session: row.session })}
-      layout={{ height: rowDetail === 'none' ? 48 : 62, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+      onPress={() => navigation.showDetail('Conversation', { machine: row.machine, session: row.session })}
+      onHold={row.menu} selected={open} style={{ background: open ? theme.raised : '#00000000', cornerRadius: 16 }}
+      layout={{ minHeight: rowDetail === 'none' ? 48 : 62, paddingVertical: 8, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 12 }}
     >
       {rowIcon ? <View layout={{ width: 28, alignItems: 'center' }}><Icon name={providerIcon(row.session.provider)} size={18} color={theme.muted} /></View> : null}
       <View layout={{ flex: 1, gap: 2 }}>
-        <Text fontSize={16} fontWeight="medium" color={row.earlier ? theme.muted : theme.text} numberOfLines={1} iosRenderer="core-text">{sessionTitle(row.session)}</Text>
+        <Text fontSize={17} color={row.earlier ? theme.muted : theme.text} numberOfLines={1} iosRenderer="core-text">{sessionTitle(row.session)}</Text>
         {detail ? <Text fontSize={13} color={theme.muted} numberOfLines={1} iosRenderer="core-text">{detail}</Text> : null}
       </View>
       {row.status === 'waiting' ? <Icon name="alert" size={16} color={theme.warn} /> : null}
@@ -82,9 +91,9 @@ function Heading({ text }: { text: string }) {
 }
 function MatchRow({ match }: { match: Match }) {
   const theme = useTheme()
-  const navigation = useNavigation<StackNavigationProp<Routes>>()
+  const navigation = useNavigation<SplitNavigationProp<Routes>>()
   return (
-    <Pressable onPress={() => navigation.push('Conversation', { machine: match.machine, session: match.session })} layout={{ height: 66, paddingHorizontal: 20, justifyContent: 'center', gap: 2 }}>
+    <Pressable onPress={() => navigation.showDetail('Conversation', { machine: match.machine, session: match.session })} layout={{ minHeight: 66, paddingVertical: 8, paddingHorizontal: 20, justifyContent: 'center', gap: 2 }}>
       <Text fontSize={16} fontWeight="medium" color={theme.text} numberOfLines={1} iosRenderer="core-text">{sessionTitle(match.session)}</Text>
       <Text fontSize={13} color={theme.muted} numberOfLines={1} iosRenderer="core-text">{match.snippet}</Text>
     </Pressable>
@@ -109,7 +118,9 @@ const project = (session: Session) => pathBasename(session.cwd) || 'No folder'
 /** `only` is what the Activity tab shows: sessions at work and those waiting for an answer. */
 export function Sessions({ machine, only = false, bottom }: { machine: Machine; only?: boolean; bottom: number }) {
   const theme = useTheme()
-  const navigation = useNavigation<StackNavigationProp<Routes>>()
+  const navigation = useNavigation<SplitNavigationProp<Routes>>()
+  const scaled = useScaled()
+  const [acting, setActing] = useState<Session | null>(null)
   const live = useStore(activity)
   const list = useStore(sessionList)
   const { hiddenAgents, groupByProject, workingFirst, earlierAfterDays, rowDetail } = useSettings()
@@ -117,6 +128,15 @@ export function Sessions({ machine, only = false, bottom }: { machine: Machine; 
   const [unfolded, setUnfolded] = useState<ReadonlySet<Folded>>(() => new Set())
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
+  const siriAsked = useStore(askedSearch)
+  const [siriSearch, setSiriSearch] = useState('')
+  useEffect(() => {
+    if (siriAsked === null) return
+    askedSearch.set(null)
+    setSearching(true)
+    setQuery(siriAsked)
+    setSiriSearch(siriAsked)
+  }, [siriAsked])
   const [inProject, setInProject] = useState(EVERY)
   const [withAgent, setWithAgent] = useState(EVERY)
   const [sheet, setSheet] = useState<'project' | 'agent' | null>(null)
@@ -158,7 +178,7 @@ export function Sessions({ machine, only = false, bottom }: { machine: Machine; 
       const resting = status === 'idle' && !words
       const old = earlierAfterDays > 0 && now - (session.lastModified ?? 0) > earlierAfterDays * DAY_MS
       const fold: Folded | null = !resting ? null : (inbox?.snoozedUntil ?? 0) > now ? 'Snoozed' : inbox?.settledAt ? 'Settled' : inbox?.pinnedAt ? null : old ? 'Earlier' : null
-      const row: ListItem<Rows> = { type: 'session', key: `${key}:${rowDetail === 'none' ? 1 : 2}`, data: { session, machine: machine.id, status, time: ago(session.lastModified, now), earlier: fold !== null } }
+      const row: ListItem<Rows> = { type: 'session', key: `${key}:${rowDetail === 'none' ? 1 : 2}`, data: { session, machine: machine.id, status, time: ago(session.lastModified, now), earlier: fold !== null, menu: () => setActing(session) } }
       if (fold) { folded.set(fold, [...folded.get(fold) ?? [], row]); continue }
       const atWork = status !== 'idle' && (only || workingFirst)
       const name = atWork ? (only && status === 'waiting' ? NEEDS : WORKING) : inbox?.pinnedAt ? PINNED : groupByProject ? project(session) : RECENT
@@ -204,17 +224,17 @@ export function Sessions({ machine, only = false, bottom }: { machine: Machine; 
     <View layout={{ flex: 1 }}>
       <Header title={only ? 'Activity' : 'Sessions'} {...(offline ? { detail: `Reconnecting to ${machine.name}…` } : {})}>
         {offline ? <Icon name="offline" size={20} color={theme.warn} /> : null}
-        {only ? null : <GlassButton icon={searching ? 'close' : 'search'} onPress={() => { setSearching(!searching); setQuery('') }} />}
+        {only ? null : <GlassButton icon={searching ? 'close' : 'search'} label={searching ? 'Close search' : 'Search sessions'} onPress={() => { setSearching(!searching); setQuery(''); setSiriSearch('') }} />}
       </Header>
       {searching ? (
-        <TextInput placeholder="Search titles, folders and messages" onTextChanged={change => setQuery(change.text)} layout={{ height: 46, marginHorizontal: 16, marginBottom: 10, paddingHorizontal: 18 }} style={{ background: theme.card, cornerRadius: 23 }} />
+        <TextInput key={siriSearch} defaultValue={siriSearch} placeholder="Search titles, folders and messages" onTextChanged={change => setQuery(change.text)} layout={{ height: 46, marginHorizontal: 16, marginBottom: 10, paddingHorizontal: 18 }} style={{ background: theme.card, cornerRadius: 23 }} />
       ) : null}
       {only ? null : (
-        <ScrollView showsHorizontalScrollIndicator={false} contentInsetAdjustmentBehavior="never" layout={{ height: 48, flex: 0, flexDirection: 'row' }}>
+        <ScrollView showsHorizontalScrollIndicator={false} contentInsetAdjustmentBehavior="never" layout={{ height: scaled(44, CHROME_SCALE) + 8, flex: 0, flexDirection: 'row' }}>
           <ScrollViewContent layout={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 }}>
-            <Chip label={machine.name} icon="computer" onPress={() => navigation.push('Machines')} />
-            <Chip label={inProject || 'All projects'} onPress={() => setSheet('project')} />
-            <Chip label={withAgent || 'All agents'} onPress={() => setSheet('agent')} />
+            <Chip name="Computer" label={machine.name} icon="computer" onPress={() => navigation.showDetail('Machines')} />
+            <Chip name="Project" label={inProject || 'All projects'} onPress={() => setSheet('project')} />
+            <Chip name="Agent" label={withAgent || 'All agents'} onPress={() => setSheet('agent')} />
           </ScrollViewContent>
         </ScrollView>
       )}
@@ -224,6 +244,7 @@ export function Sessions({ machine, only = false, bottom }: { machine: Machine; 
         dataSource={rows} renderers={renderers} estimatedItemSize={48} layout={{ flex: 1 }} contentPadding={{ top: 4, bottom }}
         refreshControl={{ refreshing: list.loading && list.sessions !== null, onRefresh: () => { void refreshSessions() }, tintColor: theme.muted }}
       />
+      {acting ? <SessionMenu machine={machine.id} client={clientFor(machine)} canAct={machine.scope === 'full'} session={acting} onClose={() => setActing(null)} /> : null}
       {sheet === 'project' ? <ChoiceSheet title="Projects" choices={choices.project} chosen={inProject} onChoose={setInProject} onClose={() => setSheet(null)} /> : null}
       {sheet === 'agent' ? <ChoiceSheet title="Agents" choices={choices.agent} chosen={withAgent} onChoose={setWithAgent} onClose={() => setSheet(null)} /> : null}
     </View>

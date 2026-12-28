@@ -1,12 +1,13 @@
 import type { PhonePermission } from 'app-appplatform'
 import { Linking } from 'nitro-links'
-import { useNavigation, useRoute, type StackNavigationProp } from 'nitro-ui-navigation'
-import { Text, useColorScheme, View } from 'nitro-ui-renderer'
+import { useNavigation, useRoute, type SplitNavigationProp } from 'nitro-ui-navigation'
+import { List, ScrollView, ScrollViewContent, useColorScheme, useSafeAreaInsets, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
 import { useEffect, useMemo, useState } from 'react'
 import type { ProviderInstanceSummary, Session } from '../../../lib/types'
 import type { Machine } from '../api/pairing'
 import { DEFAULT_SETTINGS } from '../api/settings'
 import type { Routes } from '../routes'
+import { CHROME_SCALE, useScaled } from '../state/display'
 import { activity, sessionList } from '../state/activity'
 import { activeMachine, clientFor, machines } from '../state/machines'
 import { phone } from '../state/phone'
@@ -16,11 +17,15 @@ import { useRemote } from '../state/useRemote'
 import { useChosenView, useViews } from '../state/views'
 import { Button, Pressable } from '../ui/Button'
 import { ChoiceRows, Group, GroupRow, Page, ToggleRow } from '../ui/Group'
+import { Header } from '../ui/Header'
 import { Icon, providerIcon } from '../ui/Icon'
 import { agentId } from '../ui/labels'
 import { Notice } from '../ui/Notice'
+import { Screen } from '../ui/Screen'
 import { ChoiceSheet, Sheet } from '../ui/Sheet'
-import { themeFamily, THEMES, useTheme, type Theme, type ThemeFamily } from '../ui/theme'
+import { Text, TextInput } from '../ui/Text'
+import { chosenTheme, themesFor, useTheme, type Scheme, type Theme, type ThemeChoice } from '../ui/theme'
+import { useRows } from '../ui/useRows'
 import { Schedules } from './Schedules'
 import { SessionItem } from './Sessions'
 
@@ -67,7 +72,7 @@ function General() {
             <ToggleRow label="Stay awake while an agent works" text="Keeps the screen on in a conversation until the turn ends." on={settings.keepAwake} onChange={keepAwake => changeSettings({ keepAwake })} />
           </Group>
         ) : null}
-        <Group footer="Paired computers are kept."><GroupRow label="Reset all settings" onPress={() => setAsking(true)} /></Group>
+        <Group footer="Paired computers are kept."><GroupRow acts label="Reset all settings" onPress={() => setAsking(true)} /></Group>
       </Page>
       {asking ? (
         <Sheet title="Reset all settings?" text="Every setting on this phone goes back to how it was. Paired computers are kept." onClose={() => setAsking(false)}>
@@ -91,28 +96,25 @@ function MiniScreen({ theme }: { theme: Theme }) {
   )
 }
 
-function Swatch({ palette, chosen, icon, onPress }: { palette: Theme; chosen: boolean; icon: 'sun' | 'moon'; onPress: () => void }) {
+/** A theme drawn in its own colours. */
+function ThemeCard({ choice }: { choice: ThemeChoice }) {
   const theme = useTheme()
-  const number = (color: string) => Number.parseInt(color.slice(1, 7), 16) * 256 + 255
+  const settings = useSettings()
+  const { id, label, scheme, theme: own, swatches } = choice
+  const chosen = chosenTheme(scheme === 'dark' ? settings.darkTheme : settings.lightTheme, scheme) === choice
+  // Every name in a list of one scheme would end in it.
+  const [film, scene] = label.replace(/ (Light|Dark)$/, '').split(': ')
   return (
-    <Pressable onPress={onPress} layout={{ width: 64, height: 64, padding: 5, borderWidth: 3 }} style={{ borderColor: chosen ? theme.accent : theme.card, cornerRadius: 32 }}>
-      <View layout={{ flex: 1, borderWidth: 1 }} style={{ borderColor: theme.border, cornerRadius: 25, background: { type: 'linear-gradient', colors: [number(palette.screen), number(palette.screen), number(palette.accent)], start: { x: 0, y: 0 }, end: { x: 1, y: 1 } } }} />
-      {chosen ? <View layout={{ position: 'absolute', right: -5, bottom: -5, width: 24, height: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 1 }} style={{ background: theme.screen, borderColor: theme.border, cornerRadius: 12 }}><Icon name={icon} size={14} color={theme.text} /></View> : null}
-    </Pressable>
-  )
-}
-
-function ThemeCard({ family }: { family: ThemeFamily }) {
-  const theme = useTheme()
-  const { lightTheme, darkTheme } = useSettings()
-  return (
-    <View layout={{ flex: 1, padding: 14, gap: 12, borderWidth: 1 }} style={{ background: theme.card, borderColor: theme.border, cornerRadius: 26 }}>
-      <View layout={{ flexDirection: 'row', justifyContent: 'space-around' }}>
-        <Swatch palette={family.light} icon="sun" chosen={themeFamily(lightTheme) === family} onPress={() => changeSettings({ lightTheme: family.id })} />
-        <Swatch palette={family.dark} icon="moon" chosen={themeFamily(darkTheme) === family} onPress={() => changeSettings({ darkTheme: family.id })} />
+    <Pressable label={label} selected={chosen} onPress={() => changeSettings(scheme === 'dark' ? { darkTheme: id } : { lightTheme: id })} layout={{ flex: 1, padding: 14, gap: 4, borderWidth: chosen ? 3 : 1 }} style={{ background: own.screen, borderColor: chosen ? theme.accent : theme.border, cornerRadius: 24 }}>
+      <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Text fontSize={16} fontWeight="semibold" color={own.text} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{scene ?? film!}</Text>
+        {chosen ? <Icon name="check" size={18} color={own.accent} /> : null}
       </View>
-      <Text fontSize={16} fontWeight="semibold" color={theme.text} numberOfLines={1} iosRenderer="core-text">{family.label}</Text>
-    </View>
+      {scene ? <Text fontSize={13} color={own.muted} numberOfLines={1} iosRenderer="core-text">{film!}</Text> : null}
+      <View layout={{ flexDirection: 'row', gap: 5, marginTop: 'auto', paddingTop: 10 }}>
+        {swatches.map((color, at) => <View key={at} layout={{ width: 18, height: 18, borderWidth: 1 }} style={{ background: color, borderColor: own.raised, cornerRadius: 9 }} />)}
+      </View>
+    </Pressable>
   )
 }
 
@@ -124,7 +126,7 @@ function ViewRows({ machine }: { machine: Machine }) {
   const choices = useViews(machine)
   const chosen = useChosenView(choices)
   const rows = (yours: boolean) => choices.filter(choice => choice.yours === yours).map(({ id, label, text }) => (
-    <GroupRow key={id} label={label} text={text} right={chosen.id === id ? <Icon name="check" size={18} color={theme.accent} /> : <View />} onPress={() => changeSettings({ view: id })} />
+    <GroupRow key={id} label={label} text={text} right={chosen.id === id ? <Icon name="check" size={18} color={theme.accent} /> : <View />} control={{ selected: chosen.id === id }} onPress={() => changeSettings({ view: id })} />
   ))
   return (
     <>
@@ -141,12 +143,67 @@ function Views() {
   return <Page title="Views">{machine ? <ViewRows machine={machine} /> : <Notice text="Add a computer first." />}</Page>
 }
 
+type ThemeRows = { title: string; pair: readonly [ThemeChoice, ThemeChoice?] }
+const themeRenderers: ListRenderers<ThemeRows> = {
+  title: ({ item }) => <PackTitle text={item.data} />,
+  pair: ({ item }) => <ThemePair pair={item.data} />,
+}
+
+/** Its height is set: the list measures its first rows before what is in them has settled. */
+function ThemePair({ pair: [one, two] }: { pair: ThemeRows['pair'] }) {
+  const height = useScaled()(108)
+  return <View layout={{ flexDirection: 'row', gap: 12, paddingHorizontal: 18, height: height + 12, paddingBottom: 12 }}><ThemeCard choice={one} />{two ? <ThemeCard choice={two} /> : <View layout={{ flex: 1 }} />}</View>
+}
+
+function PackTitle({ text }: { text: string }) {
+  const theme = useTheme()
+  const height = useScaled()(40)
+  return <View layout={{ height, justifyContent: 'center', paddingHorizontal: 26 }}><Text heading fontSize={14} fontWeight="semibold" color={theme.muted}>{text}</Text></View>
+}
+
+/** Every theme of one scheme. A list, so only the ones on screen are drawn. */
+function Themes({ scheme }: { scheme: Scheme }) {
+  const theme = useTheme()
+  const { bottom } = useSafeAreaInsets()
+  const navigation = useNavigation()
+  const tabHeight = useScaled()(44, CHROME_SCALE)
+  const [query, setQuery] = useState('')
+  const [pack, setPack] = useState('')
+  const packs = useMemo(() => [...new Set(themesFor(scheme).map(choice => choice.pack))], [scheme])
+  const items = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+    const found = themesFor(scheme).filter(choice => (!pack || choice.pack === pack) && words.every(word => `${choice.label} ${choice.pack}`.toLowerCase().includes(word)))
+    return [...new Set(found.map(({ pack }) => pack))].flatMap((pack): ListItem<ThemeRows>[] => {
+      const held = found.filter(choice => choice.pack === pack)
+      const pairs = held.flatMap((one, at): ListItem<ThemeRows>[] => at % 2 ? [] : [{ type: 'pair', key: `${one.id}+${held[at + 1]?.id ?? ''}`, data: [one, held[at + 1]] }])
+      return [{ type: 'title', key: `title:${pack}`, data: pack }, ...pairs]
+    })
+  }, [scheme, query, pack])
+  const rows = useRows<ThemeRows>(items, ['title', 'pair'])
+  return (
+    <Screen>
+      <Header title={scheme === 'dark' ? 'Dark themes' : 'Light themes'} onBack={() => navigation.goBack()} />
+      <TextInput name="Search themes" placeholder="Search themes" onTextChanged={change => setQuery(change.text)} layout={{ height: 48, marginHorizontal: 18, marginBottom: 8, paddingHorizontal: 18, flexShrink: 0 }} style={{ background: theme.card, cornerRadius: 24 }} />
+      <ScrollView showsHorizontalScrollIndicator={false} contentInsetAdjustmentBehavior="never" layout={{ height: tabHeight + 8, flex: 0, flexDirection: 'row' }}>
+        <ScrollViewContent layout={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18 }}>
+          {['', ...packs].map(name => (
+            <Pressable key={name} selected={name === pack} onPress={() => setPack(name)} layout={{ height: tabHeight, paddingHorizontal: 16, justifyContent: 'center' }} style={{ background: name === pack ? theme.primary : theme.card, cornerRadius: tabHeight / 2 }}>
+              <Text chrome fontSize={14} fontWeight="semibold" color={name === pack ? theme.onPrimary : theme.text} numberOfLines={1} iosRenderer="core-text">{name || 'All'}</Text>
+            </Pressable>
+          ))}
+        </ScrollViewContent>
+      </ScrollView>
+      {items.length ? <List dataSource={rows} renderers={themeRenderers} estimatedItemSize={116} layout={{ flex: 1 }} contentPadding={{ top: 0, bottom: bottom + 24 }} /> : <Notice text="No theme matches." />}
+    </Screen>
+  )
+}
+
 function Appearance() {
   const theme = useTheme()
   const settings = useSettings()
-  const light = themeFamily(settings.lightTheme).light
-  const dark = themeFamily(settings.darkTheme).dark
-  const pairs = THEMES.flatMap((family, index) => index % 2 ? [] : [[family, THEMES[index + 1]] as const])
+  const navigation = useNavigation<SplitNavigationProp<Routes>>()
+  const light = chosenTheme(settings.lightTheme, 'light')
+  const dark = chosenTheme(settings.darkTheme, 'dark')
   const heading = (text: string) => <Text fontSize={14} fontWeight="semibold" color={theme.muted} layout={{ paddingLeft: 8, marginTop: 6 }}>{text}</Text>
   return (
     <Page title="Appearance">
@@ -154,10 +211,10 @@ function Appearance() {
         {heading('Color scheme')}
         <View layout={{ flexDirection: 'row', gap: 10 }}>
           {SCHEMES.map(([id, label]) => (
-            <Pressable key={id} onPress={() => changeSettings({ scheme: id })} layout={{ flex: 1, alignItems: 'center', gap: 10, paddingVertical: 12, borderWidth: 2 }} style={{ background: theme.card, borderColor: settings.scheme === id ? theme.accent : theme.border, cornerRadius: 24 }}>
+            <Pressable key={id} selected={settings.scheme === id} onPress={() => changeSettings({ scheme: id })} layout={{ flex: 1, alignItems: 'center', gap: 10, paddingVertical: 12, borderWidth: 2 }} style={{ background: theme.card, borderColor: settings.scheme === id ? theme.accent : theme.border, cornerRadius: 24 }}>
               <View layout={{ width: 62, height: 100, padding: 3, borderWidth: 2, flexDirection: 'row' }} style={{ borderColor: theme.border, cornerRadius: 16 }}>
-                {id !== 'dark' ? <MiniScreen theme={light} /> : null}
-                {id !== 'light' ? <MiniScreen theme={dark} /> : null}
+                {id !== 'dark' ? <MiniScreen theme={light.theme} /> : null}
+                {id !== 'light' ? <MiniScreen theme={dark.theme} /> : null}
               </View>
               <Text fontSize={15} fontWeight={settings.scheme === id ? 'bold' : 'regular'} color={settings.scheme === id ? theme.text : theme.muted}>{label}</Text>
             </Pressable>
@@ -167,11 +224,10 @@ function Appearance() {
       <Group title="Text in conversations">
         <ChoiceRows chosen={settings.textSize} onChoose={textSize => changeSettings({ textSize })} choices={[{ id: 'small', label: 'Small' }, { id: 'normal', label: 'Normal' }, { id: 'large', label: 'Large' }]} />
       </Group>
-      <View layout={{ paddingHorizontal: 18, paddingTop: 16, gap: 12, flexShrink: 0 }}>
-        {heading('Themes')}
-        {pairs.map(([one, two]) => <View key={one.id} layout={{ flexDirection: 'row', gap: 12 }}><ThemeCard family={one} />{two ? <ThemeCard family={two} /> : <View layout={{ flex: 1 }} />}</View>)}
-        <Text fontSize={14} color={theme.muted} layout={{ paddingHorizontal: 8 }}>Pick one circle for when the phone is light and one for when it is dark.</Text>
-      </View>
+      <Group title="Themes">
+        <GroupRow label="When light" text={light.label} onPress={() => navigation.push('SettingsPage', { page: 'light-themes' })} />
+        <GroupRow label="When dark" text={dark.label} onPress={() => navigation.push('SettingsPage', { page: 'dark-themes' })} />
+      </Group>
     </Page>
   )
 }
@@ -356,9 +412,42 @@ function SessionsPage() {
   )
 }
 
+/** Kept in step with ios/NitroUI/Siri/SessionIntents.swift. */
+const ASKS = [
+  ['See what is going on', '“What are my agents doing in Brumby?”'],
+  ['Hear an answer', '“Read me the latest reply in Brumby.”'],
+  ['Send a message', '“Tell the agent in this session to run the tests.”'],
+  ['Start something new', '“Start a Brumby session to fix the login page.”'],
+  ['Wait for an agent', '“Wait for the agent in this session, then read me its reply.”'],
+  ['Clear one away', '“Settle this session.”'],
+  ['Stop an agent', '“Stop the agent in this session.”'],
+  ['Search', '“Search Brumby for login page.”'],
+  ['Open a session', '“Open the login page session in Brumby.”'],
+] as const
+
+function SiriPage() {
+  const { discoverable } = useSettings()
+  return (
+    <Page title="Siri">
+      <Group title="Things to ask" footer="Siri asks before it sends, starts or stops anything, and the phone has to be unlocked. It cannot approve an agent's request: open the session and read it first.">
+        {ASKS.map(([label, text]) => <GroupRow key={label} label={label} text={text} />)}
+      </Group>
+      <Group title="Outside the app" footer="Their titles, agents and folders are kept on this phone, in the system's own index. Turning this off removes them.">
+        <ToggleRow label="Show sessions in Spotlight" text="Also lets Siri suggest the ones you open often." on={discoverable} onChange={discoverable => changeSettings({ discoverable })} />
+      </Group>
+      <Group title="While a Focus is on">
+        <GroupRow label="Filter alerts" text="In the phone's settings, choose Focus, then one of yours, and add a Brumby filter." />
+      </Group>
+      <Group title="On older systems" footer="Asking in your own words needs Siri AI, which is a preview on iOS 27.3. Before that, use the Brumby actions in the Shortcuts app, Spotlight and the Action button." >
+        <GroupRow label="Shortcuts" text="Look for Brumby in the Shortcuts app." />
+      </Group>
+    </Page>
+  )
+}
+
 export function SettingsPage() {
   const { params } = useRoute() as { params: Routes['SettingsPage'] }
-  const navigation = useNavigation<StackNavigationProp<Routes>>()
+  const navigation = useNavigation<SplitNavigationProp<Routes>>()
   const machine = activeMachine(useStore(machines))
   useColorScheme()
   switch (params.page) {
@@ -373,6 +462,9 @@ export function SettingsPage() {
     case 'voice': return <Voice />
     case 'sessions': return <SessionsPage />
     case 'providers': return machine ? <Providers machine={machine} /> : null
+    case 'siri': return <SiriPage />
+    case 'light-themes': return <Themes scheme="light" />
+    case 'dark-themes': return <Themes scheme="dark" />
     case 'schedules': return machine ? <Schedules machine={machine} onNew={() => navigation.push('NewSchedule')} /> : null
   }
 }

@@ -1,23 +1,67 @@
-import { List, Text, useKeyboardInset, useSafeAreaInsets, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
-import { useMemo, type ReactNode } from 'react'
+import { useNavigation, useRoute } from 'nitro-ui-navigation'
+import { List, ScrollView, ScrollViewContent, useKeyboardInset, useSafeAreaInsets, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
+import { useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+import type { SheetRoutes } from '../routes'
+import { useScaled } from '../state/display'
+import { createStore, useStore } from '../state/store'
 import { Pressable } from './Button'
 import { Icon } from './Icon'
-import { useTheme } from './theme'
+import { Text } from './Text'
+import { useTheme, ViewTheme, type Theme } from './theme'
 import { useRows } from './useRows'
 
-/** A card over the bottom of the screen. A tap outside closes it. */
-export function Sheet({ title, text, onClose, children }: { title: string; text?: string; onClose: () => void; children?: ReactNode }) {
+type Held = { title: string; text?: string | undefined; onClose: () => void; children: ReactNode; theme: Theme | null; scrolls: boolean }
+/** What each open sheet shows. The screen that opened it owns it; `SheetScreen` draws it. */
+const sheets = createStore<ReadonlyMap<number, Held>>(new Map())
+let opened = 0
+
+/**
+ * The system's sheet: it has a grabber and closes when pulled down. While this is mounted the sheet is
+ * open; `onClose` is told when a person closes it. `height` is where it first rests, as a part of the screen.
+ */
+export function Sheet({ title, text, onClose, children, height = 0.5, scrolls = true }: { title: string; text?: string; onClose: () => void; children?: ReactNode; height?: number; scrolls?: boolean }) {
+  const navigation = useNavigation() as unknown as { push: (name: 'Sheet', params: SheetRoutes['Sheet']) => void }
+  const theme = useContext(ViewTheme)
+  const [id] = useState(() => ++opened)
+  useLayoutEffect(() => { sheets.set(new Map(sheets.get()).set(id, { title, text, onClose, children, theme, scrolls })) })
+  useEffect(() => {
+    navigation.push('Sheet', { id, detents: height < 0.9 ? [height, 1] : [1] })
+    return () => { const next = new Map(sheets.get()); next.delete(id); sheets.set(next) }
+    // One sheet for as long as this is mounted; what it shows is updated above.
+  }, [id])
+  return null
+}
+
+export function SheetScreen() {
+  const { params } = useRoute() as { params: SheetRoutes['Sheet'] }
+  const navigation = useNavigation()
+  const now = useStore(sheets).get(params.id)
+  const [last, setLast] = useState(now)
+  // What was there stays while the sheet slides away.
+  if (now && now !== last) setLast(now)
+  useEffect(() => { if (!now) navigation.goBack() }, [now, navigation])
+  useEffect(() => () => sheets.get().get(params.id)?.onClose(), [params.id])
+  return last ? <ViewTheme.Provider value={last.theme}><Body held={last} /></ViewTheme.Provider> : null
+}
+
+function Body({ held: { title, text, children, scrolls } }: { held: Held }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const keyboard = useKeyboardInset()
+  // The keyboard's height is counted from the safe area up.
+  const bottom = insets.bottom + (keyboard ? keyboard + 12 : 16)
+  const heading = (
+    <View layout={{ paddingTop: 28, paddingBottom: 14, paddingHorizontal: 24, gap: 8, flexShrink: 0 }}>
+      <Text heading fontSize={22} fontWeight="bold" color={theme.text} textAlign="center">{title}</Text>
+      {text ? <Text fontSize={16} color={theme.muted} textAlign="center">{text}</Text> : null}
+    </View>
+  )
+  if (!scrolls) return <View layout={{ flex: 1 }} style={{ background: theme.screen }}>{heading}{children}</View>
   return (
-    <View layout={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end', paddingHorizontal: 10, paddingBottom: keyboard ? keyboard + 10 : Math.max(10, insets.bottom - 10) }}>
-      <Pressable onPress={onClose} layout={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} style={{ background: theme.dim }} />
-      <View layout={{ padding: 20, paddingTop: 26, gap: 14 }} style={{ background: theme.screen, cornerRadius: 36 }}>
-        <Text fontSize={22} fontWeight="bold" color={theme.text} textAlign="center">{title}</Text>
-        {text ? <Text fontSize={16} color={theme.muted} textAlign="center" layout={{ paddingHorizontal: 16, paddingBottom: 6 }}>{text}</Text> : null}
-        {children}
-      </View>
+    <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
+      <ScrollView layout={{ flex: 1 }} contentInsetAdjustmentBehavior="never">
+        <ScrollViewContent layout={{ flexShrink: 0, gap: 12, paddingHorizontal: 18, paddingBottom: bottom }}>{heading}{children}</ScrollViewContent>
+      </ScrollView>
     </View>
   )
 }
@@ -29,25 +73,26 @@ type Rows = { option: Option }
 function OptionRow({ option }: { option: Option }) {
   const theme = useTheme()
   return (
-    <Pressable onPress={option.choose} layout={{ height: 52, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <Text fontSize={17} fontWeight={option.chosen ? 'semibold' : 'regular'} color={theme.text} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{option.label}</Text>
-      {option.detail ? <Text fontSize={14} color={theme.muted} numberOfLines={1} iosRenderer="core-text">{option.detail}</Text> : null}
+    <Pressable onPress={option.choose} selected={option.chosen} layout={{ minHeight: 52, paddingVertical: 8, paddingHorizontal: 26, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Text fontSize={17} fontWeight={option.chosen ? 'semibold' : 'regular'} color={theme.text} layout={{ flex: 1 }}>{option.label}</Text>
+      {option.detail ? <Text fontSize={15} color={theme.muted} numberOfLines={1} iosRenderer="core-text">{option.detail}</Text> : null}
       {option.chosen ? <Icon name="check" size={18} color={theme.accent} /> : null}
     </Pressable>
   )
 }
 const renderers: ListRenderers<Rows> = { option: ({ item }) => <OptionRow option={item.data} /> }
 
-export function ChoiceSheet({ title, choices, chosen, onChoose, onClose }: {
-  title: string; choices: readonly Choice[]; chosen: string; onChoose: (id: string) => void; onClose: () => void
-}) {
+function Options({ choices, chosen, onChoose, onClose }: { choices: readonly Choice[]; chosen: string; onChoose: (id: string) => void; onClose: () => void }) {
+  const insets = useSafeAreaInsets()
   const items = useMemo(() => choices.map((choice): ListItem<Rows> => ({
     type: 'option', key: choice.id, data: { ...choice, chosen: choice.id === chosen, choose: () => { onChoose(choice.id); onClose() } },
   })), [choices, chosen, onChoose, onClose])
   const rows = useRows<Rows>(items, ['option'])
-  return (
-    <Sheet title={title} onClose={onClose}>
-      <List dataSource={rows} renderers={renderers} estimatedItemSize={52} layout={{ height: Math.min(380, choices.length * 52), flex: 0 }} />
-    </Sheet>
-  )
+  return <List dataSource={rows} renderers={renderers} estimatedItemSize={52} layout={{ flex: 1 }} contentPadding={{ top: 0, bottom: insets.bottom + 12 }} />
+}
+
+/** Tall enough for its choices on a usual phone, up to half; the rest is a pull away. */
+export function ChoiceSheet(props: { title: string; choices: readonly Choice[]; chosen: string; onChoose: (id: string) => void; onClose: () => void }) {
+  const scaled = useScaled()
+  return <Sheet title={props.title} onClose={props.onClose} scrolls={false} height={Math.min(0.55, (110 + props.choices.length * scaled(52)) / 850)}><Options {...props} /></Sheet>
 }

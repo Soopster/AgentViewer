@@ -9,6 +9,7 @@ export type Response = {
   body: { getReader(): { read(): Promise<{ done: boolean; value?: Uint8Array }>; cancel(): Promise<unknown> } } | null
   json(): Promise<unknown>
   text(): Promise<string>
+  arrayBuffer(): Promise<ArrayBuffer>
 }
 export type Fetch = (url: string, init?: {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
@@ -87,5 +88,11 @@ export function createClient(machine: Pick<Machine, 'origin' | 'credential'>, fe
     }
   }
 
-  return { json, stream }
+  async function bytes(path: string): Promise<ArrayBuffer> {
+    const response = await fetch(machine.origin + path, init({}, AbortSignal.timeout?.(REQUEST_TIMEOUT_MS) ?? new AbortController().signal))
+    if (!response.ok) throw await errorFrom(response)
+    return response.arrayBuffer()
+  }
+
+  return { origin: machine.origin, json, stream, bytes }
 }

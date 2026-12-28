@@ -14,10 +14,14 @@ const registeredSpecs = new Map<string, PluginThemeSpec>()
 let installed = false
 
 export function syncTuiPluginThemes(): void {
+  const packs = new Map<string, string>()
   const wanted = new Map<string, PluginThemeSpec & { tui: NonNullable<PluginThemeSpec['tui']> }>()
   for (const manifest of allPluginManifests()) {
     if (!manifest.themes || !isPluginEnabled(manifest.id)) continue
-    for (const theme of manifest.themes) if (theme.tui) wanted.set(theme.id, theme as PluginThemeSpec & { tui: NonNullable<PluginThemeSpec['tui']> })
+    for (const theme of manifest.themes) if (theme.tui) {
+      wanted.set(theme.id, theme as PluginThemeSpec & { tui: NonNullable<PluginThemeSpec['tui']> })
+      if (manifest.themeMenu) packs.set(theme.id, manifest.themeMenu)
+    }
   }
   for (const [id, unregister] of registered) {
     if (!wanted.has(id)) { unregister(); registered.delete(id); registeredSpecs.delete(id) }
@@ -25,7 +29,8 @@ export function syncTuiPluginThemes(): void {
   for (const [id, theme] of wanted) {
     if (registeredSpecs.get(id) === theme) continue
     registered.get(id)?.()
-    try { registered.set(id, registerTuiPluginTheme({ id, label: theme.label, category: theme.category, ...theme.tui, ...(theme.tui.label ? { menuLabel: theme.tui.label } : {}) })); registeredSpecs.set(id, theme) }
+    const pack = packs.get(id)
+    try { registered.set(id, registerTuiPluginTheme({ ...(pack ? { pack } : {}), id, label: theme.label, category: theme.category, ...theme.tui, ...(theme.tui.label ? { menuLabel: theme.tui.label } : {}) })); registeredSpecs.set(id, theme) }
     catch { registered.delete(id); registeredSpecs.delete(id) }
   }
   setViewThemeOptions(THEMES, id => THEME_LABELS[id] ?? id)

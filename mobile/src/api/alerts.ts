@@ -16,6 +16,14 @@ export function newAlerts(before: Running | null, now: Running, wanted: 'off' | 
   return alerts
 }
 
+export type Place = 'sessions' | 'activity' | 'pulls' | 'usage' | 'new'
+/** Siri opens parts of the app by the same way as alerts: `go:usage`, `search:login page`. See ios/NitroUI/Siri/AppPlaces.swift. */
+export function readPlace(id: string): { place: Place; search?: string } | null {
+  if (id.startsWith('search:')) return { place: 'sessions', search: id.slice(7).trim() }
+  const place = id.startsWith('go:') ? id.slice(3) : ''
+  return ['sessions', 'activity', 'pulls', 'usage', 'new'].includes(place) ? { place: place as Place } : null
+}
+
 /** An alert's id names its computer and session, so a tap can find both. */
 export const alertId = (machine: string, key: string) => JSON.stringify([machine, key])
 export function readAlertId(id: string): { machine: string; key: string } | null {

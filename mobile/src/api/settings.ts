@@ -37,6 +37,8 @@ export type Settings = Choices & {
   streamHaptics: boolean
   keepAwake: boolean
   hideKeyboard: boolean
+  /** Sessions in Spotlight and Siri's suggestions, which show their titles outside the app. */
+  discoverable: boolean
   dictation: boolean
   /** A language tag, or empty for the phone's own language. */
   dictationLanguage: string
@@ -51,6 +53,7 @@ export const DEFAULT_SETTINGS: Settings = {
   groupByProject: true, workingFirst: false, earlierAfterDays: 3, hiddenAgents: [], reuseLastFolder: false,
   whileRunning: 'steer', openAtLastMessage: false, toolCalls: 'all', resizePhotos: true, streamHaptics: false, keepAwake: false,
   returnKey: 'newline', hideKeyboard: false,
+  discoverable: false,
   dictation: true, transcribeOn: 'phone', dictationLanguage: '', sendAfterDictation: false,
   alerts: 'off',
 }

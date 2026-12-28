@@ -73,7 +73,8 @@ Copy `plugins/themes-brand/manifest.ts`: `id: 'themes-<name>'`, `group: 'Themes'
 `surfaces: []`, `commands: []`, `themes: [...]`, `renderers` listing only the
 renderers its themes cover. Add one import and one array entry in
 `lib/plugins/catalog.ts`. No loaders, unions, `globals.css` or `tui/theme.ts`
-edits are needed anywhere.
+edits are needed anywhere. `themeMenu: '<Name>'` gives the pack a category of its own in the
+menus. After any theme change run `npm run mobile:themes`, which updates the phone app.
 
 ## Quality bar
 

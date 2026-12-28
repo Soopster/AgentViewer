@@ -1,5 +1,5 @@
-import { useNavigation, type StackNavigationProp } from 'nitro-ui-navigation'
-import { List, Text, useSafeAreaInsets, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
+import { useNavigation, type SplitNavigationProp } from 'nitro-ui-navigation'
+import { List, useSafeAreaInsets, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Session } from '../../../lib/types'
 import { createSession } from '../api/session'
@@ -13,6 +13,8 @@ import { Header } from '../ui/Header'
 import { Icon, providerIcon } from '../ui/Icon'
 import { agentId, sessionPlace } from '../ui/labels'
 import { Notice } from '../ui/Notice'
+import { Screen } from '../ui/Screen'
+import { Text } from '../ui/Text'
 import { useTheme } from '../ui/theme'
 import { useRows } from '../ui/useRows'
 
@@ -22,7 +24,7 @@ type Rows = { choice: Choice }
 function Item({ choice }: { choice: Choice }) {
   const theme = useTheme()
   return (
-    <Pressable onPress={() => choice.start(choice.from)} layout={{ height: 68, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 14 }} style={{ background: theme.card, cornerRadius: 22 }}>
+    <Pressable onPress={() => choice.start(choice.from)} layout={{ minHeight: 68, paddingVertical: 10, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 14 }} style={{ background: theme.card, cornerRadius: 22 }}>
       <Icon name={providerIcon(choice.from.provider)} size={22} color={theme.text} />
       <View layout={{ flex: 1, gap: 2 }}>
         <Text fontSize={16} fontWeight="semibold" color={theme.text} numberOfLines={1} iosRenderer="core-text">{sessionPlace(choice.from)}</Text>
@@ -38,7 +40,7 @@ const renderers: ListRenderers<Rows> = { choice: ({ item }) => <Item choice={ite
 export function NewSession() {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
-  const navigation = useNavigation<StackNavigationProp<Routes>>()
+  const navigation = useNavigation<SplitNavigationProp<Routes>>()
   const machine = activeMachine(useStore(machines))
   const { sessions } = useStore(sessionList)
   const [busy, setBusy] = useState(false)
@@ -73,11 +75,11 @@ export function NewSession() {
   }, [items, reuseLastFolder])
   const rows = useRows<Rows>(items, ['choice'])
   return (
-    <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
+    <Screen>
       <Header title="New session" detail="Choose an agent and a folder" onBack={() => navigation.goBack()} />
       {error ? <Notice text={error} tone="bad" /> : null}
       {busy ? <Notice text="Starting…" /> : null}
       <List dataSource={rows} renderers={renderers} estimatedItemSize={76} layout={{ flex: 1 }} contentPadding={{ top: 8, bottom: insets.bottom + 16 }} />
-    </View>
+    </Screen>
   )
 }

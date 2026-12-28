@@ -6,7 +6,7 @@ export type BuiltinTheme = 'dark' | 'light'
 export type Theme = string
 
 export type ThemeCategory = 'dark' | 'light'
-export type ThemeMeta = { category: ThemeCategory; icon: string; label: string }
+export type ThemeMeta = { category: ThemeCategory; icon: string; label: string; /** The pack's own menu category; without one the theme is under Light or Dark. */ menu?: string }
 
 const BUILTIN_THEME_META: Record<BuiltinTheme, ThemeMeta> = {
   light: { category: 'light', icon: '☀', label: 'Light' },
@@ -19,10 +19,13 @@ const BUILTIN_THEME_META: Record<BuiltinTheme, ThemeMeta> = {
  */
 export const THEME_META: Record<Theme, ThemeMeta> = { ...BUILTIN_THEME_META }
 export const THEMES: Theme[] = Object.keys(BUILTIN_THEME_META)
-export const THEME_GROUPS: Array<{ category: ThemeCategory; label: string; themes: Theme[] }> = [
-  { category: 'light', label: 'Light', themes: [] },
-  { category: 'dark', label: 'Dark', themes: [] },
-]
+/** `pack` is set on the light and the dark half of a pack's own category. */
+export type ThemeGroup = { id: string; label: string; category: ThemeCategory; pack?: string; themes: Theme[] }
+/** The menu's categories: light, dark, then both halves of each pack that asks for its own. */
+export const THEME_GROUPS: ThemeGroup[] = []
+
+const groupId = (category: ThemeCategory, pack?: string) => pack ? `${pack}:${category}` : category
+export const themeGroupId = (theme: Theme): string => groupId(THEME_META[theme]?.category ?? 'dark', THEME_META[theme]?.menu)
 
 const BUILTIN_IDS: ReadonlySet<string> = new Set(THEMES)
 export const THEME_STYLE_ELEMENT_PREFIX = 'brumby-theme-'
@@ -36,11 +39,18 @@ export function themeStyleText(id: string, css: string, rules?: string, category
 }
 
 function rebuildThemeGroups() {
-  for (const group of THEME_GROUPS) {
-    group.themes = THEMES
-      .filter((theme) => THEME_META[theme].category === group.category)
-      .sort((a, b) => THEME_META[a].label.localeCompare(THEME_META[b].label) || a.localeCompare(b))
-  }
+  const packs = [...new Set(THEMES.flatMap(theme => THEME_META[theme].menu ?? []))].sort((a, b) => a.localeCompare(b))
+  const groups = [undefined, ...packs].flatMap(pack => (['light', 'dark'] as const).map((category): ThemeGroup => {
+    const id = groupId(category, pack)
+    const side = BUILTIN_THEME_META[category].label
+    return {
+      id, category, label: pack ? `${pack} ${side}` : side, ...(pack ? { pack } : {}),
+      themes: THEMES
+        .filter((theme) => themeGroupId(theme) === id)
+        .sort((a, b) => THEME_META[a].label.localeCompare(THEME_META[b].label) || a.localeCompare(b)),
+    }
+  })).filter(group => !group.pack || group.themes.length)
+  THEME_GROUPS.splice(0, THEME_GROUPS.length, ...groups)
   // THEMES follows the menu, so cycling and listing never depend on which plugin registered first.
   THEMES.splice(0, THEMES.length, ...THEME_GROUPS.flatMap(group => group.themes))
 }
@@ -72,7 +82,7 @@ export function registerTheme(theme: ThemeRegistration): () => void {
   if (/[{}<>]/.test(theme.css)) throw new Error(`Theme "${theme.id}" css must be bare declarations`)
   if (theme.rules && !theme.trusted) throw new Error(`Theme "${theme.id}": only a bundled plugin may add rules`)
   const known = isKnownTheme(theme.id)
-  THEME_META[theme.id] = { category: theme.category, icon: theme.icon, label: theme.label }
+  THEME_META[theme.id] = { category: theme.category, icon: theme.icon, label: theme.label, ...(theme.menu ? { menu: theme.menu } : {}) }
   if (!known) THEMES.push(theme.id)
   rebuildThemeGroups()
   if (typeof document !== 'undefined' && theme.css !== SERVER_STYLED_THEME_CSS) {

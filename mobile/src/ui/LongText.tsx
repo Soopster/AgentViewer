@@ -1,5 +1,6 @@
-import { List, Text, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
+import { List, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
 import { useMemo } from 'react'
+import { Text } from './Text'
 import { useTheme } from './theme'
 import { useRows } from './useRows'
 

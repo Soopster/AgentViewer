@@ -1,10 +1,11 @@
 import { Linking } from 'nitro-links'
-import { Text, TextInput, View } from 'nitro-ui-renderer'
+import { View } from 'nitro-ui-renderer'
 import { useState } from 'react'
 import { initialQuestionState, permissionMcpServerLabel, permissionOptionsFor, type PendingPermission, type PendingQuestionAnswers, type PermissionResponse } from '../../../lib/permissions'
 import { collectQuestionAnswers } from '../../../lib/questionnaire'
 import { Button } from '../ui/Button'
 import { LongText } from '../ui/LongText'
+import { Text, TextInput } from '../ui/Text'
 import { useTheme } from '../ui/theme'
 
 function details(permission: PendingPermission): string {

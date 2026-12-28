@@ -29,7 +29,7 @@ export type Look = {
 /** The phone's own look, which no other surface has. */
 export const PHONE_VIEW = 'phone'
 const PHONE_LOOK: Look = {
-  prompt: 'bubble', promptMarker: '', replyMarker: '', markerColor: 'role', boldPrompts: false, tools: 'cards', thinking: 'none', open: 'none',
+  prompt: 'bubble', promptMarker: '', replyMarker: '', markerColor: 'role', boldPrompts: false, tools: 'counts', thinking: 'none', open: 'none',
   replies: true, notices: true, turns: 'none', dense: false, times: false, theme: null,
 }
 
@@ -75,7 +75,7 @@ export type ViewChoice = { id: string; label: string; text: string; yours: boole
 /** A person's own views carry their computer in their id: two computers can each have a `view-1`. */
 export function viewChoices(machine: string, saved: SavedViews): ViewChoice[] {
   return [
-    { id: PHONE_VIEW, label: 'Phone', text: 'Bubbles and cards, made for this screen', yours: false, look: PHONE_LOOK },
+    { id: PHONE_VIEW, label: 'Phone', text: 'Bubbles and folded steps, made for this screen', yours: false, look: PHONE_LOOK },
     ...saved.views.map(view => ({ id: `${machine}:${view.id}`, label: view.name, text: `Yours, based on ${TRANSCRIPT_VIEW_DISPLAY_NAMES[view.base]}`, yours: true, look: lookOf(customViewSpec(view)) })),
     // Engineering is Stream inside a desktop workspace, which a phone has no room for.
     ...VIEW_SPEC_BASES.map(id => ({
@@ -106,7 +106,7 @@ function countCalls(calls: readonly ToolRow[]): string {
   }
   return [...counts].map(([kind, count], index) => {
     const [verb, noun] = kind.split('|') as [string, string]
-    return `${index ? verb.toLowerCase() : verb} ${count} ${count === 1 ? noun : noun === 'search' ? 'searches' : `${noun}s`}`
+    return `${index ? verb.toLowerCase() : verb} ${count === 1 ? 'a' : count} ${count === 1 ? noun : noun === 'search' ? 'searches' : `${noun}s`}`
   }).join(', ')
 }
 
@@ -157,8 +157,9 @@ export function arrange(rows: readonly Row[], look: Look, flipped: ReadonlySet<s
     if (row.kind === 'tool') {
       if (look.tools === 'none') continue
       replying = false
-      if (look.tools === 'counts') calls.push(row)
-      else add(row, true)
+      // A sub-agent opens beside the conversation, so it is not folded away.
+      if (look.tools === 'counts' && !row.agent) calls.push(row)
+      else { flush(); add(row, true) }
       continue
     }
     if (row.kind === 'thinking' ? look.thinking === 'none' : row.kind === 'note' ? !look.notices && row.notice === true : false) continue

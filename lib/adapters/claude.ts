@@ -170,6 +170,14 @@ function isCompleteClaudeListEntry(session: { cwd?: unknown; createdAt?: unknown
     && typeof session.firstPrompt === 'string'
 }
 
+/** The SDK gives a sub-agent no name. It opens with what it was asked to do. */
+function firstPromptLine(first: SessionMessage | undefined): string | undefined {
+  if (first?.type !== 'user') return undefined
+  const content = (first.message as { content?: unknown } | undefined)?.content
+  const text = typeof content === 'string' ? content : Array.isArray(content) ? content.find(block => block?.type === 'text')?.text : undefined
+  return typeof text === 'string' ? text.split('\n').find(line => line.trim())?.trim().slice(0, 200) : undefined
+}
+
 async function readClaudeSubagentSummaries(sessionId: string): Promise<SubagentSummary[]> {
   const subagentIds = await listSubagents(sessionId, claudeSessionOptions(sessionId)).catch(() => [] as string[])
   if (subagentIds.length === 0) return []
@@ -201,7 +209,7 @@ async function readClaudeSubagentSummaries(sessionId: string): Promise<SubagentS
     }
     return {
       agentId,
-      taskDescription,
+      taskDescription: taskDescription ?? firstPromptLine(messages[0]),
       messageCount: messages.length,
       usage: { inputTokens, outputTokens, cacheReadTokens },
       startedAt,

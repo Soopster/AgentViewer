@@ -1,6 +1,7 @@
 internal import AVFoundation
 internal import Foundation
 internal import NitroModules
+internal import NitroUIRenderer
 internal import Speech
 internal import UIKit
 internal import UserNotifications
@@ -8,6 +9,8 @@ internal import UserNotifications
 final class HybridPhoneServices: HybridPhoneServicesSpec {
   private let dictation = Dictation()
   private let recording = Recording()
+  private let display = DisplayTraits()
+  private let speech = Speech()
 
   private static func permission() async -> PhonePermission {
     switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
@@ -30,11 +33,12 @@ final class HybridPhoneServices: HybridPhoneServicesSpec {
     }
   }
 
-  func notify(id: String, title: String, body: String) throws {
+  func notify(id: String, title: String, body: String, kind: String) throws {
     let content = UNMutableNotificationContent()
     content.title = title
     content.body = body
     content.sound = .default
+    content.filterCriteria = kind
     UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
   }
 
@@ -44,6 +48,52 @@ final class HybridPhoneServices: HybridPhoneServicesSpec {
 
   func setOnNotificationOpened(listener: any Callback<(String), Void>) throws {
     PhoneNotifications.shared.setListener { listener.callAndForget($0) }
+  }
+
+  func describeView(
+    view: any HybridViewSpec, label: String, value: String, role: ControlRole, selected: Bool, disabled: Bool
+  ) throws {
+    ControlTraits.apply(to: view.view, label: label, value: value, role: role, selected: selected, disabled: disabled)
+  }
+
+  func describeInput(view: any HybridViewSpec, label: String, fontSize: Double) throws {
+    let input: UIView = view.view
+    let font = UIFont.systemFont(ofSize: fontSize)
+    (input as? UITextView)?.font = font
+    (input as? UITextField)?.font = font
+    input.accessibilityLabel = label
+  }
+
+  func offerText(view: any HybridViewSpec, text: String, canUse: Bool, onUse: any Callback<(String), Void>) throws {
+    TextOffer.attach(to: view.view, text: text, speech: speech, onUse: canUse ? { onUse.callAndForget($0) } : nil)
+  }
+
+  func readAloud(text: String) throws { speech.say(text) }
+
+  func isReadingAloud() throws -> Bool { speech.isSpeaking }
+
+  func stopReadingAloud() throws { speech.stop() }
+
+  func announce(text: String) throws {
+    UIAccessibility.post(notification: .announcement, argument: text)
+  }
+
+  func textScale() throws -> Double { DisplayTraits.textScale }
+
+  func increasedContrast() throws -> Bool { UIAccessibility.isDarkerSystemColorsEnabled }
+
+  func widthAfterFold() throws -> Double { MainActor.assumeIsolated { DisplayTraits.widthAfterFold } }
+
+  func setOnDisplayChanged(listener: any Callback<Void, Void>) throws {
+    display.onChange = { listener.callAndForget() }
+  }
+
+  func setOnscreenSession(id: String, title: String) throws {
+    DispatchQueue.main.async { OnscreenSession.shared.show(id: id, title: title) }
+  }
+
+  func setDiscoverable(enabled: Bool) throws {
+    OnscreenSession.shared.setDiscoverable?(enabled)
   }
 
   func setKeepAwake(enabled: Bool) throws {
@@ -82,7 +132,10 @@ final class HybridPhoneServices: HybridPhoneServicesSpec {
   }
 
   func startRecording() throws -> any Promise<Void> {
-    return .async { @MainActor in try self.recording.start() }
+    return .async { @MainActor in
+      self.speech.stop()
+      try self.recording.start()
+    }
   }
 
   func finishRecording() throws -> any Promise<ArrayBuffer> {
@@ -105,6 +158,7 @@ final class HybridPhoneServices: HybridPhoneServicesSpec {
     language: String, onText: any Callback<(String), Void>, onEnd: any Callback<(String), Void>
   ) throws {
     DispatchQueue.main.async {
+      self.speech.stop()
       self.dictation.start(
         language: language,
         onText: { onText.callAndForget($0) }, onEnd: { onEnd.callAndForget($0) })

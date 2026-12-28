@@ -21,18 +21,18 @@ export function bundledWebThemes(): readonly WebTheme[] {
 
 /** Web: registers each enabled plugin's `css` themes into lib/themes.ts. Only what changed is touched. */
 export function syncPluginThemes(): void {
-  const wanted = new Map<string, { spec: WebTheme; trusted: boolean }>()
+  const wanted = new Map<string, { spec: WebTheme; menu: string | undefined; trusted: boolean }>()
   for (const manifest of allPluginManifests()) {
     if (!manifest.themes || !isPluginEnabled(manifest.id)) continue
-    for (const theme of manifest.themes) if (theme.css) wanted.set(theme.id, { spec: theme as WebTheme, trusted: !isLocalManifest(manifest) })
+    for (const theme of manifest.themes) if (theme.css) wanted.set(theme.id, { spec: theme as WebTheme, menu: manifest.themeMenu, trusted: !isLocalManifest(manifest) })
   }
   for (const [id, entry] of registered) {
     if (!wanted.has(id)) { entry.unregister(); registered.delete(id) }
   }
-  for (const [id, { spec, trusted }] of wanted) {
+  for (const [id, { spec, menu, trusted }] of wanted) {
     if (registered.get(id)?.spec === spec) continue
     try {
-      const unregister = registerTheme({ id, label: spec.label, category: spec.category, icon: spec.icon ?? '◆', css: spec.css, ...(trusted && spec.rules ? { rules: spec.rules, trusted } : {}) })
+      const unregister = registerTheme({ id, label: spec.label, category: spec.category, icon: spec.icon ?? '◆', css: spec.css, ...(menu ? { menu } : {}), ...(trusted && spec.rules ? { rules: spec.rules, trusted } : {}) })
       registered.set(id, { spec, trusted, unregister })
     } catch {
       // A refused theme (built-in id, unsafe css) is skipped; the plugin's other contributions still load.

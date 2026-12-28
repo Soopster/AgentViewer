@@ -1,6 +1,7 @@
 import type { QrScannerState } from 'app-appplatform'
 import { Linking } from 'nitro-links'
-import { Text, useSafeAreaInsets, View } from 'nitro-ui-renderer'
+import { useSafeAreaInsets, View } from 'nitro-ui-renderer'
+import { Text } from '../ui/Text'
 import { useState } from 'react'
 import { parsePairingLink } from '../api/pairing'
 import { Button } from '../ui/Button'
@@ -34,7 +35,7 @@ export function Scanner({ onLink, onClose }: { onLink: (link: string) => void; o
     <View layout={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} style={{ background: '#000000' }}>
       <QrScanner active={!found} onScan={scanned} onState={setState} />
       <View layout={{ flex: 1, paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: insets.bottom + 16, justifyContent: 'space-between' }}>
-        <GlassButton icon="close" onPress={onClose} />
+        <GlassButton icon="close" label="Close" onPress={onClose} />
         {state === 'scanning' ? <View layout={{ width: 250, height: 250, alignSelf: 'center', borderWidth: 3 }} style={{ borderColor: WHITE, cornerRadius: 36 }} /> : null}
         <View layout={{ padding: 18, gap: 14 }} style={{ background: '#000000b8', cornerRadius: 26 }}>
           <Text fontSize={16} fontWeight="medium" color={WHITE} textAlign="center">{(state === 'scanning' && problem) || HINT[state]}</Text>

@@ -14,6 +14,12 @@ The host ships only `dark`, `light` (and the TUI's `terminal-palette`); every ot
 - Authoring guide: `.agents/skills/brumby-themes/SKILL.md`. Menus sort by label within each group (Web and TUI), never by registration order.
 - `scripts/themeRegistrySmoke.ts` pins the registry, the mod parser, the plugin-manager headings and the packs (disabling `themes-brand` removes exactly its themes). Moving the built-ins out was verified by comparing every custom property of all 113 Web themes against the old stylesheet (0 differences of 3,834 values) and every TUI palette, label, description and group against the old tables (217 themes, 0 differences).
 
+## A pack with its own menu category
+
+`themeMenu: 'Wes Anderson'` in a manifest takes the pack's themes out of Light and Dark and gives them a category of their own, split into light and dark, in the web and terminal menus. The registries hold both halves as groups (`THEME_GROUPS`; ids `<pack>:light` and `<pack>:dark`), and a half with no themes is not offered. The phone always groups by pack (`scripts/mobileThemes.ts`).
+
+`plugins/themes-wes-anderson/manifest.ts` is generated: change `scripts/wesAndersonThemes.ts`, then run `npm run themes:wes` and `npm run mobile:themes`. `themeRegistrySmoke` fails when it is out of date.
+
 ## The TUI theme can follow the terminal
 
 OpenTUI infers `light`/`dark` from the terminal's answer to OSC 10/11 and re-asks when the

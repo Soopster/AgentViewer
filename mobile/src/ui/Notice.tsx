@@ -1,5 +1,6 @@
-import { Text, View } from 'nitro-ui-renderer'
+import { View } from 'nitro-ui-renderer'
 import type { Activity } from '../state/activity'
+import { Text } from './Text'
 import { useTheme } from './theme'
 
 export function Notice({ text, tone = 'muted' }: { text: string; tone?: 'muted' | 'warn' | 'bad' }) {

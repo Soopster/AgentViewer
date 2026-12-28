@@ -40,7 +40,7 @@ Choose the startup provider with `BRUMBY_PROVIDER` (`claude`, `codex`, `opencode
 - Full-text search over titles, tags, working directories and message text, backed by a local SQLite index.
 - Live-updating transcripts with tool cards for every tool, diffs, reasoning, subagent conversations, Coordinator mail and raw provider frames (`RAW`) for when a card looks wrong.
 - Composable **views**: 13 built-in transcript presets (stream, scrollback, engineering, …) and a View Studio for building your own. Custom views are shared between the web and terminal apps.
-- About 30 themes, shared names between web and terminal; the terminal can follow the terminal emulator's light/dark mode or use its own palette.
+- Over 180 themes on the web and in the terminal, all of them on the phone too, including every palette from [Wes Anderson Palettes](https://wesandersonpalettes.tumblr.com); the terminal can follow the terminal emulator's light/dark mode or use its own palette.
 
 ### Multi-model runs
 

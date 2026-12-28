@@ -1,22 +1,24 @@
 import type { PickedImage } from 'app-appplatform'
-import { Keyboard, LongPressGestureRecognizer, Text, TextInput, View, type TextInputRef } from 'nitro-ui-renderer'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Keyboard, useKeyboardInset, View, type TextInputRef } from 'nitro-ui-renderer'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { getProviderManifest } from '../../../lib/extensions/providers/catalog'
 import type { SendAttachment, Session, SessionModelInfo } from '../../../lib/types'
 import type { Client } from '../api/client'
 import type { Machine } from '../api/pairing'
 import { sendTurn, sessionKey, sessionPath, steerTurn, stopTurn, type ModelChoice } from '../api/session'
+import { useScaled } from '../state/display'
 import { phone } from '../state/phone'
 import { addToQueue, hold, queue, release, removeFromQueue } from '../state/queue'
 import { useSettings } from '../state/settings'
 import { useStore } from '../state/store'
 import { useDictation } from '../state/useDictation'
 import { useRemote } from '../state/useRemote'
-import { Pressable, useTap } from '../ui/Button'
+import { Pressable } from '../ui/Button'
 import { Glass } from '../ui/Glass'
 import { Icon, type IconName } from '../ui/Icon'
 import { Notice } from '../ui/Notice'
 import { ChoiceSheet, Sheet } from '../ui/Sheet'
+import { Text, TextInput } from '../ui/Text'
 import { useTheme } from '../ui/theme'
 
 /** The computer refuses a request body over 10 MB. */
@@ -29,35 +31,23 @@ function lineCount(text: string): number {
   return text.trim() ? text.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 36)), 0) : 0
 }
 
-function RoundButton({ icon, color, background, disabled = false, onPress, onHold }: { icon: IconName; color?: string; background?: string; disabled?: boolean; onPress: () => void; onHold?: () => void }) {
+/** A keyboard of its own leaves a phone with only a short bar at the bottom, which is not one to hide. */
+const MIN_KEYBOARD = 120
+
+function RoundButton({ icon, label, color, background, disabled = false, onPress, onHold }: { icon: IconName; label: string; color?: string; background?: string; disabled?: boolean; onPress: () => void; onHold?: () => void }) {
   const theme = useTheme()
-  const tap = useTap(onPress, disabled)
-  const latest = useRef({ onHold, disabled })
-  useLayoutEffect(() => { latest.current = { onHold, disabled } })
-  const press = useMemo(() => {
-    const recognizer = new LongPressGestureRecognizer()
-    let held = false
-    // It reports the start, every move and the end of one press.
-    recognizer.onLongPress = () => {
-      if (held) return
-      held = true
-      setTimeout(() => { held = false }, 1000)
-      if (!latest.current.disabled) latest.current.onHold?.()
-    }
-    return [recognizer]
-  }, [])
   return (
-    <View gestureRecognizers={onHold ? [...tap, ...press] : tap} layout={{ width: 38, height: 38, alignItems: 'center', justifyContent: 'center' }} style={{ background: background ? (disabled ? theme.raised : background) : '#00000000', cornerRadius: 19 }}>
-      <Icon name={icon} size={20} color={disabled ? theme.muted : color ?? theme.muted} />
-    </View>
+    <Pressable label={label} disabled={disabled} onPress={onPress} onHold={onHold} layout={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} style={{ background: background ? (disabled ? theme.raised : background) : '#00000000', cornerRadius: 22 }}>
+      <Icon name={icon} size={21} color={disabled ? theme.muted : color ?? theme.text} />
+    </Pressable>
   )
 }
 
-function Pick({ label, onPress }: { label: string; onPress: () => void }) {
+function Pick({ name, label, onPress }: { name: string; label: string; onPress: () => void }) {
   const theme = useTheme()
   return (
-    <Pressable onPress={onPress} layout={{ height: 38, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
-      <Text fontSize={14} fontWeight="medium" color={theme.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flexShrink: 1 }}>{label}</Text>
+    <Pressable label={name} value={label} onPress={onPress} layout={{ height: 44, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
+      <Text chrome fontSize={15} fontWeight="medium" color={theme.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flexShrink: 1 }}>{label}</Text>
       <Icon name="down" size={13} color={theme.muted} />
     </Pressable>
   )
@@ -66,8 +56,10 @@ function Pick({ label, onPress }: { label: string; onPress: () => void }) {
 const EFFORT = { off: 'Off', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' } as const
 type Command = { command: string; description: string }
 
-export function Composer({ machine, client, session, running, onNotice, onSend, onSession }: {
+export function Composer({ machine, client, session, running, insert, onNotice, onSend, onSession }: {
   machine: Machine; client: Client; session: Session; running: boolean
+  /** Set here for the conversation to add text to the message with. */
+  insert: RefObject<((text: string) => void) | null>
   onNotice: (text: string | null) => void
   onSend: () => void
   /** The agent took the first message of a new session, and may have named it. */
@@ -75,7 +67,9 @@ export function Composer({ machine, client, session, running, onNotice, onSend, 
 }) {
   const theme = useTheme()
   const settings = useSettings()
+  const scaled = useScaled()
   const input = useRef<TextInputRef>(null)
+  const keyboard = useKeyboardInset()
   const draft = useRef('')
   const [lines, setLines] = useState(0)
   const [slash, setSlash] = useState<string | null>(null)
@@ -104,6 +98,7 @@ export function Composer({ machine, client, session, running, onNotice, onSend, 
     if (typing !== null) setWantsCommands(true)
   }
   const write = (text: string) => { input.current?.setText(text); noted(text) }
+  useLayoutEffect(() => { insert.current = text => { write(draft.current.trim() ? `${draft.current.trimEnd()}\n\n${text}` : text); input.current?.focus() } })
 
   const before = useRef('')
   const dictation = useDictation(client, text => write(before.current + text), problem => {
@@ -169,6 +164,11 @@ export function Composer({ machine, client, session, running, onNotice, onSend, 
   const typed = slash === null ? [] : (commands.data?.commands ?? []).filter(({ command }) => command.replace(/^\//, '').toLowerCase().startsWith(slash)).slice(0, 5)
   const hasDraft = lines > 0
   const listening = dictation.state === 'listening'
+  /** One line until it is being used. */
+  const compact = !hasDraft && !photos.length && keyboard <= MIN_KEYBOARD
+  const add = canAttach ? <RoundButton icon="plus" label="Add photos" disabled={photos.length >= MAX_PHOTOS} onPress={attach} /> : null
+  const speak = phone && settings.dictation ? <RoundButton icon={listening ? 'stop' : 'mic'} label={listening ? 'Stop dictation' : 'Dictate'} {...(listening ? { color: theme.bad } : {})} disabled={dictation.state === 'transcribing'} onPress={dictate} /> : null
+  const stop = <RoundButton icon="stop" label="Stop the agent" background={theme.raised} onPress={() => { onNotice(null); hold(machine.id, session, 'You stopped the turn before it.'); stopTurn(client, session).catch(tell) }} />
   return (
     <>
       {waiting.map(item => (
@@ -177,8 +177,8 @@ export function Composer({ machine, client, session, running, onNotice, onSend, 
             <Text fontSize={13} fontWeight="semibold" color={item.held ? theme.warn : theme.muted} numberOfLines={3}>{item.held ? `Not sent. ${item.held}` : 'Waiting for this turn to end'}</Text>
             <Text fontSize={15} color={theme.text} numberOfLines={2}>{item.message}</Text>
           </View>
-          {item.held ? <RoundButton icon="up" background={theme.primary} color={theme.onPrimary} onPress={() => release(item.id)} /> : null}
-          <RoundButton icon="close" onPress={() => removeFromQueue(item.id)} />
+          {item.held ? <RoundButton icon="up" label="Send now" background={theme.primary} color={theme.onPrimary} onPress={() => release(item.id)} /> : null}
+          <RoundButton icon="close" label="Remove waiting message" onPress={() => removeFromQueue(item.id)} />
         </View>
       ))}
       {typed.length ? (
@@ -195,7 +195,7 @@ export function Composer({ machine, client, session, running, onNotice, onSend, 
         {photos.length ? (
           <View layout={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 4, paddingBottom: 4 }}>
             {photos.map((photo, index) => (
-              <Pressable key={`${photo.name}:${index}`} onPress={() => setPhotos(photos.filter(held => held !== photo))} layout={{ height: 32, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }} style={{ background: theme.raised, cornerRadius: 16 }}>
+              <Pressable key={`${photo.name}:${index}`} label={`Remove photo ${index + 1}`} onPress={() => setPhotos(photos.filter(held => held !== photo))} layout={{ height: 44, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 }} style={{ background: theme.raised, cornerRadius: 22 }}>
                 <Icon name="image" size={15} color={theme.text} />
                 <Text fontSize={13} fontWeight="medium" color={theme.text}>{`Photo ${index + 1}`}</Text>
                 <Icon name="close" size={13} color={theme.muted} />
@@ -203,30 +203,36 @@ export function Composer({ machine, client, session, running, onNotice, onSend, 
             ))}
           </View>
         ) : null}
-        <TextInput
-          ref={input} multiline isUserInteractionEnabled={dictation.state === 'idle'}
-          placeholder={listening ? 'Listening…' : dictation.state === 'transcribing' ? 'Transcribing on your computer…' : photos.length ? 'What about these photos?' : running ? (settings.whileRunning === 'queue' ? 'Queue a message' : 'Add to this turn') : 'Ask anything'}
-          onBeforeTextChange={edit => {
-            // A pasted line break stays; only the key itself sends.
-            const pressed = settings.returnKey === 'send' && edit.proposedText.length === edit.text.length + 1 && edit.proposedText.split('\n').length > edit.text.split('\n').length
-            if (!pressed) return edit.proposedText
-            setTimeout(() => send(false), 0)
-            return edit.text
-          }}
-          // While dictating, the text is only ever written by the dictation.
-          onTextChanged={change => { if (dictation.state === 'idle') noted(change.text) }}
-          layout={{ height: 20 + 22 * Math.min(6, Math.max(1, lines)), paddingVertical: 10, paddingHorizontal: 10 }}
-        />
         <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-          {canAttach ? <RoundButton icon="plus" disabled={photos.length >= MAX_PHOTOS} onPress={attach} /> : null}
-          <Pick label={model?.displayName ?? choice.model ?? 'Model'} onPress={() => { setAsked(true); setSheet('model') }} />
-          {efforts.length ? <Pick label={choice.effort ? EFFORT[choice.effort] : 'Effort'} onPress={() => setSheet('effort')} /> : null}
-          <View layout={{ flex: 1 }} />
-          {phone && settings.dictation ? <RoundButton icon={listening ? 'stop' : 'mic'} {...(listening ? { color: theme.bad } : {})} disabled={dictation.state === 'transcribing'} onPress={dictate} /> : null}
-          {running && !hasDraft
-            ? <RoundButton icon="stop" background={theme.bad} color={theme.screen} onPress={() => { onNotice(null); hold(machine.id, session, 'You stopped the turn before it.'); stopTurn(client, session).catch(tell) }} />
-            : <RoundButton icon="up" background={theme.primary} color={theme.onPrimary} disabled={sending || !hasDraft} onPress={() => send(false)} {...(running ? { onHold: () => send(true) } : {})} />}
+          {compact ? add : null}
+          <TextInput
+            ref={input} name="Message" multiline isUserInteractionEnabled={dictation.state === 'idle'}
+            placeholder={listening ? 'Listening…' : dictation.state === 'transcribing' ? 'Transcribing on your computer…' : photos.length ? 'What about these photos?' : running ? (settings.whileRunning === 'queue' ? 'Queue a message' : 'Add to this turn') : session.isPending ? 'Ask anything' : 'Reply'}
+            onBeforeTextChange={edit => {
+              // A pasted line break stays; only the key itself sends.
+              const pressed = settings.returnKey === 'send' && edit.proposedText.length === edit.text.length + 1 && edit.proposedText.split('\n').length > edit.text.split('\n').length
+              if (!pressed) return edit.proposedText
+              setTimeout(() => send(false), 0)
+              return edit.text
+            }}
+            // While dictating, the text is only ever written by the dictation.
+            onTextChanged={change => { if (dictation.state === 'idle') noted(change.text) }}
+            layout={{ flex: 1, height: 20 + scaled(22) * Math.min(6, Math.max(1, lines)), paddingVertical: 10, paddingHorizontal: compact && add ? 4 : 10 }}
+          />
+          {compact ? speak : null}
+          {compact && running ? stop : null}
         </View>
+        {compact ? null : <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+          {add}
+          <Pick name="Model" label={model?.displayName ?? choice.model ?? 'Model'} onPress={() => { setAsked(true); setSheet('model') }} />
+          {efforts.length ? <Pick name="Effort" label={choice.effort ? EFFORT[choice.effort] : 'Effort'} onPress={() => setSheet('effort')} /> : null}
+          <View layout={{ flex: 1 }} />
+          {keyboard > MIN_KEYBOARD ? <RoundButton icon="keyboard" label="Hide keyboard" onPress={() => { void Keyboard.dismiss() }} /> : null}
+          {speak}
+          {running && !hasDraft
+            ? stop
+            : <RoundButton icon="up" label="Send" background={theme.primary} color={theme.onPrimary} disabled={sending || !hasDraft} onPress={() => send(false)} {...(running ? { onHold: () => send(true) } : {})} />}
+        </View>}
       </Glass>
       {sheet === 'model' && !models.data ? <Sheet title="Model" onClose={() => setSheet(null)}><Notice text={models.error ? `Models could not be read. ${models.error}` : 'Loading…'} tone={models.error ? 'warn' : 'muted'} /></Sheet> : null}
       {sheet === 'model' && models.data ? <ChoiceSheet title="Model" choices={models.data.models.map(held => ({ id: held.value, label: held.displayName }))} chosen={choice.model ?? models.data.currentModel ?? ''} onChoose={value => setChoice({ model: value })} onClose={() => setSheet(null)} /> : null}

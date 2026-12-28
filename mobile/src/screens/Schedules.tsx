@@ -1,5 +1,5 @@
-import { useNavigation, type StackNavigationProp } from 'nitro-ui-navigation'
-import { Text, TextInput, View } from 'nitro-ui-renderer'
+import { useNavigation, type SplitNavigationProp } from 'nitro-ui-navigation'
+import { View } from 'nitro-ui-renderer'
 import { useMemo, useState } from 'react'
 import { describeSchedule, formatCountdown } from '../../../lib/schedules/describe'
 import type { Schedule, ScheduleRun, ScheduleTrigger } from '../../../lib/schedules/types'
@@ -16,6 +16,7 @@ import { Group, GroupRow, Page } from '../ui/Group'
 import { ago, sessionPlace } from '../ui/labels'
 import { Notice } from '../ui/Notice'
 import { ChoiceSheet, Sheet, type Choice } from '../ui/Sheet'
+import { Text, TextInput } from '../ui/Text'
 import { useTheme } from '../ui/theme'
 
 type Listed = Schedule & { recentRuns: ScheduleRun[] }
@@ -62,7 +63,7 @@ export function Schedules({ machine, onNew }: { machine: Machine; onNew: () => v
   }
   return (
     <View layout={{ flex: 1 }}>
-      <Page title="Scheduled tasks" action={canAct ? <GlassButton icon="plus" onPress={onNew} /> : undefined}>
+      <Page title="Scheduled tasks" action={canAct ? <GlassButton icon="plus" label="New task" onPress={onNew} /> : undefined}>
         {problem || error ? <Notice text={problem ?? `Scheduled tasks could not be read. ${error}`} tone="bad" /> : null}
         {!data && loading ? <Notice text="Loading…" /> : null}
         {data?.schedules.length === 0 ? <Text fontSize={16} color={theme.muted} textAlign="center" layout={{ paddingHorizontal: 36, paddingTop: 50 }}>{canAct ? 'Nothing is scheduled. Add a task to have an agent start work by itself.' : 'Nothing is scheduled on this computer.'}</Text> : null}
@@ -91,7 +92,7 @@ export function Schedules({ machine, onNew }: { machine: Machine; onNew: () => v
 
 export function NewSchedule() {
   const theme = useTheme()
-  const navigation = useNavigation<StackNavigationProp<Routes>>()
+  const navigation = useNavigation<SplitNavigationProp<Routes>>()
   const machine = activeMachine(useStore(machines))
   const { sessions } = useStore(sessionList)
   const [name, setName] = useState('')

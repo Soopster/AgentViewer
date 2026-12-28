@@ -33,6 +33,11 @@ It imports `lib/` by relative path. Import only modules that reach no Node API, 
 - There is no drag event on a `List`, and `onScroll` also fires while heights settle. A pan gesture that never begins tells a finger from a layout change.
 - A Debug build opens a server picker. `simctl launch <udid> com.soopster.brumby -NitroUIDevServerURL http://127.0.0.1:8081` goes straight to `bun run start`.
 - `Text` takes strings only and cannot style part of itself, so inline Markdown marks are dropped (`plainInline`).
+- `useKeyboardInset` counts from the safe area up: add `insets.bottom`, or the keyboard covers 34 points of what sits on it.
+- A row of chips is a `ScrollView` with `flex: 0`, a height and `contentInsetAdjustmentBehavior="never"`; without them it takes half the screen.
+- `ImageFactory` comes from `nitro-ui-renderer/hybrids`.
+- Give `Text` either `iosRenderer="core-text"` with `numberOfLines={1}` or nothing: `ui/Text.tsx` then asks for the label renderer, which also silences a hint per text. `src/quietRowHints.ts` holds back the hint about a new list's first rows below 50 ms, in development only.
+- A build prints one warning about `CKShareMetadata` from Nitro UI's own module. Importing CloudKit does not remove it.
 - `nitro-ui ios --build-only` drops entitlements, and the Keychain then fails with -34018. Build for the simulator with `xcodebuild` and ad-hoc signing (`CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO`).
 
 ## Icon
@@ -45,10 +50,31 @@ The web icon's prompt mark, redrawn as vectors. iOS: `ios/NitroUI/AppIcon.icon` 
 - Floating controls use `Glass` (`src/ui/Glass.tsx`): Liquid Glass on iOS 26 and later, a plain surface with a rim elsewhere.
 - Icons are SVGs in `src/assets/icons`, black shapes that `Icon` tints. Adding one needs a native rebuild.
 - `TextInput` has no text colour. `Appearance.setColorScheme` switches it and the glass natively, but only while the app runs, so `applyScheme` sets it at each start and a view with its own colours sets it while open.
-- Palettes are generated: `npm run mobile:themes` writes `src/ui/palettes.ts` from the theme packs, and `mobile:smoke` fails when it is out of date.
+- Every shipped theme is on the phone. `npm run mobile:themes` writes `src/ui/palettes.ts` from all theme packs, and `mobile:smoke` fails when it is out of date or a theme lacks contrast. Run it after any theme change. Colours mixed in CSS (`color-mix`) fall back to the theme's terminal palette. Themes from a person's own mods are not on the phone.
 - A `List` row is drawn through a portal, so React context (`ViewTheme`) reaches it.
 - A `Text` has one weight. `splitHeadings` in `rows.ts` gives headings and all-bold lines a row of their own.
 - A `ScrollView` scrolls sideways when its layout is a row and its content is wider than it.
+
+## Conversation
+
+- The phone's own view folds tool calls into one line (`tools: 'counts'` in `api/look.ts`). Sub-agent calls stay out of the fold, because they open in the details panel.
+- `LiveStatus.tsx` is the last row while a turn runs. It keeps its own clock, so nothing else renders as time passes.
+- The list runs under the header (`contentPadding.top`), which fades it out with a gradient. Change the header's height and `HEADER_HEIGHT` together.
+- Pictures arrive by reference (`media: 'ref'`) and are fetched with the phone's credential by `ui/Picture.tsx`, which holds the newest eight.
+- `Panel.tsx` (outline, agents, changes) is an inspector on an open iPhone Duo and a sheet elsewhere. It shows tokens in context, never a percentage: Claude and Codex do not say how large the window is.
+- Swiping left opens the panel. `Switcher.tsx` shows other sessions while the list is not beside; an ordinary phone gets only those working or waiting.
+
+## Siri, Shortcuts and Spotlight (`ios/NitroUI/Siri/`)
+
+- Plain `AppIntent`s that talk to the computer themselves (`PairedComputer.swift`), so they work without JavaScript. `extension X: ToolIntent {}` under iOS 27.3 is what makes one callable by Siri AI; the `@AppIntent(.tool)` macro cannot be used on a type that earlier systems also have.
+- **Approving a request is left out on purpose.** Siri opens the session, where the command can be read.
+- Going somewhere in the app (`OpenScreen`, `SearchSessions`) uses the tapped-alert path with ids `go:<place>` and `search:<words>`, read by `readPlace` in `api/alerts.ts`.
+- `WaitForAgent` must keep reporting progress or the system ends it. Its bar is the time allowed, since the work left is not known.
+- `AlertsInFocus` filters by an alert's `filterCriteria`, which is `needs` or `finished`.
+- Spotlight and Siri suggestions (`Discovery.swift`) are off until turned on, because titles show outside the app. Turning them off, or removing the last computer, empties the index and the donations.
+- App skills are `Skills.skillsbundle/Skills/<name>/SKILL.md`. Name actions by what they do, not by type. `mobile:smoke` checks Apple's limits. The simulator cannot run them.
+- The metadata step reads the source: one `static let` per line, or the build fails with "Unable to get name of variable declaration syntax".
+- To test, use Apple's `AppIntentsTesting` from a UI test target: it runs intents out of process, as Siri does.
 
 ## Views
 

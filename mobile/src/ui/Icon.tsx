@@ -31,6 +31,9 @@ import more from '../assets/icons/more.svg'
 import offline from '../assets/icons/offline.svg'
 import opencode from '../assets/icons/opencode.svg'
 import palette from '../assets/icons/palette.svg'
+import steps from '../assets/icons/steps.svg'
+import speaker from '../assets/icons/speaker.svg'
+import panel from '../assets/icons/panel.svg'
 import pause from '../assets/icons/pause.svg'
 import pencil from '../assets/icons/pencil.svg'
 import pi from '../assets/icons/pi.svg'
@@ -56,7 +59,7 @@ import usage from '../assets/icons/usage.svg'
 const ICONS = {
   agent, agents, alert, archive, back, bell, changes, chat, check, claude, clock, close, codex,
   compose, computer, copilot, down, external, fork, general, image, keyboard, link, lock, messages,
-  mic, moon, more, offline, opencode, palette, pause, pencil, pi, pin, play, plus, pull, right, rows,
+  mic, moon, more, offline, opencode, palette, panel, speaker, steps, pause, pencil, pi, pin, play, plus, pull, right, rows,
   scan, search, settings, stop, sun, tabs, terminal, threads, trash, up, usage,
 }
 export type IconName = keyof typeof ICONS

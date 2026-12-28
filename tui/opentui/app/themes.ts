@@ -12,14 +12,29 @@ export const OMZ_MODES: TuiThemeMode[] = []
 // that theme belongs to no fixed group: it heads whichever side it is on.
 export const TERMINAL_PALETTE_MODE: TuiThemeMode = 'terminal-palette'
 export const THEMES: TuiThemeMode[] = [TERMINAL_PALETTE_MODE, ...LIGHT_MODES, ...DARK_MODES, ...OMZ_MODES]
-export type ThemeMenuGroup = 'light' | 'dark' | 'omz'
-export const THEME_GROUPS: Array<{ key: ThemeMenuGroup; label: string; themes: TuiThemeMode[]} > = [
+/** `light`, `dark`, `omz`, or `<pack>:light` and `<pack>:dark` for a pack with a category of its own. */
+export type ThemeMenuGroup = string
+export const THEME_GROUPS: Array<{ key: ThemeMenuGroup; label: string; pack?: { name: string; side: 'light' | 'dark' }; themes: TuiThemeMode[]} > = [
   { key: 'light', label: 'LIGHT', themes: LIGHT_MODES },
   { key: 'dark', label: 'DARK', themes: DARK_MODES },
   { key: 'omz', label: 'OMZ', themes: OMZ_MODES },
 ]
+const modeLists = () => THEME_GROUPS.map(group => group.themes)
+const HOST_GROUPS = THEME_GROUPS.length
+function packModes(name: string, side: 'light' | 'dark'): TuiThemeMode[] {
+  const key = `${name}:${side}`
+  const held = THEME_GROUPS.find(group => group.key === key)
+  if (held) return held.themes
+  const themes: TuiThemeMode[] = []
+  THEME_GROUPS.push({ key, label: name.toUpperCase(), pack: { name, side }, themes })
+  // In place, as the lists are. Packs follow the host's groups by name, light before dark, whichever loaded first.
+  const packs = THEME_GROUPS.splice(HOST_GROUPS).sort((a, b) => a.pack!.name.localeCompare(b.pack!.name) || (a.pack!.side === 'light' ? -1 : 1))
+  THEME_GROUPS.push(...packs)
+  return themes
+}
+export const themeGroupOf = (mode: TuiThemeMode): ThemeMenuGroup => THEME_GROUPS.find(group => group.themes.includes(mode))?.key ?? (isLightThemeMode(mode) ? 'light' : 'dark')
 export function isLightThemeMode(mode: TuiThemeMode): boolean {
-  return mode === TERMINAL_PALETTE_MODE ? isTerminalPaletteLight() : LIGHT_MODES.includes(mode)
+  return mode === TERMINAL_PALETTE_MODE ? isTerminalPaletteLight() : LIGHT_MODES.includes(mode) || THEME_GROUPS.some(group => group.pack?.side === 'light' && group.themes.includes(mode))
 }
 export function themeGroupModes(group: ThemeMenuGroup): TuiThemeMode[] {
   const themes = THEME_GROUPS.find((g) => g.key === group)?.themes ?? DARK_MODES
@@ -47,6 +62,8 @@ export type TuiPluginThemeSpec = {
   readonly category: 'dark' | 'light'
   /** The menu label; defaults to `label` in capitals. */
   readonly menuLabel?: string
+  /** The pack's own category (PluginManifest.themeMenu). */
+  readonly pack?: string
 } & Omit<PluginTuiTheme, 'label'>
 
 const BUILTIN_THEME_IDS: ReadonlySet<string> = new Set(THEMES)
@@ -65,8 +82,8 @@ export function isRegisteredPluginTheme(id: string): boolean { return THEMES.inc
  */
 function sortThemeMenus(): void {
   const byLabel = (a: string, b: string) => (THEME_LABELS[a] ?? a).localeCompare(THEME_LABELS[b] ?? b) || a.localeCompare(b)
-  for (const list of [LIGHT_MODES, DARK_MODES, OMZ_MODES]) list.sort(byLabel)
-  THEMES.splice(0, THEMES.length, TERMINAL_PALETTE_MODE, ...LIGHT_MODES, ...DARK_MODES, ...OMZ_MODES)
+  for (const list of modeLists()) list.sort(byLabel)
+  THEMES.splice(0, THEMES.length, TERMINAL_PALETTE_MODE, ...modeLists().flat())
 }
 
 /**
@@ -92,7 +109,7 @@ export function registerTuiPluginTheme(spec: TuiPluginThemeSpec): () => void {
   THEME_LABELS[spec.id] = spec.menuLabel ?? spec.label.toUpperCase()
   THEME_DESCRIPTIONS[spec.id] = spec.description ?? `Plugin theme · ${spec.label}`
   const known = THEMES.includes(spec.id)
-  const modes = spec.menu === 'omz' ? OMZ_MODES : spec.category === 'light' ? LIGHT_MODES : DARK_MODES
+  const modes = spec.pack ? packModes(spec.pack, spec.category) : spec.menu === 'omz' ? OMZ_MODES : spec.category === 'light' ? LIGHT_MODES : DARK_MODES
   if (!known) modes.push(spec.id)
   sortThemeMenus()
   for (const listener of pluginThemeListeners) listener()
@@ -104,7 +121,9 @@ export function unregisterTuiPluginTheme(id: string): void {
   setPluginPalette(id, null)
   delete THEME_LABELS[id]
   delete THEME_DESCRIPTIONS[id]
-  for (const list of [LIGHT_MODES, DARK_MODES, OMZ_MODES]) { const at = list.indexOf(id); if (at >= 0) list.splice(at, 1) }
+  for (const list of modeLists()) { const at = list.indexOf(id); if (at >= 0) list.splice(at, 1) }
+  const empty = THEME_GROUPS.findIndex(group => group.pack && !group.themes.length)
+  if (empty >= 0) THEME_GROUPS.splice(empty, 1)
   sortThemeMenus()
   for (const listener of pluginThemeListeners) listener()
 }
