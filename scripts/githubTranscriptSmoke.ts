@@ -300,4 +300,11 @@ console.log('githubTranscriptSmoke (unattended outcome): PASS')
     fs.rmSync(home, { recursive: true, force: true })
   }
 }
+// Blank lines and padding in a push's output are passed over once: 2,000 blank lines took two seconds.
+for (const filler of ['\n', '\r\n', '\r', ' ']) {
+  const started = performance.now()
+  const pushed = only('git push', `${filler.repeat(20_000)}\n   1a2b3c4..5d6e7f8  main -> main`)
+  assert.ok(performance.now() - started < 1000, `${JSON.stringify(filler)} in push output is rescanned`)
+  assert.match(describeGithubActivity(pushed), /main/)
+}
 console.log('githubTranscriptSmoke (merge and ready): PASS')

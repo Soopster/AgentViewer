@@ -31,10 +31,17 @@ export type TuiLinkTarget =
 // and wraps references in brackets. Closing brackets are only trimmed when the
 // run has no matching opener, so a URL containing a legitimate paren (a Wikipedia
 // article, an MSDN page) keeps it.
-const TRAILING_TRIM = /[.,;:!?'"]+$/
+const TRAILING_PUNCTUATION = '.,;:!?\'"'
+
+// Walked from the end: `/[…]+$/` retries from every character of a run that is not at the end.
+function trimPunctuation(value: string): string {
+  let end = value.length
+  while (end > 0 && TRAILING_PUNCTUATION.includes(value[end - 1]!)) end--
+  return value.slice(0, end)
+}
 
 function trimTrailing(raw: string): string {
-  let value = raw.replace(TRAILING_TRIM, '')
+  let value = trimPunctuation(raw)
   while (value.length > 0) {
     const last = value[value.length - 1]!
     const opener = last === ')' ? '(' : last === ']' ? '[' : last === '}' ? '{' : null
@@ -44,7 +51,7 @@ function trimTrailing(raw: string): string {
     if (closes <= opens) break
     value = value.slice(0, -1)
   }
-  return value.replace(TRAILING_TRIM, '')
+  return trimPunctuation(value)
 }
 
 // Extensions worth treating as a file reference when the path is relative. An
@@ -67,9 +74,14 @@ const FILE_EXTENSIONS = new Set([
 // The path branch requires either a leading `/` or `./`, or a `/` plus a known
 // extension — see FILE_EXTENSIONS. `:line[:col]` is captured so a stack-trace
 // style reference lands on the right line.
-const LINE_TOKEN_PATTERN = new RegExp([
-  // [label](target)
-  /\[([^\]\n]+)\]\(([^)\s]+)\)/.source,
+//
+// The relative-path branch may start only where a run of path characters does (or
+// right after a `:line` that ended the previous match): from anywhere inside a run
+// it can match no more than it did from the start. Without that, a line with one
+// long unbroken word (a hash, minified code) was rescanned from each character:
+// 200ms for 32KB.
+const MARKDOWN_LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)/.source
+const BARE_TARGETS = [
   // bare URL. Parentheses are ALLOWED in the run and sorted out afterwards by
   // trimTrailing: excluding them here truncates every Wikipedia/MSDN-style link
   // at its first `(`, and the opposite problem — prose wrapping a URL in
@@ -82,8 +94,17 @@ const LINE_TOKEN_PATTERN = new RegExp([
   // match as `/abs/dir` and link a directory as if it were a file.
   /((?:\.{1,2}\/|\/)[A-Za-z0-9._~@+-]+(?:\/[A-Za-z0-9._~@+-]+)*\/?(?::\d+(?::\d+)?)?)/.source,
   // bare relative path with at least one slash, optional :line:col
-  /([A-Za-z0-9._~@+-]+(?:\/[A-Za-z0-9._~@+-]+)+\/?(?::\d+(?::\d+)?)?)/.source,
-].join('|'), 'g')
+  /(?:(?<![A-Za-z0-9._~@+-])|(?!\d)(?<=:\d+))([A-Za-z0-9._~@+-]+(?:\/[A-Za-z0-9._~@+-]+)+\/?(?::\d+(?::\d+)?)?)/.source,
+].join('|')
+// The second form has no markdown branch (its two groups can never match), for a line that
+// holds no `](…)`: there each `[` would be followed to the end of the line for nothing.
+const PATTERN_SOURCES = [`${MARKDOWN_LINK}|${BARE_TARGETS}`, `([^\\s\\S])([^\\s\\S])|${BARE_TARGETS}`]
+const LINE_TOKEN_PATTERNS = PATTERN_SOURCES.map(source => new RegExp(source, 'g'))
+
+function patternFor(text: string): 0 | 1 {
+  const target = text.indexOf('](')
+  return target >= 0 && text.includes(')', target) ? 0 : 1
+}
 
 // The "is there anything here at all" test the render fast path uses: the
 // overwhelming majority of transcript lines contain no target and must not pay
@@ -99,11 +120,11 @@ const LINE_TOKEN_PATTERN = new RegExp([
 // than something a test has to keep catching. The reverse (a probe hit the
 // detectors then reject, e.g. `and/or`) is harmless: the line tokenizes to all
 // plain, costing one wasted pass.
-const LINE_TOKEN_PROBE = new RegExp(LINE_TOKEN_PATTERN.source)
+const LINE_TOKEN_PROBES = PATTERN_SOURCES.map(source => new RegExp(source))
 
 export function hasTuiLinkTarget(text: string): boolean {
   if (!text) return false
-  return LINE_TOKEN_PROBE.test(text)
+  return LINE_TOKEN_PROBES[patternFor(text)]!.test(text)
 }
 
 function splitPathAndLine(raw: string): { path: string; line?: number } {
@@ -149,7 +170,8 @@ export function parseTuiLineTokens(text: string, cwd?: string): TuiLineToken[] {
   if (!hasTuiLinkTarget(text)) return text ? [{ kind: 'plain', text }] : []
   const tokens: TuiLineToken[] = []
   let last = 0
-  LINE_TOKEN_PATTERN.lastIndex = 0
+  const pattern = LINE_TOKEN_PATTERNS[patternFor(text)]!
+  pattern.lastIndex = 0
   let match: RegExpExecArray | null
   const pushPlain = (value: string) => {
     if (!value) return
@@ -157,10 +179,10 @@ export function parseTuiLineTokens(text: string, cwd?: string): TuiLineToken[] {
     if (previous?.kind === 'plain') previous.text += value
     else tokens.push({ kind: 'plain', text: value })
   }
-  while ((match = LINE_TOKEN_PATTERN.exec(text)) !== null) {
+  while ((match = pattern.exec(text)) !== null) {
     const [whole, mdLabel, mdTarget, bareUrl, absolutePath, relativePath] = match
     pushPlain(text.slice(last, match.index))
-    last = LINE_TOKEN_PATTERN.lastIndex
+    last = pattern.lastIndex
 
     if (mdLabel !== undefined && mdTarget !== undefined) {
       const target = /^https?:\/\//.test(mdTarget) || codexThreadIdFromLink(mdTarget)

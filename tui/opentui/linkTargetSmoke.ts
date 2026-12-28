@@ -144,4 +144,13 @@ assert.deepEqual(parseTuiLinkTarget(codexLink), { kind: 'codex-thread', sessionI
 assert.deepEqual(parseTuiLineTokens(`[Open conversation](${codexLink})`), [{ kind: 'link', text: 'Open conversation', url: codexLink }])
 assert.equal(parseTuiLinkTarget(`${codexLink}?redirect=1`), null)
 
+// A path may still start right after a `:line`, though that is inside a run of path characters.
+assert.deepEqual(links('/a/b.ts:12src/c.ts').map(([text]) => text), ['/a/b.ts:12', 'src/c.ts'])
+// A long unbroken line costs one pass, not one from each of its characters: 200,000 took seconds.
+for (const unit of ['a', '-', '_a', 'a@b', 'deadbeef01', '[a ']) {
+  const line = unit.repeat(Math.ceil(200_000 / unit.length)), started = performance.now()
+  assert.equal(tokens(line).map((t) => t.text).join(''), line)
+  assert.ok(performance.now() - started < 1000, `${JSON.stringify(unit)} repeated is rescanned from every character`)
+}
+
 console.log('Transcript link target smoke passed (reassembly, prose false positives, path:line, trailing punctuation, probe parity, classifier)')

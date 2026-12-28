@@ -501,9 +501,9 @@ function commitActivities(args: string[], output: string, failed: boolean): Gith
 function pushActivity(args: string[], output: string, failed: boolean): GithubActivity | null {
   const flags = readFlags(args)
   if (flags.has('--dry-run', '-n')) return null
-  const rejected = /^\s*!\s+\[(?:remote )?rejected\]\s+(\S+)\s+->\s+(\S+)\s*(?:\((.*)\))?/m.exec(output)
-  const updated = /^\s*(?:\+\s)?\s*([0-9a-f]{7,40}\.{2,3}[0-9a-f]{7,40})\s+(\S+)\s+->\s+(\S+)/m.exec(output)
-  const created = /^\s*\*\s+\[new (branch|tag)\]\s+(\S+)\s+->\s+(\S+)/m.exec(output)
+  const rejected = /^[ \t]*![ \t]+\[(?:remote )?rejected\][ \t]+(\S+)[ \t]+->[ \t]+(\S+)[ \t]*(?:\((.*)\))?/m.exec(output)
+  const updated = /^[ \t]*(?:\+[ \t]+)?([0-9a-f]{7,40}\.{2,3}[0-9a-f]{7,40})[ \t]+(\S+)[ \t]+->[ \t]+(\S+)/m.exec(output)
+  const created = /^[ \t]*\*[ \t]+\[new (branch|tag)\][ \t]+(\S+)[ \t]+->[ \t]+(\S+)/m.exec(output)
   const upToDate = /Everything up-to-date/.test(output)
   const links = findGithubLinks(output)
   const offer = links.find(link => link.kind === 'new-pr')
