@@ -24,7 +24,7 @@ log = "0.4"
 tauri = { version = "2.13.1", features = ["tray-icon"] }
 tauri-plugin-log = "2"
 tauri-plugin-shell = "2"
-signal-hook = "0.3"
+signal-hook = "0.4"
 
 # A small shell around a web view: size and launch matter, not throughput.
 [profile.release]
