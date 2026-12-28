@@ -6,7 +6,7 @@ import type { Session } from '../../../lib/types'
 import { ApiError } from '../api/client'
 import { arrange, type ViewChoice } from '../api/look'
 import type { Machine } from '../api/pairing'
-import { buildRows, contextTokens, type Row } from '../api/rows'
+import { buildRows, contextTokens, latestModel, type Row } from '../api/rows'
 import { answerPermission, sessionKey } from '../api/session'
 import type { Routes } from '../routes'
 import { activity, sessionList } from '../state/activity'
@@ -156,6 +156,7 @@ function Open({ machine, first, views, view }: { machine: Machine; first: Sessio
   const [agent, setAgent] = useState<string | null>(null)
   // Only written while it is open: a streaming turn changes the rows many times a second.
   useEffect(() => { if (isInspectorVisible) panel.set({ rows: parsed, session, view, running, agent, context: contextTokens(transcript?.messages ?? []) }) }, [transcript, panel, isInspectorVisible, parsed, session, view, running, agent])
+  const latest = useMemo(() => latestModel(transcript?.messages ?? []), [transcript])
   const closePanel = useStableEvent(() => { hideInspector(); showSidebar(); setAgent(null) })
   const jump = useStableEvent((row: string) => { setFollowing({ row }); if (isCollapsed) hideInspector() })
   const viewTheme = useContext(ViewTheme)
@@ -223,7 +224,7 @@ function Open({ machine, first, views, view }: { machine: Machine; first: Sessio
       {waiting[0] && canAct ? <PermissionCard key={waiting[0].id} permission={waiting[0]} more={waiting.length - 1} busy={false} onAnswer={value => answer(waiting[0]!, value)} /> : null}
       {canAct ? (
         <Composer
-          machine={machine} client={client} session={session} running={running} insert={insert} onNotice={setNotice} onSend={() => setFollowing('end')}
+          machine={machine} client={client} session={session} running={running} model={latest} insert={insert} onNotice={setNotice} onSend={() => setFollowing('end')}
           onSession={sessionId => setSession(held => held.isPending ? { ...held, ...(sessionId ? { sessionId } : {}), isPending: false } : held)}
         />
       ) : <Notice text={waiting.length ? 'This agent is waiting for an answer. This phone is paired read-only, so answer on your computer.' : 'Paired read-only.'} />}

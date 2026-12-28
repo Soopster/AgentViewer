@@ -1,6 +1,6 @@
 import { useNavigation, useRoute } from 'nitro-ui-navigation'
 import { List, ScrollView, ScrollViewContent, useKeyboardInset, useSafeAreaInsets, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
-import { useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { SheetRoutes } from '../routes'
 import { useScaled } from '../state/display'
 import { createStore, useStore } from '../state/store'
@@ -14,21 +14,40 @@ type Held = { title: string; text?: string | undefined; onClose: () => void; chi
 /** What each open sheet shows. The screen that opened it owns it; `SheetScreen` draws it. */
 const sheets = createStore<ReadonlyMap<number, Held>>(new Map())
 let opened = 0
+/** The sheet whose owner has just gone. One opened by the same change takes its place on screen: see `Sheet`. */
+let freed: number | null = null
+
+function drop(id: number) {
+  const next = new Map(sheets.get())
+  if (next.delete(id)) sheets.set(next)
+}
 
 /**
  * The system's sheet: it has a grabber and closes when pulled down. While this is mounted the sheet is
  * open; `onClose` is told when a person closes it. `height` is where it first rests, as a part of the screen.
+ * A sheet that replaces another fills the one already open, at its height. Closing one while opening the next
+ * leaves Nitro UI's stack out of step with the screen, and it then stops the app.
  */
 export function Sheet({ title, text, onClose, children, height = 0.5, scrolls = true }: { title: string; text?: string; onClose: () => void; children?: ReactNode; height?: number; scrolls?: boolean }) {
   const navigation = useNavigation() as unknown as { push: (name: 'Sheet', params: SheetRoutes['Sheet']) => void }
   const theme = useContext(ViewTheme)
-  const [id] = useState(() => ++opened)
-  useLayoutEffect(() => { sheets.set(new Map(sheets.get()).set(id, { title, text, onClose, children, theme, scrolls })) })
-  useEffect(() => {
-    navigation.push('Sheet', { id, detents: height < 0.9 ? [height, 1] : [1] })
-    return () => { const next = new Map(sheets.get()); next.delete(id); sheets.set(next) }
-    // One sheet for as long as this is mounted; what it shows is updated above.
-  }, [id])
+  const place = useRef(0)
+  useLayoutEffect(() => {
+    if (freed !== null) { place.current = freed; freed = null }
+    else {
+      place.current = ++opened
+      navigation.push('Sheet', { id: place.current, detents: height < 0.9 ? [height, 1] : [1] })
+    }
+    return () => {
+      const id = place.current
+      // One a person has closed is gone from the screen, so nothing can take it over.
+      if (!sheets.get().has(id)) return
+      freed = id
+      void Promise.resolve().then(() => { if (freed === id) { freed = null; drop(id) } })
+    }
+    // One sheet for as long as this is mounted; what it shows is updated below.
+  }, [])
+  useLayoutEffect(() => { sheets.set(new Map(sheets.get()).set(place.current, { title, text, onClose, children, theme, scrolls })) })
   return null
 }
 
@@ -40,7 +59,11 @@ export function SheetScreen() {
   // What was there stays while the sheet slides away.
   if (now && now !== last) setLast(now)
   useEffect(() => { if (!now) navigation.goBack() }, [now, navigation])
-  useEffect(() => () => sheets.get().get(params.id)?.onClose(), [params.id])
+  useEffect(() => () => {
+    const closed = sheets.get().get(params.id)
+    drop(params.id)
+    closed?.onClose()
+  }, [params.id])
   return last ? <ViewTheme.Provider value={last.theme}><Body held={last} /></ViewTheme.Provider> : null
 }
 

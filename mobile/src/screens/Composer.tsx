@@ -56,8 +56,10 @@ function Pick({ name, label, onPress }: { name: string; label: string; onPress: 
 const EFFORT = { off: 'Off', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max' } as const
 type Command = { command: string; description: string }
 
-export function Composer({ machine, client, session, running, insert, onNotice, onSend, onSession }: {
+export function Composer({ machine, client, session, running, model: latest, insert, onNotice, onSend, onSession }: {
   machine: Machine; client: Client; session: Session; running: boolean
+  /** The model that wrote the latest reply, for a computer that does not say which one is in use. */
+  model: string | null
   /** Set here for the conversation to add text to the message with. */
   insert: RefObject<((text: string) => void) | null>
   onNotice: (text: string | null) => void
@@ -159,7 +161,8 @@ export function Composer({ machine, client, session, running, insert, onNotice, 
     request.catch(tell).finally(() => setSending(false))
   }
 
-  const model = models.data?.models.find(held => held.value === (choice.model ?? models.data?.currentModel))
+  const inUse = choice.model ?? models.data?.currentModel ?? latest
+  const model = models.data?.models.find(held => held.value === inUse) ?? models.data?.models.find(held => held.value !== 'default' && held.resolvedModel === inUse)
   const efforts = model?.supportedEffortLevels ?? []
   const typed = slash === null ? [] : (commands.data?.commands ?? []).filter(({ command }) => command.replace(/^\//, '').toLowerCase().startsWith(slash)).slice(0, 5)
   const hasDraft = lines > 0
@@ -235,7 +238,7 @@ export function Composer({ machine, client, session, running, insert, onNotice, 
         </View>}
       </Glass>
       {sheet === 'model' && !models.data ? <Sheet title="Model" onClose={() => setSheet(null)}><Notice text={models.error ? `Models could not be read. ${models.error}` : 'Loading…'} tone={models.error ? 'warn' : 'muted'} /></Sheet> : null}
-      {sheet === 'model' && models.data ? <ChoiceSheet title="Model" choices={models.data.models.map(held => ({ id: held.value, label: held.displayName }))} chosen={choice.model ?? models.data.currentModel ?? ''} onChoose={value => setChoice({ model: value })} onClose={() => setSheet(null)} /> : null}
+      {sheet === 'model' && models.data ? <ChoiceSheet title="Model" choices={models.data.models.map(held => ({ id: held.value, label: held.displayName }))} chosen={model?.value ?? ''} onChoose={value => setChoice({ model: value })} onClose={() => setSheet(null)} /> : null}
       {sheet === 'effort' ? <ChoiceSheet title="Effort" choices={efforts.map(id => ({ id, label: EFFORT[id] }))} chosen={choice.effort ?? ''} onChoose={id => setChoice(held => ({ ...held, effort: efforts.find(level => level === id) }))} onClose={() => setSheet(null)} /> : null}
     </>
   )

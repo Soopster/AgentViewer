@@ -34,6 +34,7 @@ It imports `lib/` by relative path. Import only modules that reach no Node API, 
 - A Debug build opens a server picker. `simctl launch <udid> com.soopster.brumby -NitroUIDevServerURL http://127.0.0.1:8081` goes straight to `bun run start`.
 - `Text` takes strings only and cannot style part of itself, so inline Markdown marks are dropped (`plainInline`).
 - `useKeyboardInset` counts from the safe area up: add `insets.bottom`, or the keyboard covers 34 points of what sits on it.
+- Never close one modal while opening another in the same change: the native stack loses count, shows an empty sheet, and stops the app when that is closed (`HybridNavigationStack.didDismissModal`). `Sheet` therefore hands the open sheet to the one replacing it.
 - A row of chips is a `ScrollView` with `flex: 0`, a height and `contentInsetAdjustmentBehavior="never"`; without them it takes half the screen.
 - `ImageFactory` comes from `nitro-ui-renderer/hybrids`.
 - Give `Text` either `iosRenderer="core-text"` with `numberOfLines={1}` or nothing: `ui/Text.tsx` then asks for the label renderer, which also silences a hint per text. `src/quietRowHints.ts` holds back the hint about a new list's first rows below 50 ms, in development only.

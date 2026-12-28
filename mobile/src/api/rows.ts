@@ -120,6 +120,16 @@ export function contextTokens(messages: readonly SessionMessage[]): number | nul
   return null
 }
 
+/** The model that wrote the latest reply. Claude's list of models does not say which one a session uses. */
+export function latestModel(messages: readonly SessionMessage[]): string | null {
+  for (let at = messages.length - 1; at >= 0; at--) {
+    const held = messages[at]!
+    const model = held.type === 'assistant' && !held.parent_tool_use_id ? (held.message as { model?: unknown } | undefined)?.model : null
+    if (typeof model === 'string' && model && model !== '<synthetic>') return model
+  }
+  return null
+}
+
 export function buildRows(messages: SessionMessage[]): Row[] {
   const rows: Row[] = []
   for (const message of buildThreadedMessages(messages)) {
