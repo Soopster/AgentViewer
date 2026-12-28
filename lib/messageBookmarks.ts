@@ -1,5 +1,5 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { readJson, updateJson } from './panels/jsonFile'
 import type { AgentProvider } from './types'
 
 // Bookmarks are local-only state — like tags/title overrides, providers cannot
@@ -28,8 +28,6 @@ export type MessageBookmark = {
 
 type BookmarkStore = Record<string, MessageBookmark[]>
 
-let storeCache: BookmarkStore | null = null
-
 function storeKey(provider: AgentProvider | undefined, sessionId: string): string {
   return `${provider ?? 'claude'}::${sessionId}`
 }
@@ -53,33 +51,32 @@ function sanitizeBookmark(value: unknown): MessageBookmark | null {
   }
 }
 
-async function loadStore(): Promise<BookmarkStore> {
-  if (storeCache !== null) return storeCache
-  try {
-    const contents = await readFile(BOOKMARK_FILE, 'utf8')
-    const parsed = JSON.parse(contents) as unknown
-    if (!parsed || typeof parsed !== 'object') {
-      storeCache = {}
-      return storeCache
-    }
-    const store: BookmarkStore = {}
-    for (const [key, list] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!Array.isArray(list)) continue
-      const records = list.map(sanitizeBookmark).filter((entry): entry is MessageBookmark => entry !== null)
-      if (records.length > 0) store[key] = records
-    }
-    storeCache = store
-    return storeCache
-  } catch {
-    storeCache = {}
-    return storeCache
+function sanitizeStore(parsed: unknown): BookmarkStore {
+  const store: BookmarkStore = {}
+  if (!parsed || typeof parsed !== 'object') return store
+  for (const [key, list] of Object.entries(parsed as Record<string, unknown>)) {
+    if (!Array.isArray(list)) continue
+    const records = list.map(sanitizeBookmark).filter((entry): entry is MessageBookmark => entry !== null)
+    if (records.length > 0) store[key] = records
   }
+  return store
 }
 
-async function saveStore(store: BookmarkStore): Promise<void> {
-  storeCache = store
-  await mkdir(DATA_DIR, { recursive: true })
-  await writeFile(BOOKMARK_FILE, JSON.stringify(store, null, 2), 'utf8')
+// Read from disk each time: the web server and a TUI both write this file, and a copy
+// kept in memory would put back what the other removed. A file that cannot be read throws.
+const loadStore = async (): Promise<BookmarkStore> => sanitizeStore(await readJson<unknown>(BOOKMARK_FILE, {}))
+
+/** `change` returns the session's new list. */
+async function updateSession(key: string, change: (existing: MessageBookmark[]) => MessageBookmark[]): Promise<MessageBookmark[]> {
+  let next: MessageBookmark[] = []
+  await updateJson<unknown>(BOOKMARK_FILE, {}, (parsed) => {
+    const store = sanitizeStore(parsed)
+    next = change(store[key] ?? [])
+    if (next.length === 0) delete store[key]
+    else store[key] = next
+    return store
+  })
+  return next
 }
 
 export async function getSessionBookmarks(
@@ -110,13 +107,10 @@ export type SetMessageBookmarkInput = {
 /** Add or remove a single message bookmark; returns the session's updated list. */
 export async function setMessageBookmark(input: SetMessageBookmarkInput): Promise<MessageBookmark[]> {
   const { provider, sessionId, uuid, bookmarked, meta } = input
-  const store = await loadStore()
-  const key = storeKey(provider, sessionId)
-  const existing = store[key] ?? []
-
-  if (bookmarked) {
+  return updateSession(storeKey(provider, sessionId), (existing) => {
+    if (!bookmarked) return existing.filter((record) => record.uuid !== uuid)
     if (existing.some((record) => record.uuid === uuid)) return existing
-    const record: MessageBookmark = {
+    return [...existing, {
       provider: provider ?? 'claude',
       sessionId,
       uuid,
@@ -126,19 +120,8 @@ export async function setMessageBookmark(input: SetMessageBookmarkInput): Promis
       sessionTitle: meta?.sessionTitle,
       messageTimestamp: meta?.messageTimestamp,
       createdAt: Date.now(),
-    }
-    const next = [...existing, record]
-    store[key] = next
-    await saveStore(store)
-    return next
-  }
-
-  const next = existing.filter((record) => record.uuid !== uuid)
-  if (next.length === existing.length) return existing
-  if (next.length === 0) delete store[key]
-  else store[key] = next
-  await saveStore(store)
-  return next
+    }]
+  })
 }
 
 /** Every bookmark across all sessions/providers, newest first. Backs the global view. */
@@ -155,9 +138,6 @@ export async function removeSessionBookmarks(
   provider: AgentProvider | undefined,
   sessionId: string,
 ): Promise<void> {
-  const store = await loadStore()
   const key = storeKey(provider, sessionId)
-  if (!(key in store)) return
-  delete store[key]
-  await saveStore(store)
+  if (key in await loadStore()) await updateSession(key, () => [])
 }

@@ -6,6 +6,8 @@ import {
   type ChannelBridgeOutboxEntry,
   type ChannelBridgeOutboxStorage,
 } from './channelBridgeOutbox'
+import { readJson, updateJson } from './panels/jsonFile'
+import { sessionIdentityKey } from './sessionIdentity'
 import type { AgentProvider } from './types'
 
 // Bridge messages are local-only, read-only history of sent/reply messages.
@@ -17,6 +19,7 @@ const CHANNEL_OUTBOX_FILE = path.join(DATA_DIR, 'channel-bridge-outbox.json')
 export type BridgeMessage = {
   provider: AgentProvider
   sessionId: string
+  providerInstanceId?: string
   kind: 'sent' | 'reply'
   text: string
   timestamp: string
@@ -24,11 +27,13 @@ export type BridgeMessage = {
 
 type BridgeMessageStore = Record<string, BridgeMessage[]>
 
-let storeCache: BridgeMessageStore | null = null
 let outboxCache: ChannelBridgeOutboxEntry[] | null = null
 
-function storeKey(provider: AgentProvider | undefined, sessionId: string): string {
-  return `${provider ?? 'claude'}::${sessionId}`
+function storeKey(provider: AgentProvider | undefined, sessionId: string, providerInstanceId?: string): string {
+  // The default connection keeps its original key; a configured account has its own history.
+  return !providerInstanceId || providerInstanceId === (provider ?? 'claude')
+    ? `${provider ?? 'claude'}::${sessionId}`
+    : sessionIdentityKey({ provider, providerInstanceId, sessionId })
 }
 
 function sanitizeBridgeMessage(value: unknown): BridgeMessage | null {
@@ -41,76 +46,63 @@ function sanitizeBridgeMessage(value: unknown): BridgeMessage | null {
   return {
     provider,
     sessionId: record.sessionId,
+    ...(typeof record.providerInstanceId === 'string' ? { providerInstanceId: record.providerInstanceId } : {}),
     kind,
     text: record.text,
     timestamp: typeof record.timestamp === 'string' ? record.timestamp : new Date().toISOString(),
   }
 }
 
-async function loadStore(): Promise<BridgeMessageStore> {
-  if (storeCache !== null) return storeCache
-  try {
-    const contents = await readFile(BRIDGE_MESSAGES_FILE, 'utf8')
-    const parsed = JSON.parse(contents) as unknown
-    if (!parsed || typeof parsed !== 'object') {
-      storeCache = {}
-      return storeCache
-    }
-    const store: BridgeMessageStore = {}
-    for (const [key, list] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!Array.isArray(list)) continue
-      const records = list.map(sanitizeBridgeMessage).filter((entry): entry is BridgeMessage => entry !== null)
-      if (records.length > 0) store[key] = records
-    }
-    storeCache = store
-    return storeCache
-  } catch {
-    storeCache = {}
-    return storeCache
+function sanitizeStore(parsed: unknown): BridgeMessageStore {
+  const store: BridgeMessageStore = {}
+  if (!parsed || typeof parsed !== 'object') return store
+  for (const [key, list] of Object.entries(parsed as Record<string, unknown>)) {
+    if (!Array.isArray(list)) continue
+    const records = list.map(sanitizeBridgeMessage).filter((entry): entry is BridgeMessage => entry !== null)
+    if (records.length > 0) store[key] = records
   }
+  return store
 }
 
-async function saveStore(store: BridgeMessageStore): Promise<void> {
-  storeCache = store
-  try {
-    await mkdir(DATA_DIR, { recursive: true })
-    await writeFile(BRIDGE_MESSAGES_FILE, JSON.stringify(store, null, 2), 'utf8')
-  } catch (err) {
-    console.error('[bridge-messages] Failed to save:', err)
-  }
-}
+// Read from disk each time: the web server and a TUI both append here. A file that cannot be read throws.
+const loadStore = async (): Promise<BridgeMessageStore> => sanitizeStore(await readJson<unknown>(BRIDGE_MESSAGES_FILE, {}))
 
-export async function loadBridgeMessagesForSession(provider: AgentProvider | undefined, sessionId: string): Promise<BridgeMessage[]> {
+export async function loadBridgeMessagesForSession(provider: AgentProvider | undefined, sessionId: string, providerInstanceId?: string): Promise<BridgeMessage[]> {
   if (provider && provider !== 'claude') return []
-  const store = await loadStore()
-  const key = storeKey(provider, sessionId)
-  return store[key] ?? []
+  return (await loadStore())[storeKey(provider, sessionId, providerInstanceId)] ?? []
 }
 
-export async function addBridgeMessage(provider: AgentProvider | undefined, sessionId: string, kind: 'sent' | 'reply', text: string, timestamp?: string): Promise<void> {
+export async function addBridgeMessage(provider: AgentProvider | undefined, sessionId: string, kind: 'sent' | 'reply', text: string, timestamp?: string, providerInstanceId?: string): Promise<void> {
   if (provider && provider !== 'claude') {
     throw new Error('The channel bridge is only available for Claude sessions')
   }
-  const store = await loadStore()
-  const key = storeKey(provider, sessionId)
+  const key = storeKey(provider, sessionId, providerInstanceId)
   const message: BridgeMessage = {
     provider: provider ?? 'claude',
+    ...(providerInstanceId ? { providerInstanceId } : {}),
     sessionId,
     kind,
     text,
     timestamp: timestamp ?? new Date().toISOString(),
   }
-  if (!store[key]) store[key] = []
-  store[key].push(message)
-  await saveStore(store)
+  await updateJson<unknown>(BRIDGE_MESSAGES_FILE, {}, (parsed) => {
+    const store = sanitizeStore(parsed)
+    store[key] = [...(store[key] ?? []), message]
+    return store
+  })
 }
 
-export async function clearBridgeMessagesForSession(provider: AgentProvider | undefined, sessionId: string): Promise<void> {
+export async function clearBridgeMessagesForSession(provider: AgentProvider | undefined, sessionId: string, providerInstanceId?: string): Promise<void> {
   if (provider && provider !== 'claude') return
-  const store = await loadStore()
-  const key = storeKey(provider, sessionId)
-  delete store[key]
-  await saveStore(store)
+  // The TUI files every account's messages under the default key.
+  const keys = [storeKey(provider, sessionId), storeKey(provider, sessionId, providerInstanceId)]
+  const existing = await loadStore()
+  if (!keys.some((key) => key in existing)) return
+  await updateJson<unknown>(BRIDGE_MESSAGES_FILE, {}, (parsed) => {
+    const store = sanitizeStore(parsed)
+    for (const key of keys) delete store[key]
+    return store
+  })
 }
 
 async function loadChannelBridgeFileOutbox(): Promise<ChannelBridgeOutboxEntry[]> {

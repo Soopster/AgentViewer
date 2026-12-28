@@ -480,7 +480,10 @@ async function deleteSession(provider: AgentProvider, sessionId: string): Promis
   await adapter.deleteSession(sessionId)
   // Index removal is the router's job: every provider that can delete needs it,
   // and an adapter that forgot would leave the session searchable forever.
-  await removePersistedSessionBestEffort(provider, sessionId, currentProviderInstanceId(provider))
+  const instanceId = currentProviderInstanceId(provider)
+  await removePersistedSessionBestEffort(provider, sessionId, instanceId)
+  const { removeSessionLocalData } = await import('./sessionLocalData')
+  await removeSessionLocalData(provider, sessionId, instanceId)
 }
 
 /** A qualified target bypasses the remembered-instance fallback, even for a default instance. */

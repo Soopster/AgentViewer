@@ -7,8 +7,9 @@
 // lifetime. The file also carries the feature's own switch: recaps send
 // transcript text to a model, so they are off until someone turns them on.
 
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import path from 'node:path'
+import { readJson, updateJson } from './panels/jsonFile'
 import { readPluginSettingsFile } from './plugins/settingsFile'
 import { sanitizeSessionRecap, sessionRecapKey, type SessionRecap } from './sessionRecap'
 import type { AgentProvider } from './types'
@@ -31,7 +32,6 @@ type RecapFile = {
 
 let readPromise: Promise<RecapFile> | null = null
 let cachedMtimeMs: number | null = null
-let writeChain: Promise<void> = Promise.resolve()
 
 async function fileMtimeMs(): Promise<number | null> {
   try {
@@ -41,25 +41,31 @@ async function fileMtimeMs(): Promise<number | null> {
   }
 }
 
+function parseRecaps(value: unknown): RecapFile {
+  const parsed = (value ?? {}) as Partial<RecapFile>
+  if (parsed.version === undefined) return { version: 1, enabled: false, recaps: {} }
+  if (parsed.version !== 1) throw new Error('The session recaps file is not in a known format')
+  const recaps: Record<string, SessionRecap> = {}
+  if (parsed.recaps && typeof parsed.recaps === 'object') {
+    for (const [key, entry] of Object.entries(parsed.recaps)) {
+      const recap = sanitizeSessionRecap(entry)
+      if (recap) recaps[key] = recap
+    }
+  }
+  return { version: 1, enabled: parsed.enabled === true, recaps }
+}
+
+/** An unreadable file must not take the session list down; a write to it throws instead. */
 async function readRecapFile(): Promise<RecapFile> {
   try {
-    const parsed = JSON.parse(await readFile(RECAPS_FILE, 'utf8')) as Partial<RecapFile>
-    if (parsed.version === 1) {
-      const recaps: Record<string, SessionRecap> = {}
-      if (parsed.recaps && typeof parsed.recaps === 'object') {
-        for (const [key, value] of Object.entries(parsed.recaps)) {
-          const recap = sanitizeSessionRecap(value)
-          if (recap) recaps[key] = recap
-        }
-      }
-      return { version: 1, enabled: parsed.enabled === true, recaps }
-    }
-  } catch { /* first run or a partially written optional file */ }
-  return { version: 1, enabled: false, recaps: {} }
+    return parseRecaps(await readJson<unknown>(RECAPS_FILE, {}))
+  } catch (error) {
+    console.error('[session-recaps] Failed to read:', error)
+    return parseRecaps({})
+  }
 }
 
 async function currentFile(): Promise<RecapFile> {
-  await writeChain
   const mtime = await fileMtimeMs()
   if (!readPromise || mtime !== cachedMtimeMs) {
     cachedMtimeMs = mtime
@@ -68,24 +74,14 @@ async function currentFile(): Promise<RecapFile> {
   return readPromise
 }
 
-/** Serialize read-modify-write so two updates in one process cannot lose each other. */
-function mutate(change: (file: RecapFile) => void): Promise<void> {
-  const next = writeChain.then(async () => {
-    const mtime = await fileMtimeMs()
-    if (!readPromise || mtime !== cachedMtimeMs) readPromise = readRecapFile()
-    const file = await readPromise
+/** Changes the file as it is on disk now, not as this process last read it. */
+async function mutate(change: (file: RecapFile) => void): Promise<void> {
+  await updateJson<unknown>(RECAPS_FILE, {}, (value) => {
+    const file = parseRecaps(value)
     change(file)
-    readPromise = Promise.resolve(file)
-    await mkdir(DATA_DIR, { recursive: true })
-    const temp = `${RECAPS_FILE}.${process.pid}.tmp`
-    await writeFile(temp, JSON.stringify(file, null, 2), 'utf8')
-    await rename(temp, RECAPS_FILE)
-    cachedMtimeMs = await fileMtimeMs()
+    return file
   })
-  writeChain = next.catch((error) => {
-    console.error('[session-recaps] Failed to save:', error)
-  })
-  return writeChain
+  readPromise = null
 }
 
 /** The recaps plugin's id: turning it off in the plugin manager turns recaps off, whatever the switch says. */

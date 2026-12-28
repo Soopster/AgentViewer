@@ -5,8 +5,8 @@
 // configured accounts. Nothing here is provider-specific: a goal is a note the
 // viewer keeps for itself and acts on through sessionBackend.
 
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { readJson, updateJson } from './panels/jsonFile'
 import {
   DEFAULT_MAX_CONTINUATIONS,
   parseSessionGoalKey,
@@ -27,48 +27,35 @@ export type SessionGoalTarget = {
 
 type GoalStore = Record<string, SessionGoal>
 
-let storeCache: GoalStore | null = null
-let writeChain: Promise<unknown> = Promise.resolve()
+function sanitizeStore(parsed: unknown): GoalStore {
+  const store: GoalStore = {}
+  if (!parsed || typeof parsed !== 'object') return store
+  for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+    const parsedKey = parseSessionGoalKey(key)
+    const goal = sanitizeSessionGoal(value, parsedKey?.provider, parsedKey?.sessionId)
+    if (goal) store[key] = goal
+  }
+  return store
+}
 
+// Read from disk each time: the web server and a TUI both write this file, and a copy kept in
+// memory would bring back a goal the other removed.
 async function loadStore(): Promise<GoalStore> {
-  if (storeCache !== null) return storeCache
   try {
-    const contents = await readFile(GOALS_FILE, 'utf8')
-    const parsed = JSON.parse(contents) as unknown
-    if (!parsed || typeof parsed !== 'object') {
-      storeCache = {}
-      return storeCache
-    }
-    const store: GoalStore = {}
-    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
-      const parsedKey = parseSessionGoalKey(key)
-      const goal = sanitizeSessionGoal(value, parsedKey?.provider, parsedKey?.sessionId)
-      if (goal) store[key] = goal
-    }
-    storeCache = store
-    return storeCache
-  } catch {
-    storeCache = {}
-    return storeCache
+    return sanitizeStore(await readJson<unknown>(GOALS_FILE, {}))
+  } catch (err) {
+    // Writes throw instead, so an unreadable file is never replaced.
+    console.error('[session-goals] Failed to read:', err)
+    return {}
   }
 }
 
-async function saveStore(store: GoalStore): Promise<void> {
-  storeCache = store
-  const body = JSON.stringify(store, null, 2)
-  const write = async () => {
-    await mkdir(DATA_DIR, { recursive: true })
-    const temp = `${GOALS_FILE}.${process.pid}.tmp`
-    await writeFile(temp, body, 'utf8')
-    await rename(temp, GOALS_FILE)
-  }
-  const next = writeChain.then(write, write)
-  writeChain = next.catch(() => undefined)
-  try {
-    await next
-  } catch (err) {
-    console.error('[session-goals] Failed to save:', err)
-  }
+async function updateStore(change: (store: GoalStore) => void): Promise<void> {
+  await updateJson<unknown>(GOALS_FILE, {}, (parsed) => {
+    const store = sanitizeStore(parsed)
+    change(store)
+    return store
+  })
 }
 
 export async function readSessionGoal(target: SessionGoalTarget): Promise<SessionGoal | null> {
@@ -82,10 +69,7 @@ export async function listSessionGoals(): Promise<SessionGoal[]> {
 }
 
 export async function upsertSessionGoal(goal: SessionGoal): Promise<SessionGoal> {
-  const store = await loadStore()
-  const key = sessionGoalKey(goal.provider, goal.providerInstanceId, goal.sessionId)
-  store[key] = goal
-  await saveStore(store)
+  await updateStore((store) => { store[sessionGoalKey(goal.provider, goal.providerInstanceId, goal.sessionId)] = goal })
   return goal
 }
 
@@ -123,27 +107,22 @@ export type SessionGoalPatch = Partial<Pick<
 >>
 
 export async function patchSessionGoal(target: SessionGoalTarget, patch: SessionGoalPatch): Promise<SessionGoal | null> {
-  const store = await loadStore()
   const key = sessionGoalKey(target.provider, target.providerInstanceId, target.sessionId)
-  const existing = store[key]
-  if (!existing) return null
-  const next = sanitizeSessionGoal({
-    ...existing,
-    ...patch,
-    updatedAt: new Date().toISOString(),
+  if (!(key in await loadStore())) return null
+  let next: SessionGoal | null = null
+  await updateStore((store) => {
+    const existing = store[key]
+    if (!existing) return
+    next = sanitizeSessionGoal({ ...existing, ...patch, updatedAt: new Date().toISOString() })
+    if (next) store[key] = next
   })
-  if (!next) return null
-  store[key] = next
-  await saveStore(store)
   return next
 }
 
 export async function removeSessionGoal(target: SessionGoalTarget): Promise<boolean> {
-  const store = await loadStore()
   const key = sessionGoalKey(target.provider, target.providerInstanceId, target.sessionId)
-  if (!(key in store)) return false
-  delete store[key]
-  await saveStore(store)
+  if (!(key in await loadStore())) return false
+  await updateStore((store) => { delete store[key] })
   return true
 }
 

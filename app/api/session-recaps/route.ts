@@ -20,7 +20,11 @@ export async function POST(request: Request) {
   if (typeof body?.enabled !== 'boolean') {
     return NextResponse.json({ error: 'enabled must be a boolean' }, { status: 400 })
   }
-  const enabled = await setSessionRecapsEnabled(body.enabled)
-  if (enabled) ensureSessionRecapEngine()
-  return NextResponse.json({ enabled })
+  try {
+    const enabled = await setSessionRecapsEnabled(body.enabled)
+    if (enabled) ensureSessionRecapEngine()
+    return NextResponse.json({ enabled })
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'The setting could not be saved' }, { status: 500 })
+  }
 }

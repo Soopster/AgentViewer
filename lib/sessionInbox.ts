@@ -1,5 +1,6 @@
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import path from 'node:path'
+import { readJson, updateJson } from './panels/jsonFile'
 import type { AgentProvider, LinkedPullRequest, ProviderInstanceId, SessionInboxState } from './types'
 
 const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.agent-viewer-data')
@@ -24,7 +25,6 @@ let readPromise: Promise<InboxFile> | null = null
 // isolate settles them) writes the same file, and a cache held for the process
 // lifetime would never see a session settled elsewhere.
 let cachedMtimeMs: number | null = null
-let writeChain: Promise<void> = Promise.resolve()
 
 async function inboxMtimeMs(): Promise<number | null> {
   try {
@@ -34,18 +34,21 @@ async function inboxMtimeMs(): Promise<number | null> {
   }
 }
 
+function parseInbox(value: unknown): InboxFile {
+  const parsed = (value ?? {}) as Partial<InboxFile>
+  if (parsed.version === undefined) return { version: 1, states: {}, autoSettleMergedPrs: true }
+  if (parsed.version !== 1 || !parsed.states || typeof parsed.states !== 'object') throw new Error('The session inbox file is not in a known format')
+  return { version: 1, states: parsed.states, autoSettleMergedPrs: parsed.autoSettleMergedPrs !== false }
+}
+
+/** An unreadable file must not take the session list down; a write to it throws instead. */
 async function readInboxFile(): Promise<InboxFile> {
   try {
-    const parsed = JSON.parse(await readFile(INBOX_FILE, 'utf8')) as Partial<InboxFile>
-    if (parsed.version === 1 && parsed.states && typeof parsed.states === 'object') {
-      return {
-        version: 1,
-        states: parsed.states as Record<string, SessionInboxState>,
-        autoSettleMergedPrs: parsed.autoSettleMergedPrs !== false,
-      }
-    }
-  } catch { /* first run or a partially written optional file */ }
-  return { version: 1, states: {}, autoSettleMergedPrs: true }
+    return parseInbox(await readJson<unknown>(INBOX_FILE, {}))
+  } catch (error) {
+    console.error('[session-inbox] Failed to read:', error)
+    return parseInbox({})
+  }
 }
 
 export async function readAutoSettleMergedPrs(): Promise<boolean> {
@@ -53,9 +56,7 @@ export async function readAutoSettleMergedPrs(): Promise<boolean> {
 }
 
 export async function setAutoSettleMergedPrs(enabled: boolean): Promise<boolean> {
-  const file = await currentInboxFile()
-  file.autoSettleMergedPrs = enabled
-  await queueWrite(file)
+  await mutateInbox((file) => { file.autoSettleMergedPrs = enabled })
   return enabled
 }
 
@@ -91,7 +92,6 @@ export async function listLinkedPullRequestSessions(): Promise<Array<{
 }
 
 async function currentInboxFile(): Promise<InboxFile> {
-  await writeChain
   const mtime = await inboxMtimeMs()
   if (!readPromise || mtime !== cachedMtimeMs) {
     cachedMtimeMs = mtime
@@ -100,14 +100,16 @@ async function currentInboxFile(): Promise<InboxFile> {
   return readPromise
 }
 
-function queueWrite(file: InboxFile): Promise<void> {
-  readPromise = Promise.resolve(file)
-  writeChain = writeChain.then(async () => {
-    await mkdir(DATA_DIR, { recursive: true })
-    await writeFile(INBOX_FILE, JSON.stringify(file, null, 2), 'utf8')
-    cachedMtimeMs = await inboxMtimeMs()
+/** Changes the file as it is on disk now, not as this process last read it. */
+async function mutateInbox<T>(change: (file: InboxFile) => T): Promise<T> {
+  let result!: T
+  await updateJson<unknown>(INBOX_FILE, {}, (value) => {
+    const file = parseInbox(value)
+    result = change(file)
+    return file
   })
-  return writeChain
+  readPromise = null
+  return result
 }
 
 export async function readSessionInboxState(
@@ -147,24 +149,25 @@ export async function recordLinkedPullRequestState(args: {
   state: string
   autoSettle: boolean
 }): Promise<{ settled: boolean }> {
-  const file = await currentInboxFile()
   const key = sessionInboxKey(args.provider, args.sessionId, args.providerInstanceId)
-  const previous = file.states[key]
-  if (!previous?.linkedPr) return { settled: false }
-  const state = args.state.toUpperCase()
-  const wasMerged = previous.linkedPr.state === 'MERGED'
-  const next: SessionInboxState = {
-    ...previous,
-    linkedPr: { ...previous.linkedPr, state, checkedAt: Date.now() },
-  }
-  const settled = args.autoSettle && state === 'MERGED' && !wasMerged && !previous.settledAt
-  if (settled) {
-    next.settledAt = Date.now()
-    delete next.snoozedUntil
-  }
-  file.states[key] = next
-  await queueWrite(file)
-  return { settled }
+  if (!(await currentInboxFile()).states[key]?.linkedPr) return { settled: false }
+  return mutateInbox((file) => {
+    const previous = file.states[key]
+    if (!previous?.linkedPr) return { settled: false }
+    const state = args.state.toUpperCase()
+    const wasMerged = previous.linkedPr.state === 'MERGED'
+    const next: SessionInboxState = {
+      ...previous,
+      linkedPr: { ...previous.linkedPr, state, checkedAt: Date.now() },
+    }
+    const settled = args.autoSettle && state === 'MERGED' && !wasMerged && !previous.settledAt
+    if (settled) {
+      next.settledAt = Date.now()
+      delete next.snoozedUntil
+    }
+    file.states[key] = next
+    return { settled }
+  })
 }
 
 export type SessionInboxAction = 'pin' | 'unpin' | 'settle' | 'reopen' | 'snooze' | 'unsnooze' | 'seen' | 'link-pr' | 'auto-link-pr' | 'unlink-pr'
@@ -177,9 +180,16 @@ export async function updateSessionInboxState(args: {
   snoozedUntil?: number
   linkedPr?: LinkedPullRequest
 }): Promise<SessionInboxState> {
-  const file = await currentInboxFile()
   const key = sessionInboxKey(args.provider, args.sessionId, args.providerInstanceId)
-  const previous = file.states[key] ?? {}
+  return mutateInbox((file) => {
+    const next = applyInboxAction(file.states[key] ?? {}, args)
+    if (Object.keys(next).length === 0) delete file.states[key]
+    else file.states[key] = next
+    return next
+  })
+}
+
+function applyInboxAction(previous: SessionInboxState, args: { action: SessionInboxAction; snoozedUntil?: number; linkedPr?: LinkedPullRequest }): SessionInboxState {
   const now = Date.now()
   let next: SessionInboxState = { ...previous }
   if (args.action === 'pin') next = { ...next, pinnedAt: previous.pinnedAt ?? now, pinOrder: previous.pinOrder ?? now }
@@ -206,8 +216,11 @@ export async function updateSessionInboxState(args: {
     delete next.linkedPr
   }
   if (next.declinedPrUrls && !next.declinedPrUrls.length) delete next.declinedPrUrls
-  if (Object.keys(next).length === 0) delete file.states[key]
-  else file.states[key] = next
-  await queueWrite(file)
   return next
+}
+
+/** Forgets a deleted session's pin, snooze and linked pull request. */
+export async function removeSessionInboxState(provider: AgentProvider, sessionId: string, providerInstanceId?: ProviderInstanceId): Promise<void> {
+  const key = sessionInboxKey(provider, sessionId, providerInstanceId)
+  if (key in (await currentInboxFile()).states) await mutateInbox((file) => { delete file.states[key] })
 }
