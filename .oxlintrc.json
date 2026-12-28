@@ -1,0 +1,89 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "options": {
+    "typeAware": true
+  },
+  "plugins": [
+    "eslint",
+    "react",
+    "typescript",
+    "unicorn",
+    "oxc"
+  ],
+  "categories": {
+    "correctness": "off"
+  },
+  "ignorePatterns": [
+    "**/vendor/**",
+    "tui/tree-sitter-assets/**",
+    "lib/codex-schema/**",
+    "src-tauri/**",
+    "public/**",
+    ".next/**",
+    ".agent-viewer-worktrees/**",
+    ".claude/**",
+    ".agent-viewer-data/**"
+  ],
+  "rules": {
+    "no-unreachable": "error",
+    "no-unsafe-optional-chaining": "error",
+    "no-dupe-keys": "error",
+    "no-dupe-else-if": "error",
+    "no-duplicate-case": "error",
+    "no-self-assign": "error",
+    "no-const-assign": "error",
+    "no-compare-neg-zero": "error",
+    "no-cond-assign": "error",
+    "no-constant-binary-expression": "error",
+    "no-func-assign": "error",
+    "no-import-assign": "error",
+    "no-loss-of-precision": "error",
+    "no-setter-return": "error",
+    "no-unsafe-negation": "error",
+    "no-empty-pattern": "error",
+    "no-invalid-regexp": "error",
+    "no-async-promise-executor": "error",
+    "getter-return": "error",
+    "for-direction": "error",
+    "use-isnan": "error",
+    "valid-typeof": "error",
+    "no-dupe-class-members": "error",
+    "no-obj-calls": "error",
+    "no-this-before-super": "error",
+    "constructor-super": "error",
+    "no-global-assign": "error",
+    "no-shadow-restricted-names": "error",
+    "react/jsx-no-duplicate-props": "error",
+    "react/no-direct-mutation-state": "error",
+    "unicorn/no-await-in-promise-methods": "error",
+    "unicorn/no-thenable": "error",
+    "oxc/const-comparisons": "error",
+    "oxc/double-comparisons": "error",
+    "oxc/erasing-op": "error",
+    "oxc/missing-throw": "error",
+    "oxc/bad-array-method-on-arguments": "error",
+    "oxc/bad-min-max-func": "error",
+    "oxc/bad-char-at-comparison": "error",
+    "oxc/bad-replace-all-arg": "error",
+    "oxc/number-arg-out-of-range": "error",
+    "oxc/uninvoked-array-callback": "error",
+    "typescript/no-misused-new": "error",
+    "typescript/no-duplicate-enum-values": "error",
+    "typescript/no-floating-promises": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "scripts/**",
+        "**/*Smoke.ts",
+        "**/*Smoke.tsx",
+        "**/*Perf.ts",
+        "**/*Perf.tsx"
+      ],
+      "rules": {
+        "no-unsafe-optional-chaining": "off",
+        "typescript/no-floating-promises": "off"
+      }
+    }
+  ]
+}

@@ -207,3 +207,7 @@ saving growing with the document is the point.
 
 A shared preview's agent endpoint also offers `tools` and `call`: the tools the page registers through WebMCP (`page.webmcp`,
 Playwright 1.64+, `--enable-features=WebMCP`). Answers are cut at 16,000 characters and say so. `npm run browser:smoke`.
+
+## Startup size budget
+
+`npm run startup:budget` (after `npx next build`; CI job `startup-size`) fails when a page's startup JavaScript, script count or CSS passes its budget in `scripts/startupBudget.mjs`. It reads each page's client reference manifest, so it counts what the HTML names and not what a `dynamic()` import fetches later. The home page was 630 KB gzipped in 26 files on 2026-12-28. When it fails, look for a static import that only one view needs before raising the number.

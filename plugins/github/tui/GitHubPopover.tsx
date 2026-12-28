@@ -248,12 +248,12 @@ export function GitHubPopover({ theme, width, height, cwd, docked = false, onClo
       return
     }
     if (tab === 'overview') {
-      if (ch === 'o' && overview?.url) void openExternalUrl(overview.url)
+      if (ch === 'o' && overview?.url) void openExternalUrl(overview.url).catch(fail)
       return
     }
     if (!selected) return
     if (key.name === 'return') { void openDetail(selected); return }
-    if (ch === 'o' && selected.url) { void openExternalUrl(selected.url); return }
+    if (ch === 'o' && selected.url) { void openExternalUrl(selected.url).catch(fail); return }
 
     if (ch === 'a') {
       const { pr, issue, log } = refs.current

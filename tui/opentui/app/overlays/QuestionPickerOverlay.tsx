@@ -146,7 +146,7 @@ export function QuestionPickerOverlay({ pendingPermissions, width, questionPicke
                       {fitText(`${questions.length > 1 ? `${focused ? '▶ ' : '  '}` : ''}${q.header ? `[${q.header}] ` : ''}${q.question}${q.multiSelect ? ' (multi)' : ''}${showOptions ? '' : answered}`, innerWidth)}
                     </text>
                     {q.externalUrl ? (
-                      <text fg={theme.cyan} wrapMode="none" onMouseDown={() => { void openExternalUrl(q.externalUrl!) }}>
+                      <text fg={theme.cyan} wrapMode="none" onMouseDown={() => { void openExternalUrl(q.externalUrl!).catch(() => {}) }}>
                         {fitText(`  o open form in browser: ${q.externalUrl}`, innerWidth)}
                       </text>
                     ) : null}

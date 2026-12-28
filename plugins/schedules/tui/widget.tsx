@@ -21,7 +21,7 @@ function NextRunWidget({ services, theme, width }: TuiPluginWidgetProps) {
         setLine(next ? nextRunLine(next, Date.now()) : null)
       })
       .catch(() => {})
-    load()
+    void load()
     const timer = setInterval(load, POLL_MS)
     return () => { controller.abort(); clearInterval(timer) }
   }, [service])

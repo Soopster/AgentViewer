@@ -299,17 +299,11 @@ registerHostCommand(['spaces-switcher'], (ctx, id, locals) => {
 registerHostCommand(['window-redo', 'window-reopen', 'window-recent', 'window-previous', 'window-undo'], (ctx, id, locals) => {
     const { focusPreviousWindow, openRecentWindows, redoWindowLayout, reopenClosedWindow, undoWindowLayout } = ctx
     switch (id) {
-      case 'window-redo':
-      case 'window-reopen':
-      case 'window-recent':
-      case 'window-previous':
-      case 'window-undo':
-        redoWindowLayout(); break
-        reopenClosedWindow(); break
-        openRecentWindows(); break
-        focusPreviousWindow(); break
-        undoWindowLayout()
-        break
+      case 'window-redo': redoWindowLayout(); break
+      case 'window-reopen': reopenClosedWindow(); break
+      case 'window-recent': openRecentWindows(); break
+      case 'window-previous': focusPreviousWindow(); break
+      case 'window-undo': undoWindowLayout(); break
     }
 })
 

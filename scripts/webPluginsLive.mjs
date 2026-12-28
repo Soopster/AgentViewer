@@ -164,21 +164,14 @@ try {
       await view.getByText('Reading…', { exact: true }).waitFor({ state: 'detached' })
     }
     assert.ok(await history.count(), 'no turn among the newest 15 has a changed file to open the history of')
-    {
-      await history.click()
-      const fileView = page.locator('[data-plugin-view="file-history"]')
-      await fileView.waitFor()
-      await fileView.locator('[data-file-history-step], :text("No turn changed this file")').first().waitFor()
-      assert.equal(await fileView.locator('[role="status"]').filter({ hasText: /outside|error|failed/i }).count(), 0, 'file history reported an error')
-      await shot('file-history')
-      await page.keyboard.press('Escape')
-      await fileView.waitFor({ state: 'detached' })
-      return
-    }
-    assert.equal(await view.locator('[role="status"]').filter({ hasText: /error|failed|unknown/i }).count(), 0, 'the view reported an error')
-    await shot('checkpoints')
+    await history.click()
+    const fileView = page.locator('[data-plugin-view="file-history"]')
+    await fileView.waitFor()
+    await fileView.locator('[data-file-history-step], :text("No turn changed this file")').first().waitFor()
+    assert.equal(await fileView.locator('[role="status"]').filter({ hasText: /outside|error|failed/i }).count(), 0, 'file history reported an error')
+    await shot('file-history')
     await page.keyboard.press('Escape')
-    await view.waitFor({ state: 'detached' })
+    await fileView.waitFor({ state: 'detached' })
   })
   await check('session insights: files touched, tool timing, index search', async () => {
     await palette('Files touched by this session')

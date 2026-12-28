@@ -115,7 +115,7 @@ export function runHandleKeyDown(ctx: HandleKeyDownContext, e: React.KeyboardEve
   }
   if (e.key === 'Enter' && !e.shiftKey && (e.metaKey || e.ctrlKey || !e.altKey)) {
     e.preventDefault()
-    sendMessage()
+    void sendMessage()
     return
   }
   if (e.key === 'ArrowUp' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && sentHistory.length > 0) {

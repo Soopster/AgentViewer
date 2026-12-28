@@ -391,7 +391,7 @@ function ProjectsSurface({ services, theme, width, height, placement, zIndex, fo
       else if (key.sequence === 's' && thread) void run({ type: 'stop-thread', project: id, thread: thread.id })
       else if (key.sequence === 's' && onCoordinator) void run({ type: 'stop-coordinator', project: id })
       else if (key.sequence === 'x' && thread) void run({ type: project.groups[thread.id] === 'resolved' ? 'reopen-thread' : 'resolve-thread', project: id, thread: thread.id })
-      else if (key.sequence === 'O' && thread?.pr) openExternalUrl(thread.pr.url)
+      else if (key.sequence === 'O' && thread?.pr) void openExternalUrl(thread.pr.url).catch(error => view.setNotice(error instanceof Error ? error.message : String(error)))
       else if (key.sequence === 'R' && thread?.session) twice(`renew-${thread.id}`, () => { void run({ type: 'restart-thread', project: id, thread: thread.id }) })
       else if (key.sequence === 'R' && onCoordinator && project.coordinator.session) twice('renew', () => { void run({ type: 'restart-coordinator', project: id }) })
       else if (key.sequence === 'z' && totalW >= SPLIT_MIN_WIDTH) { if (!solo) setPane('chat'); setSolo(!solo) }

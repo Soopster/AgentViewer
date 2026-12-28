@@ -2145,7 +2145,7 @@ function AgentCard({ thread }: { thread: ToolThread }) {
   const handleTranscriptToggle = () => {
     const next = !transcriptOpen
     setTranscriptOpen(next)
-    if (next) loadTranscript()
+    if (next) void loadTranscript()
   }
 
   const lifecycle = useMemo(() => {
@@ -2498,7 +2498,7 @@ function OpenCodeTaskCard({ thread }: { thread: ToolThread }) {
   const handleTranscriptToggle = () => {
     const next = !transcriptOpen
     setTranscriptOpen(next)
-    if (next) loadTranscript()
+    if (next) void loadTranscript()
   }
 
   const headerLabel = isStatus

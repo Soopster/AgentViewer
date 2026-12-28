@@ -26,6 +26,6 @@ process.on('SIGTERM', () => {
 })
 
 const app = render(<App />)
-app.waitUntilExit().finally(() => {
+void app.waitUntilExit().finally(() => {
   restoreTerminal()
 })

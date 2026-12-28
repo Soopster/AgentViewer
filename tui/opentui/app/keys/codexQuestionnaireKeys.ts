@@ -107,7 +107,7 @@ export function handleCodexQuestionnaireKeys(ctx: CodexQuestionnaireKeyContext):
 
   const questionRow = question!
   if (questionRow.externalUrl && key.name === 'o' && !key.ctrl && !key.meta) {
-    handled(() => { void openExternalUrl(questionRow.externalUrl!) })
+    handled(() => { void openExternalUrl(questionRow.externalUrl!).catch(() => {}) })
     return true
   }
   if (key.name === 'left' || (key.name === 'tab' && key.shift)) {

@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  // `npm run knip` gates on unused files, unused or undeclared packages and broken imports.
+  // Unused exports are a report only (`npm run knip:exports`): many are test hooks or half of a pair.
+  "entry": [
+    "app/**/*.{ts,tsx}",
+    "bin/*.{mjs,ts}",
+    "channels/*.ts",
+    "editors/**/*.js",
+    "scripts/**/*.{ts,tsx,mjs,cjs}",
+    "workers/**/*.ts",
+    "tui/opentui/{main,start,selfTest}.{ts,tsx}",
+    "{lib,plugins,tui}/**/*{Smoke,Perf}.{ts,tsx}",
+    // Started by path, which knip cannot follow.
+    "{lib,plugins,tui}/**/*Worker.{ts,mjs}",
+    "tui/opentui/*Fixture.tsx",
+    "lib/proof/{rpc,worker}.mjs",
+    "lib/opencodePlugin/**/*.mjs",
+    "plugins/herdr/launcher.mjs"
+  ],
+  "project": ["{app,bin,channels,components,lib,plugins,scripts,tui,workers}/**/*.{ts,tsx,mjs}"],
+  "ignore": ["**/vendor/**"],
+  "ignoreDependencies": [
+    // Holds the Claude SDK's copy at a version without the path traversal bug.
+    "@hono/node-server",
+    // Imported from app/globals.css.
+    "tailwindcss", "tw-animate-css",
+    // Supplied by VS Code.
+    "vscode"
+  ],
+  // Run from the repository root by scripts/projectsSmoke.ts, not imported.
+  "ignoreUnresolved": ["bin/agent-viewer-project.ts"],
+  "ignoreExportsUsedInFile": true,
+  "rules": { "types": "off", "duplicates": "off", "binaries": "off" }
+}

@@ -23,6 +23,8 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: npm ci
+      - run: npm run lint
+      - run: npm run knip
       - run: npx tsc --noEmit
       - run: npm run tui:check
       - run: npm run prepack
@@ -33,6 +35,19 @@ jobs:
           export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$chrome"
           npm run mods:reload:web:smoke
           npm run regression
+
+  startup-size:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npx next build
+      - run: npm run startup:budget
 
   macos-capture:
     runs-on: macos-15

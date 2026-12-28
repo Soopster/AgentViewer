@@ -28,6 +28,13 @@ calls.length = 0
 // One handler may serve several ids and tell them apart by id.
 assert.equal(resolveHostCommand('tabs-horizontal'), resolveHostCommand('tabs-vertical'))
 
+// Each runs its own action: all five once ran Redo.
+for (const [id, action] of Object.entries({ 'window-undo': 'undoWindowLayout', 'window-redo': 'redoWindowLayout', 'window-reopen': 'reopenClosedWindow', 'window-recent': 'openRecentWindows', 'window-previous': 'focusPreviousWindow' })) {
+  calls.length = 0
+  resolveHostCommand(id)!(ctx, id, locals)
+  assert.deepEqual(calls, [`${action}(0)`], id)
+}
+
 // A later registration takes over an id and unregistering gives the built-in back.
 const builtIn = resolveHostCommand('quit')
 let intercepted = 0

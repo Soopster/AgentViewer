@@ -118,7 +118,7 @@ const nativeDeps: ProjectHostDeps = {
     const [{ updateSessionInboxState }, { findPrWatch, startPrWatch }] = await Promise.all([import('../sessionInbox'), import('../github/watchStore')])
     const linkedPr = { ...pr, cwd, state: 'OPEN' }
     const target = { provider: session.provider, sessionId: session.sessionId, ...(session.providerInstanceId ? { providerInstanceId: session.providerInstanceId } : {}) }
-    updateSessionInboxState({ ...target, action: 'auto-link-pr', linkedPr } as never)
+    await updateSessionInboxState({ ...target, action: 'auto-link-pr', linkedPr } as never)
     if (!findPrWatch(target as never)) startPrWatch(target as never, linkedPr, cwd)
   },
   limitResetsAt: async (session, error) => {

@@ -468,7 +468,7 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
                 </div>
                 {!isProject && session && (<>
                 {session?.provider !== 'copilot' && (
-                  <button type="button" className="av-hover-control" onClick={() => { handleFork(); setActionsDropdownOpen(false) }} disabled={forking}
+                  <button type="button" className="av-hover-control" onClick={() => { void handleFork(); setActionsDropdownOpen(false) }} disabled={forking}
                     style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: forking ? 'not-allowed' : 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: forking ? 0.5 : 1 }}>
                     {forking ? 'Forking…' : 'Fork session'}
                   </button>
@@ -488,22 +488,22 @@ export function MessageViewTopBar(props: MessageViewTopBarProps) {
                     )}
                   </div>
                 )}
-                <button type="button" className="av-hover-control" onClick={() => { handleExport(); setActionsDropdownOpen(false) }} disabled={exporting}
+                <button type="button" className="av-hover-control" onClick={() => { void handleExport(); setActionsDropdownOpen(false) }} disabled={exporting}
                   style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: exporting ? 'not-allowed' : 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: exporting ? 0.6 : 1 }}>
                   {exporting ? 'Exporting…' : 'Export'}
                 </button>
                 {activeProvider === 'opencode' && (
                   <>
-                    {sessionCapabilities?.shareSession && <button type="button" className="av-hover-control" onClick={() => { runSessionAction('share'); setActionsDropdownOpen(false) }} disabled={!!sessionActionLoading} style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: sessionActionLoading ? 0.55 : 1 }}>Share</button>}
-                    {sessionCapabilities?.unshareSession && <button type="button" className="av-hover-control" onClick={() => { runSessionAction('unshare'); setActionsDropdownOpen(false) }} disabled={!!sessionActionLoading} style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: sessionActionLoading ? 0.55 : 1 }}>Unshare</button>}
-                    {sessionCapabilities?.summarizeSession && <button type="button" className="av-hover-control" onClick={() => { runSessionAction('summarize'); setActionsDropdownOpen(false) }} disabled={!!sessionActionLoading} style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: sessionActionLoading ? 0.55 : 1 }}>Summarize</button>}
-                    {sessionCapabilities?.unrevertSession && <button type="button" className="av-hover-control" onClick={() => { runSessionAction('unrevert'); setActionsDropdownOpen(false) }} disabled={!!sessionActionLoading} style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: sessionActionLoading ? 0.55 : 1 }}>Unrevert</button>}
+                    {sessionCapabilities?.shareSession && <button type="button" className="av-hover-control" onClick={() => { void runSessionAction('share'); setActionsDropdownOpen(false) }} disabled={!!sessionActionLoading} style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: sessionActionLoading ? 0.55 : 1 }}>Share</button>}
+                    {sessionCapabilities?.unshareSession && <button type="button" className="av-hover-control" onClick={() => { void runSessionAction('unshare'); setActionsDropdownOpen(false) }} disabled={!!sessionActionLoading} style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: sessionActionLoading ? 0.55 : 1 }}>Unshare</button>}
+                    {sessionCapabilities?.summarizeSession && <button type="button" className="av-hover-control" onClick={() => { void runSessionAction('summarize'); setActionsDropdownOpen(false) }} disabled={!!sessionActionLoading} style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: sessionActionLoading ? 0.55 : 1 }}>Summarize</button>}
+                    {sessionCapabilities?.unrevertSession && <button type="button" className="av-hover-control" onClick={() => { void runSessionAction('unrevert'); setActionsDropdownOpen(false) }} disabled={!!sessionActionLoading} style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: 'pointer', color: 'var(--text-2)', fontSize: 12, textAlign: 'left', opacity: sessionActionLoading ? 0.55 : 1 }}>Unrevert</button>}
                   </>
                 )}
                 {sessionCapabilities?.deleteSession && (
                   <>
                     <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
-                    <button type="button" className="av-hover-control" onClick={() => { handleDeleteSession(); setActionsDropdownOpen(false) }} disabled={deleting}
+                    <button type="button" className="av-hover-control" onClick={() => { void handleDeleteSession(); setActionsDropdownOpen(false) }} disabled={deleting}
                       style={{ padding: '7px 14px', background: 'transparent', border: 0, cursor: deleting ? 'not-allowed' : 'pointer', color: deleting ? 'var(--red, #f87171)' : 'rgba(248,113,113,0.8)', fontSize: 12, textAlign: 'left', opacity: deleting ? 0.55 : 1 }}>
                       {deleting ? 'Deleting…' : 'Delete session'}
                     </button>

@@ -24,7 +24,7 @@ export function runBridgePersistEffect(ctx: BridgePersistEffectContext) {
   // Persist only the new entries
   const newEntries = bridgeTranscriptEntries.slice(persistedCount)
   let cancelled = false
-  ;(async () => {
+  void (async () => {
     for (const entry of newEntries) {
       if (cancelled) return
       try {
@@ -69,7 +69,7 @@ export function runBridgeLoadEffect(ctx: BridgeLoadEffectContext) {
     return
   }
   let isMounted = true
-  ;(async () => {
+  void (async () => {
     try {
       const query = new URLSearchParams({ provider: session.provider ?? 'claude', sessionId: session.sessionId })
       if (session.providerInstanceId) query.set('providerInstanceId', session.providerInstanceId)

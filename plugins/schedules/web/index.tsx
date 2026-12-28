@@ -55,7 +55,7 @@ function SchedulesView({ services, close }: WebPluginViewProps) {
                 <button type="button" onClick={() => act(service.setEnabled(row.id, !row.enabled))}>{row.enabled ? 'Pause' : 'Resume'}</button>
                 {armed === row.id
                   ? <>
-                      <button type="button" className="text-destructive" onClick={() => { setArmed(null); act(service.remove(row.id)) }}>Confirm delete</button>
+                      <button type="button" className="text-destructive" onClick={() => { setArmed(null); void act(service.remove(row.id)) }}>Confirm delete</button>
                       <button type="button" onClick={() => setArmed(null)}>Keep</button>
                     </>
                   : <button type="button" onClick={() => setArmed(row.id)}>Delete</button>}

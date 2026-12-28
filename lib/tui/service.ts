@@ -278,7 +278,7 @@ export async function readTuiProviderInstances(): Promise<{ selected: string | n
   }
   const [target, staffing] = await Promise.all([
     getConfiguredProviderTarget(),
-    (await import('../coordinatorCapabilities')).readCoordinatorStaffing(),
+    import('../coordinatorCapabilities').then(module => module.readCoordinatorStaffing()),
   ])
   // Provider mods are agents to browse and talk to, not Coordinator staff, so
   // they join the menu here rather than the staffing list.

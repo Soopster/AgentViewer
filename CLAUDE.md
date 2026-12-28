@@ -40,7 +40,7 @@ npm run tui:ink                # legacy Ink TUI
 
 Three lockfiles coexist: `package-lock.json` (npm, primary), `bun.lock` (Bun, used by `npm run tui`), and `pnpm-lock.yaml` (pnpm, optional). `pnpm-workspace.yaml` only declares pnpm `allowBuilds` policy — this is **not** a workspace/monorepo. Keep all three lockfiles in sync when bumping dependencies.
 
-There is no test runner and no lint script. Type-checking is the verification step:
+There is no test runner. `npm run lint` (oxlint, bug-only rules in `.oxlintrc.json`), `npm run knip` (unused files, unused or undeclared packages; `knip.jsonc`) and type-checking are the verification steps. The first two take about a second each. A promise nobody awaits is a lint error: show its failure, or write `void` when it handles its own. A file started by path rather than imported needs an entry in `knip.jsonc`.
 
 - Web/Next.js: `npx tsc --noEmit` (uses `tsconfig.json`)
 - OpenTUI: `npm run tui:check` (uses `tsconfig.opentui.json` with `jsxImportSource: "@opentui/react"`)
@@ -48,7 +48,7 @@ There is no test runner and no lint script. Type-checking is the verification st
 
 `bin/agent-viewer.mjs` is the published `npx agent-viewer` entrypoint; new flags and modes belong there.
 
-Verification after a change: `npx tsc --noEmit` (web) and/or `npm run tui:check` (OpenTUI). There is no test runner, but there are smoke suites: `npm run composer:smoke` (fast, no network), `npm run routes:smoke` (asserts the remote-access scope table covers every API route), `npm run adapters:smoke` (drives every provider's read path against your real local sessions; providers with no local sessions report SKIP), and `npm run tui:smoke` (slow, spawns real CLIs).
+Verification after a change: `npm run lint` and `npm run knip`, then `npx tsc --noEmit` (web) and/or `npm run tui:check` (OpenTUI). There is no test runner, but there are smoke suites: `npm run composer:smoke` (fast, no network), `npm run routes:smoke` (asserts the remote-access scope table covers every API route), `npm run adapters:smoke` (drives every provider's read path against your real local sessions; providers with no local sessions report SKIP), and `npm run tui:smoke` (slow, spawns real CLIs).
 
 ## Feature notes: read the one for your area first
 

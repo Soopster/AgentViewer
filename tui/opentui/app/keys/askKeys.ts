@@ -107,7 +107,7 @@ export function handleAskAndShortcutKeys({
       const qi = Math.min(questionFocusIndex, questions.length - 1)
       const question = questions[qi]!
       if (question.externalUrl && key.name === 'o' && !questionFreeformEditing && !key.ctrl && !key.meta) {
-        handled(() => { void openExternalUrl(question.externalUrl!) })
+        handled(() => { void openExternalUrl(question.externalUrl!).catch(() => {}) })
         return true
       }
       const freeformIndex = question.allowFreeform ? question.options.length : -1

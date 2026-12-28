@@ -54,8 +54,8 @@ export function useSessionRowEditing(session: Session, { onRename, onTag }: Sess
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
-      if (editing === 'title') commitTitleEdit()
-      if (editing === 'tag') commitTagEdit()
+      if (editing === 'title') void commitTitleEdit()
+      if (editing === 'tag') void commitTagEdit()
     }
     if (e.key === 'Escape') setEditing(null)
   }, [commitTagEdit, commitTitleEdit, editing])

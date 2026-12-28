@@ -234,7 +234,7 @@ export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroup
       if (data.error) throw new Error(data.error)
       onFork?.(data.sessionId)
     } catch (err) {
-      console.error('Fork failed:', err)
+      setSessionActionError(err instanceof Error ? err.message : 'Failed to fork session')
     } finally {
       setForking(false)
     }
