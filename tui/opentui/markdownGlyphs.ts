@@ -1,4 +1,6 @@
 import type { ViewCardBorder, ViewIconSet, ViewTaskMarkers } from '../viewSpec'
+import type { TuiThemePalette } from '../theme'
+import type { ViewSpec } from '../viewSpec'
 import { tuiGlyph } from './icons'
 
 const TASK_MARKERS: Record<ViewTaskMarkers, { unchecked: string; checked: string }> = {
@@ -26,6 +28,13 @@ export function setMarkdownGlyphs(markers: ViewTaskMarkers, border: ViewCardBord
   taskIconSet = iconSet
   taskMarkers = markers
   tableBorder = border
+}
+type MarkdownPanels = Pick<ViewSpec, 'codeBlocks' | 'tableLayout'> & { theme: TuiThemePalette | null }
+let panels: MarkdownPanels = { codeBlocks: 'plain', tableLayout: 'grid', theme: null }
+export const markdownPanels = () => panels
+/** The same object while nothing changed, so a drawn block is not built again. */
+export function setMarkdownPanels(codeBlocks: ViewSpec['codeBlocks'], tableLayout: ViewSpec['tableLayout'], theme: TuiThemePalette): void {
+  if (panels.codeBlocks !== codeBlocks || panels.tableLayout !== tableLayout || panels.theme !== theme) panels = { codeBlocks, tableLayout, theme }
 }
 /** The checkboxes in the icon set's form: `☐ ☑` and `○ ●` map to its own, `[ ] [x]` stay text. */
 export const markdownTaskMarkers = () => {

@@ -1942,6 +1942,7 @@ body {
 }
 
 /* Corner widgets have a row of their own above the composer, which takes no room while they draw nothing. */
+.msg-label > span { white-space: nowrap; }
 .brumby-corner-slot { width: min(100%, var(--brumby-composer-measure, 1040px)); margin-inline: auto; }
 .brumby-corner-slot[data-collapsed] { width: auto; min-width: 0; margin: 0; }
 .brumby-corner-widgets { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; }

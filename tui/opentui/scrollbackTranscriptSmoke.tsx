@@ -567,10 +567,10 @@ try {
 
   // ── the neighbouring STREAM view still has its cursor ────────────────────
   // SCROLLBACK shares STREAM's render path and its chrome flag; STREAM sits
-  // five rows above it in the view menu.
+  // six rows above it in the view menu.
   act(() => { setup.mockInput.pressKey('v') })
   await settle()
-  for (let i = 0; i < (view === 'antigravity' ? 8 : view === 'claude-code' ? 7 : view === 'codex' ? 6 : 5); i += 1) act(() => { setup.mockInput.pressArrow('up') })
+  for (let i = 0; i < (view === 'antigravity' ? 9 : view === 'claude-code' ? 8 : view === 'codex' ? 7 : 6); i += 1) act(() => { setup.mockInput.pressArrow('up') })
   act(() => { setup.mockInput.pressEnter() })
   await settle(400)
   await press('G')

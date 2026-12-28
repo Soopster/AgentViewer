@@ -23,7 +23,7 @@ import { setToolColorMode } from '../transcriptStyle'
 import { setStreamRefresh, setStreamReveal } from '../timing'
 import { setBehavior } from '../behavior'
 import { setWording, setPlaceholderMode, setChromeRail, setChromeText } from '../chromeText'
-import { setMarkdownGlyphs } from '../../markdownGlyphs'
+import { setMarkdownGlyphs, setMarkdownPanels } from '../../markdownGlyphs'
 import type { WorkspaceProps } from './types'
 import type { WorkspaceShell } from './shell'
 import type { SessionSelection } from './selection'
@@ -262,6 +262,7 @@ export function useWorkspaceLifecycle({ props, shell, selection, interaction }: 
   setPlaceholderMode(viewSpec.composerPlaceholder)
   setChromeRail(railGlyphsOf(viewSpec))
   setMarkdownGlyphs(viewSpec.taskMarkers, viewSpec.tableBorder, viewSpec.transcriptIconSet ?? viewSpec.iconSet, viewSpec.innerTables)
+  setMarkdownPanels(viewSpec.codeBlocks, viewSpec.tableLayout, theme)
   setChromeText(viewSpec.railTitle, viewSpec.railSortLabels, viewSpec.queueMarker, viewSpec.taskFold, viewSpec.railIconSet ?? viewSpec.iconSet)
 
   return {

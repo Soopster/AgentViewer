@@ -608,8 +608,16 @@ export function SplitTranscriptPaneInner({
     return { has: (key: string) => keys.has(key) || prefixKeys.has(key), prefixKeys: shared ? prefixKeys : undefined }
   }, [prefix, prefixKeys, allPaneCards, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures])
   // SCROLLBACK folds everything or nothing (e), with clicked exceptions.
-  const [scrollbackExpanded, setScrollbackExpanded] = useState(initialPosition?.scrollbackExpanded ?? false)
-  const [scrollbackToggledKeys, setScrollbackToggledKeys] = useState<ReadonlySet<string>>(() => new Set(initialPosition?.scrollbackToggledKeys))
+  // Both belong to the view they were chosen in: another view starts folded the way it ships.
+  const keepsExpansion = initialPosition?.expansionView === transcriptView
+  const [expansionView, setExpansionView] = useState(transcriptView)
+  const [scrollbackExpanded, setScrollbackExpanded] = useState(keepsExpansion && (initialPosition?.scrollbackExpanded ?? false))
+  const [scrollbackToggledKeys, setScrollbackToggledKeys] = useState<ReadonlySet<string>>(() => new Set(keepsExpansion ? initialPosition?.scrollbackToggledKeys : undefined))
+  if (expansionView !== transcriptView) {
+    setExpansionView(transcriptView)
+    setScrollbackExpanded(false)
+    setScrollbackToggledKeys(new Set())
+  }
   const scrollbackSyncedCursorKeyRef = useRef<string | null>(null)
   const expansionRef = useRef({ expandedKeys, view: transcriptView, chatLike: paneStreamLike, foldAll: lightView, compactToolFailures })
   expansionRef.current = { expandedKeys, view: transcriptView, chatLike: paneStreamLike, foldAll: lightView, compactToolFailures }
@@ -984,11 +992,11 @@ export function SplitTranscriptPaneInner({
     rememberTranscriptWindowPosition(positions.current, key, {
       ...previous,
       state: { ...previous.state, followTail, cursorKey, expandedKeys: [...expandedCardKeys], collapsedKeys: [...collapsedCardKeys] },
-      scrollbackExpanded,
+      scrollbackExpanded, expansionView: transcriptView,
       scrollbackToggledKeys: [...scrollbackToggledKeys],
       loadedCount,
     })
-  }, [followTail, cursorKey, expandedCardKeys, collapsedCardKeys, scrollbackExpanded, scrollbackToggledKeys, loadedCount])
+  }, [followTail, cursorKey, expandedCardKeys, collapsedCardKeys, scrollbackExpanded, scrollbackToggledKeys, transcriptView, loadedCount])
 
   useLayoutEffect(() => {
     const hasCards = cards.length > 0
@@ -1006,7 +1014,7 @@ export function SplitTranscriptPaneInner({
           collapsedKeys: [...collapsedCardKeys],
         },
         windowStart: windowGaugeRef.current.start,
-        scrollbackExpanded,
+        scrollbackExpanded, expansionView: transcriptView,
         scrollbackToggledKeys: [...scrollbackToggledKeys],
         loadedCount,
       })

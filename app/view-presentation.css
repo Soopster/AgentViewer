@@ -70,7 +70,7 @@
 [data-bubble-layout="true"] {
   background: var(--bg);
   & .brumby-timeline-scroll { padding: 0 clamp(12px, 3vw, 32px) 40px !important; }
-  & .msg-dot, & .msg-label:not([data-essential]) { display: none !important; }
+  & .msg-dot, & .msg-label:not([data-essential]), & .msg-meta { display: none !important; }
   & .timeline-row:is(:hover, :focus-within) { background: transparent; box-shadow: none; }
   & .timeline-row-actions { top: 14px; right: 0; max-width: 100%; overflow-x: auto; transform: none; }
   & .msg { padding-top: 30px; margin-bottom: 4px !important; }
@@ -158,6 +158,7 @@
 
 .brumby-compact-sidebar-tools, .brumby-surface-more { display: none; }
 .brumby-web-composer-shell[data-compact-composer="true"] {
+  margin-right: var(--brumby-rail-width, 0px);
   & .brumby-web-composer-context-ring[data-available="false"] { display: none; }
   & .brumby-web-composer-add { display: grid; place-items: center; border: 0; }
   & .brumby-web-composer-content { padding: 10px 10px 8px !important; }
@@ -338,6 +339,7 @@
   & summary { cursor: pointer; width: fit-content; line-height: 24px; }
   & summary:hover { color: var(--text); }
 }
+.brumby-notice-row { padding-block: 4px 14px; color: var(--text-2); font-size: 13px; }
 
 .brumby-usage-banner {
   width: min(calc(100% - 24px), calc(var(--brumby-composer-measure, 1040px) - 24px));
@@ -440,7 +442,7 @@
 :root[data-view-muted-tools="true"] {
   & .brumby-stream-tool-row[data-status="✓"] :is(.brumby-stream-tool-connector, .brumby-stream-tool-label, .brumby-stream-tool-command) { color: var(--text-3) !important; }
   & .brumby-command-summary:not(:hover) { color: var(--text-3) !important; }
-  & .brumby-activity-summary > summary::before { content: '✓ '; color: var(--text-3); }
+  & .brumby-activity-summary:not([data-failed]) > summary::before { content: '✓ '; color: var(--text-3); }
 }
 
 :root[data-view-hide-toolbar="true"] .brumby-web-header {
@@ -645,4 +647,67 @@
   & .brumby-stream-diff-preview { margin: 0 0 0 2ch; border: 0; background: transparent; }
   & .brumby-stream-diff-line { grid-template-columns: 7ch minmax(0, 1fr); font: inherit; background: transparent; }
   & .brumby-stream-diff-line code { font: inherit; color: var(--text) !important; background: transparent; padding: 0; }
+}
+
+/* ── panels: fenced code, and table rows as labelled values ── */
+:root[data-view-code-blocks="card"] .brumby-fenced-code {
+  border: 0 !important;
+  border-radius: 14px !important;
+  & .brumby-fenced-code-language {
+    background: transparent !important;
+    color: inherit !important;
+    justify-content: space-between !important;
+    border: 0 !important;
+    padding: 8px 8px 0 16px !important;
+    font-size: 12px !important;
+    letter-spacing: 0 !important;
+  }
+  & .brumby-fenced-code-language > * { opacity: .7; }
+  & .brumby-fenced-code-copy:is(:hover, :focus-visible) { opacity: 1; }
+}
+.brumby-fenced-code-copy {
+  padding: 3px 9px;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.brumby-table { margin: 10px 0 14px; overflow-x: auto; }
+:is(:root[data-view-table-layout="auto"], :root[data-view-table-layout="records"]) .brumby-table {
+  &:not([data-records]) {
+    border-radius: 14px;
+    background: var(--surface-2);
+    & tr:last-child td { border-bottom: 0 !important; }
+    & :is(th, td):first-child { padding-left: 16px !important; }
+  }
+  &[data-records] {
+    & table, & tbody, & tr, & td { display: block; }
+    & thead { display: none; }
+    & tbody { display: grid; gap: 10px; }
+    & tr { padding: 10px 16px; border-radius: 14px; background: var(--surface-2); }
+    & td {
+      display: grid;
+      grid-template-columns: minmax(72px, 30%) minmax(0, 1fr);
+      gap: 12px;
+      padding: 4px 0 !important;
+      border: 0 !important;
+      overflow-wrap: anywhere;
+    }
+    & td:empty { display: none; }
+    & td:first-child { font-weight: 600; }
+    & td::before { content: attr(data-column); color: var(--text-3); font-weight: 400; }
+  }
+}
+
+/* ── one-row message box ── */
+:root[data-view-single-row-composer="true"] .brumby-web-composer-shell[data-one-row] {
+  & .brumby-web-composer-content { display: flex; flex-flow: row wrap; align-items: center; column-gap: 6px; }
+  & .brumby-web-composer-content > * { flex: 0 0 100%; }
+  & .brumby-web-composer-content > .brumby-web-composer-input-row { flex: 1 1 0; min-width: 240px; order: 3; }
+  & .brumby-web-composer-toolbar { display: contents; }
+  & .brumby-web-composer-toolbar > * { flex: 0 0 auto; order: 4; }
+  & .brumby-web-composer-toolbar > .brumby-web-composer-add { order: 2; }
+  & .brumby-web-composer-controls { margin-left: auto; }
+  & .brumby-web-composer-textarea { min-height: 28px !important; padding-block: 2px !important; }
+  & .brumby-web-composer-status { order: 5; }
 }

@@ -35,7 +35,7 @@ export function summaryForDisplay(message: ThreadedMessage): ThreadedMessage {
   if (block.type !== 'thinking') return message
   const cached = summaries.get(message)
   if (cached) return cached
-  const row: ThreadedMessage = { ...message, blocks: [{ type: 'text', text: block.thinking + ' · summary' }] }
+  const row: ThreadedMessage = { ...message, blocks: [{ type: 'text', text: block.thinking.trimEnd() + ' · summary' }] }
   summaries.set(message, row)
   return row
 }

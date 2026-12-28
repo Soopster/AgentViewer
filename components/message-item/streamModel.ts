@@ -24,6 +24,17 @@ export function isCountableActivity(block: ThreadedBlock): block is ToolThread {
     && (isStreamActivityThread(block) || canonicalToolName(block.toolUse.name) === 'LS')
 }
 
+/** Any finished step a person need not see by itself. A sub-agent, a question, a plan and a to-do list are worth a row. */
+export function isFoldableStep(block: ThreadedBlock): block is ToolThread {
+  return isPlainStep(block) && ['✓', '×'].includes(streamToolStatus(block).marker)
+}
+
+/** The same step whether or not it has finished; one still running is a line of its own. */
+export function isPlainStep(block: ThreadedBlock): block is ToolThread {
+  return block.type === 'tool_thread' && !block.toolUse.pluginCard
+    && !['Agent', 'TodoWrite', 'AskUserQuestion', 'ExitPlanMode', 'task_status'].includes(canonicalToolName(block.toolUse.name))
+}
+
 export function isStreamActivityThread(thread: ToolThread): boolean {
   return ['Bash', 'Read', 'Grep', 'Glob'].includes(canonicalToolName(thread.toolUse.name))
 }
@@ -51,10 +62,19 @@ export function activityLogBatches(threads: ToolThread[]) {
 
 export function compactStreamSummary(threads: ToolThread[]): string {
   const counts = new Map<CompactActivityKind, number>()
+  const edited = new Set<string>()
   for (const thread of threads) {
     const name = canonicalToolName(thread.toolUse.name)
+    if (isStreamFileUpdateThread(thread)) {
+      // One file edited three times is one file.
+      const paths = agentsFileChanges(toolInputRecord(thread)).flatMap(change => change.path ?? [])
+      const path = paths.length ? paths : [toolStringParam(toolInputRecord(thread), ['file_path', 'path']) ?? thread.toolUse.id]
+      for (const one of path) edited.add(one)
+      counts.set('edit', edited.size)
+      continue
+    }
     const kind = name === 'Bash' ? shellActivityKind(toolStringParam(toolInputRecord(thread), ['command', 'cmd']) ?? '')
-      : name === 'Read' ? 'read' : name === 'LS' ? 'directory' : 'search'
+      : name === 'Read' ? 'read' : name === 'LS' ? 'directory' : name === 'Grep' || name === 'Glob' ? 'search' : 'tool'
     counts.set(kind, (counts.get(kind) ?? 0) + 1)
   }
   return formatActivityCounts(counts)

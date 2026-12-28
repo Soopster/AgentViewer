@@ -1,7 +1,15 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { WebPluginViewProps } from '../../../components/shell/pluginTypes'
 import { createPluginResourceScope } from '../../../lib/plugins/lifecycle'
 import { sessionIdentityKey } from '../../../lib/sessionIdentity'
+
+// Beside a transcript narrower than this the rail leaves no room to read, so it waits to be asked for.
+const ROOM_FOR_RAIL = '(min-width: 821px)'
+const watchRoom = (changed: () => void) => {
+  const media = window.matchMedia(ROOM_FOR_RAIL)
+  media.addEventListener('change', changed)
+  return () => media.removeEventListener('change', changed)
+}
 
 /** Open state follows the view instance; async controls follow the mounted target. */
 export function useTaskPresentation({ services, instanceId, useState: useScopedState, close }: WebPluginViewProps, count: number) {
@@ -12,6 +20,8 @@ export function useTaskPresentation({ services, instanceId, useState: useScopedS
   const [notice, setNotice] = useState<string | null>(null)
   const [stopping, setStopping] = useState<string | null>(null)
   const slot = services['reader-slot']
+  const hasRoom = useSyncExternalStore(watchRoom, () => window.matchMedia(ROOM_FOR_RAIL).matches, () => true)
+  const visible = open && (explicit || !slot || (count > 0 && hasRoom))
   const control = services['task-control']
   const source = services.session?.session
   const identity = useMemo(() => source ? Object.freeze({ sessionId: source.sessionId, provider: source.provider, providerInstanceId: source.providerInstanceId }) : null,
@@ -37,11 +47,10 @@ export function useTaskPresentation({ services, instanceId, useState: useScopedS
     if (!request?.serial || handled.current.serial === request.serial) return
     handled.current.serial = request.serial
     setLastRequest(request.serial)
-    setOpen(current => request.action === 'toggle' ? !(current && (count > 0 || explicit)) : true)
+    setOpen(request.action === 'toggle' ? !visible : true)
     setExplicit(true)
-  }, [instanceId, slot?.request, lastRequest, setLastRequest, setOpen, setExplicit, count, explicit])
+  }, [instanceId, slot?.request, lastRequest, setLastRequest, setOpen, setExplicit, visible])
 
-  const visible = open && (count > 0 || explicit || !slot)
   useLayoutEffect(() => { slot?.report({ visible, count }) }, [slot?.report, visible, count])
 
   const closePanel = useCallback(() => {

@@ -2110,6 +2110,10 @@ function MessageViewInner({
   const centeredStart = viewStyle.centerWelcome && session && !isProject && !loading && !transcriptError
     && !hasLiveTimeline && !liveSending && !composerCollapsed && !showReviewMode && !showVisualizer && !filtersOpen
 
+  // The composer sits below the transcript and its side rails; a centred one keeps to the transcript's part.
+  const railWidth = timelineWidth !== 'centered' || maximized ? 0 : readerPlugins.controller.specs
+    .reduce((width, spec) => width + (readerPlugins.controller.presentation(spec.id)?.visible ? spec.width : 0), 0)
+
   return (
     <div
       data-reader-mode={viewMode}
@@ -2128,6 +2132,7 @@ function MessageViewInner({
         minWidth: 0,
         minHeight: 0,
         overflow: 'hidden',
+        ['--brumby-rail-width' as string]: `${railWidth}px`,
       }}
     >
       {viewStyle.compactHeader && <PageMark name="compact-header" />}

@@ -33,7 +33,7 @@ import { tuiGlyph } from '../icons'
 import { labelPromptImages } from '../../../lib/promptAttachments'
 import { relabelToolSegments, streamCardGap, styleGlyph, diffIndicatorFor, treeConnectors, statusDisplayMarker, restyleStatusSegments, streamStatusColor, transcriptColor, streamToolGroupMarker, diffRowColor, formatDiffLineNumber, diffRowIndicator, terminalSelectionColors, turnSummaryMouseProps, streamLandmarkText, streamLineMarker, mixHexColor, continuousUserBackground, streamUserBackground, streamContinuationMarker, transcriptBackground, diffRowBackground, diffGutterBar, diffHoverBackground, SplitDiffSide } from './transcriptStyle'
 import { extractDiffText } from './diffCache'
-import { cardDiffText, diffMetaFilePath, filePathFromDiffText, shouldCenterTranscriptCard, showsFullProse, canRenderMarkdownWithSyntax, agentToolCardsFor, streamToolSummaryName, agentToolCardIsExpanded, nestedAgentToolDisplay, transcriptToolLineSegments, streamToolSummarySegments, countCodeBlockLines, codeBlockHeight, sliceCodeBlockLines, codeBlockLabel, isCompactSystemCard, codeBlockHiddenLineCount, hidesOkRow, activityLogToolHeader } from './transcriptRows'
+import { compactActivitySummary, cardDiffText, diffMetaFilePath, filePathFromDiffText, shouldCenterTranscriptCard, showsFullProse, canRenderMarkdownWithSyntax, agentToolCardsFor, streamToolSummaryName, agentToolCardIsExpanded, nestedAgentToolDisplay, transcriptToolLineSegments, streamToolSummarySegments, countCodeBlockLines, codeBlockHeight, sliceCodeBlockLines, codeBlockLabel, isCompactSystemCard, codeBlockHiddenLineCount, hidesOkRow, activityLogToolHeader } from './transcriptRows'
 import { formatDurationMs } from '../../format'
 import { subagentMouseProps } from './subagentMouse'
 import { DiffFooter, DiffFooterContext, type DiffAction } from './DiffFooter'
@@ -58,6 +58,12 @@ const noopSubscribe = () => () => {}
 // ultrawide terminal. Keep normal cards at a readable measure while allowing
 // diffs to use the full reader width for side-by-side content.
 export const MAX_USER_CARD_WIDTH = 112
+
+/** A centred stream view's own column, which tool rows and images share with its prose; null when the view sets none. */
+function centredColumn({ streamMode, viewStyle, transcriptWidth, rightPaneWidth, densityState }: Pick<TranscriptCardProps, 'streamMode' | 'viewStyle' | 'transcriptWidth' | 'rightPaneWidth' | 'densityState'>): number | null {
+  if (!streamMode || transcriptWidth !== 'centered' || viewStyle.proseColumns === 'auto' || viewStyle.textWidth === 'full') return null
+  return Math.max(16, Math.min(Math.max(rightPaneWidth - 4, 16) - densityState.bodyIndent, Number(viewStyle.proseColumns))) + densityState.bodyIndent
+}
 
 export type TranscriptCardProps = {
   card: TuiTranscriptCard
@@ -516,7 +522,10 @@ export function TranscriptCardInner({
   const selectionColors = terminalSelectionColors(theme)
 
   if (agentsMode) {
-    const agentWidth = Math.max(readableCardWidth, 24)
+    const column = toolCallWidth(card, viewStyle.toolWidth, availableCardWidth, availableCardWidth) == null
+      ? centredColumn({ streamMode, viewStyle, transcriptWidth, rightPaneWidth, densityState }) : null
+    const agentWidth = Math.max(Math.min(readableCardWidth, column ?? Infinity), 24)
+    const landmarkWidth = agentWidth - 4
     const toolCards = agentToolCardsFor(card)
     const operationalCard = toolCards.length > 0
     const streamAskUserCard = streamMode
@@ -816,7 +825,7 @@ export function TranscriptCardInner({
     // The provider-styled prompts (codex, claude, copilot) drop the rule and the
     // indent: the band alone marks a prompt.
     const flushLeft = !viewStyle.promptRule
-    const bubbleLayout = viewStyle.messageLayout === 'bubbles' && card.category === 'conversation'
+    const bubbleLayout = viewStyle.messageLayout === 'bubbles' && card.category === 'conversation' && !(viewStyle.noticeMarkers && card.notice)
     const bubblePrompt = bubbleLayout && card.role === 'user' && viewStyle.promptShape !== 'band'
     const bubbleInset = viewStyle.promptShape === 'compact' ? 1 : 2
     const streamMarkerWidth = (continuousMode || bubbleLayout ? 0 : 2) + streamSubagentArrows.length
@@ -911,7 +920,14 @@ export function TranscriptCardInner({
     const compaction = viewStyle.toolRows === 'activity-log' && isActivityLogCompaction(card)
     const compactionLabel = ' Conversation compacted '
     const compactionLeft = Math.max(Math.floor((streamLandmarkWidth - compactionLabel.length) / 2), 0)
-    const streamDiffHeaderSegments = activityDiff || streamDiffPreview
+    const foldedEdit = viewStyle.foldSteps && viewStyle.toolRows === 'compact-counts' && card.category === 'diff' && !isExpanded
+      ? compactActivitySummary([card], true) : null
+    const streamDiffHeaderSegments = foldedEdit
+      ? [
+          { text: `  ${foldedEdit}`, fg: hasCursor ? theme.text : theme.dim },
+          ...(streamToolGroupMarker([card]) === '×' ? [{ text: ' · 1 failed', fg: theme.red }] : []),
+        ]
+      : activityDiff || streamDiffPreview
       ? (() => {
           const segments = relabelToolSegments(restyleStatusSegments(activityDiff ? activityLogDiffSummary(card, theme) : streamToolSummarySegments(card, theme, viewStyle.detailedEdits, streamDiffPreview ?? undefined), viewStyle), viewStyle)
           if (hasCursor && segments[0]) segments[0] = { text: `${styleGlyph(viewStyle, viewStyle.cursorMarker, '❯')} `, fg: theme.text }
@@ -1754,6 +1770,7 @@ export const TranscriptCard = React.memo(function TranscriptCardWithImages(props
 // Ordinary messages never need the full-output store or a clipping pass.
 function CardWithExtras({ props, preview }: { props: TranscriptCardProps; preview: ReturnType<typeof toolOutputPreview> }) {
   const showAll = useFullToolOutput(props.card.key)
+  const column = centredColumn(props)
   const clippedProps = useMemo(() => preview && !showAll ? {
     ...props,
     ...(props.card.category === 'diff' ? { display: { ...props.display, bodyLines: preview.lines } } : {
@@ -1767,7 +1784,10 @@ function CardWithExtras({ props, preview }: { props: TranscriptCardProps; previe
       onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); toggleFullToolOutput(props.card.key) } }}>
       <text fg={props.theme.cyan} wrapMode="none">{showAll ? '▴ Show less output · o' : `▸ Show all output (${preview.hidden} more lines) · o`}</text>
     </box> : null}
-    {props.card.images?.length ? <TranscriptImages sources={props.card.images} width={Math.max(1, props.rightPaneWidth - 8)} muted={props.theme.muted} /> : null}
+    {props.card.images?.length ? <box flexDirection="column" width={column ?? undefined} alignSelf={column ? 'center' : undefined} marginBottom={column ? 1 : 0}
+      alignItems={column && props.card.role === 'user' && props.viewStyle.messageLayout === 'bubbles' ? 'flex-end' : undefined}>
+      <TranscriptImages sources={props.card.images} width={Math.max(1, column ?? props.rightPaneWidth - 8)} muted={props.theme.muted} />
+    </box> : null}
   </box>
 }
 

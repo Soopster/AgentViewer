@@ -32,6 +32,7 @@ import type { ActiveTranscriptFilter } from './types'
 const quickViews = [
   { mode: 'conversation', label: 'Full', hint: 'all cards' },
   { mode: 'quiet', hint: 'focused chat' },
+  { mode: 'phone', hint: 'bubbles, folded steps' },
   { mode: 'codex', hint: 'CLI' },
   { mode: 'claude-code', hint: 'CLI' },
   { mode: 'antigravity', hint: 'CLI' },

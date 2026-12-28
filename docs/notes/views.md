@@ -5,7 +5,7 @@
 A transcript view is a `ViewSpec` (`tui/viewSpec.ts`): about 30 fields (flow, cursor, reader header,
 composer placement, card filter, tool grouping, agent cards, folding, turn boundaries, markers, prompt
 band, prompt rule, thinking style, tool rows, prompt timestamps, prose width) plus optional pins of global
-settings (density, width, tool calls, diff layout, lightweight, sticky prompt). The 13 built-ins are one ordered table (`BUILTIN_VIEWS` in `tui/viewSpec.ts`: id, label, menu description, spec) from which the menu order, labels, validation and base list are derived (`scripts/surfaceMetadataSmoke.ts`); surface titles, launcher letters, summaries and multi-window/full-screen kinds likewise come from each plugin's surface metadata (`windowTitle`, `shortcut`, `summary`, `multiWindow`, `fullScreen`), and the Coordinator-teammate provider set from `coordinatorTeammate` in provider manifests. The presets are
+settings (density, width, tool calls, diff layout, lightweight, sticky prompt). The built-ins are one ordered table (`BUILTIN_VIEWS` in `tui/viewSpec.ts`: id, label, menu description, spec) from which the menu order, labels, validation and base list are derived (`scripts/surfaceMetadataSmoke.ts`); surface titles, launcher letters, summaries and multi-window/full-screen kinds likewise come from each plugin's surface metadata (`windowTitle`, `shortcut`, `summary`, `multiWindow`, `fullScreen`), and the Coordinator-teammate provider set from `coordinatorTeammate` in provider manifests. The presets are
 of it (`BUILTIN_VIEW_SPECS`). The reader, the card and the composer read fields; they never compare view ids.
 Before this, five hand-kept lists of view ids already disagreed (TRANSCRIPT was missing from agent-card
 presentation, and that difference is preserved as `agentCards: 'none'`).
@@ -56,6 +56,37 @@ presentation, and that difference is preserved as `agentCards: 'none'`).
 - `viewSpecParitySmoke.tsx` paints all 13 built-ins cell for cell against goldens recorded on the commit
   before a change. It is a refactor tool, not a chain smoke. `viewStudioSmoke.tsx` covers the round trip
   (boot restore, live edit, save, discard confirm, two-press delete, the mouse).
+
+## Phone: the iOS app's look, made only of settings
+
+`PHONE` in `tui/viewSpec.ts` starts from `QUIET` and follows the user's own theme. What it needed beyond existing fields became
+settings any view can use, so a custom view can rebuild it. `mobile/src/api/look.ts` leaves the id out of its list, because the app has its own.
+
+- **`foldSteps`** counts edits and other finished tools in the one-line summary. A sub-agent, question, plan or to-do list keeps its row
+  (`isFoldableStep` on the web, `compactActivityKind(…, everyStep)` in the terminal). Files are counted once however often they were edited.
+- **`codeBlocks: 'card'`** and **`tableLayout`** go through `renderBlock` in the terminal (`tui/opentui/markdownPanels.ts`) and separate
+  components for replies over 16KB (`StructuredMarkdown.tsx`). With both at their defaults there is no hook at all. The hook runs on every
+  streamed change: it must return the panel already shown. Rebuilding a stacked table each time cost five times a grid's CPU; keeping
+  finished rows costs the same as a grid.
+- On the web a stacked table is the same `<table>` restyled (`TranscriptTable.tsx`), so copying and searching are unchanged. `auto` decides by
+  `tableFits` (`lib/tableLayout.ts`) in both apps, measured before paint.
+- A web code card takes the **code theme's** background, not the page's: dark code colours on a light page's panel were unreadable.
+- It pins a centred 100-column measure: at the user's own full width a 290-column terminal ran prose edge to edge. In a centred stream view
+  tool rows and images take the prose's column (`centredColumn` in `TranscriptCard.tsx`); before, they used the wider transcript measure and
+  started far to the left. An opened diff keeps the full width.
+- **Expand-all (`e`) and clicked folds belong to the view they were made in** (`expansionView` in the saved window position). They used to carry
+  over, so a view that folds every step opened with every run already expanded.
+- **`singleRowComposer`** (web) applies while the draft is one line of at most 60 characters; the terminal's compact dock already rests small.
+- `noticeMarkers` now works in card views too, so a background notice is not drawn as a prompt bubble.
+- Clearing the web message box leaves a bare `<br>`, which read as a line and hid the placeholder; `ContextComposer` removes it.
+
+- With `foldSteps` on the web a lone step folds too, and one still running is a single line (`isPlainStep`), not its whole script.
+- A centred compact composer gives up the width of an open side rail (`--brumby-rail-width`), so it stays under the transcript's column.
+  The Tasks rail opens by itself only in windows wider than 820px; below that it covered the transcript.
+
+Checks: `markdownPanelsSmoke.tsx` and `phoneViewSmoke.tsx` (in `tui:surfaces:smoke`; `PHONE_VIEW_FRAME=<file>` writes the frame as HTML), and
+`WEB_PHONE_SMOKE=1 node scripts/webQuietSmoke.mjs` against a running server. `scrollbackTranscriptSmoke` finds Stream by counting menu rows, so a new
+built-in between them changes its count.
 
 ## The web and the TUI share views and sidebar rules
 

@@ -6,6 +6,7 @@ import { plainCodeHighlight, renderCodeHighlight } from './renderCodeHighlight'
 import { codeLanguageFromPath } from '@/lib/codeLanguages'
 import { getCodeThemeStyle } from '@/lib/codeThemeStyles'
 import { useCodeTheme } from './CodeThemeContext'
+import { useWebViewStyle } from './message-view/webViewStyle'
 import type { SelectedLineRange } from '@pierre/diffs'
 import { PierreFileDiffView, type PierreAnnotationMetadata, type PierreDiffAnnotation, type PierreDiffPresentation } from './PierreDiffView'
 
@@ -119,6 +120,19 @@ function PlainFence({ language, code }: { language?: string; code: string }) {
   )
 }
 
+function CopyCode({ code }: { code: string }) {
+  const [label, setLabel] = useState('Copy')
+  useEffect(() => {
+    if (label === 'Copy') return
+    const timer = setTimeout(() => setLabel('Copy'), 1500)
+    return () => clearTimeout(timer)
+  }, [label])
+  return <button type="button" className="brumby-fenced-code-copy brumby-hover-control" onClick={(event) => {
+    event.stopPropagation()
+    void navigator.clipboard.writeText(code).then(() => setLabel('Copied'), () => setLabel('Copy failed'))
+  }}><span aria-live="polite">{label}</span></button>
+}
+
 export const FencedCodeBlock = memo(function FencedCodeBlock({
   language,
   codeString,
@@ -130,13 +144,16 @@ export const FencedCodeBlock = memo(function FencedCodeBlock({
 }) {
   const codeStyle = useCodeHighlighterStyle()
   const { themeId } = useCodeTheme()
+  const card = useWebViewStyle().codeBlocks === 'card'
+  // The code theme's own ground: its colours are only readable on that, whatever the page's theme is.
+  const ground = card ? codeStyle['pre[class*="language-"]'] : undefined
   const normalized = normalizeCode(codeString)
   const cacheKey = `fence|${themeId}|${language ?? ''}|${codeString}`
   const eligible = shouldHighlightSyntax(codeString)
 
   return (
-    <div className="brumby-fenced-code" style={{ margin, borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border)' }}>
-      {language && (
+    <div className="brumby-fenced-code" style={{ margin, borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border)', background: ground?.background ?? ground?.backgroundColor, color: ground?.color }}>
+      {(language || card) && (
         <div className="brumby-fenced-code-language" style={{
           display: 'flex', alignItems: 'center', justifyContent: 'flex-end',
           padding: '3px 12px',
@@ -146,7 +163,7 @@ export const FencedCodeBlock = memo(function FencedCodeBlock({
           fontSize: 10, color: 'var(--text-3)',
           letterSpacing: '0.06em',
         }}>
-          {language}
+          {card ? <><span>{language || 'text'}</span><CopyCode code={normalized} /></> : language}
         </div>
       )}
       <CachedSyntaxElement

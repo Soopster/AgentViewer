@@ -207,7 +207,11 @@ export default function ContextComposer({ ref, value, attachments, onAttachments
       onBlur={() => { selection(); props.onBlur?.() }}
       onCompositionStart={() => { composing.current = true; props.onCompositionStart?.() }}
       onCompositionEnd={() => { composing.current = false; props.onCompositionEnd?.(); const text = nodeText(root.current!); publish(text, selection().end) }}
-      onInput={() => { if (!composing.current) { const text = nodeText(root.current!); publish(text, selection().end) } }}
+      onInput={() => { if (!composing.current) {
+        // Deleting the last character leaves a bare <br>, which would read as a line and hide the placeholder.
+        const only = root.current!.childNodes.length === 1 ? root.current!.firstChild : null
+        if (only instanceof HTMLBRElement && !only.hasAttribute('data-caret-end')) root.current!.replaceChildren()
+        const text = nodeText(root.current!); publish(text, selection().end) } }}
       onKeyUp={() => onCaretChange(nodeText(root.current!), selection().end)}
       onMouseUp={() => onCaretChange(nodeText(root.current!), selection().end)}
       onClick={event => { const chip = (event.target as HTMLElement).closest<HTMLElement>('[data-context-id]'); if (chip) setInspected(chip.dataset.contextId!) }}

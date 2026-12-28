@@ -40,6 +40,21 @@ if (process.env.WEB_CODEX_SMOKE) {
   messages[0].timestamp = new Date(start).toISOString()
   messages.at(-1).timestamp = new Date(start + 18000).toISOString()
 }
+if (process.env.WEB_PHONE_SMOKE) {
+  const call = (id, name, input, result, is_error = false) => [
+    {...messages[1], uuid:'call-'+id, message:{role:'assistant',content:[{type:'tool_use',id,name,input}]}},
+    {...messages[0], uuid:'result-'+id, message:{role:'user',content:[{type:'tool_result',tool_use_id:id,is_error,content:result}]}},
+  ]
+  messages.splice(-1, 0,
+    ...call('read', 'Read', {file_path:'example.ts'}, 'const a = 1'),
+    ...call('edit-again', 'Edit', {file_path:'example.ts',old_string:'a',new_string:'b'}, 'success'),
+    ...call('fails', 'Bash', {command:'npm run build'}, 'exit code 1', true),
+    ...call('agent', 'Agent', {description:'Check the tests',prompt:'Check the tests'}, 'All tests pass.'))
+  messages.at(-1).message.content[0].text += '\n\n```ts\nexport const answer = 42\n```\n\n| Step | Time |\n| --- | --- |\n| Build | 3s |\n| Test | 12s |'
+    + '\n\n| Provider | What it reads | How it resumes | Where it keeps history | What it cannot do yet |\n| --- | --- | --- | --- | --- |'
+    + '\n| Claude | sessions through its own SDK | with the folder it started in | in its own store on this computer | list the sessions of another machine |'
+    + '\n| Codex | threads from the app server | from a thread it keeps loaded | in its own store on this computer | |'
+}
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
 async function run() {
@@ -106,6 +121,55 @@ async function run() {
     if (process.env.QUIET_SHOTS) await page.screenshot({path:process.env.QUIET_SHOTS+'/'+name+'.png'})
   }
   await page.getByText('message 1.').first().waitFor()
+  if (process.env.WEB_PHONE_SMOKE) {
+    await choose(/^Phone/)
+    const summary = page.locator('.brumby-activity-summary summary')
+    await summary.first().waitFor()
+    assert.equal(await summary.first().innerText(), 'Listed 2 directories, ran 2 shell commands, edited 1 file', 'edits fold with commands')
+    assert.equal(await summary.nth(1).innerText(), 'Read 1 file, edited 1 file, ran 1 shell command · 1 failed', 'a failure is counted, not hidden')
+    assert.equal(await page.locator('.brumby-notice-row').innerText().then(text => text.replace(/\s+/g, ' ')), '● Background command failed', 'a notice is not drawn as a prompt')
+    await summary.first().scrollIntoViewIfNeeded()
+    await shot('phone')
+    const edges = selector => page.locator(selector).first().evaluate(node => node.getBoundingClientRect().left)
+    assert.ok(Math.abs(await edges('.brumby-activity-summary') - await edges('.brumby-web-composer-card')) < 2, 'the composer sits under the text column')
+    const code = page.locator('.brumby-fenced-code').first()
+    await code.scrollIntoViewIfNeeded()
+    assert.equal(await code.locator('.brumby-fenced-code-language > span').innerText(), 'ts')
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await code.getByRole('button', {name:'Copy'}).click()
+    await code.getByRole('button', {name:'Copied'}).waitFor()
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'export const answer = 42')
+    const tables = page.locator('.brumby-table')
+    assert.equal(await tables.nth(0).getAttribute('data-records'), null, 'a table that fits stays a grid')
+    assert.equal(await tables.nth(1).getAttribute('data-records'), 'true', 'a wide table is stacked')
+    assert.equal(await tables.nth(1).locator('td').nth(1).evaluate(cell => getComputedStyle(cell, '::before').content), '"What it reads"')
+    await tables.nth(1).scrollIntoViewIfNeeded()
+    await shot('phone-reply')
+    const editor = page.locator('.brumby-web-composer-textarea').first()
+    const send = page.locator('.brumby-web-composer-send').first()
+    const sameRow = async () => {
+      const [text, button] = [await editor.boundingBox(), await send.boundingBox()]
+      return Math.abs(text.y + text.height / 2 - button.y - button.height / 2) < 12
+    }
+    assert.ok(await sameRow(), 'an empty draft shares its row with the controls')
+    await editor.fill('A longer message that no longer fits beside the controls, so it takes the whole width.')
+    await page.waitForFunction(() => !document.querySelector('[data-one-row]'))
+    assert.ok(!await sameRow(), 'a long draft moves the controls below it')
+    await shot('phone-draft')
+    await editor.fill('')
+    await page.waitForFunction(() => document.querySelector('[data-one-row]') && document.querySelector('.brumby-context-editor:empty'))
+    await page.evaluate(() => { localStorage.setItem('theme', 'light') })
+    await page.reload()
+    await page.locator('.brumby-activity-search input').fill('Poem')
+    await page.locator('[data-session-key="claude:alpha"]').first().click()
+    await page.locator('.brumby-fenced-code').first().waitFor()
+    await shot('phone-light')
+    await page.setViewportSize({width:420, height:860})
+    await shot('phone-narrow')
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing overflows a narrow window')
+    assert.deepEqual(errors, [])
+    return
+  }
   if (process.env.WEB_CODEX_SMOKE) {
     const globalTheme = await page.evaluate(() => localStorage.getItem('theme'))
     await choose(/^Codex/)

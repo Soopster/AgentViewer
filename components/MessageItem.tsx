@@ -18,7 +18,8 @@ import { canonicalToolName, parseMcpToolName, isMcpToolName, resultToString, sum
 import { backgroundNotice } from '@/lib/transcriptVisibility'
 import { highlightCode, type CodeHighlight } from '@/lib/codeHighlight'
 import { foldedCommandSummary } from '@/lib/compactActivity'
-import { activityLogBatches, isCountableActivity, isSuccessfulActivity, streamToolStatus, isStreamActivityThread, compactStreamSummary, streamActivitySummary, isStreamFileUpdateThread, streamFileUpdateData, dedupeStreamToolThreads } from './message-item/streamModel'
+import { TranscriptTable } from './message-item/TranscriptTable'
+import { activityLogBatches, isCountableActivity, isFoldableStep, isPlainStep, isSuccessfulActivity, streamToolStatus, isStreamActivityThread, compactStreamSummary, streamActivitySummary, isStreamFileUpdateThread, streamFileUpdateData, dedupeStreamToolThreads } from './message-item/streamModel'
 import { ClaudeSystemCard } from './message-item/ClaudeSystemCard'
 
 import { AsyncQuestionCard } from './AsyncQuestionCard'
@@ -463,13 +464,7 @@ const mdComponents: Components = {
   ol: ({ children }) => <ol style={{ margin: '6px 0 12px', paddingLeft: 22, color: 'var(--text)' }}>{children}</ol>,
   li: ({ children }) => <li style={{ marginBottom: 4, lineHeight: 1.7 }}>{children}</li>,
   hr: () => <Separator className="my-4 bg-[var(--border)]" />,
-  table: ({ children }) => (
-    <div style={{ overflowX: 'auto', marginBottom: 12 }}>
-      <table style={{ borderCollapse: 'collapse', fontSize: 14, color: 'var(--text)', width: '100%' }}>
-        {children}
-      </table>
-    </div>
-  ),
+  table: ({ children }) => <TranscriptTable>{children}</TranscriptTable>,
   th: ({ children }) => (
     <th style={{ padding: '6px 14px', borderBottom: '1px solid var(--border-2)', textAlign: 'left', fontWeight: 600, color: 'var(--text-2)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 13 }}>
       {children}
@@ -5164,6 +5159,13 @@ function StreamFileUpdateRow({ thread }: { thread: ToolThread }) {
   )
 }
 
+function NoticeRow({ notice, className }: { notice: NonNullable<ReturnType<typeof backgroundNotice>>; className: string }) {
+  return <div className={className} style={{ display: 'flex', gap: '1ch' }}>
+    <span aria-hidden="true" style={{ color: notice.tone === 'dim' ? 'var(--text-3)' : `var(--${notice.tone})` }}>●</span>
+    <span>{notice.text}</span>
+  </div>
+}
+
 function StreamMessageItem({ message }: { message: ThreadedMessage }) {
   const spacing = streamDensitySpacing(use(MessageDensityContext))
   const isUserMessage = message.role === 'user'
@@ -5173,14 +5175,15 @@ function StreamMessageItem({ message }: { message: ThreadedMessage }) {
     message.blocks.filter((block): block is ToolThread => block.type === 'tool_thread'),
   )
   const countCompleted = viewStyle.toolRows === 'compact-counts' && !viewStyle.commandDigest
-  const activityThreads = toolThreads.filter(thread => isStreamActivityThread(thread) || (countCompleted && isCountableActivity(thread)))
+  const isCounted = viewStyle.foldSteps ? isFoldableStep : isCountableActivity
+  const activityThreads = toolThreads.filter(thread => isStreamActivityThread(thread) || (countCompleted && isCounted(thread)))
   const failures = countCompleted ? activityThreads.filter(thread => thread.result?.is_error).length : 0
   const [showCommands, setShowCommands] = useViewFold(false)
   const conciseCommands = viewStyle.toolRows === 'command-previews' && viewStyle.mutedTools
   const counts = viewStyle.toolRows === 'compact-counts'
   const activityLog = viewStyle.toolRows === 'activity-log'
   const collapseCommands = (activityLog || counts || viewStyle.commandDigest ? activityThreads.length > 0 : conciseCommands && activityThreads.length > 1)
-    && activityThreads.every(countCompleted ? isCountableActivity : isSuccessfulActivity)
+    && activityThreads.every(countCompleted ? isCounted : isSuccessfulActivity)
   const summary = !collapseCommands ? '' : counts ? compactStreamSummary(activityThreads) : streamActivitySummary(activityThreads)
   const lastActivity = activityThreads.at(-1)
   const digest = viewStyle.commandDigest && collapseCommands && lastActivity
@@ -5196,10 +5199,7 @@ function StreamMessageItem({ message }: { message: ThreadedMessage }) {
   const turnDurations = use(TurnDurationContext)
   const hydrated = use(HydrationContext)
   const notice = viewStyle.noticeMarkers ? backgroundNotice(message) : undefined
-  if (notice) return <div className="brumby-stream-message" style={{ display: 'flex', gap: '1ch' }}>
-    <span aria-hidden="true" style={{ color: notice.tone === 'dim' ? 'var(--text-3)' : `var(--${notice.tone})` }}>●</span>
-    <span>{notice.text}</span>
-  </div>
+  if (notice) return <NoticeRow notice={notice} className="brumby-stream-message" />
   const thoughts = viewStyle.thinking === 'duration' ? message.blocks.filter(block => block.type === 'thinking') : []
   if (!thoughts.length && textBlocks.length === 0 && toolThreads.length === 0) return null
 
@@ -5256,7 +5256,7 @@ function StreamMessageItem({ message }: { message: ThreadedMessage }) {
                   : <>{showCommands ? '▾' : '▸'} {activityThreads.length} tool calls · {summary}</>}
               </button>
             ) : activityThreads.length > 1 ? <StreamActivitySummaryRow threads={activityThreads} /> : null}
-            {toolThreads.filter(thread => !collapseCommands || showCommands || !(countCompleted ? isCountableActivity(thread) : isStreamActivityThread(thread))).map((thread, index) => (
+            {toolThreads.filter(thread => !collapseCommands || showCommands || !(countCompleted ? isCounted(thread) : isStreamActivityThread(thread))).map((thread, index) => (
               isStreamFileUpdateThread(thread)
                 ? <StreamFileUpdateRow key={thread.toolUse.id ?? `${thread.toolUse.name}:${index}`} thread={thread} />
                 : <StreamToolRow
@@ -5532,11 +5532,17 @@ function useDiffPresentation(): [PierreDiffPresentation, PierreDiffStyle, () => 
   return [presentation, diffStyle, toggleDiffStyleOverride]
 }
 
-function activityBlocks(blocks: ThreadedBlock[], group: boolean, toolsOpen: boolean) {
+function activityBlocks(blocks: ThreadedBlock[], group: boolean, toolsOpen: boolean, everyStep: boolean) {
+  const folds = everyStep ? isFoldableStep : isSuccessfulActivity
   const nodes: React.ReactNode[] = []
   for (let i = 0; i < blocks.length;) {
     const block = blocks[i]
-    if (!isSuccessfulActivity(block)) {
+    if (everyStep && isPlainStep(block) && !isFoldableStep(block)) {
+      nodes.push(<StreamToolRow key={(block as ToolThread).toolUse.id} thread={block} />)
+      i++
+      continue
+    }
+    if (!folds(block)) {
       nodes.push(renderBlock(block, i++))
       continue
     }
@@ -5544,16 +5550,18 @@ function activityBlocks(blocks: ThreadedBlock[], group: boolean, toolsOpen: bool
     i++
     while (group && i < blocks.length) {
       const next = blocks[i]
-      if (!isSuccessfulActivity(next)) break
+      if (!folds(next)) break
       threads.push(next)
       i++
     }
-    const rows = threads.map(thread => <StreamToolRow key={thread.toolUse.id} thread={thread} />)
-    if (threads.length === 1) nodes.push(rows[0])
+    const rows = threads.map(thread => isStreamFileUpdateThread(thread)
+      ? <StreamFileUpdateRow key={thread.toolUse.id} thread={thread} /> : <StreamToolRow key={thread.toolUse.id} thread={thread} />)
+    const failed = threads.filter(thread => thread.result?.is_error).length
+    if (threads.length === 1 && !everyStep) nodes.push(rows[0])
     else {
       const commands = threads.every(thread => canonicalToolName(thread.toolUse.name) === 'Bash')
-      nodes.push(<details className="brumby-activity-summary" open={toolsOpen} key={block.toolUse.id}>
-        <summary>{commands ? `Ran ${threads.length} commands` : `Completed ${threads.length} tool calls`}</summary>
+      nodes.push(<details className="brumby-activity-summary" data-failed={failed > 0 || undefined} open={toolsOpen} key={block.toolUse.id}>
+        <summary>{everyStep ? <>{compactStreamSummary(threads)}{failed ? <> · <span style={{ color: 'var(--red)' }}>{failed} failed</span></> : null}</> : commands ? `Ran ${threads.length} commands` : `Completed ${threads.length} tool calls`}</summary>
         {rows}
       </details>)
     }
@@ -5567,7 +5575,7 @@ function MessageItemInner({ message, showSession }: { message: ThreadedMessage; 
   const turnDurationMs = turnDurations?.get(message.uuid)
   const dc = use(MessageDensityContext)
   const viewMode = use(ViewModeContext)
-  const { groupActivity = false, compactTools, attachmentLabels, foldDefault } = useWebViewStyle()
+  const { groupActivity = false, compactTools, attachmentLabels, foldDefault, foldSteps = false, noticeMarkers } = useWebViewStyle()
   const toolsOpen = foldDefault === 'tools-open' || foldDefault === 'expand-all' || viewMode === 'full'
   const displayBlocks = attachmentLabels && message.role === 'user'
     ? message.blocks.map(block => block.type === 'text' ? { ...block, text: labelPromptImages(block.text) } : block)
@@ -5617,6 +5625,9 @@ function MessageItemInner({ message, showSession }: { message: ThreadedMessage; 
     return <StreamMessageItem message={message} />
   }
 
+  const notice = noticeMarkers ? backgroundNotice(message) : undefined
+  if (notice) return <NoticeRow notice={notice} className="brumby-notice-row" />
+
   return (
     <SessionContext.Provider value={message.sessionId}>
     <div className={`msg msg--${message.role}`} data-subagent={message.origin?.kind?.startsWith('subagent:') || undefined} style={{ display: 'flex', gap: dc.dotGap, marginBottom: dc.msgGap }}>
@@ -5637,7 +5648,7 @@ function MessageItemInner({ message, showSession }: { message: ThreadedMessage; 
       {/* Right column */}
       <div className="msg-body" style={{ flex: 1, minWidth: 0 }}>
         {/* Label row */}
-        <div className="msg-label" data-essential={message.aborted || message.resumeReason || message.subagentRetry || message.origin?.kind || showSession || message.role === 'system' || undefined} style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: dc.labelGap }}>
+        <div className="msg-label" data-essential={message.aborted || message.resumeReason || message.subagentRetry || message.origin?.kind || showSession || message.role === 'system' || undefined} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 10px', marginBottom: dc.labelGap }}>
           <span
             style={{
               fontSize: 12,
@@ -5676,6 +5687,7 @@ function MessageItemInner({ message, showSession }: { message: ThreadedMessage; 
           )}
           {message.timestamp && (
             <span
+              className="msg-meta"
               style={{
                 fontFamily: "'IBM Plex Mono', monospace",
                 fontSize: 11,
@@ -5687,6 +5699,7 @@ function MessageItemInner({ message, showSession }: { message: ThreadedMessage; 
           )}
           {message.usage && (
             <span
+              className="msg-meta"
               style={{
                 fontFamily: "'IBM Plex Mono', monospace",
                 fontSize: 11,
@@ -5707,6 +5720,7 @@ function MessageItemInner({ message, showSession }: { message: ThreadedMessage; 
           )}
           {turnDurationMs != null && turnDurationMs > 0 && (
             <span
+              className="msg-meta"
               title="Elapsed time for this turn"
               style={{
                 fontFamily: "'IBM Plex Mono', monospace",
@@ -5831,7 +5845,7 @@ function MessageItemInner({ message, showSession }: { message: ThreadedMessage; 
 
         {/* Content blocks */}
         <div className="msg-blocks" style={{ display: 'flex', flexDirection: 'column', gap: dc.blockGap }}>
-          {compactTools || groupActivity ? activityBlocks(displayBlocks, groupActivity, toolsOpen) : displayBlocks.map(renderBlock)}
+          {compactTools || groupActivity ? activityBlocks(displayBlocks, groupActivity, toolsOpen, foldSteps) : displayBlocks.map(renderBlock)}
         </div>
       </div>
     </div>

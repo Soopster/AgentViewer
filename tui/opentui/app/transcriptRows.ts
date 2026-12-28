@@ -448,7 +448,7 @@ function projectTranscriptCards(cards: TuiTranscriptCard[], spec: ViewSpec): Tui
   }
   if (spec.groupActivity || (spec.flow === 'stream' && spec.toolRows === 'compact-counts')) {
     if (!spec.groupActivity) return merged.filter(card => !isStreamGhostCard(card))
-    return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => compactActivityKind(card, spec.toolRows === 'compact-counts') !== null)
+    return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => compactActivityKind(card, spec.toolRows === 'compact-counts', spec.foldSteps) !== null)
   }
   if (spec.flow === 'stream' && spec.toolRows === 'tree-previews') {
     return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => card.category === 'technical' && !isThinkingOnlyCard(card))
@@ -477,11 +477,13 @@ function canSummarizeActivity(card: TuiTranscriptCard): boolean {
   return !card.pending && hasActivityLogHeader(card) && streamToolCardMarker(card) === '●'
 }
 
-function compactActivityKind(card: TuiTranscriptCard, includeFailures = false): CompactActivityKind | null {
-  if (card.pending || !hasActivityLogHeader(card)) return null
+function compactActivityKind(card: TuiTranscriptCard, includeFailures = false, everyStep = false): CompactActivityKind | null {
+  if (card.pending) return null
   const marker = streamToolCardMarker(card)
   if (marker !== '●' && !(includeFailures && marker === '×')) return null
-  if (card.fileEdits?.length || hasCardPatch(card) || (card.toolNames?.length ?? 0) > 1) return null
+  if ((card.toolNames?.length ?? 0) > 1) return null
+  if (everyStep && !card.subagentDepth && (card.category === 'diff' || card.fileEdits?.length || hasCardPatch(card))) return 'edit'
+  if (!hasActivityLogHeader(card) || card.fileEdits?.length || hasCardPatch(card)) return null
   const name = card.toolNames?.[0] ?? streamToolSummaryName(card)
   const key = normalizedToolKey(name)
   if (['ls', 'list_dir', 'list_directory', 'listdirectory'].includes(key)) return 'directory'
@@ -494,16 +496,22 @@ function compactActivityKind(card: TuiTranscriptCard, includeFailures = false): 
     case 'Read': return 'read'
     case 'Grep':
     case 'Glob': return 'search'
-    default: return null
+    case 'Agent':
+    case 'TodoWrite':
+    case 'ExitPlanMode': return null
+    default: return everyStep ? 'tool' : null
   }
 }
 
-export function compactActivitySummary(cards: TuiTranscriptCard[]): string | null {
+export function compactActivitySummary(cards: TuiTranscriptCard[], everyStep = false): string | null {
   const counts = new Map<CompactActivityKind, number>()
+  const edited = new Set<string>()
   for (const card of cards) {
-    const kind = compactActivityKind(card, true)
+    const kind = compactActivityKind(card, true, everyStep)
     if (!kind) return null
-    counts.set(kind, (counts.get(kind) ?? 0) + 1)
+    // One file edited three times is one file.
+    for (const edit of kind === 'edit' ? card.fileEdits ?? [] : []) edited.add(edit.path)
+    counts.set(kind, kind === 'edit' && edited.size ? edited.size : (counts.get(kind) ?? 0) + 1)
   }
   return formatActivityCounts(counts) || null
 }

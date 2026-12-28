@@ -14,6 +14,8 @@ export type TranscriptWindowPosition = {
   searchQuery?: string
   searchMatchIndex?: number
   scrollbackExpanded?: boolean
+  /** The view `scrollbackExpanded` and the toggled keys were chosen in; no other view inherits them. */
+  expansionView?: string
   scrollbackToggledKeys?: string[]
   presentationExpandedKeys?: string[]
   /** Lightweight windows: how many persisted cards are loaded from the tail. */

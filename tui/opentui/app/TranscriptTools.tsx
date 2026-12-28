@@ -101,7 +101,7 @@ export function TranscriptTools({ card, toolCards, theme, width, viewStyle, synt
   const treePreview = treePreviews ? treeActivityPreview(toolCards) : null
   const toolHint = treePreview && viewStyle.toolHints ? [{ text: ' (click to expand)', fg: theme.dim }] : []
   const commandPreview = commandPreviews ? commandActivityPreview(toolCards, theme) : null
-  const compactSummary = compactCounts ? compactActivitySummary(toolCards) : null
+  const compactSummary = compactCounts ? compactActivitySummary(toolCards, viewStyle.foldSteps) : null
   const runningTool = compactCounts && toolCards.length === 1 && toolCards[0].pending
     ? toolCards[0] : null
   const activityRows = (activityLog || compactCounts && operationFailed)

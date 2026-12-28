@@ -233,6 +233,9 @@ type ComposerShellProps = {
   setRollbackPreview: Dispatch<SetStateAction<RollbackPreview | null>>
 }
 
+/** A longer draft gets the whole width, with the controls under it. */
+const ONE_ROW_DRAFT = 60
+
 export function ComposerShell(props: ComposerShellProps) {
   const disabledPlugins = useDisabledPlugins()
   const style = useWebViewStyle()
@@ -397,6 +400,7 @@ export function ComposerShell(props: ComposerShellProps) {
   return (
     !isProject && !composerCollapsed && <div
         data-compact-composer={compact}
+        data-one-row={(compact && style.singleRowComposer && inputText.length <= ONE_ROW_DRAFT && !inputText.includes('\n')) || undefined}
         className="brumby-web-composer-shell"
         onDragEnter={handleComposerDragEnter}
         onDragOver={handleComposerDragOver}

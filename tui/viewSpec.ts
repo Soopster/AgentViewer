@@ -172,6 +172,13 @@ export type ViewSpec = {
   paddedPrompts: boolean
   terminalCode: boolean
   innerTables: boolean
+  /** Fenced code: as the renderer always drew it, or on a panel under its language. */
+  codeBlocks: 'plain' | 'card'
+  /** `records` gives each row a panel of labelled values; `auto` does that only when the columns would be too narrow. */
+  tableLayout: 'grid' | 'records' | 'auto'
+  /** File edits and every other finished tool join the counted summary. */
+  foldSteps: boolean
+  singleRowComposer: boolean
   focusStripe: boolean
   insetPanels: boolean
   hideToolbar: boolean
@@ -418,7 +425,7 @@ export type ViewSpec = {
 export type ViewSpecKey = keyof ViewSpec
 
 /** What a card needs of a view. Identity is stable per spec (see `viewCardStyle`). */
-export type ViewCardStyle = Pick<ViewSpec, 'commandDigest' | 'noticeMarkers' | 'detailedEdits' | 'neutralEmphasis' | 'terminalText' | 'paddedPrompts' | 'limitBubbles' | 'attachmentLabels' | 'tightTools' | 'mutedTools' | 'promptShape' | 'iconSet' | 'messageLayout' | 'promptMarker' | 'replyMarker' | 'markerColor' | 'promptBand' | 'promptRule'
+export type ViewCardStyle = Pick<ViewSpec, 'foldSteps' | 'commandDigest' | 'noticeMarkers' | 'detailedEdits' | 'neutralEmphasis' | 'terminalText' | 'paddedPrompts' | 'limitBubbles' | 'attachmentLabels' | 'tightTools' | 'mutedTools' | 'promptShape' | 'iconSet' | 'messageLayout' | 'promptMarker' | 'replyMarker' | 'markerColor' | 'promptBand' | 'promptRule'
   | 'userBold' | 'thinking' | 'toolRows' | 'activityMarker' | 'turnRuleGlyph' | 'diffMarkers' | 'toolHints' | 'timeFormat' | 'toolColors' | 'toolLabels' | 'cardBorder' | 'promptRuleStyle' | 'taskMarkers' | 'tableBorder' | 'hangIndent' | 'cardGap' | 'markerAccent' | 'proseColumns' | 'toolWidth' | 'cursorMarker' | 'cardCursorMarker' | 'cardSelectedMarker' | 'thinkingFold' | 'truncationMarker' | 'treeConnector' | 'statusOkMarker' | 'statusFailedMarker' | 'statusWarnMarker' | 'agentToolMarker' | 'agentRunningMarker' | 'agentFailedMarker' | 'agentUserMarker' | 'agentReplyMarker' | 'promptTimestamps' | 'replyTimestamps' | 'diffPreview' | 'textWidth'> & {
   /** Turn rules drawn between messages (false drops `turn` landmarks; `break` gaps stay). */
   turnRules: boolean
@@ -430,6 +437,7 @@ export type ViewCardStyle = Pick<ViewSpec, 'commandDigest' | 'noticeMarkers' | '
 // These presentation options have the same meaning on every base, including plugin views.
 export const PRESENTATION_DEFAULTS = {
   groupImportedTools: false, terminalText: false, paddedPrompts: false, hideToolbar: false, terminalComposer: false, terminalSessionTitle: false, commandDigest: false, timingBeforeReply: false, noticeMarkers: false, detailedEdits: false, neutralEmphasis: false, detailedStrip: false, stripClock: false, stripHost: false, hideIdleStatus: false, hidePrBanner: false,
+  codeBlocks: 'plain', tableLayout: 'grid', foldSteps: false, singleRowComposer: false,
   terminalCode: false, innerTables: false, focusStripe: true, insetPanels: false,
   historyBottom: false,
   neutralSelection: false,
@@ -501,6 +509,44 @@ const TERMINAL_READER: ViewSpec = {
   cardGap: 'tight', mutedTools: true, tightTools: true, attachmentLabels: true, replyMarker: '•', markerColor: 'plain',
 }
 
+const QUIET: ViewSpec = {
+  ...SCROLLBACK_CLI,
+  iconToolbar: true, reviewTabs: true, activitySidebar: true, sessionCards: true, sidebarFooter: 'hidden',
+  groupActivity: true, compactComposer: true, systemTypography: true, usageBanner: true,
+  historyBottom: true,
+  neutralSelection: true,
+  providerIcons: true,
+  limitBubbles: true,
+  attachmentLabels: true,
+  tightTools: true,
+  mutedTools: true,
+  singlePaneTitle: false,
+  currentTarget: false,
+  briefHints: true,
+  viewTheme: 'canvas-black',
+  centerWelcome: true,
+  compactHeader: true,
+  centeredWidth: '736',
+  selectedTab: 'filled',
+  proseSize: '15',
+  proseLeading: '1.65',
+  compactTools: true,
+  messageLayout: 'bubbles', promptBand: 'surface', timeMarkers: false, turnBoundaries: 'none',
+  liveReasoning: true, completedTurnHint: false, proseColumns: '80', cardGap: 'loose',
+  composerWidth: 'reader', stripHints: false, stripBadge: 'off', stripLabels: 'short', stripCost: false,
+  stripGit: 'branch', tabStyle: 'minimal', tabTitle: 'title', tabStripFill: 'bg', transcriptFill: 'bg',
+  borders: false, scrollbar: 'hidden', stickyHeaders: false, toolRows: 'compact-counts',
+}
+/** The phone app's look (mobile/src/api/look.ts), made only of settings any view can use. */
+const PHONE: ViewSpec = {
+  ...QUIET, viewTheme: null,
+  foldSteps: true, diffPreview: false, showThinking: false, noticeMarkers: true,
+  codeBlocks: 'card', tableLayout: 'auto',
+  singleRowComposer: true, composerRadius: '24', composerBorder: 'rounded',
+  proseSize: '16', tableBorder: 'rounded', cardBorder: 'rounded',
+  transcriptWidth: 'centered', proseColumns: '100', cardGap: 'tight', tightTools: false,
+}
+
 /**
  * Every built-in view in one table, in menu order: its name, one line for the
  * menu and its spec. The label, menu, description, validation and base lists
@@ -522,34 +568,9 @@ const BUILTIN_VIEWS: readonly { readonly id: TuiTranscriptView; readonly label: 
   { id: 'chat', label: 'Chat', description: 'Composer flows inline with the conversation, no dock',
     spec: { ...STREAM, composer: 'inline', readerHeader: true, idleTicker: false, liveReasoning: true, completedTurnHint: false } },
   { id: 'quiet', label: 'Quiet', description: 'Centered conversation with right-aligned prompts and a compact dock',
-    spec: {
-      ...SCROLLBACK_CLI,
-      iconToolbar: true, reviewTabs: true, activitySidebar: true, sessionCards: true, sidebarFooter: 'hidden',
-      groupActivity: true, compactComposer: true, systemTypography: true, usageBanner: true,
-      historyBottom: true,
-      neutralSelection: true,
-      providerIcons: true,
-      limitBubbles: true,
-      attachmentLabels: true,
-      tightTools: true,
-      mutedTools: true,
-      singlePaneTitle: false,
-      currentTarget: false,
-      briefHints: true,
-      viewTheme: 'canvas-black',
-      centerWelcome: true,
-      compactHeader: true,
-      centeredWidth: '736',
-      selectedTab: 'filled',
-      proseSize: '15',
-      proseLeading: '1.65',
-      compactTools: true,
-      messageLayout: 'bubbles', promptBand: 'surface', timeMarkers: false, turnBoundaries: 'none',
-      liveReasoning: true, completedTurnHint: false, proseColumns: '80', cardGap: 'loose',
-      composerWidth: 'reader', stripHints: false, stripBadge: 'off', stripLabels: 'short', stripCost: false,
-      stripGit: 'branch', tabStyle: 'minimal', tabTitle: 'title', tabStripFill: 'bg', transcriptFill: 'bg',
-      borders: false, scrollbar: 'hidden', stickyHeaders: false, toolRows: 'compact-counts',
-    } },
+    spec: QUIET },
+  { id: 'phone', label: 'Phone', description: 'The phone app’s look: prompt bubbles, one line per run of steps, code and wide tables as cards',
+    spec: PHONE },
   { id: 'transcript', label: 'Transcript', description: 'One continuous transcript, a rule per message',
     spec: {
     ...STREAM, agentCards: 'none', readerHeader: true, idleTicker: true, liveReasoning: true, completedTurnHint: false,
@@ -678,7 +699,7 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'chevron', label: '▾ ○' }, { value: 'triangle', label: '▾ ▸' }, { value: 'sign', label: '- +' }, { value: 'circle', label: '● ○' }] },
   { key: 'showClaudeSummaries', section: 'Content', label: 'Claude summaries', help: 'Show standalone Claude thinking text as progress summaries.', options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
   { key: 'showBackgroundNotifications', section: 'Content', label: 'Background notices', help: 'Show task notifications, including completed and failed background commands.', options: [{ value: true, label: 'shown' }, { value: false, label: 'hidden' }] },
-  { key: 'noticeMarkers', section: 'Content', label: 'Task status dots', help: 'Show background notices as stream rows with green dots for completed tasks and red dots for failures.', options: ON_OFF },
+  { key: 'noticeMarkers', section: 'Content', label: 'Task status dots', help: 'Show background notices as rows of their own, with green dots for completed tasks and red dots for failures.', options: ON_OFF },
   { key: 'turnBoundaries', section: 'Content', label: 'Turn boundaries', help: 'What separates one turn from the next.',
     options: [{ value: 'rules', label: 'rules' }, { value: 'summary-only', label: 'summary rules' }, { value: 'summary-line', label: 'summary line' }, { value: 'varied-line', label: 'varied verb and weekday' }, { value: 'timed-line', label: 'duration and time' }, { value: 'gaps', label: 'blank gaps' }, { value: 'none', label: 'none' }] },
   { key: 'turnRuleGlyph', section: 'Content', label: 'Turn rule glyph', help: 'The line drawn between turns and around a compaction notice.',
@@ -728,6 +749,7 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'none', label: 'none' }, { value: 'stream', label: 'activity' }, { value: 'agents', label: 'agent groups' }] },
   { key: 'groupActivity', section: 'Tools', label: 'Group successful tools', help: 'Fold adjacent commands, searches and reads into an expandable summary.', options: ON_OFF },
   { key: 'groupImportedTools', section: 'Tools', label: 'Group imported tools', help: 'Summarize repeated successful tool notices in transferred history. Failures stay visible.', options: ON_OFF },
+  { key: 'foldSteps', section: 'Tools', label: 'Fold every step', help: 'Count file edits and other finished tools in the one-line summary, not only commands, searches and reads. Sub-agents and questions stay visible.', options: ON_OFF },
   { key: 'commandDigest', section: 'Tools', label: 'Last command summary', help: 'Fold successful stream activity into one expandable line showing the last command.', options: ON_OFF },
   { key: 'compactTools', section: 'Tools', label: 'Compact tool rows', webOnly: true, help: 'Use single-line disclosures for completed tools and reasoning.', options: ON_OFF },
   { key: 'tightTools', section: 'Tools', label: 'Tight tool spacing', help: 'Reduce space between tool rows while keeping message spacing.', options: ON_OFF },
@@ -784,6 +806,7 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
     options: [{ value: 'docked', label: 'docked' }, { value: 'inline', label: 'inline' }] },
   { key: 'terminalComposer', section: 'Composer', label: 'Terminal input', help: 'Use a prompt band (choose rules for horizontal borders) and a two-line footer with the working path.', options: ON_OFF },
   { key: 'compactComposer', section: 'Composer', label: 'Compact composer', help: 'Keep the dock compact and combine model and effort controls on the web.', options: ON_OFF },
+  { key: 'singleRowComposer', section: 'Composer', label: 'One-row composer', webOnly: true, help: 'Keep the message and its controls on one row while the draft is short.', options: ON_OFF },
   { key: 'composerTitle', section: 'Composer', label: 'Dock title', help: 'Who the draft goes to, on the dock\'s border.', options: ON_OFF },
   { key: 'composerSize', section: 'Composer', label: 'Dock height', help: 'Grow with the draft from the smallest dock, or keep a compact or tall floor.',
     options: [{ value: 'auto', label: 'grow' }, { value: 'compact', label: 'compact' }, { value: 'tall', label: 'tall' }] },
@@ -970,6 +993,10 @@ export const VIEW_SPEC_FIELDS: readonly ViewSpecField[] = [
   { key: 'proseSize', section: 'Text', label: 'Prose size', webOnly: true, help: 'Set transcript text size in pixels. Code keeps its own font.', options: [{ value: 'auto', label: 'auto' }, { value: '13', label: '13' }, { value: '14', label: '14' }, { value: '15', label: '15' }, { value: '16', label: '16' }, { value: '18', label: '18' }] },
   { key: 'proseLeading', section: 'Text', label: 'Line spacing', webOnly: true, help: 'Line height for transcript prose.', options: [{ value: 'auto', label: 'auto' }, { value: '1.35', label: '1.35' }, { value: '1.5', label: '1.5' }, { value: '1.65', label: '1.65' }, { value: '1.8', label: '1.8' }] },
   { key: 'neutralEmphasis', section: 'Text', label: 'Neutral emphasis', help: 'Keep bold text and bullets bright and use cyan for inline code.', options: ON_OFF },
+  { key: 'codeBlocks', section: 'Text', label: 'Code blocks', help: 'Draw fenced code as before, or on a panel headed by its language. On the web the panel has a copy button.',
+    options: [{ value: 'plain', label: 'plain' }, { value: 'card', label: 'card' }] },
+  { key: 'tableLayout', section: 'Text', label: 'Table layout', help: 'A grid, a panel of labelled values for each row, or panels only when the columns would be too narrow to read.',
+    options: [{ value: 'grid', label: 'grid' }, { value: 'records', label: 'records' }, { value: 'auto', label: 'records when narrow' }] },
   { key: 'terminalCode', section: 'Text', label: 'Terminal code blocks', help: 'Show unboxed Markdown code without a language bar. Use green keywords and amber strings in the terminal.', options: ON_OFF },
   { key: 'taskMarkers', section: 'Text', label: 'Task checkboxes', help: 'How a markdown task list draws done and open items.',
     options: [{ value: 'box', label: '☑ ☐' }, { value: 'brackets', label: '[x] [ ]' }, { value: 'circles', label: '● ○' }] },
@@ -1153,6 +1180,7 @@ export function viewSpecDisabledReason(spec: ViewSpec, key: ViewSpecKey): string
     case 'tightTools':
     case 'mutedTools':
     case 'commandDigest':
+    case 'foldSteps':
     case 'groupActivity':
     case 'diffPreview':
     case 'detailedEdits':
@@ -1160,7 +1188,10 @@ export function viewSpecDisabledReason(spec: ViewSpec, key: ViewSpecKey): string
     case 'diffLayout':
       if (key === 'toolWidth' && !stream) return 'Choose stream in Message flow.'
       if (toolsHidden) return 'Set Show to everything or no system rows.'
-      return key !== 'showToolCalls' && spec.showToolCalls === false ? 'Show Tool calls.' : null
+      if (key !== 'showToolCalls' && spec.showToolCalls === false) return 'Show Tool calls.'
+      return key === 'foldSteps' && !spec.groupActivity ? 'Turn on Group successful tools.' : null
+    case 'singleRowComposer':
+      return !spec.compactComposer ? 'Turn on Compact composer.' : null
     case 'composerTitle':
       return spec.compactComposer ? 'Turn off Compact composer.' : null
     case 'terminalSessionTitle':
@@ -1374,7 +1405,7 @@ export function viewCardStyle(spec: ViewSpec): ViewCardStyle {
   let style = cardStyleCache.get(spec)
   if (!style) {
     style = {
-      commandDigest: spec.commandDigest, noticeMarkers: spec.noticeMarkers, detailedEdits: spec.detailedEdits, neutralEmphasis: spec.neutralEmphasis, terminalText: spec.terminalText, paddedPrompts: spec.paddedPrompts, limitBubbles: spec.limitBubbles, attachmentLabels: spec.attachmentLabels, tightTools: spec.tightTools, mutedTools: spec.mutedTools,
+      foldSteps: spec.foldSteps, commandDigest: spec.commandDigest, noticeMarkers: spec.noticeMarkers, detailedEdits: spec.detailedEdits, neutralEmphasis: spec.neutralEmphasis, terminalText: spec.terminalText, paddedPrompts: spec.paddedPrompts, limitBubbles: spec.limitBubbles, attachmentLabels: spec.attachmentLabels, tightTools: spec.tightTools, mutedTools: spec.mutedTools,
       promptShape: spec.promptShape, iconSet: spec.transcriptIconSet ?? spec.iconSet, messageLayout: spec.messageLayout, promptMarker: spec.promptMarker, replyMarker: spec.replyMarker, markerColor: spec.markerColor, promptBand: spec.promptBand,
       promptRule: spec.promptRule, userBold: spec.userBold, thinking: spec.thinking, toolRows: spec.toolRows,
       activityMarker: spec.activityMarker, turnRuleGlyph: spec.turnRuleGlyph, diffMarkers: spec.diffMarkers, toolHints: spec.toolHints,

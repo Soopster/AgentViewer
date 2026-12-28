@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createTextAttributes, StyledText, treeSitterToTextChunks, type CliRenderer, type MouseEvent, type SyntaxStyle, type TextChunk } from '@opentui/core'
+import { createTextAttributes, StyledText, TextAttributes, treeSitterToTextChunks, type CliRenderer, type MouseEvent, type SyntaxStyle, type TextChunk } from '@opentui/core'
 import { useRenderer } from '@opentui/react'
 import type { SelectableMarkdownProps } from './SelectableMarkdown'
 import type { MarkdownBlock } from './markdownBlocks'
@@ -9,7 +9,8 @@ import { prepareMarkdownCode } from './markdownCodeClient'
 import { VirtualTranscriptRows } from './VirtualTranscriptRows'
 import { useWindowSnapshot, useWindowVisible } from './windowActivity'
 import './MarkdownTableSelection'
-import { markdownInnerTables, markdownTableBorder, markdownTableRules } from './markdownGlyphs'
+import { markdownInnerTables, markdownPanels, markdownTableBorder, markdownTableRules } from './markdownGlyphs'
+import { drawsRecords, PANEL_PADDING, recordLabelWidth } from './markdownPanels'
 import type { MarkdownTableCell, MarkdownTableSelection } from './MarkdownTableSelection'
 
 function inlineStyle(style: SyntaxStyle, scope: string) {
@@ -37,7 +38,18 @@ function CodeSlice({ chunk, ...props }: SelectableMarkdownProps & { chunk: Markd
     fg={props.fg} width={props.width} wrapMode="word" selectable {...props.selectionColors} />
 }
 
-export function MarkdownCode({ block, ...props }: SelectableMarkdownProps & { block: MarkdownBlock & { code: NonNullable<MarkdownBlock['code']> } }) {
+type CodeProps = SelectableMarkdownProps & { block: MarkdownBlock & { code: NonNullable<MarkdownBlock['code']> } }
+
+export function MarkdownCode(props: CodeProps) {
+  const { codeBlocks, theme } = markdownPanels()
+  if (codeBlocks !== 'card' || !theme) return <MarkdownCodeRows {...props} />
+  return <box width={props.width} flexDirection="column" backgroundColor={theme.surface2} paddingX={1}>
+    <text fg={theme.muted} height={1} wrapMode="none" selectable={false} content={props.block.code.language || 'text'} />
+    <MarkdownCodeRows {...props} width={Math.max(1, props.width - PANEL_PADDING)} />
+  </box>
+}
+
+function MarkdownCodeRows({ block, ...props }: CodeProps) {
   const visible = useWindowVisible()
   const [loaded, setLoaded] = useState<{ source: object; chunks: MarkdownCodeChunk[] | null } | null>(null)
   useEffect(() => {
@@ -73,7 +85,33 @@ export function MarkdownList({ block, renderBody, ...props }: SelectableMarkdown
     }} />
 }
 
-export function MarkdownTable({ block, ...props }: SelectableMarkdownProps & { block: MarkdownBlock & { table: NonNullable<MarkdownBlock['table']> } }) {
+type TableProps = SelectableMarkdownProps & { block: MarkdownBlock & { table: NonNullable<MarkdownBlock['table']> } }
+
+export function MarkdownTable(props: TableProps) {
+  const { tableLayout } = markdownPanels()
+  return props.block.table.rows.length > 1 && drawsRecords(tableLayout, props.block.table.widths, props.width)
+    ? <MarkdownRecords {...props} /> : <MarkdownGrid {...props} />
+}
+
+function MarkdownRecords({ block, ...props }: TableProps) {
+  const { theme } = markdownPanels()
+  const [header, ...rows] = block.table.rows
+  const labels = header!.cells.map(cell => cell.spans.map(span => span.text).join(''))
+  const labelWidth = recordLabelWidth(labels, props.width - PANEL_PADDING)
+  const valueWidth = Math.max(1, props.width - PANEL_PADDING - labelWidth)
+  return <VirtualTranscriptRows rows={rows} threshold={0} rowKey={row => row.key}
+    documentKey={`${props.documentKey}:${block.key}:records`} geometryKey={`records:${props.width}`}
+    estimateHeight={row => row.cells.reduce((sum, cell) => sum + Math.ceil(cell.width / valueWidth), row.last ? 0 : 1)}
+    renderRow={row => <box flexDirection="column" width={props.width} backgroundColor={theme?.surface2} paddingX={1} marginBottom={row.last ? 0 : 1}>
+      {row.cells.map((cell, index) => cell.spans.some(span => span.text.trim()) ? <box key={index} flexDirection="row">
+        <text content={labels[index]} fg={theme?.muted} width={labelWidth} paddingRight={1} flexShrink={0} wrapMode="word" selectable {...props.selectionColors} />
+        <text content={new StyledText(inlineChunks(cell.spans, props.syntaxStyle, false))} fg={props.fg} width={valueWidth}
+          attributes={index ? 0 : TextAttributes.BOLD} wrapMode="word" selectable {...props.selectionColors} />
+      </box> : null)}
+    </box>} />
+}
+
+function MarkdownGrid({ block, ...props }: TableProps) {
   const renderer = useRenderer()
   const subscribe = useCallback((listener: () => void) => subscribeCapabilities(renderer, listener), [renderer])
   const snapshot = useCallback(() => renderer.capabilities?.hyperlinks === true, [renderer])

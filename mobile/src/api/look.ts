@@ -78,7 +78,8 @@ export function viewChoices(machine: string, saved: SavedViews): ViewChoice[] {
     { id: PHONE_VIEW, label: 'Phone', text: 'Bubbles and folded steps, made for this screen', yours: false, look: PHONE_LOOK },
     ...saved.views.map(view => ({ id: `${machine}:${view.id}`, label: view.name, text: `Yours, based on ${TRANSCRIPT_VIEW_DISPLAY_NAMES[view.base]}`, yours: true, look: lookOf(customViewSpec(view)) })),
     // Engineering is Stream inside a desktop workspace, which a phone has no room for.
-    ...VIEW_SPEC_BASES.map(id => ({
+    // The computers' own Phone view is this app's look drawn for a desk, so it is not offered twice.
+    ...VIEW_SPEC_BASES.filter(id => id !== PHONE_VIEW).map(id => ({
       id, label: TRANSCRIPT_VIEW_DISPLAY_NAMES[id], text: TRANSCRIPT_VIEW_DESCRIPTIONS[id], yours: false, look: lookOf(builtinViewSpec(id, saved.builtins)),
     })),
   ]

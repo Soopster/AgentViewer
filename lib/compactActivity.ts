@@ -1,6 +1,6 @@
 import { summarizeShellCommand } from './shellSummary'
 
-export type CompactActivityKind = 'search' | 'read' | 'directory' | 'shell'
+export type CompactActivityKind = 'search' | 'read' | 'directory' | 'shell' | 'edit' | 'tool'
 
 export function shellActivityKind(command: string): CompactActivityKind {
   const lookup = summarizeShellCommand(command)
@@ -17,6 +17,8 @@ export function formatActivityCounts(counts: Map<CompactActivityKind, number>) {
     read: ['Read', 'file', 'files'],
     directory: ['Listed', 'directory', 'directories'],
     shell: ['Ran', 'shell command', 'shell commands'],
+    edit: ['Edited', 'file', 'files'],
+    tool: ['Used', 'other tool', 'other tools'],
   }
   return [...counts].map(([kind, count], index) => {
     const [verb, singular, plural] = labels[kind]

@@ -2,13 +2,15 @@
 import { displayHighlightClient } from './displayHighlightClient'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { MarkdownRenderable, SyntaxStyle } from '@opentui/core'
+import { useRenderer } from '@opentui/react'
 import { useWindowVisible } from './windowActivity'
 import { TranscriptViewportContext, VirtualTranscriptRows } from './VirtualTranscriptRows'
 import { parseMarkdownBlocksAsync } from './markdownBlocksWorkerClient'
 import type { MarkdownBlock } from './markdownBlocks'
 import { applySelectionColorsToTree, type SelectionColors } from './selectionTree'
 import { MarkdownCode, MarkdownList, MarkdownTable } from './StructuredMarkdown'
-import { markdownInnerTables, markdownTableBorder, markdownTaskMarkers } from './markdownGlyphs'
+import { markdownInnerTables, markdownPanels, markdownTableBorder, markdownTaskMarkers } from './markdownGlyphs'
+import { markdownPanelRenderer } from './markdownPanels'
 
 export type SelectableMarkdownProps = {
   content: string
@@ -31,11 +33,14 @@ export function NativeSelectableMarkdown({
   borderColor,
   streaming = false,
 }: SelectableMarkdownProps) {
+  const renderer = useRenderer()
   const markdownRef = useRef<MarkdownRenderable | null>(null)
+  const panels = markdownPanels()
+  const renderBlock = useMemo(() => markdownPanelRenderer(renderer, panels, fg, width), [renderer, panels, fg, width])
 
   useLayoutEffect(() => {
     applySelectionColorsToTree(markdownRef.current, selectionColors)
-  }, [content, syntaxStyle, selectionColors.selectionBg, selectionColors.selectionFg])
+  }, [content, syntaxStyle, renderBlock, selectionColors.selectionBg, selectionColors.selectionFg])
 
   // Kept while they say the same: a new object restyles every block already drawn.
   const { unchecked, checked } = markdownTaskMarkers()
@@ -55,6 +60,7 @@ export function NativeSelectableMarkdown({
       width={width}
       taskMarkers={taskMarkers}
       tableOptions={tableOptions}
+      renderBlock={renderBlock}
     />
   )
 }
