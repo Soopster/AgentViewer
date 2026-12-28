@@ -147,7 +147,7 @@ assert.deepEqual(serverCommand({ get: () => ['my-lsp', '--x'] }, extensionDir), 
 assert.deepEqual(serverCommand({ get: () => [] }, extensionDir), [process.execPath, serverScript])
 const savedPath = process.env.PATH
 process.env.PATH = ''
-assert.deepEqual(serverCommand({ get: () => [] }, os.tmpdir()), ['npx', '-y', 'agent-viewer', 'lsp'])
+assert.deepEqual(serverCommand({ get: () => [] }, os.tmpdir()), ['npx', '-y', '@soopster/agent-viewer', 'lsp'])
 process.env.PATH = savedPath
 
 // ── The .vsix ────────────────────────────────────────────────────────────────

@@ -181,7 +181,7 @@ function normalizeAttachUrl(attach) {
 }
 
 function printUsage() {
-  console.log(`Usage: npx agent-viewer [web] [options]
+  console.log(`Usage: npx @soopster/agent-viewer [web] [options]
 
 Modes:
   (default)  Launch the OpenTUI terminal app via Bun
@@ -266,8 +266,8 @@ Watching another machine's teams (the Coordinator rail lists them):
   agent-viewer machines remove build-box
 
 CLI MCP:
-  claude mcp add agent-viewer -- npx -y agent-viewer mcp --attach 3000
-  codex mcp add agent-viewer --env AGENT_VIEWER_ATTACH=http://127.0.0.1:3000 -- npx -y agent-viewer mcp
+  claude mcp add agent-viewer -- npx -y @soopster/agent-viewer mcp --attach 3000
+  codex mcp add agent-viewer --env AGENT_VIEWER_ATTACH=http://127.0.0.1:3000 -- npx -y @soopster/agent-viewer mcp
 
 AHP host:
   agent-viewer ahp
@@ -417,7 +417,7 @@ function become(command, commandArgs, env) {
 }
 
 function failMissingBun() {
-  console.error('OpenTUI requires Bun on PATH. Install Bun, then rerun `npx agent-viewer`.')
+  console.error('OpenTUI requires Bun on PATH. Install Bun, then rerun `npx @soopster/agent-viewer`.')
   if (process.platform === 'win32') {
     console.error('If Bun is already installed, make sure the terminal session inherited the updated PATH and that either `bun.exe` or a PowerShell shim like `bun.ps1` is reachable.')
   }

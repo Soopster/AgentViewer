@@ -20,7 +20,7 @@ function serverCommand(config, extensionDir) {
     if (installed && installed.node && installed.script && fs.existsSync(installed.script)) return [installed.node, installed.script]
   } catch { /* not installed by `agent-viewer lsp install` */ }
   const onPath = (process.env.PATH || '').split(path.delimiter).some(dir => dir && fs.existsSync(path.join(dir, process.platform === 'win32' ? 'agent-viewer.cmd' : 'agent-viewer')))
-  return onPath ? ['agent-viewer', 'lsp'] : ['npx', '-y', 'agent-viewer', 'lsp']
+  return onPath ? ['agent-viewer', 'lsp'] : ['npx', '-y', '@soopster/agent-viewer', 'lsp']
 }
 
 /** One language server process and the requests in flight to it. */

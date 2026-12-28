@@ -13,7 +13,7 @@ export type AgentBlameSetup = {
   notes: string[]
 }
 
-const COMMAND = ['npx', '-y', 'agent-viewer', 'lsp']
+const COMMAND = ['npx', '-y', '@soopster/agent-viewer', 'lsp']
 
 export const AGENT_BLAME_COMMAND = COMMAND.join(' ')
 
@@ -40,7 +40,7 @@ export const AGENT_BLAME_SETUPS: readonly AgentBlameSetup[] = [
     snippet: [
       '[language-server.agent-blame]',
       'command = "npx"',
-      'args = ["-y", "agent-viewer", "lsp"]',
+      'args = ["-y", "@soopster/agent-viewer", "lsp"]',
       '',
       '[[language]]',
       'name = "typescript"',
@@ -80,7 +80,7 @@ export const AGENT_BLAME_SETUPS: readonly AgentBlameSetup[] = [
     id: 'vscode',
     editor: 'VS Code, Cursor, Windsurf',
     file: 'a terminal',
-    snippet: ['npx -y agent-viewer lsp install code', '# or: … lsp install cursor   … lsp install windsurf'].join('\n'),
+    snippet: ['npx -y @soopster/agent-viewer lsp install code', '# or: … lsp install cursor   … lsp install windsurf'].join('\n'),
     notes: [
       'Installs the Agent blame extension with the editor\'s own command-line tool, then reload the window.',
       'Hovers and code lenses both show. Settings are under "Agent blame".',

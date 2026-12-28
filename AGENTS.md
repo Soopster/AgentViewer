@@ -33,7 +33,7 @@ There is no test runner and no lint script. Type-checking is the verification st
 - OpenTUI: `npm run tui:check` (uses `tsconfig.opentui.json` with `jsxImportSource: "@opentui/react"`)
 - Legacy Ink TUI: `tsconfig.tui.json` covers `tui/**` + `lib/**`
 
-`bin/agent-viewer.mjs` is the published `npx agent-viewer` entrypoint — it dispatches to OpenTUI (default), `web` (Next.js), or `--legacy` (Ink). Adding flags or modes belongs here.
+`bin/agent-viewer.mjs` is the published `npx @soopster/agent-viewer` entrypoint — it dispatches to OpenTUI (default), `web` (Next.js), or `--legacy` (Ink). Adding flags or modes belongs here.
 
 ## Architecture
 

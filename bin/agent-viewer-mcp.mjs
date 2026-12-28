@@ -82,7 +82,7 @@ const baseUrl = normalizeBaseUrl(
 // to MCP servers, so an OpenCode teammate launched there joined with *that*
 // project as its checkout and wrote its files into the wrong repository
 // (measured). So it is trusted only when the nearest agent CLI above this
-// process is Claude Code — `npx agent-viewer mcp` puts npx and the launcher in
+// process is Claude Code — `npx @soopster/agent-viewer mcp` puts npx and the launcher in
 // between, so the direct parent is not enough.
 const bridgeCwd = (process.env.CLAUDE_PROJECT_DIR?.trim() && nearestAgentAncestor() === 'claude'
   ? process.env.CLAUDE_PROJECT_DIR.trim() : '') || process.cwd()
@@ -577,7 +577,7 @@ async function requestJson(path, init, timeoutMs = 10_000) {
       throw new Error(`Agent Viewer did not respond at ${baseUrl}`)
     }
     if (error instanceof TypeError) {
-      throw new Error(`Cannot reach Agent Viewer at ${baseUrl}. Start \`npx agent-viewer web\` first.`)
+      throw new Error(`Cannot reach Agent Viewer at ${baseUrl}. Start \`npx @soopster/agent-viewer web\` first.`)
     }
     throw error
   } finally {

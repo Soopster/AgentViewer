@@ -18,7 +18,7 @@ npm run tui        # terminal app (needs Bun on PATH)
 npm run dev        # web app on http://localhost:3000
 ```
 
-From a published package the same entry points are `npx agent-viewer` (terminal), `npx agent-viewer web` (web daemon) and `npx agent-viewer --legacy` (the older Ink terminal UI).
+From a published package the same entry points are `npx @soopster/agent-viewer` (terminal), `npx @soopster/agent-viewer web` (web daemon) and `npx @soopster/agent-viewer --legacy` (the older Ink terminal UI).
 
 To keep agent turns running after the terminal closes, host them in a background daemon and attach to it:
 
@@ -294,9 +294,9 @@ The Coordinator runs teams of agents across providers on one SQLite-backed ledge
 **From other CLIs** over MCP. Start the daemon, then register the bridge:
 
 ```bash
-npx agent-viewer web --port 3000
-claude mcp add agent-viewer -- npx -y agent-viewer mcp --attach 3000
-codex mcp add agent-viewer --env AGENT_VIEWER_ATTACH=http://127.0.0.1:3000 -- npx -y agent-viewer mcp
+npx @soopster/agent-viewer web --port 3000
+claude mcp add agent-viewer -- npx -y @soopster/agent-viewer mcp --attach 3000
+codex mcp add agent-viewer --env AGENT_VIEWER_ATTACH=http://127.0.0.1:3000 -- npx -y @soopster/agent-viewer mcp
 ```
 
 The CLI then gets session tools (`search_sessions`, `list_sessions`, `message_session`, `get_session_transcript`, `set_bookmark`, `post_attention`), review tools (`review_read`, `review_apply`, `review_reload`) and the `coord_*` tool set. One client calls `coord_create_run`, others `coord_join_run`; identities are kept in mode-0600 files and never shown to the model. Leads assign work with `coord_delegate`. The bridge speaks MCP `2026-07-28` (and older initialize-based clients) and supports MCP Apps (a run dashboard), Skills over MCP, resource subscriptions for push updates, progress, and experimental Tasks for long waits.

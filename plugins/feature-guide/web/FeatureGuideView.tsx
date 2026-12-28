@@ -157,7 +157,7 @@ export function FeatureGuideView({ docked, onClose, entries }: { docked: boolean
           </div>
           <p style={{ fontSize: 14, lineHeight: 1.6, margin: '14px 0 0' }}>{entry.summary}</p>
           {entry.web.length === 0
-            ? <p style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 16 }}>This one is in the terminal app only (<code>npx agent-viewer</code>).</p>
+            ? <p style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 16 }}>This one is in the terminal app only (<code>npx @soopster/agent-viewer</code>).</p>
             : <Steps title="How to use it here" items={entry.web} />}
           <Steps title="In the terminal app" items={entry.tui} />
           <Steps title="Good to know" items={entry.notes ?? []} bullet="·" />

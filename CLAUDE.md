@@ -46,7 +46,7 @@ There is no test runner. `npm run lint` (oxlint, bug-only rules in `.oxlintrc.js
 - OpenTUI: `npm run tui:check` (uses `tsconfig.opentui.json` with `jsxImportSource: "@opentui/react"`)
 - Legacy Ink TUI: `tsconfig.tui.json` covers `tui/**` + `lib/**`
 
-`bin/agent-viewer.mjs` is the published `npx agent-viewer` entrypoint; new flags and modes belong there.
+`bin/agent-viewer.mjs` is the published `npx @soopster/agent-viewer` entrypoint; new flags and modes belong there.
 
 Verification after a change: `npm run lint` and `npm run knip`, then `npx tsc --noEmit` (web) and/or `npm run tui:check` (OpenTUI). There is no test runner, but there are smoke suites: `npm run composer:smoke` (fast, no network), `npm run routes:smoke` (asserts the remote-access scope table covers every API route), `npm run adapters:smoke` (drives every provider's read path against your real local sessions; providers with no local sessions report SKIP), and `npm run tui:smoke` (slow, spawns real CLIs).
 

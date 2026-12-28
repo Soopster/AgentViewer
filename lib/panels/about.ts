@@ -6,6 +6,9 @@ import { promisify } from 'node:util'
 import { archiveDirectory } from '../archive/store'
 import type { PanelModule, PanelRow } from './types'
 
+// Scoped: the plain `agent-viewer` on npm is another project.
+const PACKAGE_NAME = '@soopster/agent-viewer'
+
 const run = promisify(execFile)
 
 export const about: PanelModule = {
@@ -13,9 +16,9 @@ export const about: PanelModule = {
     const root = process.env.AGENT_VIEWER_ROOT ?? process.cwd()
     const pkg = await readFile(path.join(root, 'package.json'), 'utf8').then((text) => JSON.parse(text) as { name?: string; version?: string }).catch(() => null)
     // An installed copy has no repository; the version alone identifies it.
-    const git = pkg?.name === 'agent-viewer' ? await run('git', ['-C', root, 'log', '-1', '--format=%h%x09%cs']).then(({ stdout }) => stdout.trim().split('\t')).catch(() => []) : []
+    const git = pkg?.name === PACKAGE_NAME ? await run('git', ['-C', root, 'log', '-1', '--format=%h%x09%cs']).then(({ stdout }) => stdout.trim().split('\t')).catch(() => []) : []
     const rows: PanelRow[] = [
-      { id: 'version', label: 'Version', right: pkg?.name === 'agent-viewer' ? pkg.version ?? 'unknown' : 'unknown' },
+      { id: 'version', label: 'Version', right: pkg?.name === PACKAGE_NAME ? pkg.version ?? 'unknown' : 'unknown' },
       ...(git[0] ? [{ id: 'commit', label: 'Commit', right: git[0] }, { id: 'date', label: 'Commit date', right: git[1] ?? '' }] : []),
       { id: 'runtime', label: 'Runtime', right: process.versions.bun ? `Bun ${process.versions.bun}` : `Node ${process.versions.node}` },
       { id: 'archive', label: 'Report archive', detail: archiveDirectory() },
