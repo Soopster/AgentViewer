@@ -30,8 +30,8 @@ import { Text } from '../ui/Text'
 import { useStableEvent } from '../ui/useStableEvent'
 import { useSwipe } from '../ui/useSwipe'
 import { useTheme, viewPalette, ViewTheme } from '../ui/theme'
-import { rowKey, useRows } from '../ui/useRows'
-import { Composer } from './Composer'
+import { estimated, rowKey, useRows } from '../ui/useRows'
+import { Composer, MIN_KEYBOARD } from './Composer'
 import { EntryView, SCALE, shape, unfinished, type Entry } from './Entries'
 import { Panel, type PanelState } from './Panel'
 import { PermissionCard } from './PermissionCard'
@@ -57,6 +57,9 @@ const renderers: ListRenderers<Rows> = {
   live: ({ item }) => <LiveStatus live={item.data} />,
   earlier: ({ item }) => <View layout={{ padding: 12 }}><Button label={item.data.label} onPress={item.data.load} /></View>,
 }
+
+/** The message box while it is one row. */
+const ROW_HEIGHT = 66
 
 export function Conversation() {
   const { params } = useRoute() as { params: Routes['Conversation'] }
@@ -147,17 +150,30 @@ function Open({ machine, first, views, view }: { machine: Machine; first: Sessio
   }, [client, started, asking, watch, parsed, view, flipped, running, earlier, loadingEarlier, loadEarlier, settings.textSize, settings.toolCalls, canAct, quote, openAgent])
   const rows = useRows<Rows>(items, ['entry', 'earlier', 'live'], true)
   const last = items.at(-1)
-  const others = useOthers(machine, key)
+  const recent = useOthers(machine, key)
+  // While someone types, the little room left is for what they are answering.
+  const others = keyboard > MIN_KEYBOARD ? [] : recent
   const headerHeight = insets.top + HEADER_HEIGHT + (others.length ? switcherHeight : 0)
   const lastPrompt = following === 'prompt' ? items.findLast(item => item.type === 'entry' && item.data.drawn.type === 'row' && item.data.drawn.row.kind === 'user') : typeof following === 'object' && following ? items.find(item => item.type === 'entry' && item.data.drawn.type === 'row' && item.data.drawn.row.key === following.row) : undefined
 
-  const { isCollapsed, isInspectorVisible, showInspector, hideInspector, hideSidebar, showSidebar } = useSplitView()
-  const [panel] = useState(() => createStore<PanelState>({ rows: parsed, session, view, running, agent: null, context: null }))
+  const { isCollapsed, displayMode, isInspectorVisible, showInspector, hideInspector, hideSidebar, showSidebar } = useSplitView()
+  const [panel] = useState(() => createStore<PanelState>({ rows: parsed, session, view, running, agent: null, context: null, top: insets.top }))
   const [agent, setAgent] = useState<string | null>(null)
   // Only written while it is open: a streaming turn changes the rows many times a second.
-  useEffect(() => { if (isInspectorVisible) panel.set({ rows: parsed, session, view, running, agent, context: contextTokens(transcript?.messages ?? []) }) }, [transcript, panel, isInspectorVisible, parsed, session, view, running, agent])
+  useEffect(() => { if (isInspectorVisible) panel.set({ rows: parsed, session, view, running, agent, context: contextTokens(transcript?.messages ?? []), top: insets.top }) }, [transcript, panel, isInspectorVisible, parsed, session, view, running, agent, insets.top])
   const latest = useMemo(() => latestModel(transcript?.messages ?? []), [transcript])
-  const closePanel = useStableEvent(() => { hideInspector(); showSidebar(); setAgent(null) })
+  /** An iPhone Duo upright, open or half open, has room for the conversation alone. The list is a button away. */
+  const isAlone = useDisplay().narrow && !isCollapsed
+  const listShown = displayMode !== 'detailOnly'
+  const toggleList = useStableEvent((shown: boolean) => { if (shown) showSidebar(); else hideSidebar() })
+  const isPanelOpen = useRef(false)
+  useLayoutEffect(() => { isPanelOpen.current = isInspectorVisible })
+  useEffect(() => {
+    if (!isAlone) return
+    toggleList(false)
+    return () => { if (!isPanelOpen.current) toggleList(true) }
+  }, [isAlone, toggleList])
+  const closePanel = useStableEvent(() => { hideInspector(); if (!isAlone) showSidebar(); setAgent(null) })
   const jump = useStableEvent((row: string) => { setFollowing({ row }); if (isCollapsed) hideInspector() })
   const viewTheme = useContext(ViewTheme)
   useLayoutEffect(() => {
@@ -194,16 +210,21 @@ function Open({ machine, first, views, view }: { machine: Machine; first: Sessio
   }
 
   const aside = useSideBars() !== null
+  const { keys, fold } = useDisplay()
+  const above = keyboard ? insets.bottom + keyboard + 8 : Math.max(10, insets.bottom - 6)
+  // A keyboard on the lower half can leave no room there for the message, which then goes above the fold, not across it.
+  const bottom = keyboard && keys && keys - above < ROW_HEIGHT ? Math.max(above, fold + 8) : above
   const actions = [
+    ...(isAlone ? [{ icon: 'threads' as const, label: listShown ? 'Hide sessions' : 'Show sessions', onPress: () => toggleList(!listShown) }] : []),
     { icon: 'panel', label: isInspectorVisible ? 'Hide details' : 'Show details', onPress: isInspectorVisible ? closePanel : openPanel },
     { icon: 'more', label: 'Session actions', onPress: () => setMenu('session') },
   ] as const
   const problem = connectionText({ connection, ...(error ? { error } : {}) }, machine.name) ?? error
   return (
-    <Screen bottom={keyboard ? insets.bottom + keyboard + 8 : Math.max(10, insets.bottom - 6)}>
+    <Screen bottom={bottom}>
       <View layout={{ flex: 1 }}>
         <List
-          dataSource={rows} renderers={renderers} estimatedItemSize={90} layout={{ flex: 1 }} gestureRecognizers={swipe}
+          dataSource={rows} renderers={renderers} estimatedItemSize={estimated(90)} layout={{ flex: 1 }} gestureRecognizers={swipe}
           contentPadding={{ top: headerHeight + 8, bottom: 12 }}
           {...(lastPrompt ? { anchorItem: { type: lastPrompt.type, key: rowKey(lastPrompt.key, textScale), alignment: 0 } } : following && last ? { anchorItem: { type: last.type, key: rowKey(last.key, textScale), alignment: 1 } } : {})}
         />
@@ -221,7 +242,7 @@ function Open({ machine, first, views, view }: { machine: Machine; first: Sessio
         {following !== 'end' ? <View layout={{ position: 'absolute', bottom: 10, left: 0, right: 0, alignItems: 'center' }}><GlassButton icon="down" label="Go to the newest message" size={44} iconSize={20} onPress={() => setFollowing('end')} /></View> : null}
       </View>
       {notice ? <Notice text={notice} tone="bad" /> : null}
-      {waiting[0] && canAct ? <PermissionCard key={waiting[0].id} permission={waiting[0]} more={waiting.length - 1} busy={false} onAnswer={value => answer(waiting[0]!, value)} /> : null}
+      {waiting[0] && canAct ? <PermissionCard key={waiting[0].id} client={client} permission={waiting[0]} more={waiting.length - 1} busy={false} onAnswer={value => answer(waiting[0]!, value)} /> : null}
       {canAct ? (
         <Composer
           machine={machine} client={client} session={session} running={running} model={latest} insert={insert} onNotice={setNotice} onSend={() => setFollowing('end')}

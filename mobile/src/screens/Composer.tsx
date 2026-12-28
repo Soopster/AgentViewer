@@ -6,7 +6,7 @@ import type { SendAttachment, Session, SessionModelInfo } from '../../../lib/typ
 import type { Client } from '../api/client'
 import type { Machine } from '../api/pairing'
 import { sendTurn, sessionKey, sessionPath, steerTurn, stopTurn, type ModelChoice } from '../api/session'
-import { useScaled } from '../state/display'
+import { useDisplay, useScaled } from '../state/display'
 import { phone } from '../state/phone'
 import { addToQueue, hold, queue, release, removeFromQueue } from '../state/queue'
 import { useSettings } from '../state/settings'
@@ -32,7 +32,7 @@ function lineCount(text: string): number {
 }
 
 /** A keyboard of its own leaves a phone with only a short bar at the bottom, which is not one to hide. */
-const MIN_KEYBOARD = 120
+export const MIN_KEYBOARD = 120
 
 function RoundButton({ icon, label, color, background, disabled = false, onPress, onHold }: { icon: IconName; label: string; color?: string; background?: string; disabled?: boolean; onPress: () => void; onHold?: () => void }) {
   const theme = useTheme()
@@ -70,6 +70,8 @@ export function Composer({ machine, client, session, running, model: latest, ins
   const theme = useTheme()
   const settings = useSettings()
   const scaled = useScaled()
+  /** A half-open iPhone Duo stands on a desk to be written on, so every control stays in reach. */
+  const desk = useDisplay().keys > 0
   const input = useRef<TextInputRef>(null)
   const keyboard = useKeyboardInset()
   const draft = useRef('')
@@ -100,7 +102,7 @@ export function Composer({ machine, client, session, running, model: latest, ins
     if (typing !== null) setWantsCommands(true)
   }
   const write = (text: string) => { input.current?.setText(text); noted(text) }
-  useLayoutEffect(() => { insert.current = text => { write(draft.current.trim() ? `${draft.current.trimEnd()}\n\n${text}` : text); input.current?.focus() } })
+  useLayoutEffect(() => { insert.current = text => { write(draft.current.trim() ? `${draft.current.trimEnd()}\n\n${text}` : text); input.current?.focus(); if (input.current) phone?.cursorToEnd(input.current as never) } })
 
   const before = useRef('')
   const dictation = useDictation(client, text => write(before.current + text), problem => {
@@ -167,11 +169,25 @@ export function Composer({ machine, client, session, running, model: latest, ins
   const typed = slash === null ? [] : (commands.data?.commands ?? []).filter(({ command }) => command.replace(/^\//, '').toLowerCase().startsWith(slash)).slice(0, 5)
   const hasDraft = lines > 0
   const listening = dictation.state === 'listening'
+  /** With the keyboard on that half, everything is on one row, which leaves the most of the other to the conversation. */
+  const isRow = desk && keyboard > MIN_KEYBOARD
   /** One line until it is being used. */
-  const compact = !hasDraft && !photos.length && keyboard <= MIN_KEYBOARD
+  const compact = !desk && !hasDraft && !photos.length && keyboard <= MIN_KEYBOARD
   const add = canAttach ? <RoundButton icon="plus" label="Add photos" disabled={photos.length >= MAX_PHOTOS} onPress={attach} /> : null
   const speak = phone && settings.dictation ? <RoundButton icon={listening ? 'stop' : 'mic'} label={listening ? 'Stop dictation' : 'Dictate'} {...(listening ? { color: theme.bad } : {})} disabled={dictation.state === 'transcribing'} onPress={dictate} /> : null
   const stop = <RoundButton icon="stop" label="Stop the agent" background={theme.raised} onPress={() => { onNotice(null); hold(machine.id, session, 'You stopped the turn before it.'); stopTurn(client, session).catch(tell) }} />
+  const tools = (
+    <>
+      <Pick name="Model" label={model?.displayName ?? choice.model ?? 'Model'} onPress={() => { setAsked(true); setSheet('model') }} />
+      {efforts.length ? <Pick name="Effort" label={choice.effort ? EFFORT[choice.effort] : 'Effort'} onPress={() => setSheet('effort')} /> : null}
+      {isRow ? null : <View layout={{ flex: 1 }} />}
+      {keyboard > MIN_KEYBOARD ? <RoundButton icon="keyboard" label="Hide keyboard" onPress={() => { void Keyboard.dismiss() }} /> : null}
+      {speak}
+      {running && !hasDraft
+        ? stop
+        : <RoundButton icon="up" label="Send" background={theme.primary} color={theme.onPrimary} disabled={sending || !hasDraft} onPress={() => send(false)} {...(running ? { onHold: () => send(true) } : {})} />}
+    </>
+  )
   return (
     <>
       {waiting.map(item => (
@@ -207,7 +223,7 @@ export function Composer({ machine, client, session, running, model: latest, ins
           </View>
         ) : null}
         <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-          {compact ? add : null}
+          {compact || isRow ? add : null}
           <TextInput
             ref={input} name="Message" multiline isUserInteractionEnabled={dictation.state === 'idle'}
             placeholder={listening ? 'Listening…' : dictation.state === 'transcribing' ? 'Transcribing on your computer…' : photos.length ? 'What about these photos?' : running ? (settings.whileRunning === 'queue' ? 'Queue a message' : 'Add to this turn') : session.isPending ? 'Ask anything' : 'Reply'}
@@ -224,18 +240,9 @@ export function Composer({ machine, client, session, running, model: latest, ins
           />
           {compact ? speak : null}
           {compact && running ? stop : null}
+          {isRow ? tools : null}
         </View>
-        {compact ? null : <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-          {add}
-          <Pick name="Model" label={model?.displayName ?? choice.model ?? 'Model'} onPress={() => { setAsked(true); setSheet('model') }} />
-          {efforts.length ? <Pick name="Effort" label={choice.effort ? EFFORT[choice.effort] : 'Effort'} onPress={() => setSheet('effort')} /> : null}
-          <View layout={{ flex: 1 }} />
-          {keyboard > MIN_KEYBOARD ? <RoundButton icon="keyboard" label="Hide keyboard" onPress={() => { void Keyboard.dismiss() }} /> : null}
-          {speak}
-          {running && !hasDraft
-            ? stop
-            : <RoundButton icon="up" label="Send" background={theme.primary} color={theme.onPrimary} disabled={sending || !hasDraft} onPress={() => send(false)} {...(running ? { onHold: () => send(true) } : {})} />}
-        </View>}
+        {compact || isRow ? null : <View layout={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>{add}{tools}</View>}
       </Glass>
       {sheet === 'model' && !models.data ? <Sheet title="Model" onClose={() => setSheet(null)}><Notice text={models.error ? `Models could not be read. ${models.error}` : 'Loading…'} tone={models.error ? 'warn' : 'muted'} /></Sheet> : null}
       {sheet === 'model' && models.data ? <ChoiceSheet title="Model" choices={models.data.models.map(held => ({ id: held.value, label: held.displayName }))} chosen={model?.value ?? ''} onChoose={value => setChoice({ model: value })} onClose={() => setSheet(null)} /> : null}

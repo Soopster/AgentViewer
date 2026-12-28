@@ -16,6 +16,7 @@ import codex from '../assets/icons/codex.svg'
 import compose from '../assets/icons/compose.svg'
 import computer from '../assets/icons/computer.svg'
 import copilot from '../assets/icons/copilot.svg'
+import copy from '../assets/icons/copy.svg'
 import down from '../assets/icons/down.svg'
 import external from '../assets/icons/external.svg'
 import fork from '../assets/icons/fork.svg'
@@ -54,13 +55,14 @@ import threads from '../assets/icons/threads.svg'
 import trash from '../assets/icons/trash.svg'
 import up from '../assets/icons/up.svg'
 import usage from '../assets/icons/usage.svg'
+import views from '../assets/icons/views.svg'
 
 /** Lucide icons (ISC) and the agents' marks, as black shapes that `color` paints. */
 const ICONS = {
   agent, agents, alert, archive, back, bell, changes, chat, check, claude, clock, close, codex,
-  compose, computer, copilot, down, external, fork, general, image, keyboard, link, lock, messages,
+  compose, computer, copilot, copy, down, external, fork, general, image, keyboard, link, lock, messages,
   mic, moon, more, offline, opencode, palette, panel, speaker, steps, pause, pencil, pi, pin, play, plus, pull, right, rows,
-  scan, search, settings, stop, sun, tabs, terminal, threads, trash, up, usage,
+  scan, search, settings, stop, sun, tabs, terminal, threads, trash, up, usage, views,
 }
 export type IconName = keyof typeof ICONS
 

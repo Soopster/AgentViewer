@@ -6,7 +6,7 @@ import {
 } from '../../../tui/viewSpec'
 import type { Row } from './rows'
 
-type ToolRow = Extract<Row, { kind: 'tool' }>
+export type ToolRow = Extract<Row, { kind: 'tool' }>
 export type Look = {
   prompt: 'bubble' | 'card' | 'band' | 'ruled' | 'plain'
   promptMarker: string
@@ -89,7 +89,7 @@ export const chosenView = (choices: readonly ViewChoice[], id: string): ViewChoi
 
 export type Drawn =
   | { type: 'row'; key: string; row: Row; lead: boolean; open: boolean }
-  | { type: 'calls'; key: string; text: string; state: ToolRow['state']; open: boolean }
+  | { type: 'calls'; key: string; text: string; state: ToolRow['state']; /** How many of them failed. */ failed: number; open: boolean }
   | { type: 'turn'; key: string; text: string }
 
 const EDITS = /^(edit|multiedit|write|notebookedit|apply_patch|update|create|str_replace)/i
@@ -133,7 +133,7 @@ export function arrange(rows: readonly Row[], look: Look, flipped: ReadonlySet<s
     // The first call names the run, so the line keeps its place while the run grows.
     const key = `calls:${calls[0]!.key}`
     const open = (look.open === 'all' || look.open === 'tools') !== flipped.has(key)
-    drawn.push({ type: 'calls', key, text: countCalls(calls), open, state: calls.some(call => call.state === 'running') ? 'running' : calls.some(call => call.state === 'failed') ? 'failed' : 'done' })
+    drawn.push({ type: 'calls', key, text: countCalls(calls), open, failed: calls.filter(call => call.state === 'failed').length, state: calls.some(call => call.state === 'running') ? 'running' : calls.some(call => call.state === 'failed') ? 'failed' : 'done' })
     if (open) for (const call of calls) add(call, false)
     calls = []
   }

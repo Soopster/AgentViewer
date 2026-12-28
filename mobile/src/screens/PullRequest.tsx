@@ -3,7 +3,6 @@ import { useRoute } from 'nitro-ui-navigation'
 import { View } from 'nitro-ui-renderer'
 import { pathBasename } from '../../../lib/projectPaths'
 import type { Machine } from '../api/pairing'
-import { plainInline, splitHeadings } from '../api/rows'
 import type { Routes } from '../routes'
 import { clientFor, machines } from '../state/machines'
 import { useStore } from '../state/store'
@@ -12,6 +11,7 @@ import { GlassButton } from '../ui/Glass'
 import { Group, GroupRow, Page } from '../ui/Group'
 import { Icon } from '../ui/Icon'
 import { ago } from '../ui/labels'
+import { Markdown } from '../ui/Markdown'
 import { Notice } from '../ui/Notice'
 import { Text } from '../ui/Text'
 import { useTheme } from '../ui/theme'
@@ -42,7 +42,7 @@ function Said({ author, time, text }: { author: string; time: string; text: stri
   return (
     <View layout={{ paddingHorizontal: 18, paddingVertical: 12, gap: 4 }}>
       <Text fontSize={13} fontWeight="semibold" color={theme.muted}>{[author, ago(Date.parse(time) || undefined)].filter(Boolean).join(' · ')}</Text>
-      <Text fontSize={15} color={theme.text}>{plainInline(withoutHtml(text))}</Text>
+      <Markdown source={withoutHtml(text)} />
     </View>
   )
 }
@@ -79,7 +79,7 @@ function Open({ machine, cwd, repo, number, title, url }: Omit<Routes['PullReque
           ) : null}
           <Group title="Description">
             <View layout={{ paddingHorizontal: 18, paddingVertical: 12, gap: 8 }}>
-              {withoutHtml(pr.body) ? splitHeadings(withoutHtml(pr.body)).map((part, index) => <Text key={index} fontSize={part.heading ? 17 : 15} fontWeight={part.heading ? 'bold' : 'regular'} color={theme.text}>{plainInline(part.text)}</Text>) : <Text fontSize={15} color={theme.muted}>No description.</Text>}
+              {withoutHtml(pr.body) ? <Markdown source={withoutHtml(pr.body)} /> : <Text fontSize={15} color={theme.muted}>No description.</Text>}
             </View>
           </Group>
           <Group title={`${pr.changedFiles} changed ${pr.changedFiles === 1 ? 'file' : 'files'} · +${pr.additions} −${pr.deletions}`} {...(pr.files.length > MAX_FILES ? { footer: `The first ${MAX_FILES} are shown.` } : {})}>

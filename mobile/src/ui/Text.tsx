@@ -26,7 +26,8 @@ export function TextInput({ ref, name, ...props }: Omit<ComponentProps<typeof Na
   const { scale } = useDisplay()
   const view = useRef<TextInputRef | null>(null)
   const label = name ?? props.placeholder ?? ''
-  useLayoutEffect(() => { if (view.current) phone?.describeInput(view.current as never, label, 17 * scale) }, [label, scale])
+  // A new placeholder also becomes the name, so the name is given again after one.
+  useLayoutEffect(() => { if (view.current) phone?.describeInput(view.current as never, label, 17 * scale) }, [label, props.placeholder, scale])
   const input = { ...props, ref: (next: TextInputRef | null) => {
     view.current = next
     if (typeof ref === 'function') ref(next)

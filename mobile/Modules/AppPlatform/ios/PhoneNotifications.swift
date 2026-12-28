@@ -12,6 +12,8 @@ public final class PhoneNotifications: NSObject, UNUserNotificationCenterDelegat
   private var quiet = ""
 
   public func install() {
+    addWillPresent()
+    // The system asks which methods there are as this is set.
     UNUserNotificationCenter.current().delegate = self
   }
 
@@ -28,12 +30,19 @@ public final class PhoneNotifications: NSObject, UNUserNotificationCenterDelegat
     if let id { next(id) }
   }
 
-  public func userNotificationCenter(
-    _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
-    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
-  ) {
-    let hidden = lock.withLock { quiet == notification.request.identifier }
-    completionHandler(hidden ? [] : [.banner, .list, .sound])
+  /// Shows an alert that arrives while the app is open, which are nearly all of them. Swift's C++ mode, which Nitro needs,
+  /// reads this method's option set as another type, so a plain Swift method is never called (the only sign is a "nearly
+  /// matches" warning) and the system then shows nothing.
+  private func addWillPresent() {
+    typealias Answer = @convention(block) (UInt) -> Void
+    let body: @convention(block) (PhoneNotifications, UNUserNotificationCenter, UNNotification, Answer) -> Void = { this, _, alert, answer in
+      let hidden = this.lock.withLock { this.quiet == alert.request.identifier }
+      let shown: UNNotificationPresentationOptions = hidden ? [] : [.banner, .list, .sound]
+      answer(UInt(shown.rawValue))
+    }
+    class_addMethod(
+      PhoneNotifications.self, NSSelectorFromString("userNotificationCenter:willPresentNotification:withCompletionHandler:"),
+      imp_implementationWithBlock(body), "v@:@@@?")
   }
 
   public func userNotificationCenter(

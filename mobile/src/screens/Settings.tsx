@@ -31,15 +31,17 @@ export function Settings({ machine, bottom }: { machine: Machine; bottom: number
       { icon: 'link', label: 'Pair a computer', words: 'scan qr code add', onPress: () => navigation.showDetail('Machines', { pairing: true }) },
       ...(phone ? [{ icon: 'bell' as const, label: 'Notifications', words: 'alerts approvals finished', onPress: open('notifications') }] : []),
     ] },
-    { rows: [
-      { icon: 'general', label: 'General', words: 'awake screen new last folder reset', onPress: open('general') },
-      { icon: 'messages', label: 'Views', words: 'view claude codex stream transcript my default style layout', onPress: open('views') },
+    { title: 'Look', rows: [
       { icon: 'palette', label: 'Appearance', words: 'theme dark light color scheme text size font', onPress: open('appearance') },
+      { icon: 'views', label: 'Views', words: 'view claude codex stream transcript my default style layout', onPress: open('views') },
       { icon: 'rows', label: 'Session rows', words: 'thread list icon time folder second line', onPress: open('rows') },
-      { icon: 'messages', label: 'Chat', words: 'queue steer last message tool calls photos resize vibrate haptics', onPress: open('chat') },
       { icon: 'tabs', label: 'Navigation tabs', words: 'activity pull requests usage start', onPress: open('tabs') },
+    ] },
+    { title: 'Use', rows: [
+      { icon: 'general', label: 'General', words: 'awake screen new last folder reset', onPress: open('general') },
+      { icon: 'messages', label: 'Chat', words: 'queue steer last message tool calls photos resize vibrate haptics', onPress: open('chat') },
       { icon: 'keyboard', label: 'Keyboard', words: 'return enter send hide', onPress: open('keyboard') },
-      ...(phone ? [{ icon: 'mic' as const, label: 'Voice', words: 'dictation microphone transcribe language speech', onPress: open('voice') }, { icon: 'chat' as const, label: 'Siri', words: 'shortcuts ask say phrases action button', onPress: open('siri') }] : []),
+      ...(phone ? [{ icon: 'mic' as const, label: 'Voice', words: 'dictation microphone transcribe language speech', onPress: open('voice') }, { icon: 'speaker' as const, label: 'Siri', words: 'shortcuts ask say phrases action button', onPress: open('siri') }] : []),
     ] },
     { title: 'Agents', rows: [
       { icon: 'agents', label: 'Providers', words: 'claude codex opencode copilot pi hide', onPress: open('providers') },

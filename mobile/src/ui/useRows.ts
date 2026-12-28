@@ -7,6 +7,12 @@ import { useDisplay } from '../state/display'
 export const rowKey = (key: string, scale: number) => scale === 1 ? key : `${key}@${scale}`
 
 /**
+ * About how tall a list's rows are, as a height none of them has. iOS does not note a row that is exactly as tall as the
+ * estimate, and once others are noted it draws such a row as tall as their average, with a gap below what is in it.
+ */
+export const estimated = (height: number) => height + 0.1
+
+/**
  * Feeds a native list from React values. Rows equal by reference are left alone, or with `byContent` those
  * that say the same, which suits rows made again on every update. Read `same` for what their functions may use.
  * Nitro UI 0.6.1 keeps the first height it measured for a key, so a row whose height can change must

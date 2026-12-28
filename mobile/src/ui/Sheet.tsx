@@ -8,7 +8,7 @@ import { Pressable } from './Button'
 import { Icon } from './Icon'
 import { Text } from './Text'
 import { useTheme, ViewTheme, type Theme } from './theme'
-import { useRows } from './useRows'
+import { estimated, useRows } from './useRows'
 
 type Held = { title: string; text?: string | undefined; onClose: () => void; children: ReactNode; theme: Theme | null; scrolls: boolean }
 /** What each open sheet shows. The screen that opened it owns it; `SheetScreen` draws it. */
@@ -111,7 +111,7 @@ function Options({ choices, chosen, onChoose, onClose }: { choices: readonly Cho
     type: 'option', key: choice.id, data: { ...choice, chosen: choice.id === chosen, choose: () => { onChoose(choice.id); onClose() } },
   })), [choices, chosen, onChoose, onClose])
   const rows = useRows<Rows>(items, ['option'])
-  return <List dataSource={rows} renderers={renderers} estimatedItemSize={52} layout={{ flex: 1 }} contentPadding={{ top: 0, bottom: insets.bottom + 12 }} />
+  return <List dataSource={rows} renderers={renderers} estimatedItemSize={estimated(52)} layout={{ flex: 1 }} contentPadding={{ top: 0, bottom: insets.bottom + 12 }} />
 }
 
 /** Tall enough for its choices on a usual phone, up to half; the rest is a pull away. */

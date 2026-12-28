@@ -118,7 +118,7 @@ private final class PressFeedback: UIGestureRecognizer, UIGestureRecognizerDeleg
   }
 }
 
-/// The phone's text size and contrast settings, and when they change.
+/// The phone's text size and contrast settings, how it is folded, and when these change.
 final class DisplayTraits {
   var onChange: (() -> Void)?
   private var observers: [NSObjectProtocol] = []
@@ -127,17 +127,65 @@ final class DisplayTraits {
     observers = [UIContentSizeCategory.didChangeNotification, UIAccessibility.darkerSystemColorsStatusDidChangeNotification].map { name in
       NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.onChange?() }
     }
+    observers.append(NotificationCenter.default.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.watchFold() }
+    })
   }
   deinit { observers.forEach(NotificationCenter.default.removeObserver) }
 
+  private weak var fold: FoldView?
+
+  @MainActor private func watchFold() {
+    // The system can put the app in another window, whose fold the old view would never hear of.
+    guard let window = Self.window, fold?.window !== window else { return }
+    fold?.removeFromSuperview()
+    let view = FoldView(frame: window.bounds)
+    view.onChange = { [weak self] in self?.onChange?() }
+    window.insertSubview(view, at: 0)
+    fold = view
+  }
+
+  @MainActor var pose: Pose { watchFold(); return fold?.pose ?? FoldView.flat }
+
+  @MainActor private static var window: UIWindow? {
+    UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+  }
+
   @MainActor static var widthAfterFold: Double {
     guard #available(iOS 27.1, *) else { return 0 }
-    let window = UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
-    guard let window else { return 0 }
+    guard let window = Self.window else { return 0 }
     let fold = window.reservedRegions(kind: .division, options: .includeInactive).first { $0.frame.height > $0.frame.width }
     return fold.map { Double(window.bounds.width - $0.frame.midX) } ?? 0
   }
 
   /// Body text against its size at the standard setting.
   static var textScale: Double { Double(UIFontMetrics(forTextStyle: .body).scaledValue(for: 17) / 17) }
+}
+
+/// Lies unseen behind everything. The system lays it out again whenever a region it asked about changes, which is how Apple
+/// has an app follow the fold: a hinge's angle is not for layout.
+private final class FoldView: UIView {
+  var onChange: (() -> Void)?
+  static let flat = Pose(keys: 0, fold: 0, narrow: false)
+  private(set) var pose = FoldView.flat
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    isUserInteractionEnabled = false
+    backgroundColor = .clear
+  }
+
+  required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    var across: CGRect?
+    if #available(iOS 27.1, *) { across = reservedRegions(kind: .division).first { $0.isActive && $0.frame.width > $0.frame.height }?.frame }
+    let next = Pose(keys: across.map { Double(bounds.height - $0.maxY) } ?? 0, fold: across.map { Double(bounds.height - $0.minY) } ?? 0, narrow: bounds.width < 720)
+    guard next.keys != pose.keys || next.fold != pose.fold || next.narrow != pose.narrow else { return }
+    pose = next
+    // Told after this layout: the answer changes the layout again.
+    DispatchQueue.main.async { [weak self] in self?.onChange?() }
+  }
 }

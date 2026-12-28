@@ -4,6 +4,7 @@ import { keepStream, type Connection } from '../api/liveStream'
 import type { Machine } from '../api/pairing'
 import { same } from '../api/same'
 import { sessionKey } from '../api/session'
+import { phone } from './phone'
 import { clientFor, machines, activeMachine } from './machines'
 import { createStore } from './store'
 
@@ -49,6 +50,8 @@ function follow(machine: Machine): () => void {
   activity.set({ machine: machine.id, connection: 'connecting', running: null })
   let runningKeys = ''
   let shown = ''
+  /** What the widgets were last asked to look at. */
+  let told: string | null = null
   const stop = keepStream({
     client: clientFor(machine),
     path: () => '/api/sessions/running?stream=1',
@@ -74,6 +77,8 @@ function follow(machine: Machine): () => void {
       activity.set({ machine: machine.id, connection: 'live', running })
       const keys = [...running.keys()].sort().join()
       if (keys !== runningKeys) { runningKeys = keys; void refreshSessions() }
+      const waits = [...running].map(([key, asks]) => `${key}${asks.length > 0}`).sort().join()
+      if (waits !== told) { told = waits; phone?.refreshWidgets() }
     },
   })
   const timer = setInterval(() => { void refreshSessions() }, REFRESH_MS)

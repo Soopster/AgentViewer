@@ -27,12 +27,14 @@ It imports `lib/` by relative path. Import only modules that reach no Node API, 
 ## Nitro UI 0.6.1 traps
 
 - A `List` keeps the **first height** it measured for a key. A row whose height can change carries what changes it in its key (`shape` in `Conversation.tsx`).
-- A `ScrollView` sizes its content to the screen. Long content is a `List` (`LongText.tsx`).
+- A `ScrollView` sizes its content to the screen. Long content is a `List` (`ui/Evidence.tsx`, which sizes itself while it is short).
 - `clearTimeout(undefined)` throws. There is no `crypto`.
 - A multiline `TextInput` does not size itself to its text; `Composer.tsx` estimates its lines.
 - There is no drag event on a `List`, and `onScroll` also fires while heights settle. A pan gesture that never begins tells a finger from a layout change.
 - A Debug build opens a server picker. `simctl launch <udid> com.soopster.brumby -NitroUIDevServerURL http://127.0.0.1:8081` goes straight to `bun run start`.
-- `Text` takes strings only and cannot style part of itself, so inline Markdown marks are dropped (`plainInline`). Code is the exception: see Code colours.
+- `Text` takes strings only and cannot style part of itself. Styled text and code are drawn by the app's own native views: see Rich text and code.
+- **A row exactly as tall as `estimatedItemSize` is never recorded by UIKit**, which later gives it the average of the others: a gap or a cut row. Pass `estimated(n)` (`ui/useRows.ts`), which no real height equals.
+- A new `placeholder` also replaces a text box's VoiceOver name. `ui/Text.tsx` gives the name again after each one.
 - `useKeyboardInset` counts from the safe area up: add `insets.bottom`, or the keyboard covers 34 points of what sits on it.
 - Never close one modal while opening another in the same change: the native stack loses count, shows an empty sheet, and stops the app when that is closed (`HybridNavigationStack.didDismissModal`). `Sheet` therefore hands the open sheet to the one replacing it.
 - A row of chips is a `ScrollView` with `flex: 0`, a height and `contentInsetAdjustmentBehavior="never"`; without them it takes half the screen.
@@ -47,10 +49,12 @@ It imports `lib/` by relative path. Import only modules that reach no Node API, 
 - `Entry.running` is true only for rows still without a result. Passing the session's own running state to every row redraws them all at each start and stop.
 - The server repeats an unchanged runtime frame every 5 seconds. `src/state/activity.ts` drops it.
 
-## Code colours
+## Rich text and code
 
-Hermes has no WebAssembly, so the phone asks its computer: `POST /api/highlight` (`lib/codeRuns.ts`) says which parts of a block are what, and `src/ui/codeInk.ts` picks colours from the phone's theme. `PhoneServices.colorText` paints them on the label Nitro UI already measured, so nothing moves. The label drops them when its text, size or colour changes; `CodeText.tsx` paints again after each.
-
+- `api/markdown.ts` parses Markdown into blocks and runs, and `ui/Markdown.tsx` draws them. `RichTextView` (native, `AppPlatform`) draws one block of styled, selectable text; `CodeView` draws code and diffs, with line numbers, bands and sideways scrolling. Both measure themselves. Where they do not exist (Android) `ui/native.tsx` falls back to plain `Text`.
+- `inline` must stay linear: marks with no closer are remembered in `open`. `mobile:smoke` times a long unclosed line.
+- A sideways swipe that begins on wide code scrolls the code: `useSwipe` asks `phone.touchingWideCode()`.
+- Hermes has no WebAssembly, so the phone asks its computer for colours: `POST /api/highlight` (`lib/codeRuns.ts`) says which parts of a block are what, and `src/ui/codeInk.ts` picks colours from the phone's theme.
 - Blocks wanted at the same moment go in one request; a block still being written keeps the colours of its beginning and is asked about once it rests; an older computer (404) is asked once.
 - **The React compiler remembers a plain call with the same arguments.** `knownRuns(...)` in a component never showed the answer that came later. Read anything that changes outside React with `useSyncExternalStore`. A `console.log` in the component hides the fault, because the compiler then skips it.
 
@@ -70,7 +74,6 @@ The web icon's prompt mark, redrawn as vectors. iOS: `ios/NitroUI/AppIcon.icon` 
 - `TextInput` has no text colour. `Appearance.setColorScheme` switches it and the glass natively, but only while the app runs, so `applyScheme` sets it at each start and a view with its own colours sets it while open.
 - Every shipped theme is on the phone. `npm run mobile:themes` writes `src/ui/palettes.ts` from all theme packs, and `mobile:smoke` fails when it is out of date or a theme lacks contrast. Run it after any theme change. Colours mixed in CSS (`color-mix`) fall back to the theme's terminal palette. Themes from a person's own mods are not on the phone.
 - A `List` row is drawn through a portal, so React context (`ViewTheme`) reaches it.
-- A `Text` has one weight. `splitHeadings` in `rows.ts` gives headings and all-bold lines a row of their own.
 - A `ScrollView` scrolls sideways when its layout is a row and its content is wider than it.
 
 ## Conversation
@@ -81,6 +84,22 @@ The web icon's prompt mark, redrawn as vectors. iOS: `ios/NitroUI/AppIcon.icon` 
 - Pictures arrive by reference (`media: 'ref'`) and are fetched with the phone's credential by `ui/Picture.tsx`, which holds the newest eight.
 - `Panel.tsx` (outline, agents, changes) is an inspector on an open iPhone Duo and a sheet elsewhere. It shows tokens in context, never a percentage: Claude and Codex do not say how large the window is.
 - Swiping left opens the panel. `Switcher.tsx` shows other sessions while the list is not beside; an ordinary phone gets only those working or waiting.
+
+## iPhone Duo poses
+
+Apple asks for layout from the reserved regions, never the hinge's angle. `FoldView` (`ControlTraits.swift`) reads the active division in `layoutSubviews` and `useDisplay()` carries it: `keys` and `fold` (heights from the bottom, 0 unless the phone stands like a laptop) and `narrow`.
+
+- **Open or half open, wide**: list and conversation side by side. The system's own list width ends at the fold, so set no width there. The details panel takes the far side (`widthAfterFold`).
+- **Open or half open, upright** (`narrow`): the conversation alone, with the list behind a button. Side by side, both are too thin to read.
+- **Standing like a laptop** (`keys > 0`): the message box keeps its controls in reach. Filling the lower half with it was tried and looked empty. With the keyboard up it is one row, and sits above the fold when it does not fit below.
+- Recent-session chips go while the keyboard is up.
+- A UI test sets the pose with `XCUIDevice.shared.hinge?.angle` (0 shut, about 1.9 half, `.pi` open) and `orientation`. Look at every pose after a layout change, and with an approval waiting.
+
+## Widgets (`ios/BrumbyWidgets/`)
+
+- They read the computer directly, through the pairing in the Keychain. An extension cannot see the app's own Keychain group, so `SecureStore.share` moves the pairing to `com.soopster.brumby.shared` once at launch. On a real phone both targets need that group in their signing.
+- `brumby://open?id=…` opens a session. A Debug build started cold by such a link lands on Sessions, because the development loader runs the JavaScript twice. Release is right.
+- `activity.ts` asks for a refresh when what runs or waits changes; iOS decides the rest.
 
 ## Siri, Shortcuts and Spotlight (`ios/NitroUI/Siri/`)
 
@@ -99,13 +118,14 @@ The web icon's prompt mark, redrawn as vectors. iOS: `ios/NitroUI/AppIcon.icon` 
 - The phone offers Brumby's own transcript views. `src/api/look.ts` imports `tui/viewSpec.ts` and reads each spec as a `Look`: the dozen things a phone can draw (prompt shape, markers, tool rows, thinking, folding, turn ends, density, times, colours). It compares fields, never view ids. A new built-in view appears by itself.
 - **Phone** is the default and exists only here. Engineering is left out: it is Stream inside a desktop workspace. Agents counts calls like Claude does, because rows do not say which agent made them.
 - A person's own views and their edits to built-ins come from `GET /api/views`, per computer, and are kept so a conversation opens in them. Their ids carry the computer (`<machine>:view-1`), because two computers can each have a `view-1`. The phone never writes them.
-- Text has one typeface in Nitro UI 0.6.1, so terminal views are not monospaced.
+- Text has one typeface in Nitro UI 0.6.1; monospaced text goes through `RichTextView`.
 
 ## Composer, queue and alerts
 
 - A message to a working agent is steered or queued (Settings, Chat); holding send does the other. Photos are always queued then, because steering takes text only.
 - The queue lives in memory on the phone and is sent when the turn ends while Brumby is open. Stopping a turn holds what waits behind it.
 - Photos are sent inside the request, which the server caps at 10 MB. `MAX_PHOTO_CHARACTERS` refuses more, with a reason.
+- In Swift's C++ mode `willPresent` does not match the delegate method (only a "nearly matches" warning), so alerts never showed while the app was open. `PhoneNotifications.addWillPresent` registers it at run time.
 - Alerts come from the open app's activity stream. iOS suspends the app soon after it closes, so there are none then; that needs push, and an Apple Developer account.
 
 ## Scanning the pairing code

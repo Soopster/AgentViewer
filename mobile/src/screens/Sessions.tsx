@@ -25,7 +25,7 @@ import { connectionText, Notice } from '../ui/Notice'
 import { ChoiceSheet, type Choice } from '../ui/Sheet'
 import { Text, TextInput } from '../ui/Text'
 import { useTheme } from '../ui/theme'
-import { useRows } from '../ui/useRows'
+import { estimated, useRows } from '../ui/useRows'
 
 type Status = 'waiting' | 'running' | 'idle'
 type SessionRow = { session: Session; machine: string; status: Status; time: string; earlier: boolean; menu?: () => void }
@@ -241,7 +241,7 @@ export function Sessions({ machine, only = false, bottom }: { machine: Machine; 
       {problem ? <Notice text={problem} tone={live.connection === 'refused' ? 'bad' : 'warn'} /> : null}
       {!list.sessions && !list.error ? <Empty text="Loading sessions…" /> : null}
       <List
-        dataSource={rows} renderers={renderers} estimatedItemSize={48} layout={{ flex: 1 }} contentPadding={{ top: 4, bottom }}
+        dataSource={rows} renderers={renderers} estimatedItemSize={estimated(48)} layout={{ flex: 1 }} contentPadding={{ top: 4, bottom }}
         refreshControl={{ refreshing: list.loading && list.sessions !== null, onRefresh: () => { void refreshSessions() }, tintColor: theme.muted }}
       />
       {acting ? <SessionMenu machine={machine.id} client={clientFor(machine)} canAct={machine.scope === 'full'} session={acting} onClose={() => setActing(null)} /> : null}

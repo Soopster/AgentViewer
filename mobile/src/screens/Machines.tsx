@@ -15,7 +15,7 @@ import { Notice } from '../ui/Notice'
 import { Screen } from '../ui/Screen'
 import { Text, TextInput } from '../ui/Text'
 import { useTheme } from '../ui/theme'
-import { useRows } from '../ui/useRows'
+import { estimated, useRows } from '../ui/useRows'
 import { Scanner } from './Scanner'
 
 /** The scanner is iPhone only so far. Elsewhere the phone's own camera app opens the code's link. */
@@ -92,7 +92,7 @@ export function Machines() {
       <Header title="Computers" onBack={() => navigation.goBack()}><GlassButton icon="link" label="Pair a computer" onPress={() => setPairing(true)} /></Header>
       {state.problem ? <Notice text={state.problem} tone="bad" /> : null}
       {error && !pairing ? <Notice text={error} tone="bad" /> : null}
-      <List dataSource={rows} renderers={renderers} estimatedItemSize={130} layout={{ flex: 1 }} contentPadding={{ top: 8, bottom: insets.bottom + 16 }} />
+      <List dataSource={rows} renderers={renderers} estimatedItemSize={estimated(130)} layout={{ flex: 1 }} contentPadding={{ top: 8, bottom: insets.bottom + 16 }} />
       {offer ? (
         <Sheet
           title="Pair this phone?" onClose={() => offeredLink.set(null)}

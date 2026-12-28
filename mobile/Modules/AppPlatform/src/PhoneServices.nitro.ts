@@ -10,6 +10,15 @@ export interface PickedImage {
   readonly mimeType: string
   readonly data: string
 }
+/** How the phone is held. The heights are from the bottom of the window, and 0 unless an iPhone Duo stands half open like a laptop. */
+export interface Pose {
+  /** To where the lower half begins. */
+  readonly keys: number
+  /** To the far side of the fold, where the upper half ends. */
+  readonly fold: number
+  /** Too narrow to read comfortably beside a list, as an iPhone Duo open and upright is. */
+  readonly narrow: boolean
+}
 export type ControlRole = 'button' | 'toggle' | 'link' | 'header' | 'text'
 export type Haptic = 'light' | 'success' | 'warning'
 
@@ -35,16 +44,15 @@ export declare class PhoneServices extends HybridObject {
   describeView(view: View, label: string, value: string, role: ControlRole, selected: boolean, disabled: boolean): void
   /** Names a text box for VoiceOver and gives it the phone's text size. */
   describeInput(view: View, label: string, fontSize: number): void
+  /** Puts the cursor after the text of a text box. */
+  cursorToEnd(view: View): void
   /**
    * Holding the view offers to copy its text or read it aloud and, with `canUse`, hands it to `onUse`. It can also be
    * dragged into another app.
    */
   offerText(view: View, text: string, canUse: boolean, onUse: (text: string) => void): void
-  /**
-   * Colours parts of a label that shows exactly `text`: triples of start, end and 0xRRGGBBAA. Its size stays as it was.
-   * Nitro UI's text has one colour, and goes back to it when its text, size or colour changes.
-   */
-  colorText(view: View, text: string, runs: number[]): void
+  /** Puts text on the clipboard. */
+  copy(text: string): void
   /** Reads aloud with the phone's own voices, in place of anything being read. */
   readAloud(text: string): void
   isReadingAloud(): boolean
@@ -57,6 +65,8 @@ export declare class PhoneServices extends HybridObject {
   increasedContrast(): boolean
   /** How wide the part of the window after an iPhone Duo's fold is, also while it lies flat. 0 where no fold runs top to bottom. */
   widthAfterFold(): number
+  /** `setOnDisplayChanged` tells of changes. */
+  pose(): Pose
   setOnDisplayChanged(listener: () => void): void
 
   /** Which session is on screen, for "this session" said to Siri. The id is an alert's id; empty for none. */
@@ -65,6 +75,13 @@ export declare class PhoneServices extends HybridObject {
   /** Lists the computer's sessions in Spotlight and lets Siri suggest them, or removes them. Turning it on again brings the list up to date. */
   setDiscoverable(enabled: boolean): void
 
+  /** Whether a finger is on code that can scroll sideways, which is then not a swipe between screens. */
+  touchingWideCode(): boolean
+
+  /** Has the widgets ask the computer again. The system does not count this while the app is in front. */
+  refreshWidgets(): void
+  /** The colour of the system's own controls, such as the chosen tab: 0xRRGGBBAA. */
+  setTint(color: number): void
   setKeepAwake(enabled: boolean): void
   haptic(kind: Haptic): void
 

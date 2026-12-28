@@ -1,9 +1,9 @@
 import { phone } from './phone'
 import { createStore, useStore } from './store'
 
-/** The phone's text size, against the standard one, and whether it asks for more contrast. */
-export type Display = { scale: number; contrast: boolean }
-const read = (): Display => phone ? { scale: phone.textScale(), contrast: phone.increasedContrast() } : { scale: 1, contrast: false }
+/** The phone's text size, against the standard one, whether it asks for more contrast, and how it is held: see `Pose`. */
+export type Display = { scale: number; contrast: boolean; keys: number; fold: number; narrow: boolean }
+const read = (): Display => phone ? { scale: phone.textScale(), contrast: phone.increasedContrast(), ...phone.pose() } : { scale: 1, contrast: false, keys: 0, fold: 0, narrow: false }
 
 export const display = createStore<Display>(read())
 phone?.setOnDisplayChanged(() => display.set(read()))

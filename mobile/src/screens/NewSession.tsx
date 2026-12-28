@@ -16,7 +16,7 @@ import { Notice } from '../ui/Notice'
 import { Screen } from '../ui/Screen'
 import { Text } from '../ui/Text'
 import { useTheme } from '../ui/theme'
-import { useRows } from '../ui/useRows'
+import { estimated, useRows } from '../ui/useRows'
 
 type Choice = { from: Session; start: (from: Session) => void }
 type Rows = { choice: Choice }
@@ -79,7 +79,7 @@ export function NewSession() {
       <Header title="New session" detail="Choose an agent and a folder" onBack={() => navigation.goBack()} />
       {error ? <Notice text={error} tone="bad" /> : null}
       {busy ? <Notice text="Starting…" /> : null}
-      <List dataSource={rows} renderers={renderers} estimatedItemSize={76} layout={{ flex: 1 }} contentPadding={{ top: 8, bottom: insets.bottom + 16 }} />
+      <List dataSource={rows} renderers={renderers} estimatedItemSize={estimated(76)} layout={{ flex: 1 }} contentPadding={{ top: 8, bottom: insets.bottom + 16 }} />
     </Screen>
   )
 }

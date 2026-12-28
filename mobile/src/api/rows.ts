@@ -2,12 +2,17 @@
 import { readableContextText } from '../../../lib/composerContext'
 import { buildThreadedMessages, type ThreadedBlock } from '../../../lib/threading'
 import type { SessionMessage } from '../../../lib/types'
+import { editsOf, type DiffLines } from './diff'
+import { tableAt, type Table } from './markdown'
 
 /** `at` is when its message was written, when the agent records that. */
 export type Row = { key: string; at?: number } & (
-  | { kind: 'user' | 'text' | 'heading' | 'thinking'; text: string }
+  | { kind: 'user' | 'thinking'; text: string }
+  /** `source` is as it was written, with its marks; `text` is what a person copies or hears. */
+  | { kind: 'text' | 'heading'; text: string; source: string }
+  | { kind: 'table'; text: string; table: Table }
   | { kind: 'code'; text: string; language: string }
-  | { kind: 'tool'; name: string; summary: string; /** What a shell call ran. */ command?: string; state: 'running' | 'done' | 'failed'; input: string; output: string; /** The sub-agent this call started, once its result names it. */ agent?: string }
+  | { kind: 'tool'; name: string; summary: string; /** What a shell call ran. */ command?: string; state: 'running' | 'done' | 'failed'; input: string; output: string; /** What it does to a file, when it edits one. */ change?: { path: string; diff: DiffLines }; /** The sub-agent this call started, once its result names it. */ agent?: string }
   /** `path` is where its computer serves it. */
   | { kind: 'image'; path: string }
   /** A notice comes from background work, not from the conversation. */
@@ -38,7 +43,7 @@ function contentText(content: unknown): string {
     typeof block?.text === 'string' ? block.text : block?.type === 'image' ? '[Image]' : '').filter(Boolean).join('\n')
 }
 
-/** A label cannot style part of its text, so inline marks are dropped rather than shown as symbols. */
+/** Markdown read as plain text: for copying, reading aloud, and where nothing can style part of a text. */
 export function plainInline(text: string): string {
   return text
     .replace(/\*\*([^*\n]+)\*\*/g, '$1')
@@ -48,17 +53,22 @@ export function plainInline(text: string): string {
     .replace(/^(\s*)[-*]\s+/gm, '$1• ')
 }
 
-/** Lines that are only a heading, or only bold, get a row of their own: a label has one weight. */
-export function splitHeadings(text: string): Array<{ heading: boolean; text: string }> {
-  const parts: Array<{ heading: boolean; text: string }> = []
-  let lines: string[] = []
+type Piece = { heading: boolean; text: string; table?: Table }
+/** Headings, lines that are only bold, and tables get a row of their own. */
+export function splitHeadings(text: string): Piece[] {
+  const parts: Piece[] = []
+  let held: string[] = []
   const flush = () => {
-    const joined = lines.join('\n').trim()
-    if (joined) parts.push({ heading: false, text: joined })
-    lines = []
+    const joined = held.join('\n').replace(/^\s*\n|\s+$/g, '')
+    if (joined.trim()) parts.push({ heading: false, text: joined })
+    held = []
   }
-  for (const line of text.split('\n')) {
-    if (/^#{1,6}\s+\S/.test(line) || /^\*\*[^*]+\*\*:?\s*$/.test(line)) { flush(); parts.push({ heading: true, text: line.trim() }) } else lines.push(line)
+  const lines = text.split('\n')
+  for (let at = 0; at < lines.length; at++) {
+    const line = lines[at]!
+    const found = tableAt(lines, at)
+    if (found) { flush(); parts.push({ heading: false, text: lines.slice(at, at + found.lines).join('\n'), table: found.table }); at += found.lines - 1; continue }
+    if (/^#{1,6}\s+\S/.test(line) || /^\*\*[^*]+\*\*:?\s*$/.test(line)) { flush(); parts.push({ heading: true, text: line.trim() }) } else held.push(line)
   }
   flush()
   return parts
@@ -144,11 +154,14 @@ export function buildRows(messages: SessionMessage[]): Row[] {
         if (message.role === 'user') { rows.push({ kind: 'user', key, text: text.trim() }); return }
         splitCode(text).forEach((part, at) => {
           if (part.code) rows.push({ kind: 'code', key: `${key}:${at}`, text: part.text, language: part.language })
-          else splitHeadings(part.text).forEach((piece, line) => rows.push({ kind: piece.heading ? 'heading' : 'text', key: `${key}:${at}:${line}`, text: plainInline(piece.text) }))
+          else splitHeadings(part.text).forEach((piece, line) => rows.push(piece.table
+            ? { kind: 'table', key: `${key}:${at}:${line}`, text: piece.text, table: piece.table }
+            : { kind: piece.heading ? 'heading' : 'text', key: `${key}:${at}:${line}`, text: plainInline(piece.text), source: piece.text }))
         })
       } else if (block.type === 'tool_thread') {
         const { toolUse, result } = block as Extract<ThreadedBlock, { type: 'tool_thread' }>
         const answer = result ? contentText(result.content) : ''
+        const change = editsOf(toolUse.input ?? {})
         const agent = STARTS_AGENT.test(toolUse.name) ? /\bagentId: ([\w-]+)/.exec(answer)?.[1] : undefined
         rows.push({
           kind: 'tool', key: `tool:${toolUse.id}:${key}`,
@@ -159,6 +172,7 @@ export function buildRows(messages: SessionMessage[]): Row[] {
           state: !result ? 'running' : result.is_error ? 'failed' : 'done',
           input: clip(JSON.stringify(toolUse.input ?? {}, null, 2)),
           output: clip(answer),
+          ...(change ? { change } : {}),
           ...(agent ? { agent } : {}),
         })
         if (result) picturesIn(result.content).forEach((path, at) => rows.push({ kind: 'image', key: `${key}:image:${at}`, path }))

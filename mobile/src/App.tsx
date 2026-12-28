@@ -15,10 +15,14 @@ import { startAlerts } from './state/alerts'
 import { startDiscovery } from './state/discovery'
 import { startQueue } from './state/queue'
 import { machines } from './state/machines'
+import { useDisplay } from './state/display'
 import { panelWidth } from './state/openSession'
+import { phone } from './state/phone'
 import { applyScheme } from './state/settings'
 import { useStore } from './state/store'
+import { packed } from './ui/native'
 import { SheetScreen } from './ui/Sheet'
+import { useTheme } from './ui/theme'
 
 const Split = createSplitNavigator<Routes>()
 const Stack = createStackNavigator<{ Main: undefined } & Pick<SheetRoutes, 'Sheet'>>()
@@ -29,8 +33,10 @@ const Stack = createStackNavigator<{ Main: undefined } & Pick<SheetRoutes, 'Shee
  */
 function Main() {
   const paired = useStore(machines).list.length > 0
+  // The system's own width ends the list at the fold of a wide iPhone Duo, but is a sliver on an upright one.
+  const { narrow } = useDisplay()
   return (
-    <Split.Navigator collapsed={!paired} displayMode="sidebarBesideDetail" inspectorWidth={useStore(panelWidth)} showsSidebarToggle={false} placeholder={<NothingOpen />} screenOptions={{ headerShown: false }}>
+    <Split.Navigator collapsed={!paired} displayMode="sidebarBesideDetail" {...(narrow ? { minimumSidebarWidth: 320 } : {})} inspectorWidth={useStore(panelWidth)} showsSidebarToggle={false} placeholder={<NothingOpen />} screenOptions={{ headerShown: false }}>
       <Split.Screen name="Home" component={Home} />
       <Split.Screen name="Conversation" component={Conversation} getId={({ params }) => `${params.machine} ${sessionKey(params.session)}`} />
       <Split.Screen name="NewSession" component={NewSession} />
@@ -52,7 +58,14 @@ export function Screens() {
   )
 }
 
+/** The system's own controls, such as the chosen tab, take the theme's colour. */
+function useTint() {
+  const { accent } = useTheme()
+  useEffect(() => { phone?.setTint(packed(accent)) }, [accent])
+}
+
 export function App() {
+  useTint()
   useEffect(() => {
     applyScheme()
     const stops = [startAlerts(), startQueue(), startActivity(), startDiscovery()]

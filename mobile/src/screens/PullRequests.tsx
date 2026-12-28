@@ -18,7 +18,7 @@ import { Notice } from '../ui/Notice'
 import { ChoiceSheet } from '../ui/Sheet'
 import { Text } from '../ui/Text'
 import { useTheme } from '../ui/theme'
-import { useRows } from '../ui/useRows'
+import { estimated, useRows } from '../ui/useRows'
 
 /** The part of lib/github/types.ts's GithubInbox read here. Importing its type would type-check the server. */
 type Item = { kind?: 'pr' | 'issue'; repo: string; number?: number; title: string; url: string; isDraft?: boolean; author?: string; reason?: string; updatedAt: string }
@@ -86,7 +86,7 @@ export function PullRequests({ machine, bottom }: { machine: Machine; bottom: nu
       {problem ? <Notice text={problem} tone="warn" /> : null}
       {!inbox && loading ? <Notice text="Asking GitHub…" /> : null}
       {inbox?.availability.ok && !items.length ? <Text fontSize={16} color={theme.muted} textAlign="center" layout={{ paddingHorizontal: 36, paddingTop: 60 }}>Nothing on GitHub needs you.</Text> : null}
-      <List dataSource={rows} renderers={renderers} estimatedItemSize={64} layout={{ flex: 1 }} contentPadding={{ top: 4, bottom }} refreshControl={{ refreshing: loading && inbox !== undefined, onRefresh: reload, tintColor: theme.muted }} />
+      <List dataSource={rows} renderers={renderers} estimatedItemSize={estimated(64)} layout={{ flex: 1 }} contentPadding={{ top: 4, bottom }} refreshControl={{ refreshing: loading && inbox !== undefined, onRefresh: reload, tintColor: theme.muted }} />
       {choosing ? <ChoiceSheet title="Repository" choices={projects} chosen={place} onChoose={setPlace} onClose={() => setChoosing(false)} /> : null}
     </View>
   )

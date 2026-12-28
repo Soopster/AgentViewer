@@ -10,13 +10,38 @@
 		B85AAA02305B23CA002C8DF6 /* NitroUIApp in Frameworks */ = {isa = PBXBuildFile; productRef = B85AAA01305B23CA002C8DF6 /* NitroUIApp */; };
 		B8A55E013070000000000001 /* NitroUIImages.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B8A55E023070000000000001 /* NitroUIImages.xcassets */; };
 		B8A55E013070000000000002 /* NitroUIFramework.c in Sources */ = {isa = PBXBuildFile; fileRef = B8A55E023070000000000002 /* NitroUIFramework.c */; settings = {COMPILER_FLAGS = "-w -fno-modules -DSTATIC_HERMES -DNDEBUG -fno-strict-aliasing -fno-strict-overflow -I\"$(NITRO_PROJECT_ROOT)/.nitro/native/nitro-hermes/Generated/include\" -I\"$(NITRO_PROJECT_ROOT)/.nitro/native/nitro-hermes/hermes/include\" -I\"$(NITRO_PROJECT_ROOT)/.nitro/native/nitro-ui-runtime/Sources/NitroUIRuntimeCxx/include\""; }; };
+		B0B0B0B00000000000000001 /* BrumbyWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B0B0B0B00000000000000002 /* BrumbyWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B0B0B0B00000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B85AA9E0305B1D50002C8DF6 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B0B0B0B00000000000000005;
+			remoteInfo = BrumbyWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B0B0B0B00000000000000004 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B0B0B0B00000000000000001 /* BrumbyWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		AABBCCDD0000000000000001 /* ../.nitro/NitroUI.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = ../.nitro/NitroUI.xcconfig; sourceTree = "<group>"; };
 		B85AA9E8305B1D50002C8DF6 /* NitroUI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NitroUI.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B8A55E023070000000000001 /* NitroUIImages.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = NitroUIImages.xcassets; sourceTree = DERIVED_FILE_DIR; };
 		B8A55E023070000000000002 /* NitroUIFramework.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = NitroUIFramework.c; sourceTree = DERIVED_FILE_DIR; };
+		B0B0B0B00000000000000002 /* BrumbyWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BrumbyWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B0B0B0B00000000000000006 /* Shared.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Shared.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -27,15 +52,38 @@
 			);
 			target = B85AA9E7305B1D50002C8DF6 /* NitroUI */;
 		};
+		B0B0B0B00000000000000007 /* Exceptions for "BrumbyWidgets" folder in "BrumbyWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = B0B0B0B00000000000000005 /* BrumbyWidgets */;
+		};
+		B0B0B0B00000000000000008 /* Exceptions for "NitroUI" folder in "BrumbyWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Siri/PairedComputer.swift,
+			);
+			target = B0B0B0B00000000000000005 /* BrumbyWidgets */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		B85AA9EA305B1D50002C8DF6 /* NitroUI */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
+				B0B0B0B00000000000000008 /* Exceptions for "NitroUI" folder in "BrumbyWidgets" target */,
 				B85AA9FA305B1D52002C8DF6 /* Exceptions for "NitroUI" folder in "NitroUI" target */,
 			);
 			path = NitroUI;
+			sourceTree = "<group>";
+		};
+		B0B0B0B00000000000000009 /* BrumbyWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B0B0B0B00000000000000007 /* Exceptions for "BrumbyWidgets" folder in "BrumbyWidgets" target */,
+			);
+			path = BrumbyWidgets;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -47,6 +95,11 @@
 				B85AAA02305B23CA002C8DF6 /* NitroUIApp in Frameworks */,
 			);
 		};
+		B0B0B0B00000000000000010 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -56,6 +109,8 @@
 				B8A55E023070000000000002 /* NitroUIFramework.c */,
 				B8A55E023070000000000001 /* NitroUIImages.xcassets */,
 				B85AA9EA305B1D50002C8DF6 /* NitroUI */,
+				B0B0B0B00000000000000009 /* BrumbyWidgets */,
+				B0B0B0B00000000000000006 /* Shared.entitlements */,
 				B85AA9E9305B1D50002C8DF6 /* Products */,
 				EAAE865E30E20B2E00E56695 /* Recovered References */,
 			);
@@ -65,6 +120,7 @@
 			isa = PBXGroup;
 			children = (
 				B85AA9E8305B1D50002C8DF6 /* NitroUI.app */,
+				B0B0B0B00000000000000002 /* BrumbyWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -88,6 +144,10 @@
 				B85AA9E4305B1D50002C8DF6 /* Sources */,
 				B85AA9E5305B1D50002C8DF6 /* Frameworks */,
 				B85AA9E6305B1D50002C8DF6 /* Resources */,
+				B0B0B0B00000000000000004 /* Embed Foundation Extensions */,
+			);
+			dependencies = (
+				B0B0B0B00000000000000014 /* PBXTargetDependency */,
 			);
 			buildRules = (
 			);
@@ -101,6 +161,24 @@
 			productName = NitroUI;
 			productReference = B85AA9E8305B1D50002C8DF6 /* NitroUI.app */;
 			productType = "com.apple.product-type.application";
+		};
+		B0B0B0B00000000000000005 /* BrumbyWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B0B0B0B00000000000000013 /* Build configuration list for PBXNativeTarget "BrumbyWidgets" */;
+			buildPhases = (
+				B0B0B0B00000000000000012 /* Sources */,
+				B0B0B0B00000000000000010 /* Frameworks */,
+				B0B0B0B00000000000000011 /* Resources */,
+			);
+			buildRules = (
+			);
+			fileSystemSynchronizedGroups = (
+				B0B0B0B00000000000000009 /* BrumbyWidgets */,
+			);
+			name = BrumbyWidgets;
+			productName = BrumbyWidgets;
+			productReference = B0B0B0B00000000000000002 /* BrumbyWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -135,6 +213,7 @@
 			projectRoot = "";
 			targets = (
 				B85AA9E7305B1D50002C8DF6 /* NitroUI */,
+				B0B0B0B00000000000000005 /* BrumbyWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -144,6 +223,11 @@
 			isa = PBXResourcesBuildPhase;
 			files = (
 				B8A55E013070000000000001 /* NitroUIImages.xcassets in Resources */,
+			);
+		};
+		B0B0B0B00000000000000011 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
 			);
 		};
 /* End PBXResourcesBuildPhase section */
@@ -172,7 +256,20 @@
 				B8A55E013070000000000002 /* NitroUIFramework.c in Sources */,
 			);
 		};
+		B0B0B0B00000000000000012 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B0B0B0B00000000000000014 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B0B0B0B00000000000000005 /* BrumbyWidgets */;
+			targetProxy = B0B0B0B00000000000000003 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		B85AA9FC305B1D52002C8DF6 /* Debug configuration for PBXNativeTarget "NitroUI" */ = {
@@ -180,6 +277,7 @@
 			baseConfigurationReference = AABBCCDD0000000000000001 /* ../.nitro/NitroUI.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Shared.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -210,6 +308,7 @@
 			baseConfigurationReference = AABBCCDD0000000000000001 /* ../.nitro/NitroUI.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Shared.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -356,6 +455,62 @@
 			};
 			name = Release;
 		};
+		B0B0B0B00000000000000015 /* Debug configuration for PBXNativeTarget "BrumbyWidgets" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Shared.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BrumbyWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Brumby;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.soopster.brumby.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WIDGET";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		B0B0B0B00000000000000016 /* Release configuration for PBXNativeTarget "BrumbyWidgets" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Shared.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BrumbyWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Brumby;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.soopster.brumby.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) WIDGET";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -372,6 +527,14 @@
 			buildConfigurations = (
 				B85AA9FC305B1D52002C8DF6 /* Debug configuration for PBXNativeTarget "NitroUI" */,
 				B85AA9FD305B1D52002C8DF6 /* Release configuration for PBXNativeTarget "NitroUI" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		B0B0B0B00000000000000013 /* Build configuration list for PBXNativeTarget "BrumbyWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B0B0B0B00000000000000015 /* Debug configuration for PBXNativeTarget "BrumbyWidgets" */,
+				B0B0B0B00000000000000016 /* Release configuration for PBXNativeTarget "BrumbyWidgets" */,
 			);
 			defaultConfigurationName = Release;
 		};

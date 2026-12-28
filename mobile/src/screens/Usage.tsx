@@ -5,6 +5,7 @@ import type { AgentProvider } from '../../../lib/types'
 import type { Machine } from '../api/pairing'
 import { clientFor } from '../state/machines'
 import { useRemote } from '../state/useRemote'
+import { BarChart, type Bar } from '../ui/BarChart'
 import { Group } from '../ui/Group'
 import { Header } from '../ui/Header'
 import { Icon, providerIcon, type IconName } from '../ui/Icon'
@@ -27,6 +28,8 @@ type Analytics = {
 const DAY = 24 * 60 * 60 * 1000
 const RANGES = [7, 30, 90] as const
 const money = (cost: number) => cost >= 1000 ? `$${compact(cost)}` : `$${cost.toFixed(cost >= 100 ? 0 : 2)}`
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const shortDay = (time: number) => { const date = new Date(time); return `${date.getDate()} ${MONTHS[date.getMonth()]}` }
 const dayName = (time: number) => { const date = new Date(time); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` }
 
 /** Above this the figures no longer fit two to a row. */
@@ -61,11 +64,23 @@ export function Usage({ machine, bottom }: { machine: Machine; bottom: number })
     return { from: start, path: `/api/session-index/analytics?from=${start}` }
   }, [days])
   const { data, error, loading } = useRemote<Analytics>(clientFor(machine), path)
-  const bars = useMemo(() => {
-    const byDay = new Map(data?.daily.map(entry => [entry.day, entry.tokens]))
-    const values = Array.from({ length: days }, (_, index) => byDay.get(dayName(from + index * DAY + DAY / 2)) ?? 0)
-    const most = Math.max(...values, 1)
-    return values.map(value => value / most)
+  const { bars, whole } = useMemo(() => {
+    const byDay = new Map(data?.daily.map(entry => [entry.day, entry]))
+    const each = Array.from({ length: days }, (_, index) => {
+      const time = from + index * DAY + DAY / 2
+      const entry = byDay.get(dayName(time))
+      return { time, value: entry?.tokens ?? 0, cost: entry?.cost ?? 0 }
+    })
+    // Ninety bars are too thin to touch, and weeks say more over that long.
+    const size = days > 30 ? 7 : 1
+    const groups: Bar[] = []
+    // The newest week is a whole one, and the oldest is what is left over.
+    for (let end = each.length; end > 0; end -= size) {
+      const part = each.slice(Math.max(0, end - size), end)
+      const cost = part.reduce((sum, day) => sum + day.cost, 0)
+      groups.unshift({ name: `${size > 1 ? 'Week of ' : ''}${shortDay(part[0]!.time)}`, value: part.reduce((sum, day) => sum + day.value, 0), ...(cost ? { detail: money(cost) } : {}) })
+    }
+    return { bars: groups, whole: { name: size > 1 ? 'Average week' : 'Average day', value: each.reduce((sum, day) => sum + day.value, 0) / groups.length } }
   }, [data, days, from])
   const card = (label: string, value: string) => (
     <View key={label} layout={{ ...(stacked ? {} : { flex: 1 }), padding: 16, gap: 4 }} style={{ background: theme.card, cornerRadius: 24 }}>
@@ -90,11 +105,7 @@ export function Usage({ machine, bottom }: { machine: Machine; bottom: number })
             <>
               <View layout={{ flexDirection: stacked ? 'column' : 'row', gap: 10, marginHorizontal: 18, marginTop: 14, flexShrink: 0 }}>{card('Tokens', compact(data.totals.totalTokens))}{card('Estimated cost', money(data.totals.estCost))}</View>
               <View layout={{ flexDirection: stacked ? 'column' : 'row', gap: 10, marginHorizontal: 18, marginTop: 10, flexShrink: 0 }}>{card('Sessions', compact(data.totals.sessions))}{card('Active days', String(data.totals.activeDays))}</View>
-              <Group title="Tokens each day">
-                <View layout={{ height: 150, paddingHorizontal: 18, paddingVertical: 14, flexDirection: 'row', alignItems: 'flex-end', gap: days === 90 ? 1 : 3 }}>
-                  {bars.map((part, index) => <View key={index} layout={{ flex: 1, height: Math.max(2, Math.round(part * 120)) }} style={{ background: part ? theme.primary : theme.raised, cornerRadius: days === 90 ? 1 : 3 }} />)}
-                </View>
-              </Group>
+              <Group title={days > 30 ? 'Tokens each week' : 'Tokens each day'}><BarChart key={days} bars={bars} whole={whole} unit="tokens" format={compact} /></Group>
               {providers.length ? <Group title="By agent">{providers.map(row => <Share key={row.provider} icon={providerIcon(row.provider)} label={getAssistantDisplayName(row.provider)} detail={`${compact(row.tokens)} tokens`} value={money(row.cost)} part={ofProviders(row)} />)}</Group> : null}
               {projects.length ? <Group title="By project">{projects.map(row => <Share key={row.cwd} label={row.name} detail={`${row.sessions} ${row.sessions === 1 ? 'session' : 'sessions'}`} value={money(row.cost)} part={ofProjects(row)} />)}</Group> : null}
               {models.length ? <Group title="By model" footer="Costs are estimates from list prices. A subscription is not billed this way.">{models.map(row => <Share key={row.model} label={row.model} detail={`${compact(row.messages)} messages`} value={money(row.cost)} part={ofModels(row)} />)}</Group> : null}

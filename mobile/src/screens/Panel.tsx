@@ -17,12 +17,12 @@ import { Notice } from '../ui/Notice'
 import { Segments } from '../ui/Segments'
 import { Text } from '../ui/Text'
 import { useTheme } from '../ui/theme'
-import { useRows } from '../ui/useRows'
+import { estimated, useRows } from '../ui/useRows'
 import { useSwipe } from '../ui/useSwipe'
 import { ChangedFiles } from './Changes'
 import { EntryView, SCALE, shape, type Entry } from './Entries'
 
-export type PanelState = { rows: readonly Row[]; session: Session; view: ViewChoice; running: boolean; /** The sub-agent to open on, asked for from the conversation. */ agent: string | null; context: number | null }
+export type PanelState = { rows: readonly Row[]; session: Session; view: ViewChoice; running: boolean; /** The sub-agent to open on, asked for from the conversation. */ agent: string | null; context: number | null; /** Where the conversation's own header starts, for this one to line up with. */ top: number }
 type Tab = 'outline' | 'agents' | 'changes'
 /** Kept from one conversation to the next. */
 let lastTab: Tab = 'outline'
@@ -30,10 +30,10 @@ let lastTab: Tab = 'outline'
 /** What belongs to the conversation beside it: its outline, its sub-agents and its changed files. */
 export function Panel({ state, client, onJump, onClose }: { state: Store<PanelState>; client: Client; onJump: (row: string) => void; onClose: () => void }) {
   const theme = useTheme()
-  const { top, left, right } = useSafeAreaInsets()
+  const { left, right } = useSafeAreaInsets()
   // Alone on a phone this is a sheet, which starts below the clock already.
   const { isCollapsed } = useSplitView()
-  const { rows, session, view, running, agent: asked, context } = useStore(state)
+  const { rows, session, view, running, agent: asked, context, top } = useStore(state)
   const [tab, setTab] = useState(lastTab)
   const [agent, setAgent] = useState<OpenAgent | null>(null)
   useEffect(() => {
@@ -94,7 +94,7 @@ function Lines({ lines, empty }: { lines: ReadonlyArray<Line & { key: string }>;
   const items = useMemo(() => lines.map(({ key, ...line }): ListItem<LineRows> => ({ type: 'line', key: `${key}:${line.text.length}:${line.detail ?? ''}`, data: line })), [lines])
   const rows = useRows<LineRows>(items, ['line'], true)
   if (!lines.length) return <Text fontSize={16} color={theme.muted} textAlign="center" layout={{ paddingTop: 40, paddingHorizontal: 32 }}>{empty}</Text>
-  return <List dataSource={rows} renderers={lineRenderers} estimatedItemSize={48} layout={{ flex: 1 }} contentPadding={{ top: 0, bottom: bottom + 16 }} />
+  return <List dataSource={rows} renderers={lineRenderers} estimatedItemSize={estimated(48)} layout={{ flex: 1 }} contentPadding={{ top: 0, bottom: bottom + 16 }} />
 }
 
 /** What the person asked, and the headings of each answer. */
@@ -146,5 +146,5 @@ function AgentTranscript({ client, session, agent, view }: { client: Client; ses
   if (error) return <Notice text={`This sub-agent could not be read. ${error}`} tone="warn" />
   if (!data && loading) return <Notice text="Loading…" />
   if (!items.length) return <Notice text="This sub-agent has written nothing yet." />
-  return <List dataSource={rows} renderers={entryRenderers} estimatedItemSize={90} layout={{ flex: 1 }} contentPadding={{ top: 0, bottom: bottom + 16 }} />
+  return <List dataSource={rows} renderers={entryRenderers} estimatedItemSize={estimated(90)} layout={{ flex: 1 }} contentPadding={{ top: 0, bottom: bottom + 16 }} />
 }

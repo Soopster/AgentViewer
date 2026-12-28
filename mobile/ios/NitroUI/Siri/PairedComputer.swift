@@ -1,4 +1,7 @@
+// The widgets are built from this file too, with a small Keychain reader of their own.
+#if !WIDGET
 import AppPlatform
+#endif
 import Foundation
 
 /// What a person hears when an action cannot be done.

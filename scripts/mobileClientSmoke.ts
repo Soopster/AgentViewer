@@ -7,6 +7,8 @@ import { arrange, chosenView, lookOf, PHONE_VIEW, readViews, spent, viewChoices 
 import { askForRuns, knownRuns } from '../mobile/src/api/codeColors'
 import { codeInk, inkedRuns } from '../mobile/src/ui/codeInk'
 import { CODE_KINDS, MAX_CODE_BLOCKS, MAX_CODE_CHARS } from '../lib/codeRuns'
+import { editsOf, LINE, markedLines, patchLines, pieces, replacedLines } from '../mobile/src/api/diff'
+import { marked, RUN, tableAt } from '../mobile/src/api/markdown'
 import { DEFAULT_SETTINGS, readSettings } from '../mobile/src/api/settings'
 import { BUILTIN_VIEW_SPECS } from '../tui/viewSpec'
 import { contrastRatio, parseHexColor } from '../lib/themeReadability'
@@ -260,5 +262,38 @@ const spoken = [{ type: 'user', uuid: 'u', message: { role: 'user', content: 'He
 assert.ok(same(buildRows(structuredClone(spoken)), buildRows(structuredClone(spoken))))
 assert.ok(same({ a: 1, run: () => 1 }, { a: 1, run: () => 2 }))
 assert.ok(!same({ a: 1 }, { a: 2 }) && !same({ a: 1 }, { b: 1 }) && !same([1], [1, 2]) && !same({ run: () => 1 }, { run: undefined }) && !same(null, {}))
+
+// Markdown inside a message: what is said, and which part of it carries which mark.
+const marks = (source: string) => {
+  const { text, runs, links } = marked(source)
+  return Array.from({ length: runs.length / 4 }, (_, at) => [text.slice(runs[at * 4], runs[at * 4 + 1]), runs[at * 4 + 2], runs[at * 4 + 2] === RUN.link ? links[runs[at * 4 + 3]!] : runs[at * 4 + 3]])
+}
+assert.deepEqual(marks('a **bold** and *thin* `x*y` ~~gone~~'), [['bold', RUN.bold, 0], ['thin', RUN.italic, 0], ['x*y', RUN.code, 0], ['gone', RUN.strike, 0]])
+for (const plain of ['2*3*4', 'snake_case_name', 'a * b * c', '**open', '`open', 'C:\\Users']) assert.deepEqual([marked(plain).text, marked(plain).runs], [plain, []], plain)
+assert.deepEqual(marks('See [the page](https://a.test/b_(c)).'), [['the page', RUN.link, 'https://a.test/b_(c)']])
+assert.deepEqual(marks('(https://a.test/x).'), [['https://a.test/x', RUN.link, 'https://a.test/x']])
+for (const unsafe of ['[go](javascript:alert(1))', '[go](brumby://pair?url=x)', '[go](src/app.ts)', '[go](tel:123)']) assert.deepEqual([marked(unsafe).text, marked(unsafe).links], ['go', []], unsafe)
+assert.equal(marked('1. one\n   - two\n- [x] done').text, '1.\tone\n◦\ttwo\n☑\tdone')
+assert.deepEqual(marks('> held\n\nafter'), [['held', RUN.quote, 1], ['after', RUN.gap, 0]])
+assert.deepEqual(tableAt(['| a | b |', '|---|:-:|', '| 1 | x \\| y |', '| 2 |', 'end'], 0), { table: { head: ['a', 'b'], body: [['1', 'x | y'], ['2', '']] }, lines: 4 })
+assert.equal(tableAt(['a | b', 'no rule'], 0), null)
+// A line of marks that never close must not take the square of its length.
+for (const long of ['*a '.repeat(20_000), '[a'.repeat(20_000), '`a '.repeat(20_000), '_a '.repeat(20_000), '**a '.repeat(20_000), 'https://a.test/'.repeat(4_000) + ')'.repeat(20_000)]) {
+  const began = performance.now()
+  marked(long)
+  assert.ok(performance.now() - began < 400, `${long.slice(0, 8)} took ${Math.round(performance.now() - began)} ms`)
+}
+
+// Changes to files
+const patch = patchLines('diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -3,3 +3,3 @@ main()\n same\n-old\n+new\n--- a\n\\ No newline at end of file\n')
+assert.deepEqual(patch, { text: 'main()\nsame\nold\nnew\n-- a', kinds: [LINE.hunk, LINE.same, LINE.removed, LINE.added, LINE.removed], numbers: [0, 3, 4, 4, 5] })
+assert.deepEqual(replacedLines('a\nb\nc', 'a\nB\nc'), { text: 'a\nb\nB\nc', kinds: [0, 2, 1, 0], numbers: [] })
+assert.deepEqual(replacedLines('a\na', 'a'), { text: 'a\na', kinds: [0, 2], numbers: [] })
+assert.equal(markedLines('just text'), null)
+assert.equal(markedLines('- one\n- two\n+ one\n+ 2')?.text, 'one\ntwo\n2')
+assert.deepEqual(pieces({ text: 'a\nb\nc', kinds: [0, 1, 2], numbers: [1, 2, 3] }, 2), [{ text: 'a\nb', kinds: [0, 1], numbers: [1, 2] }, { text: 'c', kinds: [2], numbers: [3] }])
+assert.deepEqual(editsOf({ file_path: '/x.ts', old_string: 'a', new_string: 'b' }), { path: '/x.ts', diff: { text: 'a\nb', kinds: [2, 1], numbers: [] } })
+assert.equal(editsOf({ command: 'ls' }), null)
+assert.equal(editsOf({ path: '/x' }), null)
 
 console.log('mobile client smoke passed')

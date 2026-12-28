@@ -1,13 +1,19 @@
 import { View } from 'nitro-ui-renderer'
-import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Client } from '../api/client'
+import { pieces } from '../api/diff'
+import { codeLanguageFromPath } from '../../../lib/codeLanguages'
+import { pathBasename } from '../../../lib/projectPaths'
+import type { ToolRow } from '../api/look'
 import { isShell, type Drawn, type Look } from '../api/look'
 import type { Settings } from '../api/settings'
 import { phone } from '../state/phone'
 import { Pressable } from '../ui/Button'
-import { CodeText } from '../ui/CodeText'
+import { Code } from '../ui/Code'
 import { Icon } from '../ui/Icon'
 import { Picture } from '../ui/Picture'
+import { RichText } from '../ui/RichText'
+import { TableView } from '../ui/TableView'
 import { Text } from '../ui/Text'
 import { useTheme } from '../ui/theme'
 import { useStableEvent } from '../ui/useStableEvent'
@@ -39,20 +45,67 @@ function Marked({ mark, color, inset, children, pad }: { mark: string; color: st
 
 const clock = (at: number) => { const date = new Date(at); return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}` }
 
+/** What an agent wrote is selected like any text. Other pieces are held whole. */
 export function EntryView({ entry }: { entry: Entry }) {
   const { drawn, onUse } = entry
-  const text = drawn.type === 'row' && (drawn.row.kind === 'user' || drawn.row.kind === 'text' || drawn.row.kind === 'heading' || drawn.row.kind === 'code') ? drawn.row.text : null
+  const text = drawn.type === 'row' && (drawn.row.kind === 'user' || drawn.row.kind === 'table' || drawn.row.kind === 'code') ? drawn.row.text : null
   return text === null ? <Row entry={entry} /> : <Offered text={text} onUse={onUse}><Row entry={entry} /></Offered>
+}
+
+const MAX_LINES = 24
+type CodeRow = { text: string; language: string }
+function CodeBlock({ row, client, left, dense, radius, fontSize }: { row: CodeRow; client: Client; left: number; dense: boolean; radius: number; fontSize: number }) {
+  const theme = useTheme()
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 1600)
+    return () => clearTimeout(timer)
+  }, [copied])
+  const copy = () => { phone?.copy(row.text); phone?.haptic('success'); phone?.announce('Copied'); setCopied(true) }
+  return (
+    <View layout={{ marginLeft: left, marginRight: left === 22 ? 22 : 18, marginVertical: 6, paddingBottom: dense ? 10 : 14 }} style={{ background: theme.card, cornerRadius: radius }}>
+      <View layout={{ height: 40, paddingLeft: 16, flexDirection: 'row', alignItems: 'center' }}>
+        <Text chrome fontSize={13} fontWeight="medium" color={theme.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{row.language || 'text'}</Text>
+        {phone ? <Pressable onPress={copy} label={copied ? 'Copied' : 'Copy code'} layout={{ width: 48, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name={copied ? 'check' : 'copy'} size={17} color={copied ? theme.good : theme.muted} /></Pressable> : null}
+      </View>
+      <Code client={client} language={row.language} text={row.text} fontSize={fontSize} inset={16} />
+    </View>
+  )
+}
+
+/** Shortened to what a card can hold. The whole of it is on the computer. */
+const lines = (text: string) => { const all = text.split('\n'); return all.length > MAX_LINES ? `${all.slice(0, MAX_LINES).join('\n')}\n… ${all.length - MAX_LINES} more lines` : text }
+
+/** What a call did: the change it made, the command it ran, or what it was given, and what came back. */
+function CallDetails({ row, client, scale }: { row: ToolRow; client: Client; scale: number }) {
+  const theme = useTheme()
+  const { change, command, input, output, state } = row
+  const box = { background: theme.card, cornerRadius: 12 } as const
+  const diff = change ? pieces(change.diff, 60)[0]! : null
+  const more = change && diff ? change.diff.kinds.length - diff.kinds.length : 0
+  return (
+    <View layout={{ marginTop: 8, gap: 8 }}>
+      {change && diff ? (
+        <View layout={{ paddingVertical: 8 }} style={box}>
+          <Text fontSize={12} color={theme.muted} numberOfLines={1} iosRenderer="core-text" layout={{ paddingHorizontal: 12, paddingBottom: 6 }}>{pathBasename(change.path)}</Text>
+          <Code client={client} language={codeLanguageFromPath(change.path)} {...diff} fontSize={12 * scale} inset={8} />
+          {more ? <Text fontSize={12} color={theme.muted} layout={{ paddingHorizontal: 12, paddingTop: 6 }}>{`${more} more lines`}</Text> : null}
+        </View>
+      ) : <View layout={{ paddingVertical: 10 }} style={box}><Code client={client} language={command ? 'bash' : 'json'} text={command ?? lines(input)} fontSize={12 * scale} inset={12} wraps={command !== undefined} /></View>}
+      {output && !(change && state === 'done') ? <View layout={{ paddingVertical: 10 }} style={box}><Code text={lines(output)} fontSize={12 * scale} inset={12} /></View> : null}
+    </View>
+  )
 }
 
 function Row({ entry }: { entry: Entry }) {
   const theme = useTheme()
-  const { drawn, look, scale, running, toggle, client } = entry
+  const { drawn, look, scale, running, toggle, client, onUse } = entry
   const pad = look.dense ? 3 : 6
   const inset = look.promptMarker !== '' || look.replyMarker !== ''
   const markColor = (role: string) => look.markerColor === 'plain' ? theme.muted : look.markerColor === 'cyan' ? theme.accent : role
-  // A call with no result is only running while the turn is; after that it was cut off.
-  const status = (state: 'running' | 'done' | 'failed') => state === 'failed' ? { text: 'Failed', color: theme.bad } : state === 'done' ? null : running ? { text: 'Running', color: theme.good } : { text: 'No result', color: theme.muted }
+  // A call with no result is only running while the turn is. Without a turn known here it says nothing: another program may be running it.
+  const status = (state: 'running' | 'done' | 'failed') => state === 'failed' ? { text: 'Failed', color: theme.bad } : state === 'done' ? null : running ? { text: 'Running', color: theme.good } : null
 
   if (drawn.type === 'turn') {
     return (
@@ -64,7 +117,7 @@ function Row({ entry }: { entry: Entry }) {
   }
   if (drawn.type === 'calls') {
     // The end of the conversation says what is running now.
-    const mark = drawn.state === 'running' && running ? null : status(drawn.state)
+    const mark = drawn.failed ? { text: `${drawn.failed} failed`, color: theme.bad } : null
     return (
       <Pressable onPress={toggle} value={drawn.open ? 'Expanded' : 'Collapsed'}>
         <View layout={{ minHeight: 44, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -105,15 +158,10 @@ function Row({ entry }: { entry: Entry }) {
         </View>
       )
     }
-    case 'heading': return <Marked mark={reply} color={markColor(theme.good)} inset={inset} pad={pad}><Text heading fontSize={18 * scale} fontWeight="bold" color={theme.text} layout={{ paddingTop: look.dense ? 2 : 6 }}>{row.text}</Text></Marked>
-    case 'text': return <Marked mark={reply} color={markColor(theme.good)} inset={inset} pad={pad}><Text fontSize={17 * scale} lineHeight={Math.round((look.dense ? 23 : 25) * scale)} color={theme.text}>{row.text}</Text></Marked>
-    case 'code':
-      return (
-        <View layout={{ marginLeft: inset ? 38 : 18, marginRight: 18, marginVertical: 6, padding: look.dense ? 12 : 16, gap: 6 }} style={{ background: theme.card, cornerRadius: look.prompt === 'bubble' ? 18 : 10 }}>
-          {row.language ? <Text fontSize={12} color={theme.muted}>{row.language}</Text> : null}
-          <CodeText client={client} language={row.language} text={row.text} fontSize={13 * scale} />
-        </View>
-      )
+    case 'heading': return <Marked mark={reply} color={markColor(theme.good)} inset={inset} pad={pad}><View layout={{ paddingTop: look.dense ? 2 : 8 }}><RichText source={row.source} fontSize={(row.source.startsWith('# ') ? 21 : row.source.startsWith('## ') ? 19 : 17) * scale} bold onUse={onUse} /></View></Marked>
+    case 'text': return <Marked mark={reply} color={markColor(theme.good)} inset={inset} pad={pad}><RichText source={row.source} fontSize={17 * scale} lineHeight={Math.round((look.dense ? 23 : 25) * scale)} onUse={onUse} /></Marked>
+    case 'table': return <Marked mark={reply} color={markColor(theme.good)} inset={inset} pad={pad + 2}><TableView table={row.table} fontSize={15 * scale} /></Marked>
+    case 'code': return <CodeBlock row={row} client={client} left={inset ? 38 : 22} dense={look.dense} radius={look.prompt === 'bubble' ? 18 : 10} fontSize={13 * scale} />
     case 'note': return <Marked mark="" color={theme.muted} inset={inset} pad={pad}><Text fontSize={13} color={theme.muted}>{row.text}</Text></Marked>
     case 'thinking':
       return (
@@ -126,12 +174,7 @@ function Row({ entry }: { entry: Entry }) {
     case 'tool': {
       const mark = status(row.state)
       const leads = row.agent ? <Icon name="right" size={14} color={theme.muted} /> : null
-      const details = open ? (
-        <>
-          <Text fontSize={12} color={theme.text} layout={{ marginTop: 6 }}>{row.input}</Text>
-          {row.output ? <Text fontSize={12} color={row.state === 'failed' ? theme.bad : theme.muted} layout={{ marginTop: 6 }}>{row.output}</Text> : null}
-        </>
-      ) : null
+      const details = open ? <CallDetails row={row} client={client} scale={scale} /> : null
       if (look.tools === 'cards') {
         return (
           <Pressable onPress={toggle} layout={{ marginHorizontal: 18, marginVertical: 3, paddingHorizontal: 16, paddingVertical: 11, gap: 3 }} style={{ background: theme.card, cornerRadius: look.prompt === 'bubble' ? 18 : 12 }}>

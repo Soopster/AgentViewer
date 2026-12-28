@@ -25,7 +25,7 @@ import { Screen } from '../ui/Screen'
 import { ChoiceSheet, Sheet } from '../ui/Sheet'
 import { Text, TextInput } from '../ui/Text'
 import { chosenTheme, themesFor, useTheme, type Scheme, type Theme, type ThemeChoice } from '../ui/theme'
-import { useRows } from '../ui/useRows'
+import { estimated, useRows } from '../ui/useRows'
 import { Schedules } from './Schedules'
 import { SessionItem } from './Sessions'
 
@@ -193,7 +193,7 @@ function Themes({ scheme }: { scheme: Scheme }) {
           ))}
         </ScrollViewContent>
       </ScrollView>
-      {items.length ? <List dataSource={rows} renderers={themeRenderers} estimatedItemSize={116} layout={{ flex: 1 }} contentPadding={{ top: 0, bottom: bottom + 24 }} /> : <Notice text="No theme matches." />}
+      {items.length ? <List dataSource={rows} renderers={themeRenderers} estimatedItemSize={estimated(116)} layout={{ flex: 1 }} contentPadding={{ top: 0, bottom: bottom + 24 }} /> : <Notice text="No theme matches." />}
     </Screen>
   )
 }

@@ -4,6 +4,7 @@ internal import NitroModules
 internal import NitroUIRenderer
 internal import Speech
 internal import UIKit
+internal import WidgetKit
 internal import UserNotifications
 
 final class HybridPhoneServices: HybridPhoneServicesSpec {
@@ -68,19 +69,14 @@ final class HybridPhoneServices: HybridPhoneServicesSpec {
     TextOffer.attach(to: view.view, text: text, speech: speech, onUse: canUse ? { onUse.callAndForget($0) } : nil)
   }
 
-  func colorText(view: any HybridViewSpec, text: String, runs: [Double]) throws {
-    let shown: UIView = view.view
-    guard let label = shown as? UILabel, let held = label.attributedText, held.string == text else { return }
-    let colored = NSMutableAttributedString(attributedString: held)
-    for at in stride(from: 0, to: runs.count - 2, by: 3) {
-      guard let start = Int(exactly: runs[at]), let end = Int(exactly: runs[at + 1]), let rgba = UInt32(exactly: runs[at + 2]),
-            start >= 0, end > start, end <= colored.length else { continue }
-      colored.addAttribute(.foregroundColor, value: UIColor(
-        red: CGFloat(rgba >> 24) / 255, green: CGFloat(rgba >> 16 & 255) / 255, blue: CGFloat(rgba >> 8 & 255) / 255,
-        alpha: CGFloat(rgba & 255) / 255), range: NSRange(location: start, length: end - start))
-    }
-    label.attributedText = colored
+  func cursorToEnd(view: any HybridViewSpec) throws {
+    guard let input = view.view as? any UITextInput else { return }
+    input.selectedTextRange = input.textRange(from: input.endOfDocument, to: input.endOfDocument)
   }
+
+  func refreshWidgets() throws { WidgetCenter.shared.reloadAllTimelines() }
+
+  func copy(text: String) throws { UIPasteboard.general.string = text }
 
   func readAloud(text: String) throws { speech.say(text) }
 
@@ -98,6 +94,8 @@ final class HybridPhoneServices: HybridPhoneServicesSpec {
 
   func widthAfterFold() throws -> Double { MainActor.assumeIsolated { DisplayTraits.widthAfterFold } }
 
+  func pose() throws -> Pose { MainActor.assumeIsolated { display.pose } }
+
   func setOnDisplayChanged(listener: any Callback<Void, Void>) throws {
     display.onChange = { listener.callAndForget() }
   }
@@ -108,6 +106,14 @@ final class HybridPhoneServices: HybridPhoneServicesSpec {
 
   func setDiscoverable(enabled: Bool) throws {
     OnscreenSession.shared.setDiscoverable?(enabled)
+  }
+
+  func touchingWideCode() throws -> Bool { MainActor.assumeIsolated { CodeHostView.isTouchingWide } }
+
+  func setTint(color: Double) throws {
+    DispatchQueue.main.async {
+      for scene in UIApplication.shared.connectedScenes { (scene as? UIWindowScene)?.windows.forEach { $0.tintColor = UIColor(packed: color) } }
+    }
   }
 
   func setKeepAwake(enabled: Bool) throws {
