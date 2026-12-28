@@ -320,15 +320,17 @@ try {
   // reply; three rows is only reachable by scrolling the text.
   // The first manual scroll measures grouped commands and can adjust scrollHeight.
   // Check the actual painted row as well as its distance from the settled tail.
-  const tailRow = () => setup.captureCharFrame().split('\n').findIndex(row => row.includes('That is the whole pool.'))
-  const initialTailRow = tailRow()
+  // A row well above the tail, which three rows of scrolling cannot push off the pane.
+  const markerRow = () => setup.captureCharFrame().split('\n').findIndex(row => row.includes('reply 19 row 0'))
+  const initialMarkerRow = markerRow()
+  if (initialMarkerRow < 0) fail('The row used to measure scrolling is not on screen')
   const paneTop = (scroll() as unknown as { y: number }).y
   await press('k', 3)
   // Leaving the tail must not shift the pane: the text would jump by more
   // than the rows that were asked for.
   if ((scroll() as unknown as { y: number }).y !== paneTop) fail('SCROLLBACK shifted the transcript pane on leaving the tail')
   const bottom = limit()
-  if (tailRow() !== initialTailRow + 3) fail('Three k presses did not move the visible reply by three rows')
+  if (markerRow() !== initialMarkerRow + 3) fail('Three k presses did not move the visible reply by three rows')
   if (scroll().scrollTop !== bottom - 3) {
     fail(`SCROLLBACK k×3 moved ${bottom - scroll().scrollTop} rows; expected 3`)
   }

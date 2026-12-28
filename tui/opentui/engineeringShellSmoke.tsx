@@ -7,6 +7,8 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { TuiTranscriptCard } from '../format'
+import type { TuiTranscriptView } from '../theme'
+import { TRANSCRIPT_VIEWS } from '../viewSpec'
 
 const sizes = [[80, 40], [120, 40], [200, 40], [100, 24]] as const
 const childSize = process.env.ENGINEERING_SHELL_CHILD_SIZE
@@ -176,20 +178,14 @@ for (const [width, height] of sizes.filter(([width, height]) => `${width}x${heig
     if (width === 120) {
       // Cycle every presentation from Agents. The modes share the engineering
       // palette, but keep their own expansion, chronology and composer shape.
-      const viewSteps = [
-        ['chat', 'down', 1],
-        ['transcript', 'down', 1],
-        ['conversation', 'up', 6],
-        ['full', 'down', 1],
-        ['continue', 'down', 1],
-        ['stream', 'down', 1],
-        ['agents', 'down', 1],
-      ] as const
-      for (const [mode, direction, steps] of viewSteps) {
+      let shown: TuiTranscriptView = 'agents'
+      for (const mode of ['chat', 'transcript', 'conversation', 'full', 'continue', 'stream', 'agents'] as const) {
+        const steps = TRANSCRIPT_VIEWS.indexOf(mode) - TRANSCRIPT_VIEWS.indexOf(shown)
+        shown = mode
         act(() => { setup.mockInput.pressKey('v') })
         await settle()
-        for (let step = 0; step < steps; step++) {
-          act(() => { setup.mockInput.pressArrow(direction) })
+        for (let step = 0; step < Math.abs(steps); step++) {
+          act(() => { setup.mockInput.pressArrow(steps > 0 ? 'down' : 'up') })
           await settle()
         }
         act(() => { setup.mockInput.pressEnter() })

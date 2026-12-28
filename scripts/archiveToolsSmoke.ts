@@ -2,7 +2,7 @@
 // against real files, a real SQLite database and local stand-in servers.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync, chmodSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, chmodSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -155,6 +155,14 @@ if (process.versions.bun) {
   assert.deepEqual(await build('goose', 'CREATE TABLE messages (session_id, role, content_json, created_timestamp)', [['INSERT INTO messages VALUES (1,?,?,1700000000)', ['user', '[{"type":"text","text":"hi"}]']], ['INSERT INTO messages VALUES (1,?,?,1700000001)', ['assistant', '[{"type":"thinking","thinking":"x"},{"type":"text","text":"yo"}]']]]), both)
   assert.deepEqual(await build('piebald', 'CREATE TABLE messages (id, parent_chat_id, role, created_at); CREATE TABLE message_parts (id, parent_chat_message_id, part_index); CREATE TABLE message_part_text (message_part_id, is_thinking); CREATE TABLE message_content_nodes (id, parent_text_part_id, node_index); CREATE TABLE message_node_text (node_id, content)', ['user', 'assistant'].flatMap((role, at): [string, unknown[]][] => [['INSERT INTO messages VALUES (?,1,?,NULL)', [at, role]], ['INSERT INTO message_parts VALUES (?,?,0)', [at, at]], ['INSERT INTO message_part_text VALUES (?,0)', [at]], ['INSERT INTO message_content_nodes VALUES (?,?,0)', [at, at]], ['INSERT INTO message_node_text VALUES (?,?)', [at, at ? 'yo' : 'hi']]])), both)
   assert.deepEqual(await build('warp', 'CREATE TABLE ai_queries (conversation_id, input, start_ts)', [['INSERT INTO ai_queries VALUES (1,?,?)', ['[{"Query":{"text":"hi"}}]', '2026-01-01 00:00:00']]]), ['user:hi'])
+  // Another program's WAL database after a clean exit has no side files beside it.
+  const { DatabaseSync } = await (0, eval)('import("node:sqlite")')
+  const walFile = path.join(root, 'wal.db')
+  const wal = new DatabaseSync(walFile)
+  wal.exec(`PRAGMA journal_mode=WAL; CREATE TABLE ai_queries (conversation_id, input, start_ts); INSERT INTO ai_queries VALUES (1,'[{"Query":{"text":"hi"}}]','2026-01-01 00:00:00')`)
+  wal.close()
+  assert.ok(!existsSync(`${walFile}-wal`))
+  assert.deepEqual((await parseDatabase(walFile)).map((m) => m.text), ['hi'])
 }
 
 // Imports count in the reports and cannot be opened as live sessions.

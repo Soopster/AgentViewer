@@ -45,6 +45,12 @@ function Markdown({ text, width, theme }: { text: string; width: number; theme: 
 
 /** What an empty conversation offers. */
 type Start = { key: string; label: string; detail: string; run: () => void }
+/**
+ * What a click does here happens on the press. A press already redraws the view (the pane it is in takes the
+ * keys, a thread opens), so a release can land on something else: it missed the link, or opened a second thread.
+ */
+const pressed = (run: () => void) => ({ onMouseDown: (event: { button: number; preventDefault: () => void }) => { if (event.button !== 0) return; event.preventDefault(); run() } })
+
 type TalkProps = { conversation: ProjectConversation | null; error: string; project: ProjectView; thread: ProjectThread | null; working: boolean; width: number; theme: Theme; scroll: RefObject<ScrollBoxRenderable | null>; onThread: (id: string) => void; starts?: Start[] }
 /** One conversation: the coordinator's, or a thread's. */
 function Talk({ conversation, error, project, thread, working, width, theme, scroll, onThread, starts }: TalkProps) {
@@ -58,7 +64,7 @@ function Talk({ conversation, error, project, thread, working, width, theme, scr
       : <box flexShrink={0} flexDirection="column">
         <text fg={theme.text} attributes={TextAttributes.BOLD}>{WELCOME_TITLE}</text>
         <text fg={theme.muted} wrapMode="word">{WELCOME}</text>
-        {items.length ? null : <box marginTop={1} flexDirection="column">{starts?.map(start => <box key={start.key} height={1} flexShrink={0} flexDirection="row" onMouseUp={start.run}>
+        {items.length ? null : <box marginTop={1} flexDirection="column">{starts?.map(start => <box key={start.key} height={1} flexShrink={0} flexDirection="row" {...pressed(start.run)}>
           <text fg={theme.cyan} selectable={false}>{`${start.key}  `}</text><text width={24} flexShrink={0} fg={theme.text} wrapMode="none" selectable={false}>{start.label}</text><text fg={theme.muted} wrapMode="none" selectable={false}>{fitText(start.detail, Math.max(inner - 28, 4))}</text></box>)}</box>}
       </box>}
     {items.map(item => item.kind === 'time' ? <box key={item.id} marginTop={1} flexShrink={0}><text fg={theme.dim} wrapMode="none">{rule(item.text)}</text></box>
@@ -66,7 +72,7 @@ function Talk({ conversation, error, project, thread, working, width, theme, scr
       : item.kind === 'agent' ? <box key={item.id} marginTop={1} flexShrink={0}><Markdown text={item.text} width={inner} theme={theme} /></box>
       : item.kind === 'note' ? <box key={item.id} marginTop={1} flexShrink={0}><text fg={theme.muted} wrapMode="word">{item.text}</text></box>
       : <box key={item.id} marginTop={1} flexShrink={0} flexDirection="column"><text fg={theme.text}>{item.label}</text>
-        {item.threads.map((link, at) => { const known = project.threads.find(value => value.id === link.id), group = known && project.groups[known.id]; return <box key={at} height={1} flexShrink={0} flexDirection="row" {...(known ? { onMouseUp: () => onThread(known.id) } : {})}>
+        {item.threads.map((link, at) => { const known = project.threads.find(value => value.id === link.id), group = known && project.groups[known.id]; return <box key={at} height={1} flexShrink={0} flexDirection="row" {...(known ? pressed(() => onThread(known.id)) : {})}>
           <text fg={theme.dim} selectable={false}>{at === item.threads.length - 1 ? '╰ ' : '├ '}</text><text fg={GROUP_COLOR(theme, group)} selectable={false}>{group ? `${GROUP_GLYPH[group]} ` : ''}</text><text fg={known ? theme.cyan : theme.muted} wrapMode="none" selectable={false}>{fitText(`${known?.title ?? `${link.title} (deleted)`}${group === 'working' ? ' ···' : ''}`, Math.max(inner - 5, 4))}</text></box> })}</box>)}
     {thread && !thread.session ? said('task', thread.task) : null}
     {conversation?.tasks.length ? <box marginTop={1} flexShrink={0} flexDirection="column" backgroundColor={theme.surface2} paddingX={1}>{conversation.tasks.map((task, at) => <text key={at} fg={task.state === 'done' ? theme.muted : theme.text} wrapMode="word">{`${task.state === 'done' ? '✓' : task.state === 'doing' ? '●' : '○'} ${task.text}`}</text>)}</box> : null}
@@ -81,7 +87,7 @@ function Talk({ conversation, error, project, thread, working, width, theme, scr
 function MessageBox({ label, draft, placeholder, writing, focused, lit, width, theme, input, onWrite }: { label: string; draft: string; placeholder: string; writing: boolean; focused: boolean; lit: boolean; width: number; theme: Theme; input: RefObject<TextareaRenderable | null>; onWrite: () => void }) {
   const [lines, setLines] = useState(1)
   const measure = (text: string) => setLines(text.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(cells(line) / Math.max(width - 4, 1))), 0))
-  return <box height={(writing ? Math.min(Math.max(lines, 1), 7) : 1) + 2} flexShrink={0} border borderStyle="rounded" borderColor={writing ? theme.cyan : lit ? theme.muted : theme.border} paddingX={1} onMouseUp={writing ? undefined : onWrite}>
+  return <box height={(writing ? Math.min(Math.max(lines, 1), 7) : 1) + 2} flexShrink={0} border borderStyle="rounded" borderColor={writing ? theme.cyan : lit ? theme.muted : theme.border} paddingX={1} {...(writing ? {} : pressed(onWrite))}>
     {writing ? <textarea key={label} ref={input} initialValue={draft} placeholder={placeholder} focused={focused} width="100%" height="100%" onContentChange={() => measure(input.current?.plainText ?? '')} keyBindings={[{ name: 'return', action: 'submit' }, { name: 'j', ctrl: true, action: 'newline' }, { name: 'linefeed', action: 'newline' }]} />
       : <text fg={draft ? theme.text : theme.muted} wrapMode="none" selectable={false}>{fitText(draft.replace(/\s+/g, ' ') || placeholder, Math.max(width - 4, 4))}</text>}
   </box>
@@ -439,22 +445,22 @@ function ProjectsSurface({ services, theme, width, height, placement, zIndex, fo
       backgroundColor={theme.surface} flexDirection="column" overflow="hidden"
     >
       {project ? <box height={1} flexShrink={0} paddingX={1} flexDirection="row" backgroundColor={theme.surface2}>
-        <box flexShrink={0} height={1} onMouseUp={chooseProject}><text fg={theme.cyan} wrapMode="none" selectable={false}>{fitText(`${project.icon ?? '▦'} ${project.name} ▾`, Math.max(10, Math.floor(frameW / 2))).trimEnd()}</text></box>
+        <box flexShrink={0} height={1} {...pressed(chooseProject)}><text fg={theme.cyan} wrapMode="none" selectable={false}>{fitText(`${project.icon ?? '▦'} ${project.name} ▾`, Math.max(10, Math.floor(frameW / 2))).trimEnd()}</text></box>
         <text fg={project.coordinator.turn.needsInput || project.coordinator.turn.error ? theme.amber : theme.muted} wrapMode="none">{fitText(`  ${project.coordinator.provider} · ${coordinatorLine(project)}${project.waiting ? ` · ${project.waiting} waiting on you` : ''}${view.projects.length > 1 ? ` · project ${view.projects.findIndex(item => item.id === id) + 1} of ${view.projects.length}` : ''}`, Math.max(4, frameW - 4 - Math.min(Math.floor(frameW / 2), cells(project.name) + 4)))}</text>
       </box> : null}
       {project ? <box flexDirection="row" flexGrow={1} minHeight={1}>
-        {split || onCoordinator ? <box width={chatW} flexShrink={0} flexDirection="column" overflow="hidden" paddingTop={1} paddingX={gutter} onMouseDown={() => { if (!onCoordinator) setPane('chat') }}>
+        {split || onCoordinator ? <box width={chatW} flexShrink={0} flexDirection="column" overflow="hidden" paddingTop={1} paddingX={gutter} onMouseDown={event => { if (!event.defaultPrevented && !onCoordinator) setPane('chat') }}>
           <Talk key={id} conversation={talk.conversation} error={talk.error} project={project} thread={null} working={live(null)} width={talkW} theme={theme} scroll={chat} onThread={read} starts={starts} />
-          {held ?? <MessageBox label={`chat:${id}`} draft={draftOf('chat')} placeholder={writing === 'chat' ? 'Ask a question or start a task…' : '⏎ Ask a question or start a task…'} writing={writing === 'chat'} focused={focused} lit={onCoordinator} width={talkW} theme={theme} input={box} onWrite={() => write('chat')} />}
+          {held ?? <MessageBox label={`chat:${id}`} draft={draftOf('chat')} placeholder={writing === 'chat' ? 'Ask a question or start a task…' : '⏎ Ask a question or start a task…'} writing={writing === 'chat'} focused={focused} lit={onCoordinator} width={talkW} theme={theme} input={box} onWrite={() => { stopWriting(); write('chat') }} />}
         </box> : null}
-        {split || !onCoordinator ? <box width={sideW} flexShrink={0} flexDirection="column" overflow="hidden" paddingTop={1} {...(split ? { border: ['left' as const], borderColor: onCoordinator ? theme.border : theme.cyan } : {})} onMouseDown={() => { if (onCoordinator) { stopWriting(); setPane('side') } }}>
+        {split || !onCoordinator ? <box width={sideW} flexShrink={0} flexDirection="column" overflow="hidden" paddingTop={1} {...(split ? { border: ['left' as const], borderColor: onCoordinator ? theme.border : theme.cyan } : {})} onMouseDown={event => { if (!event.defaultPrevented && onCoordinator) { stopWriting(); setPane('side') } }}>
           {reading ? <>
-            <box paddingX={1} height={2} flexShrink={0} flexDirection="row" onMouseUp={() => view.read(null)}><text fg={theme.cyan} selectable={false}>{'‹ '}</text><text fg={GROUP_COLOR(theme, project.groups[reading.id])} selectable={false}>{`${GROUP_GLYPH[project.groups[reading.id]!]} `}</text><text fg={theme.text} wrapMode="none" selectable={false}>{fitText(`${reading.title}  ${reading.agent.provider}${reading.pr ? ` · PR #${reading.pr.number}` : ''}`, inner - 4)}</text></box>
+            <box paddingX={1} height={2} flexShrink={0} flexDirection="row" {...pressed(() => view.read(null))}><text fg={theme.cyan} selectable={false}>{'‹ '}</text><text fg={GROUP_COLOR(theme, project.groups[reading.id])} selectable={false}>{`${GROUP_GLYPH[project.groups[reading.id]!]} `}</text><text fg={theme.text} wrapMode="none" selectable={false}>{fitText(`${reading.title}  ${reading.agent.provider}${reading.pr ? ` · PR #${reading.pr.number}` : ''}`, inner - 4)}</text></box>
             <Talk key={reading.id} conversation={threadTalk.conversation} error={threadTalk.error} project={project} thread={reading} working={live(reading)} width={sideW - (split ? 1 : 0)} theme={theme} scroll={scroll} onThread={read} />
-            {held ?? <MessageBox label={`thread:${reading.id}`} draft={draftOf('side')} placeholder="Reply in thread" writing={writing === 'side'} focused={focused} lit={!onCoordinator} width={sideW - (split ? 1 : 0)} theme={theme} input={box} onWrite={() => write('side')} />}
+            {held ?? <MessageBox label={`thread:${reading.id}`} draft={draftOf('side')} placeholder="Reply in thread" writing={writing === 'side'} focused={focused} lit={!onCoordinator} width={sideW - (split ? 1 : 0)} theme={theme} input={box} onWrite={() => { stopWriting(); write('side') }} />}
           </> : <>
             <box paddingX={2} height={2} flexShrink={0}><ClickableTabs tabs={TABS.map(item => TAB_LABELS[item])} active={TABS.indexOf(tab)} theme={theme} onSelect={switchTab} numbered={inner >= TABS_WIDTH + 20} gap={inner >= TABS_WIDTH + 25 ? 3 : 2} width={inner} /></box>
-            {search ? <box paddingX={1} height={1} flexShrink={0} onMouseUp={() => setSearch('')}><text fg={theme.amber} wrapMode="none" selectable={false}>{fitText(`Matching "${search}" · esc clears`, inner)}</text></box> : null}
+            {search ? <box paddingX={1} height={1} flexShrink={0} {...pressed(() => setSearch(''))}><text fg={theme.amber} wrapMode="none" selectable={false}>{fitText(`Matching "${search}" · esc clears`, inner)}</text></box> : null}
             {rows.length === 1 && rows[0]!.id === 'empty' ? <box flexGrow={1} paddingX={3} paddingBottom={4} justifyContent="center" flexDirection="column">
               <text fg={theme.muted} wrapMode="word">{rows[0]!.text}</text>
               {search ? null : <box marginTop={1}><KeyHints hint={tab === 'schedules' ? 'a add a schedule' : 'a start one yourself'} theme={theme} fg={theme.text} width={inner} /></box>}
@@ -482,7 +488,7 @@ function ProjectsSurface({ services, theme, width, height, placement, zIndex, fo
       {owner?.turn.answerError ? <box paddingX={1} flexShrink={0}><text fg={theme.red} wrapMode="word">{`Your answer did not go through: ${owner.turn.answerError}`}</text></box> : null}
       {choosing && !ask ? <box flexShrink={0} paddingX={1} flexDirection="column" border borderColor={theme.cyan}>
         <text fg={theme.amber} wrapMode="word">{choosing.label}</text>
-        {choosing.options.slice(Math.max(0, pick - 8), Math.max(0, pick - 8) + 9).map((option, slot) => { const index = Math.max(0, pick - 8) + slot; return <box key={index} flexShrink={0} flexDirection="column" backgroundColor={index === pick ? theme.surface3 : undefined} onMouseUp={() => choose(index)}><text fg={theme.text} wrapMode="word" selectable={false}>{`${index < 9 ? index + 1 : ' '} ${option.label}`}</text>{option.detail ? <text fg={theme.muted} wrapMode="word" selectable={false}>{`  ${option.detail}`}</text> : null}</box> })}
+        {choosing.options.slice(Math.max(0, pick - 8), Math.max(0, pick - 8) + 9).map((option, slot) => { const index = Math.max(0, pick - 8) + slot; return <box key={index} flexShrink={0} flexDirection="column" backgroundColor={index === pick ? theme.surface3 : undefined} {...pressed(() => choose(index))}><text fg={theme.text} wrapMode="word" selectable={false}>{`${index < 9 ? index + 1 : ' '} ${option.label}`}</text>{option.detail ? <text fg={theme.muted} wrapMode="word" selectable={false}>{`  ${option.detail}`}</text> : null}</box> })}
       </box> : null}
       {ask ? <box height={ask.long ? Math.min(16, Math.floor(totalH / 2)) : 5} flexShrink={0} paddingX={1} flexDirection="column">
         <text fg={theme.amber} wrapMode="none">{fitText(ask.label, totalW - 4)}</text>

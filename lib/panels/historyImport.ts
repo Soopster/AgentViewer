@@ -2,8 +2,10 @@
 // anything with a speaker and text is a message. The app's own providers are
 // still read only through their SDKs; this is a one-off import.
 import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { zstdDecompressSync } from 'node:zlib'
 import type { ImportedChat, ImportedMessage } from './chatImport'
 
@@ -161,7 +163,14 @@ type Database = { all: (sql: string) => Json[]; close: () => void }
 async function openReadOnly(file: string): Promise<Database> {
   if (process.versions.bun) {
     const { Database } = await (0, eval)('import("bun:sqlite")')
-    const db = new Database(file, { readonly: true })
+    let db = new Database(file, { readonly: true })
+    try { db.query('SELECT 1 FROM sqlite_master LIMIT 1').all() } catch (error) {
+      // A cleanly closed WAL database has no side files, and Bun cannot open it read-only without them.
+      // With no log beside it nothing is writing, so it can be read as an unchanging file.
+      db.close()
+      if (existsSync(`${file}-wal`)) throw error
+      db = new Database(`${pathToFileURL(file).href}?immutable=1`, { readonly: true })
+    }
     return { all: (sql) => db.query(sql).all(), close: () => db.close() }
   }
   const { DatabaseSync } = await (0, eval)('import("node:sqlite")')

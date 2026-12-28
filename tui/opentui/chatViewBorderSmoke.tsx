@@ -159,7 +159,7 @@ try {
     const lines = frame.split('\n')
     const column = (label: string) => lines.find(line => line.includes(label))?.indexOf(label) ?? -1
     const dock = setup.renderer.root.findDescendantById('composer-dock')
-    if (!dock || dock.width > 84 || column('Done.') < 0 || column('Hello world') <= column('Done.') || !frame.includes('✓ Ran 1 shell command') || !frame.includes('[Image attachment]') || frame.includes('codex-clipboard')) {
+    if (!dock || dock.width > 84 || column('Done.') < 0 || column('Hello world') <= column('Done.') || !frame.includes('Ran 1 shell command') || !frame.includes('[Image attachment]') || frame.includes('codex-clipboard')) {
       throw new Error(`Quiet layout at ${width}:\n${frame}`)
     }
   }

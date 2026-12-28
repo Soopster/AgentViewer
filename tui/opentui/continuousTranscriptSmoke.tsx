@@ -13,6 +13,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { TuiTranscriptCard } from '../format'
+import { TRANSCRIPT_VIEWS } from '../viewSpec'
 
 process.chdir(mkdtempSync(path.join(tmpdir(), 'agent-viewer-continuous-smoke-')))
 
@@ -198,12 +199,13 @@ try {
   // ── the neighbouring stream-like view is unchanged ───────────────────────
   // TRANSCRIPT shares the stream render path with STREAM and CHAT, so it is one
   // prop away from silently redefining them for everyone already using them.
-  // CHAT sits immediately above TRANSCRIPT in the view menu; if that ordering
-  // ever changes, a card view lands here instead and its full border fails the
-  // no-rule assertion rather than passing quietly.
   act(() => { setup.mockInput.pressKey('v') })
   await settle()
-  act(() => { setup.mockInput.pressArrow('up') })
+  // Steps come from the menu's own table, so a view added between them does not land here.
+  for (let step = TRANSCRIPT_VIEWS.indexOf('transcript') - TRANSCRIPT_VIEWS.indexOf('chat'); step > 0; step--) {
+    act(() => { setup.mockInput.pressArrow('up') })
+    await settle(50)
+  }
   act(() => { setup.mockInput.pressEnter() })
   await settle(400)
   const streamFrame = setup.captureCharFrame()

@@ -284,14 +284,14 @@ act(() => { setup.mockInput.pressKey('B') })
 await settle(900)
 const browser = captureCharFrame()
 if (browser.includes('Open a surface')) throw new Error('Launcher still showing after picking Browser')
-if (!browser.includes('URL, host, or port')) throw new Error('Browser surface did not mount')
+if (!browser.includes('URL, port, or preview')) throw new Error('Browser surface did not mount')
 
 // Escape returns focus to the reader without closing the panel, so the
 // transcript keys work again while the surface stays put.
 act(() => { setup.mockInput.pressKey('\x1b') })
 await settle(500)
 const afterEscape = captureCharFrame()
-if (!afterEscape.includes('URL, host, or port')) {
+if (!afterEscape.includes('URL, port, or preview')) {
   throw new Error('Escape closed the surface instead of only blurring the panel')
 }
 
@@ -301,7 +301,7 @@ await settle(400)
 act(() => { setup.mockInput.pressKey('O', { shift: true }) })
 await settle(600)
 const closed = captureCharFrame()
-if (closed.includes('URL, host, or port')) throw new Error('⇧O did not close the surface panel')
+if (closed.includes('URL, port, or preview')) throw new Error('⇧O did not close the surface panel')
 const closedTranscriptFrame = (setup.renderer.root.findDescendantById('transcript-reader') ?? setup.renderer.root.findDescendantById('window-area')) as unknown as FrameGeometry | null
 const closedComposerFrame = setup.renderer.root.findDescendantById('composer-dock') as unknown as FrameGeometry | null
 if (

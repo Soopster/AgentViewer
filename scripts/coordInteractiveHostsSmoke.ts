@@ -65,12 +65,10 @@ if (!phase) {
   }))
   const coord = await import('../lib/agentCoordination')
   const hostOwner = async () => {
-    const { getDatabase } = coord as unknown as { getDatabase?: never }
-    void getDatabase
-    const { DatabaseSync } = await (0, eval)('import("node:sqlite")')
-    const files = execFileSync('find', ['.agent-viewer-data', '-name', 'coordination.sqlite'], { encoding: 'utf8' }).trim().split('\n')
-    const db = new DatabaseSync(files[0], { readOnly: true })
-    try { return db.prepare('SELECT owner_pid FROM protocol_interactive_hosts').all() as Array<{ owner_pid: number }> } finally { db.close() }
+    // The app's own reader, which must also work once every writer has exited.
+    const db = await (await import('../lib/coordinatorLedger')).openCoordinationLedgerReadOnly()
+    assert.ok(db, 'the ledger opens for reading')
+    return db.prepare('SELECT owner_pid FROM protocol_interactive_hosts').all() as Array<{ owner_pid: number }>
   }
   if (phase === 'enable') {
     await coord.configureInteractiveCoordinator({ sessionId: 'lead-chat', provider: 'codex', cwd: process.cwd() })

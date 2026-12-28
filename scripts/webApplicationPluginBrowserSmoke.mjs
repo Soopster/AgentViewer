@@ -19,7 +19,7 @@ try {
         globalThis.__alertViewLoads = 0
         export const webPluginViews = createPluginViewRegistry('web', {
           'session-alerts': async () => { globalThis.__alertViewLoads++; return (await import('./plugins/session-alerts/web')).module }
-        }, [], [manifest])`,
+        }, ['session-navigation'], [manifest])`,
       }))
     } }],
   })

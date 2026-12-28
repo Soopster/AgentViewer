@@ -283,6 +283,10 @@ export function readInteractiveAttentionReadOnly(db: LedgerDatabase, limit = 25)
  * A read-only handle on the ledger, or null when there is no ledger yet (the
  * Coordinator has never been used here) or it cannot be opened. It never
  * creates or migrates the file — that belongs to agentCoordination.
+ *
+ * `query_only`, not a read-only open: the ledger is in WAL mode, and once every
+ * writer has closed it Bun cannot open it read-only ("unable to open database
+ * file"), so a launch after a clean exit showed no team at all.
  */
 export async function openCoordinationLedgerReadOnly(): Promise<LedgerDatabase | null> {
   if (readOnlyLedger) return readOnlyLedger
@@ -290,15 +294,17 @@ export async function openCoordinationLedgerReadOnly(): Promise<LedgerDatabase |
   try {
     try {
       const { DatabaseSync } = await (0, eval)('import("node:sqlite")') as typeof import('node:sqlite')
-      readOnlyLedger = new DatabaseSync(COORDINATION_DB_FILE, { readOnly: true })
+      readOnlyLedger = new DatabaseSync(COORDINATION_DB_FILE) as LedgerDatabase
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       if (!/node:sqlite|No such built-in module|Cannot find/i.test(message)) throw err
-      const { Database } = await (0, eval)('import("bun:sqlite")') as { Database: new (file: string, options?: { readonly?: boolean }) => LedgerDatabase }
-      readOnlyLedger = new Database(COORDINATION_DB_FILE, { readonly: true })
+      const { Database } = await (0, eval)('import("bun:sqlite")') as { Database: new (file: string, options?: { readwrite?: boolean }) => LedgerDatabase }
+      readOnlyLedger = new Database(COORDINATION_DB_FILE, { readwrite: true })
     }
+    readOnlyLedger.exec('PRAGMA query_only = ON')
     return readOnlyLedger
   } catch {
+    readOnlyLedger = null
     return null
   }
 }

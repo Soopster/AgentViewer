@@ -8,7 +8,7 @@ import type { AgentProtocolEvent, ProtocolRunSnapshot } from '../../lib/agentPro
 
 const smokeCwd = mkdtempSync(path.join(tmpdir(), 'agent-viewer-coord-remote-'))
 process.chdir(smokeCwd)
-process.env.AGENT_VIEWER_ATTACH = 'http://daemon.example.test/'
+process.env.AGENT_VIEWER_ATTACH = 'https://daemon.example.test/'
 
 const snapshot: ProtocolRunSnapshot = {
   run: {
@@ -130,12 +130,12 @@ try {
     throw new Error(`Remote Coordinator change stream did not reconcile then push: ${JSON.stringify(pushedRunIds)}`)
   }
 
-  const base = 'http://daemon.example.test/api/agent-protocol/runs'
+  const base = 'https://daemon.example.test/api/agent-protocol/runs'
   const encodedRun = 'run%20%2F%20remote'
   const expected: SeenRequest[] = [
     { url: base, method: 'POST', body: { prompt: 'keep working', baseCwd: smokeCwd, provider: 'codex', teammateProviders: ['codex'], maxAgents: 3 } },
     {
-      url: 'http://daemon.example.test/api/sessions/session%20%2F%20remote/composer',
+      url: 'https://daemon.example.test/api/sessions/session%20%2F%20remote/composer',
       method: 'POST',
       body: { provider: 'pi', cwd: smokeCwd, model: 'anthropic/claude', effort: 'high', isPending: true },
     },
@@ -160,10 +160,10 @@ try {
     await sendTuiSessionCoordination('session / remote', 'codex', request)
     const [first, retry] = requests.slice(-2)
     if (JSON.stringify(first) !== JSON.stringify(retry)) throw new Error('Interactive retry changed its request')
-    if (first?.method !== 'POST' || first.url !== 'http://daemon.example.test/api/sessions/session%20%2F%20remote/coordination'
+    if (first?.method !== 'POST' || first.url !== 'https://daemon.example.test/api/sessions/session%20%2F%20remote/coordination'
       || JSON.stringify(first.body) !== JSON.stringify({ provider: 'codex', ...request })) throw new Error('Interactive action left the remote session boundary')
   }
-  if (requests[interactiveOffset]?.url !== 'http://daemon.example.test/api/sessions/session%20%2F%20remote/coordination?provider=codex') throw new Error('Interactive read lost its provider')
+  if (requests[interactiveOffset]?.url !== 'https://daemon.example.test/api/sessions/session%20%2F%20remote/coordination?provider=codex') throw new Error('Interactive read lost its provider')
   if (existsSync(path.join(smokeCwd, '.agent-viewer-data'))) {
     throw new Error('Attached Coordinator calls created local state instead of remaining daemon-owned')
   }

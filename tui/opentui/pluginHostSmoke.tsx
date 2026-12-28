@@ -392,9 +392,21 @@ await settle(200)
 await key('return')
 await waitFor('the plugin manager', () => !!setup.renderer.root.findDescendantById('plugin-manager'))
 check(screen().includes('Search:'), 'the manager does not expose search')
+// Other plugins mention git too, so walk down to the row instead of trusting it to be first.
+const selectGit = async () => {
+  const rows: string[] = []
+  const walk = (node: { id: string; getChildren: () => unknown[] }) => {
+    if (node.id.startsWith('plugin-row:')) rows.push(node.id)
+    for (const child of node.getChildren()) walk(child as typeof node)
+  }
+  walk(setup.renderer.root.findDescendantById('plugin-manager') as never)
+  check(rows.includes('plugin-row:git'), 'searching for git does not list the Git plugin')
+  for (let step = rows.indexOf('plugin-row:git'); step > 0; step--) { await key('j'); await settle(50) }
+}
 await key('/')
 for (const character of 'git') await key(character)
 await key('return')
+await selectGit()
 await key(' ')
 await waitFor('Git off', () => screen().includes('○ Git'))
 check(!isPluginEnabled('git') && readPluginSettingsFile().disabled.includes('git'), 'turning Git off was not applied and saved')
@@ -419,6 +431,7 @@ await waitFor('the plugin manager again', () => !!setup.renderer.root.findDescen
 await key('/')
 for (const character of 'git') await key(character)
 await key('return')
+await selectGit()
 await key(' ')
 await waitFor('Git on', () => isPluginEnabled('git'))
 await key('escape')
@@ -637,7 +650,7 @@ const openPalette = async (query: string) => {
 await key('escape')
 await key('b', { ctrl: true }); await key('1')
 await openPalette('Browser in a window')
-await waitFor('the Browser window', () => tuiPluginViews.isLoaded('browser') && screen().includes('URL, host, or port'))
+await waitFor('the Browser window', () => tuiPluginViews.isLoaded('browser') && screen().includes('URL, port, or preview'))
 await act(async () => { await setup.mockInput.typeText('localhost:5173') })
 await settle(200)
 check(screen().includes('localhost:5173'), 'typing did not reach the Browser address field')

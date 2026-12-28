@@ -118,10 +118,10 @@ try {
   await act(async () => { applyPluginSettings(disabled) })
   assert(!setup.captureCharFrame().includes('Tamagotchi'))
 
-  process.env.AGENT_VIEWER_ATTACH = 'http://tamagotchi.test'
+  process.env.AGENT_VIEWER_ATTACH = 'https://tamagotchi.test'
   globalThis.fetch = async (input, init) => {
     const request = new Request(input, init)
-    assert.equal(request.url, 'http://tamagotchi.test/api/tamagotchi')
+    assert.equal(request.url, 'https://tamagotchi.test/api/tamagotchi')
     if (request.method === 'POST') { daemonWrites++; return POST(request) }
     daemonReads++
     return GET(request)
