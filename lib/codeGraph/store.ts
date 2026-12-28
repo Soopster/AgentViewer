@@ -1,5 +1,5 @@
 // SQLite persistence: one database per repository. `node:sqlite` / `bun:sqlite` are loaded through an
-// eval'd import because bundling rewrites them (see CLAUDE.md, "Persistent search index").
+// eval'd import because bundling rewrites them (see docs/notes/search-index.md).
 import { isTestPath } from './paths'
 import { createHash } from 'node:crypto'
 import { chmod, mkdir } from 'node:fs/promises'

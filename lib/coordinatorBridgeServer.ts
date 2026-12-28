@@ -12,7 +12,7 @@
  * The existing HTTP fallback (app/api/agent-protocol/external/route.ts) can't
  * be relied on here — it only exists when the Next.js web app is running,
  * but the OpenCode server (and coordinator runs) can be hosted from the TUI
- * with no web server or AHP sidecar present at all (see CLAUDE.md's --attach
+ * with no web server or AHP sidecar present at all (see docs/notes/cli.md's --attach
  * notes). This is a tiny, dependency-free `node:http` listener, independent
  * of both, started lazily the first time an in-process OpenCode session
  * needs it and kept alive for the app process's lifetime.

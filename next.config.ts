@@ -3,7 +3,7 @@ import type { NextConfig } from 'next'
 const nextConfig: NextConfig = {
   // Traces a pruned production node_modules for packaging (e.g. the Tauri
   // desktop sidecar); keep serverExternalPackages/node:sqlite indirection
-  // working under standalone tracing — see CLAUDE.md's node:sqlite note.
+  // working under standalone tracing — see docs/notes/search-index.md.
   output: 'standalone',
   poweredByHeader: false,
   async headers() {
