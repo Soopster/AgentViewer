@@ -1,4 +1,5 @@
-; Pragma
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 [
   "pragma"
   "solidity"
@@ -14,7 +15,6 @@
 
 (solidity_version) @string.special
 
-; Literals
 [
   (string)
   (yul_string_literal)
@@ -36,13 +36,11 @@
 
 (yul_boolean) @boolean
 
-; Variables
 [
   (identifier)
   (yul_identifier)
 ] @variable
 
-; Types
 (type_name
   (identifier) @type)
 
@@ -75,11 +73,9 @@
   (expression
     (identifier)) @type)
 
-; Handles ContractA, ContractB in function foo() override(ContractA, contractB) {}
 (override_specifier
   (user_defined_type) @type)
 
-; Functions and parameters
 (function_definition
   name: (identifier) @function)
 
@@ -88,38 +84,32 @@
 
 (yul_evm_builtin) @function.builtin
 
-; Use constructor coloring for special functions
 (constructor_definition
   "constructor" @constructor)
 
 (modifier_invocation
   (identifier) @function)
 
-; Handles expressions like structVariable.g();
 (call_expression
   .
   (expression
     (member_expression
       (identifier) @function.method.call)))
 
-; Handles expressions like g();
 (call_expression
   .
   (expression
     (identifier) @function.call))
 
-; Function parameters
 (event_parameter
   name: (_) @variable.parameter)
 
 (parameter
   name: (_) @variable.parameter)
 
-; Yul functions
 (yul_function_call
   function: (yul_identifier) @function.call)
 
-; Yul function parameters
 (yul_function_definition
   .
   (yul_identifier) @function
@@ -139,23 +129,17 @@
 
 (enum_value) @constant
 
-; Keywords
 [
-  "abstract"
   "library"
   "is"
-  "event"
   "assembly"
   "emit"
-  "override"
   "modifier"
   "var"
   "let"
-  "emit"
   "error"
   "fallback"
   "receive"
-  (virtual)
 ] @keyword
 
 [
@@ -163,10 +147,9 @@
   "struct"
   "contract"
   "interface"
+  "event"
 ] @keyword.type
 
-; FIXME: update grammar
-; (block_statement "unchecked" @keyword)
 (event_parameter
   "indexed" @keyword)
 
@@ -179,6 +162,9 @@
   "view"
   "payable"
   (immutable)
+  "abstract"
+  "override"
+  (virtual)
 ] @keyword.modifier
 
 [
@@ -235,9 +221,8 @@
 
 ((import_directive
   source: (string) @string.special.path)
-  (#offset! @string.special.path 0 1 0 -1))
+  )
 
-; Punctuation
 [
   "{"
   "}"
@@ -257,13 +242,10 @@
   "."
   ","
   ":"
-  ; FIXME: update grammar
-  ; (semicolon)
   "->"
   "=>"
 ] @punctuation.delimiter
 
-; Operators
 [
   "&&"
   "||"
@@ -287,8 +269,6 @@
   ">"
   "!"
   "~"
-  "-"
-  "+"
   "++"
   "--"
   ":="
@@ -302,14 +282,13 @@
 (import_directive
   "*" @character.special)
 
-; Comments
-(comment) @comment @spell
+(comment) @comment
 
 ((comment) @comment.documentation
-  (#lua-match? @comment.documentation "^///[^/]"))
+  (#match? @comment.documentation "^///[^/]"))
 
 ((comment) @comment.documentation
-  (#lua-match? @comment.documentation "^///$"))
+  (#match? @comment.documentation "^///$"))
 
 ((comment) @comment.documentation
-  (#lua-match? @comment.documentation "^/[*][*][^*].*[*]/$"))
+  (#match? @comment.documentation "^/[*][*][^*][^]*[*]/$"))

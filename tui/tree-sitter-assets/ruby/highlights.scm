@@ -1,22 +1,24 @@
-; Variables
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 [
   (identifier)
   (global_variable)
 ] @variable
 
-; Keywords
 [
   "alias"
   "begin"
   "do"
   "end"
   "ensure"
-  "module"
   "rescue"
   "then"
 ] @keyword
 
-"class" @keyword.type
+[
+  "class"
+  "module"
+] @keyword.type
 
 [
   "return"
@@ -48,6 +50,9 @@
   "then"
 ] @keyword.conditional
 
+(in_clause
+  "in" @keyword.conditional)
+
 (if
   "end" @keyword.conditional)
 
@@ -61,6 +66,9 @@
   "next"
 ] @keyword.repeat
 
+(in
+  "in" @keyword.repeat)
+
 (constant) @constant
 
 ((identifier) @keyword.modifier
@@ -71,7 +79,6 @@
   "ensure"
 ] @keyword.exception
 
-; Function calls
 "defined?" @function
 
 (call
@@ -86,7 +93,6 @@
     (identifier) @keyword.import)
   (#any-of? @keyword.import "require" "require_relative" "load"))
 
-; Function definitions
 (alias
   (identifier) @function)
 
@@ -114,7 +120,6 @@
 (superclass
   (constant) @type)
 
-; Identifiers
 [
   (class_variable)
   (instance_variable)
@@ -136,7 +141,7 @@
   (#any-of? @keyword.exception "raise" "fail" "catch" "throw"))
 
 ((constant) @type
-  (#not-lua-match? @type "^[A-Z0-9_]+$"))
+  (#not-match? @type "^[A-Z0-9_]+$"))
 
 [
   (self)
@@ -170,10 +175,6 @@
 (keyword_parameter
   (identifier) @variable.parameter)
 
-; TODO: Re-enable this once it is supported
-; ((identifier) @function
-;  (#is-not? local))
-; Literals
 [
   (string_content)
   (heredoc_content)
@@ -189,9 +190,13 @@
 [
   (bare_symbol)
   (simple_symbol)
-  (delimited_symbol)
   (hash_key_symbol)
 ] @string.special.symbol
+
+(delimited_symbol
+  ":\"" @string.special.symbol
+  (string_content) @string.special.symbol
+  "\"" @string.special.symbol)
 
 (regex
   (string_content) @string.regexp)
@@ -209,39 +214,51 @@
 
 (nil) @constant.builtin
 
-(comment) @comment @spell
+(comment) @comment
 
 ((program
   .
-  (comment) @keyword.directive @nospell)
-  (#lua-match? @keyword.directive "^#!/"))
+  (comment) @keyword.directive)
+  (#match? @keyword.directive "^#!/"))
 
 (program
   (comment)+ @comment.documentation
+  .
   (class))
 
 (module
   (comment)+ @comment.documentation
+  .
   (body_statement
-    (class)))
+    .
+    [
+      (class)
+      (method)
+      (module)
+    ]))
 
 (class
   (comment)+ @comment.documentation
+  .
   (body_statement
-    (method)))
+    .
+    [
+      (class)
+      (method)
+      (module)
+    ]))
 
 (body_statement
   (comment)+ @comment.documentation
+  .
   (method))
 
-; Operators
 [
   "!"
   "="
   "=="
   "==="
   "<=>"
-  "=>"
   "->"
   ">>"
   "<<"
@@ -282,12 +299,25 @@
   "."
   "&."
   "::"
+  "=>"
 ] @punctuation.delimiter
+
+[
+  (as_pattern
+    "=>" @operator)
+  (exception_variable
+    "=>" @operator)
+  (match_pattern
+    "=>" @operator)
+]
 
 (regex
   "/" @punctuation.bracket)
 
 (pair
+  ":" @punctuation.delimiter)
+
+(keyword_pattern
   ":" @punctuation.delimiter)
 
 [

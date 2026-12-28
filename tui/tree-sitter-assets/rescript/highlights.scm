@@ -1,10 +1,12 @@
-(comment) @comment @spell
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
 
-; Identifiers
-;------------
-; Escaped identifiers like \"+."
+[
+  (line_comment)
+  (block_comment)
+] @comment
+
 ((value_identifier) @constant.macro
-  (#lua-match? @constant.macro "^%.*$"))
+  (#match? @constant.macro "^\\.*$"))
 
 (value_identifier) @variable
 
@@ -56,16 +58,12 @@
 (labeled_argument
   label: (value_identifier) @variable.parameter)
 
-; Parameters
-;----------------
 (list_pattern
   (value_identifier) @variable.parameter)
 
 (spread_pattern
   (value_identifier) @variable.parameter)
 
-; String literals
-;----------------
 [
   (string)
   (template_string)
@@ -75,8 +73,6 @@
 
 (escape_sequence) @string.escape
 
-; Other literals
-;---------------
 [
   (true)
   (false)
@@ -88,16 +84,12 @@
 
 (polyvar_string) @constructor
 
-; Functions
-;----------
-; parameter(s) in parens
 (parameter
   (value_identifier) @variable.parameter)
 
 (labeled_parameter
   (value_identifier) @variable.parameter)
 
-; single parameter with no parens
 (function
   parameter: (value_identifier) @variable.parameter)
 
@@ -114,12 +106,10 @@
   (record_pattern
     (value_identifier) @variable.parameter))
 
-; function identifier in let binding
 (let_binding
   pattern: (value_identifier) @function
   body: (function))
 
-; function calls
 (call_expression
   function: (value_identifier_path
     (value_identifier) @function.method.call .))
@@ -127,7 +117,6 @@
 (call_expression
   function: (value_identifier) @function.call)
 
-; highlight the right-hand side of a pipe operator as a function call
 (pipe_expression
   (value_identifier) @function.call .)
 
@@ -135,22 +124,19 @@
   (value_identifier_path
     (value_identifier) @function.method.call .) .)
 
-; Meta
-;-----
 (decorator_identifier) @attribute
 
 (extension_identifier) @keyword
 
 "%" @keyword
 
-; Misc
-;-----
 (polyvar_type_pattern
   "#" @constructor)
 
 [
   "include"
   "open"
+  "export"
 ] @keyword.import
 
 [
@@ -159,7 +145,10 @@
   "rec"
 ] @keyword.modifier
 
-"type" @keyword.type
+[
+  "type"
+  "module"
+] @keyword.type
 
 [
   "and"
@@ -168,15 +157,14 @@
 ] @keyword.operator
 
 [
-  "export"
   "external"
   "let"
-  "module"
-  "assert"
   "await"
   "lazy"
   "constraint"
 ] @keyword
+
+"assert" @keyword.debug
 
 "await" @keyword.coroutine
 
@@ -216,6 +204,7 @@
   ","
   "|"
   ":"
+  "=>"
 ] @punctuation.delimiter
 
 [
@@ -243,12 +232,9 @@
   "|>"
   ":>"
   "+="
-  "=>"
   (uncurry)
 ] @operator
 
-; Explicitly enclose these operators with binary_expression
-; to avoid confusion with JSX tag delimiters
 (binary_expression
   [
     "<"
@@ -275,7 +261,7 @@
 
 (template_substitution
   "${" @punctuation.special
-  "}" @punctuation.special) @none
+  "}" @punctuation.special)
 
 (polyvar_type
   [
@@ -298,8 +284,6 @@
     ":"
   ] @keyword.conditional.ternary)
 
-; JSX
-;----------
 (jsx_identifier) @tag
 
 (jsx_element

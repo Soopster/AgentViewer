@@ -1,3 +1,5 @@
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 (bare_key) @property
 
 [
@@ -7,7 +9,7 @@
 
 (boolean) @boolean
 
-(comment) @comment @spell
+(comment) @comment
 
 (escape_sequence) @string.escape
 

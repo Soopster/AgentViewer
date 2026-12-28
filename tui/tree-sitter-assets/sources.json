@@ -1,0 +1,605 @@
+{
+  "grammars": {
+    "ada": {
+      "url": "https://github.com/briot/tree-sitter-ada",
+      "revision": "b1d2035a83c43c0c66bf249ef8188ddfd12b9ca0"
+    },
+    "asm": {
+      "url": "https://github.com/RubixDev/tree-sitter-asm",
+      "revision": "839741fef4dab5128952334624905c82b40c7133"
+    },
+    "astro": {
+      "url": "https://github.com/virchau13/tree-sitter-astro",
+      "revision": "213f6e6973d9b456c6e50e86f19f66877e7ef0ee"
+    },
+    "awk": {
+      "url": "https://github.com/Beaglefoot/tree-sitter-awk",
+      "revision": "34bbdc7cce8e803096f47b625979e34c1be38127"
+    },
+    "bash": {
+      "url": "https://github.com/tree-sitter/tree-sitter-bash",
+      "revision": "a06c2e4415e9bc0346c6b86d401879ffb44058f7"
+    },
+    "bicep": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-bicep",
+      "revision": "bff59884307c0ab009bd5e81afd9324b46a6c0f9"
+    },
+    "c": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-c",
+      "revision": "f3202ac4f1041e0b0a2b908147d5dd0e951da7b1"
+    },
+    "clojure": {
+      "url": "https://github.com/clj-commons/tree-sitter-clojure",
+      "revision": "56a4c9de7940d18bad086cce0815544e0ac2b7f6"
+    },
+    "cmake": {
+      "url": "https://github.com/uyha/tree-sitter-cmake",
+      "revision": "v0.7.6"
+    },
+    "commonlisp": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-commonlisp",
+      "revision": "32323509b3d9fe96607d151c2da2c9009eb13a2f"
+    },
+    "cpp": {
+      "url": "https://github.com/tree-sitter/tree-sitter-cpp",
+      "revision": "70095df84e82f9d022ed884aaf6d002dca0cc11d"
+    },
+    "csharp": {
+      "url": "https://github.com/tree-sitter/tree-sitter-c-sharp",
+      "revision": "v0.25.1"
+    },
+    "css": {
+      "url": "https://github.com/tree-sitter/tree-sitter-css",
+      "revision": "dda5cfc5722c429eaba1c910ca32c2c0c5bb1a3f"
+    },
+    "csv": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-csv",
+      "revision": "f6bf6e35eb0b95fbadea4bb39cb9709507fcb181"
+    },
+    "cue": {
+      "url": "https://github.com/cue-lang/tree-sitter-cue",
+      "revision": "v0.2.0"
+    },
+    "d": {
+      "url": "https://github.com/gdamore/tree-sitter-d",
+      "revision": "v0.9.1"
+    },
+    "dart": {
+      "url": "https://github.com/UserNobody14/tree-sitter-dart",
+      "revision": "0038280b774b65c1b89ba7fec50624d8baed9fe1"
+    },
+    "diff": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-diff",
+      "revision": "ada384ac7bfc1307f32de474620120add29998fb"
+    },
+    "dockerfile": {
+      "url": "https://github.com/camdencheek/tree-sitter-dockerfile",
+      "revision": "971acdd908568b4531b0ba28a445bf0bb720aba5"
+    },
+    "dot": {
+      "url": "https://github.com/rydesun/tree-sitter-dot",
+      "revision": "80327abbba6f47530edeb0df9f11bd5d5c93c14d"
+    },
+    "dtd": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-xml",
+      "revision": "5000ae8f22d11fbe93939b05c1e37cf21117162d"
+    },
+    "editorconfig": {
+      "url": "https://github.com/ValdezFOmar/tree-sitter-editorconfig",
+      "revision": "v2.0.0"
+    },
+    "eex": {
+      "url": "https://github.com/connorlay/tree-sitter-eex",
+      "revision": "f742f2fe327463335e8671a87c0b9b396905d1d1"
+    },
+    "elisp": null,
+    "elixir": {
+      "url": "https://github.com/elixir-lang/tree-sitter-elixir",
+      "revision": "8361af680e6a25bd0cf2467f9134e452592fe841"
+    },
+    "elm": {
+      "url": "https://github.com/elm-tooling/tree-sitter-elm",
+      "revision": "e1e8fea161a1e66f3997855d316be2a43e4e956f"
+    },
+    "embedded_template": {
+      "url": "https://github.com/tree-sitter/tree-sitter-embedded-template",
+      "revision": "3499d85f0a0d937c507a4a65368f2f63772786e1"
+    },
+    "erlang": {
+      "url": "https://github.com/WhatsApp/tree-sitter-erlang",
+      "revision": "0.23.0"
+    },
+    "fennel": {
+      "url": "https://github.com/alexmozaidze/tree-sitter-fennel",
+      "revision": "7221fb4f80dd74669e009c2094d6e03ab8c69836"
+    },
+    "fish": {
+      "url": "https://github.com/ram02z/tree-sitter-fish",
+      "revision": "b7f1d682941e0c62dfcd6bf9ef481638351bab16"
+    },
+    "fsharp": {
+      "url": "https://github.com/ionide/tree-sitter-fsharp",
+      "revision": "2e040feeae1044d9b763b592d83f829de5b4ec82"
+    },
+    "gdscript": {
+      "url": "https://github.com/PrestonKnopp/tree-sitter-gdscript",
+      "revision": "9686853b696db07118ad110e440d6de0ca6498b4"
+    },
+    "git_config": {
+      "url": "https://github.com/the-mikedavis/tree-sitter-git-config",
+      "revision": "3a61756a81a86291a0f48e3eeeaa0692b9981aa9"
+    },
+    "git_rebase": {
+      "url": "https://github.com/the-mikedavis/tree-sitter-git-rebase",
+      "revision": "32686d6b72980b36f876ae2d07719c9c3ed154e2"
+    },
+    "gitattributes": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-gitattributes",
+      "revision": "8aa2846322d8d4f0711156418a51edcb149ff66a"
+    },
+    "gitignore": {
+      "url": "https://github.com/shunsambongi/tree-sitter-gitignore",
+      "revision": "f4685bf11ac466dd278449bcfe5fd014e94aa504"
+    },
+    "gleam": {
+      "url": "https://github.com/gleam-lang/tree-sitter-gleam",
+      "revision": "fa6d0d94804f1b342e175865a3dbeb316ee5115e"
+    },
+    "glimmer": {
+      "url": "https://github.com/ember-tooling/tree-sitter-glimmer",
+      "revision": "c67a73679db2945a686ca45d3e5318d86138e72a"
+    },
+    "glsl": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-glsl",
+      "revision": "24a6c8ef698e4480fecf8340d771fbcb5de8fbb4"
+    },
+    "go": {
+      "url": "https://github.com/stefanvanburen/tree-sitter-go",
+      "revision": "v0.25.2"
+    },
+    "gomod": {
+      "url": "https://github.com/camdencheek/tree-sitter-go-mod",
+      "revision": "2e886870578eeba1927a2dc4bd2e2b3f598c5f9a"
+    },
+    "gosum": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-go-sum",
+      "revision": "27816eb6b7315746ae9fcf711e4e1396dc1cf237"
+    },
+    "gotmpl": {
+      "url": "https://github.com/ngalaiko/tree-sitter-go-template",
+      "revision": "06b2fd2ac32a7be71cdcf925eeeb868a68e2acde"
+    },
+    "graphql": {
+      "url": "https://github.com/joowani/tree-sitter-graphql",
+      "revision": "53ca05c707af1d1d01185452378006881815a203"
+    },
+    "groovy": {
+      "url": "https://github.com/murtaza64/tree-sitter-groovy",
+      "revision": "2a6ddd558b6aa39c5b77d8db9fe9baf817486b2c"
+    },
+    "haskell": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-haskell",
+      "revision": "98aedbd2d6947a168ba3ba3755d70b0cb6b78395"
+    },
+    "hcl": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-hcl",
+      "revision": "64ad62785d442eb4d45df3a1764962dafd5bc98b"
+    },
+    "heex": {
+      "url": "https://github.com/phoenixframework/tree-sitter-heex",
+      "revision": "5842537f734d7c12685bf27d6005313e3e5a47a0"
+    },
+    "hjson": {
+      "url": "https://github.com/winston0410/tree-sitter-hjson",
+      "revision": "02fa3b79b3ff9a296066da6277adfc3f26cbc9e0"
+    },
+    "html": {
+      "url": "https://github.com/tree-sitter/tree-sitter-html",
+      "revision": "73a3947324f6efddf9e17c0ea58d454843590cc0"
+    },
+    "http": {
+      "url": "https://github.com/rest-nvim/tree-sitter-http",
+      "revision": "db8b4398de90b6d0b6c780aba96aaa2cd8e9202c"
+    },
+    "hurl": {
+      "url": "https://github.com/pfeiferj/tree-sitter-hurl",
+      "revision": "v1.8.0"
+    },
+    "ini": {
+      "url": "https://github.com/justinmk/tree-sitter-ini",
+      "revision": "e4018b5176132b4f3c5d6e61cea383f42288d0f5"
+    },
+    "java": {
+      "url": "https://github.com/tree-sitter/tree-sitter-java",
+      "revision": "e10607b45ff745f5f876bfa3e94fbcc6b44bdc11"
+    },
+    "javascript": {
+      "url": "https://github.com/tree-sitter/tree-sitter-javascript",
+      "revision": "58404d8cf191d69f2674a8fd507bd5776f46cb11"
+    },
+    "jinja": {
+      "url": "https://github.com/cathaysia/tree-sitter-jinja",
+      "revision": "v0.13.1"
+    },
+    "jq": {
+      "url": "https://github.com/flurie/tree-sitter-jq",
+      "revision": "c204e36d2c3c6fce1f57950b12cabcc24e5cc4d9"
+    },
+    "json": {
+      "url": "https://github.com/tree-sitter/tree-sitter-json",
+      "revision": "254c42a6476413b776221e03982ac8ae159eeb72"
+    },
+    "json5": {
+      "url": "https://github.com/Joakker/tree-sitter-json5",
+      "revision": "248b8564567087d7866be76569b182f6dd7e14e9"
+    },
+    "jsonnet": {
+      "url": "https://github.com/sourcegraph/tree-sitter-jsonnet",
+      "revision": "ddd075f1939aed8147b7aa67f042eda3fce22790"
+    },
+    "julia": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-julia",
+      "revision": "6a23d82eed30a608be3092a3097f0cb9ea7c8ffb"
+    },
+    "just": {
+      "url": "https://github.com/casey/tree-sitter-just",
+      "revision": "5685543a6e64f66335e25518c9ae8ffa1dae3d01"
+    },
+    "kdl": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-kdl",
+      "revision": "v2.0.0"
+    },
+    "kotlin": {
+      "url": "https://github.com/fwcd/tree-sitter-kotlin",
+      "revision": "d6af96d2e23ef0a8ff5ab512864378cf08fba311"
+    },
+    "latex": {
+      "url": "https://github.com/latex-lsp/tree-sitter-latex",
+      "revision": "1d8222213289185a99ca1098c4cd67742e4d71e6"
+    },
+    "liquid": {
+      "url": "https://github.com/hankthetank27/tree-sitter-liquid",
+      "revision": "e45dbac8c5fa95b1f0e00e7e0c04bc8855823391"
+    },
+    "lua": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-lua",
+      "revision": "10fe0054734eec83049514ea2e718b2a56acd0c9"
+    },
+    "luau": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-luau",
+      "revision": "a8914d6c1fc5131f8e1c13f769fa704c9f5eb02f"
+    },
+    "make": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-make",
+      "revision": "70613f3d812cbabbd7f38d104d60a409c4008b43"
+    },
+    "markdown": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-markdown",
+      "revision": "41ff24a6c775492c543b09228aeb98d1cd2b3a0f"
+    },
+    "markdown_inline": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-markdown",
+      "revision": "41ff24a6c775492c543b09228aeb98d1cd2b3a0f"
+    },
+    "matlab": {
+      "url": "https://github.com/acristoffers/tree-sitter-matlab",
+      "revision": "057bdcc339a102c17e6fe33573e098fa46ffd49e"
+    },
+    "mermaid": {
+      "url": "https://github.com/monaqa/tree-sitter-mermaid",
+      "revision": "90ae195b31933ceb9d079abfa8a3ad0a36fee4cc"
+    },
+    "meson": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-meson",
+      "revision": "3c4304db4aca0498c5c6e238b5e1c0050bd986da"
+    },
+    "nasm": {
+      "url": "https://github.com/naclsn/tree-sitter-nasm",
+      "revision": "d1b3638d017f2a8585e26dcfc66fe1df94185e30"
+    },
+    "nginx": {
+      "url": "https://github.com/opa-oz/tree-sitter-nginx",
+      "revision": "7cdf006ed1addef698fc680ae31721950f85e5e9"
+    },
+    "nickel": {
+      "url": "https://github.com/nickel-lang/tree-sitter-nickel",
+      "revision": "993603d47173b0b6098f92a4d6a89505f719fec2"
+    },
+    "ninja": {
+      "url": "https://github.com/alemuller/tree-sitter-ninja",
+      "revision": "0a95cfdc0745b6ae82f60d3a339b37f19b7b9267"
+    },
+    "nix": {
+      "url": "https://github.com/nix-community/tree-sitter-nix",
+      "revision": "a122db16a4d7886c838f5ecc2183d38e35fdb921"
+    },
+    "nu": {
+      "url": "https://github.com/nushell/tree-sitter-nu",
+      "revision": "99817023fe9be1c56d1723112b757a9aa6217f3c"
+    },
+    "objc": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-objc",
+      "revision": "181a81b8f23a2d593e7ab4259981f50122909fda"
+    },
+    "ocaml": {
+      "url": "https://github.com/tree-sitter/tree-sitter-ocaml",
+      "revision": "v0.26.0"
+    },
+    "odin": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-odin",
+      "revision": "d2ca8efb4487e156a60d5bd6db2598b872629403"
+    },
+    "pascal": {
+      "url": "https://github.com/Isopod/tree-sitter-pascal",
+      "revision": "v0.10.3"
+    },
+    "perl": {
+      "url": "https://github.com/tree-sitter-perl/tree-sitter-perl",
+      "revision": "v2.1.4"
+    },
+    "php": {
+      "url": "https://github.com/tree-sitter/tree-sitter-php",
+      "revision": "v0.26.0"
+    },
+    "pkl": {
+      "url": "https://github.com/apple/tree-sitter-pkl",
+      "revision": "v0.22.0"
+    },
+    "po": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-po",
+      "revision": "bd860a0f57f697162bf28e576674be9c1500db5e"
+    },
+    "pony": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-pony",
+      "revision": "73ff874ae4c9e9b45462673cbc0a1e350e2522a7"
+    },
+    "powershell": {
+      "url": "https://github.com/airbus-cert/tree-sitter-powershell",
+      "revision": "v0.26.6"
+    },
+    "prisma": {
+      "url": "https://github.com/victorhqc/tree-sitter-prisma",
+      "revision": "3556b2c1f20ec9ac91e92d32c43d9d2a0ca3cc49"
+    },
+    "promql": {
+      "url": "https://github.com/MichaHoffmann/tree-sitter-promql",
+      "revision": "77625d78eebc3ffc44d114a07b2f348dff3061b0"
+    },
+    "properties": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-properties",
+      "revision": "6310671b24d4e04b803577b1c675d765cbd5773b"
+    },
+    "proto": {
+      "url": "https://github.com/coder3101/tree-sitter-proto",
+      "revision": "0.6.1"
+    },
+    "pug": {
+      "url": "https://github.com/zealot128/tree-sitter-pug",
+      "revision": "27d9808b06cd63b3ec0f04aa4ea2e1932bd334aa"
+    },
+    "puppet": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-puppet",
+      "revision": "15f192929b7d317f5914de2b4accd37b349182a6"
+    },
+    "purescript": {
+      "url": "https://github.com/postsolar/tree-sitter-purescript",
+      "revision": "f541f95ffd6852fbbe88636317c613285bc105af"
+    },
+    "python": {
+      "url": "https://github.com/tree-sitter/tree-sitter-python",
+      "revision": "v0.25.0"
+    },
+    "ql": {
+      "url": "https://github.com/tree-sitter/tree-sitter-ql",
+      "revision": "d9d6c853caf0f882e6371e4d4da5817c48c8a8d8"
+    },
+    "r": {
+      "url": "https://github.com/r-lib/tree-sitter-r",
+      "revision": "v1.3.0"
+    },
+    "racket": {
+      "url": "https://github.com/6cdh/tree-sitter-racket",
+      "revision": "530640107e733f2fcac6ba63c505331d886b45d4"
+    },
+    "re2c": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-re2c",
+      "revision": "c18a3c2f4b6665e35b7e50d6048ea3cff770c572"
+    },
+    "regex": {
+      "url": "https://github.com/tree-sitter/tree-sitter-regex",
+      "revision": "b2ac15e27fce703d2f37a79ccd94a5c0cbe9720b"
+    },
+    "rego": {
+      "url": "https://github.com/FallenAngel97/tree-sitter-rego",
+      "revision": "da2a1f63cd877efb05d56de61fe516e90012b9a7"
+    },
+    "requirements": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-requirements",
+      "revision": "2c3bb291f497258ba417d052faa14a2dfee6d401"
+    },
+    "rescript": {
+      "url": "https://github.com/rescript-lang/tree-sitter-rescript",
+      "revision": "d23cd687d509a5f8adeda8207bae71f704da7c5b"
+    },
+    "robot": {
+      "url": "https://github.com/Hubro/tree-sitter-robot",
+      "revision": "85c0bf63b7146292404974e6b01d3f5cb2c80708"
+    },
+    "roc": {
+      "url": "https://github.com/faldor20/tree-sitter-roc",
+      "revision": "dbff3e8d78c7c2defd727188466fc91d4ee61ca8"
+    },
+    "ron": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-ron",
+      "revision": "78938553b93075e638035f624973083451b29055"
+    },
+    "rst": {
+      "url": "https://github.com/stsewd/tree-sitter-rst",
+      "revision": "a60f1070b824cb8bb8409b4b6d7da0d07997c30e"
+    },
+    "ruby": {
+      "url": "https://github.com/tree-sitter/tree-sitter-ruby",
+      "revision": "ad907a69da0c8a4f7a943a7fe012712208da6dee"
+    },
+    "rust": {
+      "url": "https://github.com/tree-sitter/tree-sitter-rust",
+      "revision": "77a3747266f4d621d0757825e6b11edcbf991ca5"
+    },
+    "scala": {
+      "url": "https://github.com/tree-sitter/tree-sitter-scala",
+      "revision": "v0.26.15"
+    },
+    "scheme": {
+      "url": "https://github.com/6cdh/tree-sitter-scheme",
+      "revision": "v0.25.0"
+    },
+    "scss": {
+      "url": "https://github.com/simeonoff/tree-sitter-scss",
+      "revision": "db0072fc9af1a2b488b646b4e6360e96541f495d"
+    },
+    "slint": {
+      "url": "https://github.com/slint-ui/tree-sitter-slint",
+      "revision": "68b25244cec6eb9d7f8f790ef781c29c822d8f84"
+    },
+    "smithy": {
+      "url": "https://github.com/indoorvivants/tree-sitter-smithy",
+      "revision": "ec4fe14586f2b0a1bc65d6db17f8d8acd8a90433"
+    },
+    "solidity": {
+      "url": "https://github.com/JoranHonig/tree-sitter-solidity",
+      "revision": "048fe686cb1fde267243739b8bdbec8fc3a55272"
+    },
+    "sparql": {
+      "url": "https://github.com/GordianDziwis/tree-sitter-sparql",
+      "revision": "1ef52d35a73a2a5f2e433ecfd1c751c1360a923b"
+    },
+    "sql": {
+      "url": "https://github.com/derekstride/tree-sitter-sql",
+      "revision": "df94628d6880d4850573bd8e632959b118c457de"
+    },
+    "ssh_config": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-ssh-config",
+      "revision": "0c35b243392268f48fd096607da192d76c843398"
+    },
+    "starlark": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-starlark",
+      "revision": "5654e4512e83f3a3f7dfab3de80715c1e2eea4a4"
+    },
+    "svelte": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-svelte",
+      "revision": "ae5199db47757f785e43a14b332118a5474de1a2"
+    },
+    "swift": {
+      "url": "https://github.com/alex-pinkus/tree-sitter-swift",
+      "revision": "722a65a4e1d504534a7dde2053cf6d98e746d9b3"
+    },
+    "tcl": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-tcl",
+      "revision": "90e87ed495a04fd0bf18db4be12b7033cd7402f6"
+    },
+    "teal": {
+      "url": "https://github.com/euclidianAce/tree-sitter-teal",
+      "revision": "ac6b42ffb23d5d52b582c02508dd3524ac0ba3df"
+    },
+    "templ": {
+      "url": "https://github.com/vrischmann/tree-sitter-templ",
+      "revision": "14b3c846ca3a48df7c6f56be9b72bba3f855e86f"
+    },
+    "terraform": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-hcl",
+      "revision": "64ad62785d442eb4d45df3a1764962dafd5bc98b"
+    },
+    "textproto": {
+      "url": "https://github.com/PorterAtGoogle/tree-sitter-textproto",
+      "revision": "568471b80fd8793d37ed01865d8c2208a9fefd1b"
+    },
+    "thrift": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-thrift",
+      "revision": "68fd0d80943a828d9e6f49c58a74be1e9ca142cf"
+    },
+    "tlaplus": {
+      "url": "https://github.com/tlaplus-community/tree-sitter-tlaplus",
+      "revision": "add40814fda369f6efd989977b2c498aaddde984"
+    },
+    "toml": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-toml",
+      "revision": "64b56832c2cffe41758f28e05c756a3a98d16f41"
+    },
+    "tsv": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-csv",
+      "revision": "f6bf6e35eb0b95fbadea4bb39cb9709507fcb181"
+    },
+    "turtle": {
+      "url": "https://github.com/GordianDziwis/tree-sitter-turtle",
+      "revision": "7f789ea7ef765080f71a298fc96b7c957fa24422"
+    },
+    "twig": {
+      "url": "https://github.com/gbprod/tree-sitter-twig",
+      "revision": "2208d2a3c3ee7ef378e97df2e51c18feb7ee9dfc"
+    },
+    "typescript": {
+      "url": "https://github.com/tree-sitter/tree-sitter-typescript",
+      "revision": "75b3874edb2dc714fb1fd77a32013d0f8699989f"
+    },
+    "typescriptreact": {
+      "url": "https://github.com/tree-sitter/tree-sitter-typescript",
+      "revision": "75b3874edb2dc714fb1fd77a32013d0f8699989f"
+    },
+    "typespec": {
+      "url": "https://github.com/happenslol/tree-sitter-typespec",
+      "revision": "6775617c3b7b2fe1bdcd39a14ba7de6c94bb4348"
+    },
+    "typst": {
+      "url": "https://github.com/uben0/tree-sitter-typst",
+      "revision": "46cf4ded12ee974a70bf8457263b67ad7ee0379d"
+    },
+    "v": {
+      "url": "https://github.com/vlang/v-analyzer",
+      "revision": "1edcc6f0a634c6943cbd9df748fb3c6d5b94c467"
+    },
+    "vala": {
+      "url": "https://github.com/vala-lang/tree-sitter-vala",
+      "revision": "dff1b1cf0c80ce625902b90359dbd50be6bfdbde"
+    },
+    "vhdl": {
+      "url": "https://github.com/jpt13653903/tree-sitter-vhdl",
+      "revision": "v2.1.1"
+    },
+    "vim": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-vim",
+      "revision": "70521bc96d5f09e7ac80effe0d563f45b68cdcfc"
+    },
+    "vue": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-vue",
+      "revision": "ce8011a414fdf8091f4e4071752efc376f4afb08"
+    },
+    "wgsl": {
+      "url": "https://github.com/szebniok/tree-sitter-wgsl",
+      "revision": "40259f3c77ea856841a4e0c4c807705f3e4a2b65"
+    },
+    "wit": {
+      "url": "https://github.com/bytecodealliance/tree-sitter-wit",
+      "revision": "v1.4.0"
+    },
+    "xml": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-xml",
+      "revision": "5000ae8f22d11fbe93939b05c1e37cf21117162d"
+    },
+    "yaml": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-yaml",
+      "revision": "a1c4812a73ec5e089de8e441fdea3a921e8d5079"
+    },
+    "yuck": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-yuck",
+      "revision": "6c60112b3b3e739fb1ca4a8ea4bea2b6ffe11318"
+    },
+    "zig": {
+      "url": "https://github.com/tree-sitter-grammars/tree-sitter-zig",
+      "revision": "6479aa13f32f701c383083d8b28360ebd682fb7d"
+    }
+  },
+  "queries": {
+    "url": "https://github.com/nvim-treesitter/nvim-treesitter",
+    "revision": "8ba77e79d8d734ac2184bfee0aaff397d3eb7f49"
+  }
+}

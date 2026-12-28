@@ -1,10 +1,9 @@
-; CREDITS @maxbrunsfeld (maxbrunsfeld@gmail.com)
-; Variables
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 (identifier) @variable
 
 (underscore_pattern) @character.special
 
-; Methods
 (method_declaration
   name: (identifier) @function.method)
 
@@ -13,22 +12,19 @@
 
 (super) @function.builtin
 
-; Parameters
 (formal_parameter
   name: (identifier) @variable.parameter)
 
 (spread_parameter
   (variable_declarator
-    name: (identifier) @variable.parameter)) ; int... foo
+    name: (identifier) @variable.parameter))
 
-; Lambda parameter
 (inferred_parameters
-  (identifier) @variable.parameter) ; (x,y) -> ...
+  (identifier) @variable.parameter)
 
 (lambda_expression
-  parameters: (identifier) @variable.parameter) ; x -> ...
+  parameters: (identifier) @variable.parameter)
 
-; Operators
 [
   "+"
   ":"
@@ -55,7 +51,6 @@
   "*="
   "/="
   "%="
-  "->"
   "^"
   "^="
   "&="
@@ -64,10 +59,8 @@
   ">>"
   ">>>"
   "<<"
-  "::"
 ] @operator
 
-; Types
 (interface_declaration
   name: (identifier) @type)
 
@@ -96,22 +89,21 @@
 
 ((method_invocation
   object: (identifier) @type)
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
 ((method_reference
   .
   (identifier) @type)
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
 ((field_access
   object: (identifier) @type)
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
 (scoped_identifier
   (identifier) @type
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
-; Fields
 (field_declaration
   declarator: (variable_declarator
     name: (identifier) @variable.member))
@@ -126,13 +118,11 @@
   (void_type)
 ] @type.builtin
 
-; Variables
 ((identifier) @constant
-  (#lua-match? @constant "^[A-Z_][A-Z%d_]+$"))
+  (#match? @constant "^_*[A-Z][A-Z0-9_]+$"))
 
 (this) @variable.builtin
 
-; Annotations
 (annotation
   "@" @attribute
   name: (identifier) @attribute)
@@ -141,7 +131,6 @@
   "@" @attribute
   name: (identifier) @attribute)
 
-; Literals
 (string_literal) @string
 
 (escape_sequence) @string.escape
@@ -167,9 +156,7 @@
 
 (null_literal) @constant.builtin
 
-; Keywords
 [
-  "assert"
   "default"
   "extends"
   "implements"
@@ -180,11 +167,17 @@
   "with"
 ] @keyword
 
+"assert" @keyword.debug
+
+(switch_label
+  "default" @keyword.conditional)
+
 [
   "record"
   "class"
   "enum"
   "interface"
+  "module"
 ] @keyword.type
 
 (synchronized_statement
@@ -220,7 +213,6 @@
 
 "new" @keyword.operator
 
-; Conditionals
 [
   "if"
   "else"
@@ -235,7 +227,9 @@
     ":"
   ] @keyword.conditional.ternary)
 
-; Loops
+(wildcard
+  "?" @character.special)
+
 [
   "for"
   "while"
@@ -244,11 +238,9 @@
   "break"
 ] @keyword.repeat
 
-; Includes
 [
   "exports"
   "import"
-  "module"
   "opens"
   "package"
   "provides"
@@ -260,12 +252,13 @@
   (asterisk
     "*" @character.special))
 
-; Punctuation
 [
   ";"
   "."
   "..."
   ","
+  "->"
+  "::"
 ] @punctuation.delimiter
 
 [
@@ -301,7 +294,6 @@
     "}"
   ] @punctuation.special)
 
-; Exceptions
 [
   "throw"
   "throws"
@@ -310,21 +302,19 @@
   "catch"
 ] @keyword.exception
 
-; Labels
 (labeled_statement
   (identifier) @label)
 
-; Comments
 [
   (line_comment)
   (block_comment)
-] @comment @spell
+] @comment
 
 ((block_comment) @comment.documentation
-  (#lua-match? @comment.documentation "^/[*][*][^*].*[*]/$"))
+  (#match? @comment.documentation "^/[*][*][^*][^]*[*]/$"))
 
 ((line_comment) @comment.documentation
-  (#lua-match? @comment.documentation "^///[^/]"))
+  (#match? @comment.documentation "^///[^/]"))
 
 ((line_comment) @comment.documentation
-  (#lua-match? @comment.documentation "^///$"))
+  (#match? @comment.documentation "^///$"))

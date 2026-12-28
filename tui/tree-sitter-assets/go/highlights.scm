@@ -1,13 +1,11 @@
-; Forked from tree-sitter-go
-; Copyright (c) 2014 Max Brunsfeld (The MIT License)
-;
-; Identifiers
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 (type_identifier) @type
 
 (type_spec
   name: (type_identifier) @type.definition)
 
-(field_identifier) @property
+(field_identifier) @variable.member
 
 (identifier) @variable
 
@@ -24,7 +22,6 @@
 (const_spec
   name: (identifier) @constant)
 
-; Function calls
 (call_expression
   function: (identifier) @function.call)
 
@@ -32,7 +29,6 @@
   function: (selector_expression
     field: (field_identifier) @function.method.call))
 
-; Function definitions
 (function_declaration
   name: (identifier) @function)
 
@@ -42,16 +38,14 @@
 (method_elem
   name: (field_identifier) @function.method)
 
-; Constructors
 ((call_expression
   (identifier) @constructor)
-  (#lua-match? @constructor "^[nN]ew.+$"))
+  (#match? @constructor "^[nN]ew[^]+$"))
 
 ((call_expression
   (identifier) @constructor)
-  (#lua-match? @constructor "^[mM]ake.+$"))
+  (#match? @constructor "^[mM]ake[^]+$"))
 
-; Operators
 [
   "--"
   "-"
@@ -60,7 +54,6 @@
   "!"
   "!="
   "..."
-  "*"
   "*"
   "*="
   "/"
@@ -94,12 +87,8 @@
   "~"
 ] @operator
 
-; Keywords
 [
-  "break"
   "const"
-  "continue"
-  "default"
   "defer"
   "goto"
   "range"
@@ -120,7 +109,11 @@
 
 "go" @keyword.coroutine
 
-"for" @keyword.repeat
+[
+  "for"
+  "break"
+  "continue"
+] @keyword.repeat
 
 [
   "import"
@@ -132,9 +125,9 @@
   "case"
   "switch"
   "if"
+  "default"
 ] @keyword.conditional
 
-; Builtin types
 [
   "chan"
   "map"
@@ -146,39 +139,32 @@
     "int16" "int32" "int64" "int8" "rune" "string" "uint" "uint16" "uint32" "uint64" "uint8"
     "uintptr"))
 
-; Builtin functions
 ((identifier) @function.builtin
   (#any-of? @function.builtin
     "append" "cap" "clear" "close" "complex" "copy" "delete" "imag" "len" "make" "max" "min" "new"
     "panic" "print" "println" "real" "recover"))
 
-; Delimiters
-"." @punctuation.delimiter
+[
+  "."
+  ","
+  ":"
+  ";"
+] @punctuation.delimiter
 
-"," @punctuation.delimiter
+[
+  "("
+  ")"
+  "{"
+  "}"
+  "["
+  "]"
+] @punctuation.bracket
 
-":" @punctuation.delimiter
-
-";" @punctuation.delimiter
-
-"(" @punctuation.bracket
-
-")" @punctuation.bracket
-
-"{" @punctuation.bracket
-
-"}" @punctuation.bracket
-
-"[" @punctuation.bracket
-
-"]" @punctuation.bracket
-
-; Literals
 (interpreted_string_literal) @string
 
 (raw_string_literal) @string
 
-(rune_literal) @string
+(rune_literal) @character
 
 (escape_sequence) @string.escape
 
@@ -206,10 +192,8 @@
 (field_declaration
   name: (field_identifier) @variable.member)
 
-; Comments
-(comment) @comment @spell
+(comment) @comment
 
-; Doc Comments
 (source_file
   .
   (comment)+ @comment.documentation)
@@ -234,11 +218,6 @@
   .
   (var_declaration))
 
-; Spell
-((interpreted_string_literal) @spell
-  (#not-has-parent? @spell import_spec))
-
-; Regex
 (call_expression
   (selector_expression) @_function
   (#any-of? @_function

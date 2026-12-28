@@ -1,3 +1,5 @@
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 [
   "as"
   "by"
@@ -5,7 +7,6 @@
   "from"
   "implies"
   "in"
-  "module"
   "order"
   "select"
   "where"
@@ -17,6 +18,7 @@
 [
   "newtype"
   "class"
+  "module"
 ] @keyword.type
 
 [
@@ -91,7 +93,6 @@
   "*"
   "%"
   "+"
-  "::"
 ] @operator
 
 [
@@ -106,6 +107,7 @@
 [
   ","
   "|"
+  "::"
 ] @punctuation.delimiter
 
 (moduleExpr
@@ -149,6 +151,6 @@
 [
   (line_comment)
   (block_comment)
-] @comment @spell
+] @comment
 
 (qldoc) @comment.documentation

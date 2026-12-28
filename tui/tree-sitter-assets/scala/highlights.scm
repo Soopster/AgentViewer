@@ -1,4 +1,5 @@
-; CREDITS @stumash (stuart.mashaal@gmail.com)
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 (class_definition
   name: (identifier) @type)
 
@@ -17,26 +18,17 @@
 (simple_enum_case
   name: (identifier) @type)
 
-; variables
 (class_parameter
   name: (identifier) @variable.parameter)
 
 (self_type
   (identifier) @variable.parameter)
 
-(interpolation
-  (identifier) @none)
-
-(interpolation
-  (block) @none)
-
-; types
 (type_definition
   name: (type_identifier) @type.definition)
 
 (type_identifier) @type
 
-; val/var definitions/declarations
 (val_definition
   pattern: (identifier) @variable)
 
@@ -49,14 +41,32 @@
 (var_declaration
   name: (identifier) @variable)
 
-; method definition
 (function_declaration
-  name: (identifier) @function.method)
+  name: (identifier) @function)
 
 (function_definition
-  name: (identifier) @function.method)
+  name: (identifier) @function)
 
-; imports/exports
+[
+  (template_body
+    [
+      (function_declaration
+        name: (identifier) @function.method)
+      (function_definition
+        name: (identifier) @function.method)
+    ])
+  (enum_body
+    [
+      (function_declaration
+        name: (identifier) @function.method)
+      (function_definition
+        name: (identifier) @function.method)
+    ])
+  (extension_definition
+    (function_definition
+      name: (identifier) @function.method))
+]
+
 (import_declaration
   path: (identifier) @module)
 
@@ -65,11 +75,11 @@
 
 ((import_declaration
   path: (identifier) @type)
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
 ((stable_identifier
   (identifier) @type)
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
 (export_declaration
   path: (identifier) @module)
@@ -79,17 +89,16 @@
 
 ((export_declaration
   path: (identifier) @type)
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
 ((stable_identifier
   (identifier) @type)
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
 ((namespace_selectors
   (identifier) @type)
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
-; method invocation
 (call_expression
   function: (identifier) @function.call)
 
@@ -102,17 +111,13 @@
 
 ((call_expression
   function: (identifier) @constructor)
-  (#lua-match? @constructor "^[A-Z]"))
+  (#match? @constructor "^[A-Z]"))
 
 (generic_function
   function: (identifier) @function.call)
 
 (interpolated_string_expression
   interpolator: (identifier) @function.call)
-
-; function definitions
-(function_definition
-  name: (identifier) @function)
 
 (parameter
   name: (identifier) @variable.parameter)
@@ -123,13 +128,12 @@
 (lambda_expression
   parameters: (identifier) @variable.parameter)
 
-; expressions
 (field_expression
   field: (identifier) @variable.member)
 
 (field_expression
   value: (identifier) @type
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
 (infix_expression
   operator: (identifier) @operator)
@@ -143,7 +147,6 @@
 (infix_type
   operator: (operator_identifier) @operator)
 
-; literals
 (boolean_literal) @boolean
 
 (integer_literal) @number
@@ -160,7 +163,6 @@
 (interpolation
   "$" @punctuation.special)
 
-; keywords
 (opaque_modifier) @keyword.modifier
 
 (infix_modifier) @keyword
@@ -173,27 +175,25 @@
   "case"
   "extends"
   "derives"
-  "finally"
-  ; `forSome` existential types not implemented yet
-  ; `macro` not implemented yet
-  "object"
-  "override"
+  "uses"
+  "forSome"
   "val"
   "var"
   "with"
   "given"
   "using"
-  "end"
   "implicit"
   "extension"
-  "with"
 ] @keyword
+
+(end_marker) @keyword
 
 [
   "enum"
   "class"
   "trait"
   "type"
+  "object"
 ] @keyword.type
 
 [
@@ -203,9 +203,22 @@
   "sealed"
   "private"
   "protected"
+  "override"
 ] @keyword.modifier
 
-(inline_modifier) @keyword.modifier
+[
+  (inline_modifier)
+  (erased_modifier)
+  (consume_modifier)
+  (update_modifier)
+  (into_modifier)
+  (tracked_modifier)
+] @keyword.modifier
+
+[
+  "${"
+  "$["
+] @punctuation.special
 
 (null_literal) @constant.builtin
 
@@ -220,7 +233,6 @@
 
 (annotation) @attribute
 
-; special keywords
 "new" @keyword.operator
 
 [
@@ -243,6 +255,8 @@
   "."
   ","
   ":"
+  "->"
+  "?->"
 ] @punctuation.delimiter
 
 [
@@ -260,8 +274,22 @@
   "="
   "!"
   "<-"
+  "←"
   "@"
 ] @operator
+
+(capturing_type
+  "^" @operator)
+
+(capture_ref
+  "cap" @variable.builtin)
+
+(capture_ref
+  [
+    "only"
+    "except"
+    "rd"
+  ] @keyword.modifier)
 
 [
   "import"
@@ -273,6 +301,7 @@
   "try"
   "catch"
   "throw"
+  "finally"
 ] @keyword.exception
 
 "return" @keyword.return
@@ -280,12 +309,11 @@
 [
   (comment)
   (block_comment)
-] @comment @spell
+] @comment
 
 ((block_comment) @comment.documentation
-  (#lua-match? @comment.documentation "^/[*][*][^*].*[*]/$"))
+  (#match? @comment.documentation "^/[*][*][^*][^]*[*]/$"))
 
-; `case` is a conditional keyword in case_block
 (case_block
   (case_clause
     "case" @keyword.conditional))
@@ -297,15 +325,35 @@
 (operator_identifier) @operator
 
 ((identifier) @type
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
 ((identifier) @variable.builtin
-  (#lua-match? @variable.builtin "^this$"))
+  (#match? @variable.builtin "^this$"))
 
 ((identifier) @function.builtin
-  (#lua-match? @function.builtin "^super$"))
+  (#match? @function.builtin "^super$"))
 
-; Scala CLI using directives
 (using_directive_key) @variable.parameter
 
 (using_directive_value) @string
+
+(xml_name) @tag
+
+(xml_attribute
+  key: (xml_name) @tag.attribute)
+
+(xml_string) @string
+
+(xml_comment) @comment
+
+(xml_cdata) @string
+
+(xml_processing_instruction) @keyword.directive
+
+(xml_element
+  [
+    "<"
+    ">"
+    "</"
+    "/>"
+  ] @tag.delimiter)

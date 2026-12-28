@@ -1,4 +1,5 @@
-; Keywords
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 "return" @keyword.return
 
 [
@@ -7,7 +8,7 @@
   "local"
 ] @keyword
 
-(break_statement) @keyword
+(break_statement) @keyword.repeat
 
 (do_statement
   [
@@ -69,38 +70,20 @@
     "end"
   ] @keyword.function)
 
-; Operators
+(binary_expression
+  operator: _ @operator)
+
+(unary_expression
+  operator: _ @operator)
+
+"=" @operator
+
 [
   "and"
   "not"
   "or"
 ] @keyword.operator
 
-[
-  "+"
-  "-"
-  "*"
-  "/"
-  "%"
-  "^"
-  "#"
-  "=="
-  "~="
-  "<="
-  ">="
-  "<"
-  ">"
-  "="
-  "&"
-  "~"
-  "|"
-  "<<"
-  ">>"
-  "//"
-  ".."
-] @operator
-
-; Punctuations
 [
   ";"
   ":"
@@ -109,7 +92,6 @@
   "."
 ] @punctuation.delimiter
 
-; Brackets
 [
   "("
   ")"
@@ -119,7 +101,6 @@
   "}"
 ] @punctuation.bracket
 
-; Variables
 (identifier) @variable
 
 ((identifier) @constant.builtin
@@ -140,16 +121,14 @@
     (identifier) @attribute
     ">" @punctuation.bracket))
 
-; Labels
 (label_statement
   (identifier) @label)
 
 (goto_statement
   (identifier) @label)
 
-; Constants
 ((identifier) @constant
-  (#lua-match? @constant "^[A-Z][A-Z_0-9]*$"))
+  (#match? @constant "^_*[A-Z][A-Z0-9_]+$"))
 
 (nil) @constant.builtin
 
@@ -158,20 +137,17 @@
   (true)
 ] @boolean
 
-; Tables
 (field
   name: (identifier) @property)
 
 (dot_index_expression
   field: (identifier) @variable.member)
 
-(table_constructor
-  [
-    "{"
-    "}"
-  ] @constructor)
+[
+  "{"
+  "}"
+] @constructor
 
-; Functions
 (parameters
   (identifier) @variable.parameter)
 
@@ -200,10 +176,9 @@
     .
     value: (function_definition)))
 
-(table_constructor
-  (field
-    name: (identifier) @function
-    value: (function_definition)))
+(field
+  name: (identifier) @function
+  value: (function_definition))
 
 (function_call
   name: [
@@ -217,7 +192,6 @@
 (function_call
   (identifier) @function.builtin
   (#any-of? @function.builtin
-    ; built-in functions in Lua 5.1
     "assert" "collectgarbage" "dofile" "error" "getfenv" "getmetatable" "ipairs" "load" "loadfile"
     "loadstring" "module" "next" "pairs" "pcall" "print" "rawequal" "rawget" "rawlen" "rawset"
     "require" "select" "setfenv" "setmetatable" "tonumber" "tostring" "type" "unpack" "xpcall"
@@ -225,14 +199,13 @@
     "__index" "__le" "__len" "__lt" "__metatable" "__mod" "__mul" "__name" "__newindex" "__pairs"
     "__pow" "__shl" "__shr" "__sub" "__tostring" "__unm"))
 
-; Others
-(comment) @comment @spell
+(comment) @comment
 
 ((comment) @comment.documentation
-  (#lua-match? @comment.documentation "^[-][-][-]"))
+  (#match? @comment.documentation "^[-][-][-]"))
 
 ((comment) @comment.documentation
-  (#lua-match? @comment.documentation "^[-][-](%s?)@"))
+  (#match? @comment.documentation "^[-][-]([\\s]?)@"))
 
 (hash_bang_line) @keyword.directive
 
@@ -242,7 +215,6 @@
 
 (escape_sequence) @string.escape
 
-; string.match("123", "%d+")
 (function_call
   (dot_index_expression
     field: (identifier) @_method
@@ -254,7 +226,6 @@
     (string
       content: (string_content) @string.regexp)))
 
-;("123"):match("%d+")
 (function_call
   (method_index_expression
     method: (identifier) @_method

@@ -1,3 +1,5 @@
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 [
   "@media"
   "@charset"
@@ -14,7 +16,7 @@
   (from)
 ] @keyword
 
-(comment) @comment @spell
+(comment) @comment
 
 (tag_name) @tag
 
@@ -26,11 +28,6 @@
   (property_name)
   (feature_name)
 ] @property
-
-[
-  (nesting_selector)
-  (universal_selector)
-] @character.special
 
 (function_name) @function
 
@@ -58,6 +55,11 @@
 
 (important) @keyword.modifier
 
+[
+  (nesting_selector)
+  (universal_selector)
+] @character.special
+
 (attribute_selector
   (plain_value) @string)
 
@@ -75,10 +77,10 @@
 (keyframes_name) @variable
 
 ((property_name) @variable
-  (#lua-match? @variable "^[-][-]"))
+  (#match? @variable "^[-][-]"))
 
 ((plain_value) @variable
-  (#lua-match? @variable "^[-][-]"))
+  (#match? @variable "^[-][-]"))
 
 [
   (string_value)

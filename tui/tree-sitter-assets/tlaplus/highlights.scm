@@ -1,4 +1,5 @@
-; Keywords
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 [
   "ACTION"
   "ASSUME"
@@ -66,11 +67,9 @@
   (temporal_forall)
 ] @keyword
 
-;  Pluscal keywords
 [
   (pcal_algorithm_start)
   "algorithm"
-  "assert"
   "begin"
   "call"
   "define"
@@ -79,14 +78,18 @@
   "goto"
   "macro"
   "or"
-  "procedure"
   "process"
   (pcal_skip)
   "variable"
   "variables"
   "when"
   "with"
+  (pcal_end_with)
 ] @keyword
+
+"assert" @keyword.debug
+
+"procedure" @keyword.function
 
 "await" @keyword.coroutine
 
@@ -110,15 +113,12 @@
   "while"
   "do"
   (pcal_end_while)
-  "with"
-  (pcal_end_with)
 ] @keyword.repeat
 
 (pcal_return) @keyword.return
 
 "print" @function.macro
 
-; Literals
 (binary_number
   (format) @keyword)
 
@@ -147,7 +147,7 @@
 (octal_number
   (value) @number)
 
-(real_number) @number
+(real_number) @number.float
 
 (real_number_set) @type
 
@@ -157,7 +157,6 @@
 
 (string_set) @type
 
-; Namespaces
 (extends
   (identifier_ref) @module)
 
@@ -170,7 +169,6 @@
 (pcal_algorithm
   name: (identifier) @module)
 
-; Operators, functions, and macros
 (bound_infix_op
   symbol: (_) @operator)
 
@@ -217,7 +215,6 @@
   (operator_declaration
     name: (_) @function.macro))
 
-; Constants and variables
 (constant_declaration
   (identifier) @constant)
 
@@ -244,7 +241,6 @@
 (variable_declaration
   (identifier) @variable)
 
-; Parameters
 (choose
   (identifier) @variable.parameter)
 
@@ -285,7 +281,6 @@
 (unbounded_quantification
   (identifier) @variable.parameter)
 
-; Delimiters
 [
   (langle_bracket)
   (rangle_bracket)
@@ -311,7 +306,6 @@
   (placeholder)
 ] @punctuation.delimiter
 
-; Proofs
 (assume_prove
   (new
     (identifier) @variable.parameter))
@@ -357,16 +351,15 @@
 (theorem
   name: (identifier) @constant)
 
-; Comments and tags
 (block_comment
   "(*" @comment)
 
 (block_comment
   "*)" @comment)
 
-(block_comment_text) @comment @spell
+(block_comment_text) @comment
 
-(comment) @comment @spell
+(comment) @comment
 
 (single_line) @comment
 

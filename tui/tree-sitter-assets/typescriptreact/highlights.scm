@@ -1,12 +1,7 @@
-; Query from: https://raw.githubusercontent.com/nvim-treesitter/nvim-treesitter/refs/heads/master/queries/ecma/highlights.scm
-; Types
-; Javascript
-; Variables
-;-----------
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 (identifier) @variable
 
-; Properties
-;-----------
 (property_identifier) @variable.member
 
 (shorthand_property_identifier) @variable.member
@@ -20,16 +15,14 @@
   (object_assignment_pattern
     (shorthand_property_identifier_pattern) @variable))
 
-; Special identifiers
-;--------------------
 ((identifier) @type
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
 ((identifier) @constant
-  (#lua-match? @constant "^_*[A-Z][A-Z%d_]*$"))
+  (#match? @constant "^_*[A-Z][A-Z0-9_]+$"))
 
 ((shorthand_property_identifier) @constant
-  (#lua-match? @constant "^_*[A-Z][A-Z%d_]*$"))
+  (#match? @constant "^_*[A-Z][A-Z0-9_]+$"))
 
 ((identifier) @variable.builtin
   (#any-of? @variable.builtin "arguments" "module" "console" "window" "document"))
@@ -44,8 +37,6 @@
 
 (statement_identifier) @label
 
-; Function and method definitions
-;--------------------------------
 (function_expression
   name: (identifier) @function)
 
@@ -102,8 +93,6 @@
   left: (identifier) @function
   right: (function_expression))
 
-; Function and method calls
-;--------------------------
 (call_expression
   function: (identifier) @function.call)
 
@@ -126,8 +115,6 @@
         (private_property_identifier)
       ] @function.method.call)))
 
-; Builtins
-;---------
 ((identifier) @module.builtin
   (#eq? @module.builtin "Intl"))
 
@@ -136,13 +123,9 @@
     "eval" "isFinite" "isNaN" "parseFloat" "parseInt" "decodeURI" "decodeURIComponent" "encodeURI"
     "encodeURIComponent" "require"))
 
-; Constructor
-;------------
 (new_expression
   constructor: (identifier) @constructor)
 
-; Decorators
-;----------
 (decorator
   "@" @attribute
   (identifier) @attribute)
@@ -163,8 +146,6 @@
     (member_expression
       (property_identifier) @attribute)))
 
-; Literals
-;---------
 [
   (this)
   (super)
@@ -186,10 +167,10 @@
 [
   (comment)
   (html_comment)
-] @comment @spell
+] @comment
 
 ((comment) @comment.documentation
-  (#lua-match? @comment.documentation "^/[*][*][^*].*[*]/$"))
+  (#match? @comment.documentation "^/[*][*][^*][^]*[*]/$"))
 
 (hash_bang_line) @keyword.directive
 
@@ -207,20 +188,19 @@
 (regex_flags) @character.special
 
 (regex
-  "/" @punctuation.bracket) ; Regex delimiters
+  "/" @punctuation.bracket)
 
 (number) @number
 
 ((identifier) @number
   (#any-of? @number "NaN" "Infinity"))
 
-; Punctuation
-;------------
 [
   ";"
   "."
   ","
   ":"
+  "=>"
 ] @punctuation.delimiter
 
 [
@@ -243,7 +223,6 @@
   "==="
   "!="
   "!=="
-  "=>"
   ">"
   ">="
   ">>"
@@ -304,10 +283,8 @@
   [
     "${"
     "}"
-  ] @punctuation.special) @none
+  ] @punctuation.special)
 
-; Imports
-;----------
 (namespace_import
   "*" @character.special
   (identifier) @module)
@@ -319,8 +296,6 @@
 (export_statement
   "*" @character.special)
 
-; Keywords
-;----------
 [
   "if"
   "else"
@@ -341,21 +316,23 @@
   "do"
   "while"
   "continue"
+  "break"
 ] @keyword.repeat
 
 [
-  "break"
   "const"
-  "debugger"
   "extends"
   "get"
   "let"
   "set"
-  "static"
   "target"
   "var"
   "with"
 ] @keyword
+
+"debugger" @keyword.debug
+
+"static" @keyword.modifier
 
 "class" @keyword.type
 
@@ -392,10 +369,6 @@
 (switch_default
   "default" @keyword.conditional)
 
-
-; Query from: https://raw.githubusercontent.com/nvim-treesitter/nvim-treesitter/refs/heads/master/queries/typescript/highlights.scm
-; inherits: ecma
-
 "require" @keyword.import
 
 (import_require_clause
@@ -404,12 +377,8 @@
 [
   "declare"
   "implements"
-  "type"
-  "override"
-  "module"
   "asserts"
   "infer"
-  "is"
   "using"
 ] @keyword
 
@@ -417,11 +386,14 @@
   "namespace"
   "interface"
   "enum"
+  "type"
+  "module"
 ] @keyword.type
 
 [
   "keyof"
   "satisfies"
+  "is"
 ] @keyword.operator
 
 (as_expression
@@ -436,9 +408,9 @@
   "protected"
   "public"
   "readonly"
+  "override"
 ] @keyword.modifier
 
-; types
 (type_identifier) @type
 
 (predefined_type) @type.builtin
@@ -455,7 +427,6 @@
 (non_null_expression
   "!" @operator)
 
-; punctuation
 (type_arguments
   [
     "<"
@@ -539,7 +510,6 @@
     ":"
   ] @keyword.conditional.ternary)
 
-; Parameters
 (required_parameter
   pattern: (identifier) @variable.parameter)
 
@@ -550,49 +520,40 @@
   (rest_pattern
     (identifier) @variable.parameter))
 
-; ({ a }) => null
 (required_parameter
   (object_pattern
     (shorthand_property_identifier_pattern) @variable.parameter))
 
-; ({ a = b }) => null
 (required_parameter
   (object_pattern
     (object_assignment_pattern
       (shorthand_property_identifier_pattern) @variable.parameter)))
 
-; ({ a: b }) => null
 (required_parameter
   (object_pattern
     (pair_pattern
       value: (identifier) @variable.parameter)))
 
-; ([ a ]) => null
 (required_parameter
   (array_pattern
     (identifier) @variable.parameter))
 
-; a => null
 (arrow_function
   parameter: (identifier) @variable.parameter)
 
-; global declaration
 (ambient_declaration
   "global" @module)
 
-; function signatures
 (ambient_declaration
   (function_signature
     name: (identifier) @function))
 
-; method signatures
 (method_signature
   name: (_) @function.method)
 
 (abstract_method_signature
   name: (property_identifier) @function.method)
 
-; property signatures
 (property_signature
   name: (property_identifier) @function.method
   type: (type_annotation
@@ -602,3 +563,156 @@
           (function_type)))
       (function_type)
     ]))
+
+(jsx_element
+  open_tag: (jsx_opening_element
+    [
+      "<"
+      ">"
+    ] @tag.delimiter))
+
+(jsx_element
+  close_tag: (jsx_closing_element
+    [
+      "</"
+      ">"
+    ] @tag.delimiter))
+
+(jsx_self_closing_element
+  [
+    "<"
+    "/>"
+  ] @tag.delimiter)
+
+(jsx_attribute
+  (property_identifier) @tag.attribute)
+
+(jsx_opening_element
+  name: (identifier) @tag.builtin)
+
+(jsx_closing_element
+  name: (identifier) @tag.builtin)
+
+(jsx_self_closing_element
+  name: (identifier) @tag.builtin)
+
+(jsx_opening_element
+  ((identifier) @tag
+    (#match? @tag "^[A-Z]")))
+
+(jsx_opening_element
+  (member_expression
+    (identifier) @tag.builtin
+    (property_identifier) @tag))
+
+(jsx_closing_element
+  ((identifier) @tag
+    (#match? @tag "^[A-Z]")))
+
+(jsx_closing_element
+  (member_expression
+    (identifier) @tag.builtin
+    (property_identifier) @tag))
+
+(jsx_self_closing_element
+  ((identifier) @tag
+    (#match? @tag "^[A-Z]")))
+
+(jsx_self_closing_element
+  (member_expression
+    (identifier) @tag.builtin
+    (property_identifier) @tag))
+
+(html_character_reference) @tag
+
+(html_character_reference) @character.special
+
+((jsx_element
+  (jsx_text) @markup.heading
+  (jsx_closing_element
+    name: (identifier) @_tag))
+  (#eq? @_tag "title"))
+
+((jsx_element
+  (jsx_text) @markup.heading
+  (jsx_closing_element
+    name: (identifier) @_tag))
+  (#eq? @_tag "h1"))
+
+((jsx_element
+  (jsx_text) @markup.heading
+  (jsx_closing_element
+    name: (identifier) @_tag))
+  (#eq? @_tag "h2"))
+
+((jsx_element
+  (jsx_text) @markup.heading
+  (jsx_closing_element
+    name: (identifier) @_tag))
+  (#eq? @_tag "h3"))
+
+((jsx_element
+  (jsx_text) @markup.heading
+  (jsx_closing_element
+    name: (identifier) @_tag))
+  (#eq? @_tag "h4"))
+
+((jsx_element
+  (jsx_text) @markup.heading
+  (jsx_closing_element
+    name: (identifier) @_tag))
+  (#eq? @_tag "h5"))
+
+((jsx_element
+  (jsx_text) @markup.heading
+  (jsx_closing_element
+    name: (identifier) @_tag))
+  (#eq? @_tag "h6"))
+
+((jsx_element
+  (jsx_text) @markup.strong
+  (jsx_closing_element
+    name: (identifier) @_tag))
+  (#any-of? @_tag "strong" "b"))
+
+((jsx_element
+  (jsx_text) @markup.italic
+  (jsx_closing_element
+    name: (identifier) @_tag))
+  (#any-of? @_tag "em" "i"))
+
+((jsx_element
+  (jsx_text) @markup.strikethrough
+  (jsx_closing_element
+    name: (identifier) @_tag))
+  (#any-of? @_tag "s" "del"))
+
+((jsx_element
+  (jsx_text) @markup.underline
+  (jsx_closing_element
+    name: (identifier) @_tag))
+  (#eq? @_tag "u"))
+
+((jsx_element
+  (jsx_text) @markup.raw
+  (jsx_closing_element
+    name: (identifier) @_tag))
+  (#any-of? @_tag "code" "kbd"))
+
+((jsx_element
+  (jsx_text) @markup.link.label
+  (jsx_closing_element
+    name: (identifier) @_tag))
+  (#eq? @_tag "a"))
+
+((jsx_attribute
+  (property_identifier) @_attr
+  (string
+    (string_fragment) @string.special.url))
+  (#any-of? @_attr "href" "src"))
+
+((jsx_element) @_jsx_element
+  )
+
+((jsx_attribute) @_jsx_attribute
+  )

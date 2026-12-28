@@ -180,6 +180,9 @@ export function buildSyntaxStyle(theme: TuiThemePalette, owner: NativeResourceOw
     'markup.link.url': { fg: RGBA.fromHex(theme.dim) },
     'markup.list': { fg: RGBA.fromHex(builtinColor) },
     'markup.quote': { fg: RGBA.fromHex(theme.dim), italic: true },
+    'diff.plus': { fg: RGBA.fromHex(theme.green) },
+    'diff.minus': { fg: RGBA.fromHex(theme.red) },
+    'diff.delta': { fg: RGBA.fromHex(theme.amber) },
     default: { fg: RGBA.fromHex(theme.text) },
   }, owner)
 }

@@ -1,3 +1,5 @@
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 (boolean_scalar) @boolean
 
 (null_scalar) @constant.builtin
@@ -7,7 +9,7 @@
 (single_quote_scalar) @string
 
 ((block_scalar) @string
-  (#set! priority 99))
+  )
 
 (string_scalar) @string
 
@@ -15,9 +17,9 @@
 
 (integer_scalar) @number
 
-(float_scalar) @number
+(float_scalar) @number.float
 
-(comment) @comment @spell
+(comment) @comment
 
 [
   (anchor_name)
@@ -81,8 +83,6 @@
   "..."
 ] @punctuation.special
 
-; help deal with for yaml's norway problem https://www.bram.us/2022/01/11/yaml-the-norway-problem/
-; only using `true` and `false`, since Treesitter parser targets YAML spec 1.2 https://github.com/nvim-treesitter/nvim-treesitter/pull/7512#issuecomment-2565397302
 (block_mapping_pair
   value: (block_node
     (block_sequence

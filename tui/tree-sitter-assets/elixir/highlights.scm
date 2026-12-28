@@ -1,4 +1,5 @@
-; Punctuation
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 [
   ","
   ";"
@@ -17,23 +18,17 @@
 
 "%" @punctuation.special
 
-; Identifiers
 (identifier) @variable
 
-; Unused Identifiers
 ((identifier) @comment
-  (#lua-match? @comment "^_"))
+  (#match? @comment "^_"))
 
-; Comments
-(comment) @comment @spell
+(comment) @comment
 
-; Strings
 (string) @string
 
-; Modules
 (alias) @module
 
-; Atoms & Keywords
 [
   (atom)
   (quoted_atom)
@@ -41,35 +36,27 @@
   (quoted_keyword)
 ] @string.special.symbol
 
-; Interpolation
 (interpolation
   [
     "#{"
     "}"
-  ] @string.special)
+  ] @punctuation.special)
 
-; Escape sequences
 (escape_sequence) @string.escape
 
-; Integers
 (integer) @number
 
-; Floats
 (float) @number.float
 
-; Characters
 [
   (char)
   (charlist)
 ] @character
 
-; Booleans
 (boolean) @boolean
 
-; Nil
 (nil) @constant.builtin
 
-; Operators
 (operator_identifier) @operator
 
 (unary_operator
@@ -78,7 +65,6 @@
 (binary_operator
   operator: _ @operator)
 
-; Pipe Operator
 (binary_operator
   operator: "|>"
   right: (identifier) @function)
@@ -89,11 +75,9 @@
 (stab_clause
   operator: _ @operator)
 
-; Local Function Calls
 (call
   target: (identifier) @function.call)
 
-; Remote Function Calls
 (call
   target: (dot
     left: [
@@ -103,7 +87,6 @@
     right: (identifier) @function.call)
   (arguments))
 
-; Definition Function Calls
 (call
   target: ((identifier) @keyword.function
     (#any-of? @keyword.function
@@ -120,30 +103,30 @@
         operator: "when")
     ])?)
 
-; Kernel Keywords & Special Forms
 (call
   target: ((identifier) @keyword
     (#any-of? @keyword
       "alias" "case" "catch" "cond" "else" "for" "if" "import" "quote" "raise" "receive" "require"
       "reraise" "super" "throw" "try" "unless" "unquote" "unquote_splicing" "use" "with")))
 
-; Special Constants
 ((identifier) @constant.builtin
   (#any-of? @constant.builtin "__CALLER__" "__DIR__" "__ENV__" "__MODULE__" "__STACKTRACE__"))
 
-; Reserved Keywords
 [
   "after"
-  "catch"
   "do"
   "end"
-  "fn"
-  "rescue"
   "when"
   "else"
 ] @keyword
 
-; Operator Keywords
+[
+  "catch"
+  "rescue"
+] @keyword.exception
+
+"fn" @keyword.function
+
 [
   "and"
   "in"
@@ -152,7 +135,6 @@
   "or"
 ] @keyword.operator
 
-; Capture Operator
 (unary_operator
   operator: "&"
   operand: [
@@ -169,7 +151,6 @@
       right: (integer) @operator)
   ])
 
-; Non-String Sigils
 (sigil
   "~" @string.special
   (sigil_name) @string.special @_sigil_name
@@ -178,7 +159,6 @@
   ((sigil_modifiers) @string.special)?
   (#not-any-of? @_sigil_name "s" "S"))
 
-; String Sigils
 (sigil
   "~" @string
   (sigil_name) @string @_sigil_name
@@ -188,7 +168,6 @@
   ((sigil_modifiers) @string)?
   (#any-of? @_sigil_name "s" "S"))
 
-; Module attributes
 (unary_operator
   operator: "@"
   operand: [
@@ -197,7 +176,6 @@
       target: (identifier))
   ] @constant) @constant
 
-; Documentation
 (unary_operator
   operator: "@"
   operand: (call

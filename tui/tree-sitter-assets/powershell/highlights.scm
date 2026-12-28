@@ -1,5 +1,5 @@
-; Punctuation
-;------------
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 [
   "("
   ")"
@@ -30,8 +30,6 @@
   (command_argument_sep)
 ] @punctuation.delimiter
 
-; Keywords
-;---------
 [
   "if"
   "elseif"
@@ -63,11 +61,6 @@
 "return" @keyword.return
 
 [
-  "class"
-  "enum"
-] @keyword.type
-
-[
   "data"
   (class_attribute)
 ] @keyword.modifier
@@ -92,8 +85,6 @@
   "end"
 ] @keyword
 
-; Operators
-;----------
 [
   "-and"
   "-or"
@@ -111,6 +102,8 @@
   "-not"
   "-bnot"
   "!"
+  "&&"
+  "||"
   "="
   "|"
   (pre_increment_expression)
@@ -119,10 +112,9 @@
   (post_decrement_expression)
   (comparison_operator)
   (assignement_operator)
+  (background_operator)
 ] @operator
 
-; Generic types
-;--------------
 (string_literal) @string
 
 (integer_literal) @number
@@ -142,20 +134,18 @@
     "$true"))
 
 ((variable) @variable.builtin
-  (#lua-match? @variable.builtin "^\$env:"))
+  (#match? @variable.builtin "^$env:"))
 
 (data_name
   (simple_name) @constant)
 
-(comment) @comment @spell
+(comment) @comment
 
 ((program
   .
   (comment) @keyword.directive)
-  (#lua-match? @keyword.directive "^#!/"))
+  (#match? @keyword.directive "^#!/"))
 
-; Booleans
-;---------
 ([
   (generic_token)
   (command_name)
@@ -164,8 +154,6 @@
 ] @boolean
   (#any-of? @boolean "True" "False" "$true" "$false"))
 
-; switch -regex
-;--------------
 (switch_statement
   (switch_parameters
     (switch_parameter) @_parameter)
@@ -175,18 +163,14 @@
         (switch_clause_condition
           (string_literal) @string.regexp))))
   (#eq? @_parameter "-regex")
-  (#offset! @string.regexp 0 1 0 -1))
+  )
 
-; Multiline strings
-;------------------
 ([
   (verbatim_here_string_characters)
   (expandable_here_string_literal)
 ] @markup.raw.block
-  (#offset! @markup.raw.block 0 2 0 -2))
+  )
 
-; Type references and definitions
-;--------------------------------
 (type_spec
   (type_name) @type)
 
@@ -241,13 +225,9 @@
     "System.Management.Automation.PSCredential" "Management.Automation.PSMethod"
     "System.Management.Automation.PSMethod"))
 
-; Function definitions
-;---------------------
 (function_statement
   (function_name) @function)
 
-; Classes, fields and methods definitions
-;----------------------------------------
 (class_property_definition
   (variable) @variable.member)
 
@@ -262,8 +242,6 @@
 
 (key_expression) @property
 
-; Functions, methods calls and properties access
-;--------------------------
 (command_invokation_operator) @operator
 
 (invokation_expression
@@ -280,38 +258,27 @@
       (variable)
     ] @variable.member))
 
-; Commands execution
-;-------------------
 (command
   command_name: (command_name) @function.call)
 
 (command
   command_name: (command_name) @function.builtin
   (#any-of? @function.builtin
-    ; Locations & Paths
     "cd" "cd.." "cd\\" "cd~" "help" "Get-Location" "Pop-Location" "Push-Location" "Set-Location"
     "Convert-Path" "Join-Path" "Resolve-Path" "Split-Path" "Test-Path"
-    ; Files & Directories
     "Clear-Item" "Clear-ItemProperty" "Copy-Item" "Copy-ItemProperty" "Get-Item" "Get-ItemProperty"
     "Get-ItemPropertyValue" "Invoke-Item" "Move-Item" "Move-ItemProperty" "New-Item"
     "New-ItemProperty" "Remove-Item" "Remove-ItemProperty" "Rename-Item" "Rename-ItemProperty"
     "Set-Item" "Set-ItemProperty"
-    ; Aliases
     "New-Alias" "Get-Alias" "Set-Alias" "Remove-Alias" "Import-Alias" "Export-Alias"
-    ; Host (prompt)
     "prompt" "cls" "echo" "Clear-Host" "Get-Host" "Out-Host" "Read-Host" "Write-Host" "Out-String"
-    ; Expressions
     "Invoke-Expression"
-    ; Objects
     "Compare-Object" "ForEach-Object" "Group-Object" "Measure-Object" "New-Object" "Select-Object"
     "Sort-Object" "Tee-Object" "Where-Object"
-    ; Modules
     "Export-ModuleMember" "Find-Module" "Get-Module" "Import-Module" "Install-Module" "New-Module"
     "New-ModuleManifest" "Publish-Module" "Remove-Module" "Save-Module" "Test-ModuleManifest"
     "Uninstall-Module" "Update-Module" "Update-ModuleManifest"))
 
-; Parameters and call arguments
-;------------------------------
 (command_elements
   (generic_token) @variable.parameter)
 
@@ -325,9 +292,7 @@
 (class_method_parameter
   (variable) @variable.parameter)
 
-; Document encoding
-;------------------
 ((program
   .
-  (comment) @keyword.directive @nospell)
-  (#lua-match? @keyword.directive "Encoding$"))
+  (comment) @keyword.directive)
+  (#match? @keyword.directive "Encoding$"))

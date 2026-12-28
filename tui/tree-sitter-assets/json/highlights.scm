@@ -1,3 +1,5 @@
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 [
   (true)
   (false)
@@ -28,11 +30,6 @@
   "}"
 ] @punctuation.bracket
 
-("\"" @conceal
-  (#set! conceal ""))
-
 (escape_sequence) @string.escape
 
-((escape_sequence) @conceal
-  (#eq? @conceal "\\\"")
-  (#set! conceal "\""))
+(comment) @comment

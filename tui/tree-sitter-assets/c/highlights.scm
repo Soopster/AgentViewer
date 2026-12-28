@@ -1,12 +1,12 @@
-; Lower priority to prefer @variable.parameter when identifier appears in parameter_declaration.
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 ((identifier) @variable
-  (#set! priority 95))
+  )
 
 (preproc_def
   (preproc_arg) @variable)
 
 [
-  "default"
   "goto"
   "asm"
   "__asm__"
@@ -43,6 +43,7 @@
   "else"
   "case"
   "switch"
+  "default"
 ] @keyword.conditional
 
 [
@@ -67,6 +68,7 @@
   ","
   "."
   "::"
+  "->"
 ] @punctuation.delimiter
 
 "..." @punctuation.special
@@ -93,7 +95,6 @@
   "^"
   "<<"
   ">>"
-  "->"
   "<"
   "<="
   ">="
@@ -117,8 +118,6 @@
   "++"
 ] @operator
 
-; Make sure the comma operator is given a highlight group after the comma
-; punctuator so the operator is highlighted properly.
 (comma_expression
   "," @operator)
 
@@ -148,14 +147,10 @@
 (preproc_defined) @function.macro
 
 ((field_expression
-  (field_identifier) @property) @_parent
-  (#not-has-parent? @_parent template_method function_declarator call_expression))
+  (field_identifier) @variable.member) @_parent
+  )
 
-(field_designator) @property
-
-((field_identifier) @property
-  (#has-ancestor? @property field_declaration)
-  (#not-has-ancestor? @property function_declarator))
+(field_designator) @variable.member
 
 (statement_identifier) @label
 
@@ -190,11 +185,11 @@
   type: _?)
 
 ((identifier) @constant
-  (#lua-match? @constant "^[A-Z][A-Z0-9_]+$"))
+  (#match? @constant "^_*[A-Z][A-Z0-9_]+$"))
 
 (preproc_def
   (preproc_arg) @constant
-  (#lua-match? @constant "^[A-Z][A-Z0-9_]+$"))
+  (#match? @constant "^_*[A-Z][A-Z0-9_]+$"))
 
 (enumerator
   name: (identifier) @constant)
@@ -203,7 +198,6 @@
   value: (identifier) @constant)
 
 ((identifier) @constant.builtin
-  ; format-ignore
   (#any-of? @constant.builtin
     "stderr" "stdin" "stdout"
     "__FILE__" "__LINE__" "__DATE__" "__TIME__"
@@ -219,7 +213,6 @@
 
 (preproc_def
   (preproc_arg) @constant.builtin
-  ; format-ignore
   (#any-of? @constant.builtin
     "stderr" "stdin" "stdout"
     "__FILE__" "__LINE__" "__DATE__" "__TIME__"
@@ -244,13 +237,8 @@
 
 ((call_expression
   function: (identifier) @function.builtin)
-  (#lua-match? @function.builtin "^__builtin_"))
+  (#match? @function.builtin "^__builtin_"))
 
-((call_expression
-  function: (identifier) @function.builtin)
-  (#has-ancestor? @function.builtin attribute_specifier))
-
-; Preproc def / undef
 (preproc_def
   name: (_) @constant.macro)
 
@@ -286,12 +274,11 @@
 (preproc_function_def
   name: (identifier) @function.macro)
 
-(comment) @comment @spell
+(comment) @comment
 
 ((comment) @comment.documentation
-  (#lua-match? @comment.documentation "^/[*][*][^*].*[*]/$"))
+  (#match? @comment.documentation "^/[*][*][^*][^]*[*]/$"))
 
-; Parameters
 (parameter_declaration
   declarator: (identifier) @variable.parameter)
 
@@ -301,28 +288,6 @@
 (parameter_declaration
   declarator: (pointer_declarator) @variable.parameter)
 
-; K&R functions
-; To enable support for K&R functions,
-; add the following lines to your own query config and uncomment them.
-; They are commented out as they'll conflict with C++
-; Note that you'll need to have `; extends` at the top of your query file.
-;
-; (parameter_list (identifier) @variable.parameter)
-;
-; (function_definition
-;   declarator: _
-;   (declaration
-;     declarator: (identifier) @variable.parameter))
-;
-; (function_definition
-;   declarator: _
-;   (declaration
-;     declarator: (array_declarator) @variable.parameter))
-;
-; (function_definition
-;   declarator: _
-;   (declaration
-;     declarator: (pointer_declarator) @variable.parameter))
 (preproc_params
   (identifier) @variable.parameter)
 

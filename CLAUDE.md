@@ -70,7 +70,7 @@ This file holds only what applies everywhere. The design notes, with the traps a
 | Themes and contrast | `theming.md` |
 | Transcript views, View Studio, sidebar rules, composer strip and plugin strip items | `views.md` |
 | Spaces and workspaces (`spaces.json`) | `spaces.md` |
-| TUI rendering, the test renderer, repaint flags, slots and stores | `tui-rendering.md` |
+| TUI rendering, syntax colours and grammars, the test renderer, repaint flags, slots and stores | `tui-rendering.md` |
 | TUI speed: root renders, cells, streaming, browsing, animation, measuring | `tui-performance.md` |
 | TUI memory, workers, the bundle, kept transcripts | `tui-memory.md` |
 | Composer, live turn and hand-over to saved rows, slash commands, `@` ranking, stash, queues, git indicator | `tui-composer.md` |

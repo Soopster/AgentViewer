@@ -272,7 +272,8 @@ function csNamespace(b: Builder, nodes: readonly TsNode[], scope: Scope, ns: str
       case 'using_directive': csUsing(b, node); break
       case 'file_scoped_namespace_declaration': {
         const name = field(node, 'name')?.text ?? named(node)[0]?.text ?? ''
-        current = ns ? `${ns}.${name}` : name // its declarations are the siblings that follow, not children
+        current = ns ? `${ns}.${name}` : name
+        csNamespace(b, named(node), scope, current) // the rest of the file is inside it
         break
       }
       case 'namespace_declaration': {

@@ -101,3 +101,16 @@ the other and you have moved lines, not work.
   nothing, because the root would still hold and re-render the state. Separating them means
   splitting the activity registry from the reattach machinery first; that is the prerequisite, not
   an optional extra.
+
+## Syntax colours
+
+The terminal app colours code with tree-sitter, in OpenTUI's worker: a WebAssembly grammar and a query for each language in `tui/tree-sitter-assets`. The web uses Shiki.
+
+- **One table, `tui/codeFiletypes.ts`, names every language** with its extensions and other names. `treeSitterParsers.ts` registers a parser for each line of it. A grammar is read when its language is first shown.
+- **A grammar and its query must come from the same place.** A query that names a node the grammar lacks turns the whole language off without an error; Kotlin, Lua, Vue, YAML, Elm, PowerShell, QL and Solidity shipped that way. `npm run grammars:update` takes both from nvim-treesitter, compiles the grammar and records the revision in `sources.json`. It needs tree-sitter's tool (`TREE_SITTER=<path>`). Never copy in one without the other.
+- **OpenTUI ignores conditions it does not know**, so a pattern meant for a few names would colour every one. The script turns Lua patterns into regular expressions and drops patterns with a condition that has no equivalent.
+- **Code inside code is found by node type** (`EMBEDDED` in `treeSitterParsers.ts` and the folder's hand-written `injections.scm`), as OpenTUI does not read the language a query sets. A `<style>` beside a `<script>` therefore stays plain.
+- The Markdown queries and Emacs Lisp are kept by hand. Neovim's Markdown query hides the address of every link.
+- **Left out for size or build time**: SystemVerilog, Razor, HLSL, Fortran, Nim, CUDA, Hack, Idris, Lean, LLVM, zsh (coloured as bash), Git commit messages.
+- **Measured on 5,900 lines of TSX**: parse and colour 82 ms against 224 ms for Shiki; after one key, for the 60 lines shown, 1 ms against 2 ms at best. Native tree-sitter parses in 16 ms against 25 ms, too little for a build for each platform. Colours from language servers could be added over these in the editor; they are not a replacement, since most code shown is not an open file.
+- `npm run grammars:smoke` colours a sample of every language through the real worker.

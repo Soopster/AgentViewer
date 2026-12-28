@@ -1,13 +1,13 @@
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 [
   (line_comment)
   (block_comment)
-] @comment @spell
+] @comment
 
 ((block_comment) @comment.documentation
-  (#lua-match? @comment.documentation "^{[-]|[^|]"))
+  (#match? @comment.documentation "^\\{[-]\\|[^|]"))
 
-; Keywords
-;---------
 [
   "if"
   "then"
@@ -32,8 +32,6 @@
   (exposing)
 ] @keyword.import
 
-; Punctuation
-;------------
 (double_dot) @punctuation.special
 
 [
@@ -51,8 +49,6 @@
   "]"
 ] @punctuation.bracket
 
-; Variables
-;----------
 (value_qid
   (lower_case_identifier) @variable)
 
@@ -94,8 +90,6 @@
   (lower_pattern
     (lower_case_identifier) @variable.parameter))
 
-; Functions
-;----------
 (value_declaration
   functionDeclarationLeft: (function_declaration_left
     (lower_case_identifier) @function
@@ -126,8 +120,6 @@
     (value_qid
       (lower_case_identifier) @function.call)))
 
-; Operators
-;----------
 [
   (operator_identifier)
   (eq)
@@ -137,8 +129,6 @@
   "::"
 ] @operator
 
-; Modules
-;--------
 (module_declaration
   (upper_case_qid
     (upper_case_identifier) @module))
@@ -154,8 +144,6 @@
   (value_qid
     (upper_case_identifier) @module))
 
-; Types
-;------
 (type_declaration
   (upper_case_identifier) @type)
 
@@ -197,8 +185,6 @@
   (upper_case_qid
     (upper_case_identifier)) @constructor)
 
-; Literals
-;---------
 (number_constant_expr
   (number_literal) @number)
 
@@ -212,7 +198,7 @@
 ] @string
 
 (string_constant_expr
-  (string_escape) @string)
+  (string_escape) @string.escape)
 
 (string_constant_expr
   (regular_string_part) @string)
@@ -223,7 +209,7 @@
 ] @character
 
 (char_constant_expr
-  (string_escape) @character)
+  (string_escape) @string.escape)
 
 (char_constant_expr
   (regular_string_part) @character)

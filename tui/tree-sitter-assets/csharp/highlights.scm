@@ -1,14 +1,12 @@
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 [
   (identifier)
   (preproc_arg)
 ] @variable
 
 ((preproc_arg) @constant.macro
-  (#lua-match? @constant.macro "^[_A-Z][_A-Z0-9]*$"))
-
-((identifier) @keyword
-  (#eq? @keyword "value")
-  (#has-ancestor? @keyword accessor_declaration))
+  (#match? @constant.macro "^[_A-Z][_A-Z0-9]*$"))
 
 (method_declaration
   name: (identifier) @function.method)
@@ -40,8 +38,6 @@
 (local_function_statement
   type: (identifier) @type)
 
-(interpolation) @none
-
 (member_access_expression
   name: (identifier) @variable.member)
 
@@ -69,12 +65,6 @@
 (file_scoped_namespace_declaration
   name: (identifier) @module)
 
-(qualified_name
-  (identifier) @module
-  (#not-has-ancestor? @module method_declaration)
-  (#not-has-ancestor? @module record_declaration)
-  (#has-ancestor? @module namespace_declaration file_scoped_namespace_declaration))
-
 (invocation_expression
   (identifier) @function.method.call)
 
@@ -89,6 +79,9 @@
 
 (parameter
   name: (identifier) @variable.parameter)
+
+(parameter
+  (modifier) @keyword.modifier)
 
 (parameter_list
   name: (identifier) @variable.parameter)
@@ -137,16 +130,12 @@
 
 (implicit_type) @keyword
 
-(comment) @comment @spell
+(comment) @comment
 
 ((comment) @comment.documentation
-  (#lua-match? @comment.documentation "^/[*][*][^*].*[*]/$"))
+  (#match? @comment.documentation "^/[*][*][^*][^]*[*]/$"))
 
-((comment) @comment.documentation
-  (#lua-match? @comment.documentation "^///[^/]"))
-
-((comment) @comment.documentation
-  (#lua-match? @comment.documentation "^///$"))
+(documentation_comment) @comment.documentation
 
 (using_directive
   (identifier) @type)
@@ -187,7 +176,16 @@
 (struct_declaration
   name: (identifier) @type)
 
+(union_declaration
+  name: (identifier) @type)
+
+(union_case_list
+  (identifier) @type)
+
 (enum_declaration
+  name: (identifier) @type)
+
+(delegate_declaration
   name: (identifier) @type)
 
 (enum_member_declaration
@@ -234,7 +232,6 @@
 (object_creation_expression
   (identifier) @type)
 
-; Generic Types.
 (typeof_expression
   (generic_name
     (identifier) @type))
@@ -267,7 +264,6 @@
   type: (generic_name
     (identifier) @type))
 
-; Generic Method invocation with generic type
 (invocation_expression
   function: (generic_name
     .
@@ -321,50 +317,19 @@
 (lambda_expression
   type: (identifier) @type)
 
+(lambda_expression
+  (modifier) @keyword.modifier)
+
 (as_expression
   right: (identifier) @type)
 
 (typeof_expression
   (identifier) @type)
 
-(preproc_error) @keyword.exception
-
-[
-  "#define"
-  "#undef"
-] @keyword.directive.define
-
-[
-  "#if"
-  "#elif"
-  "#else"
-  "#endif"
-  "#region"
-  "#endregion"
-  "#line"
-  "#pragma"
-  "#nullable"
-  "#error"
-  (shebang_directive)
-] @keyword.directive
-
-[
-  (preproc_line)
-  (preproc_pragma)
-  (preproc_nullable)
-] @constant.macro
-
-(preproc_pragma
-  (identifier) @constant)
-
-(preproc_if
-  (identifier) @constant)
-
 [
   "if"
   "else"
   "switch"
-  "break"
   "case"
   "when"
 ] @keyword.conditional
@@ -374,8 +339,8 @@
   "for"
   "do"
   "continue"
-  "goto"
   "foreach"
+  "break"
 ] @keyword.repeat
 
 [
@@ -423,14 +388,10 @@
   "<<="
   ">>="
   ">>>="
-  "=>"
   "??"
   "??="
   ".."
 ] @operator
-
-(list_pattern
-  ".." @character.special)
 
 (discard) @character.special
 
@@ -439,6 +400,8 @@
   "."
   ","
   ":"
+  "::"
+  "=>"
 ] @punctuation.delimiter
 
 (conditional_expression
@@ -458,6 +421,12 @@
 
 (interpolation_brace) @punctuation.special
 
+(type_parameter_list
+  [
+    "<"
+    ">"
+  ] @punctuation.bracket)
+
 (type_argument_list
   [
     "<"
@@ -468,6 +437,13 @@
   "using"
   "as"
 ] @keyword.import
+
+[
+  (using_statement
+    "using" @keyword)
+  (local_declaration_statement
+    "using" @keyword)
+]
 
 (alias_qualified_name
   (identifier
@@ -498,11 +474,11 @@
   "default"
   "implicit"
   "explicit"
-  "override"
   "get"
   "set"
   "init"
   "where"
+  "allows"
   "add"
   "remove"
   "checked"
@@ -511,7 +487,11 @@
   "alias"
   "file"
   "unsafe"
+  "goto"
 ] @keyword
+
+(switch_section
+  "default" @keyword.conditional)
 
 (attribute_target_specifier
   .
@@ -526,6 +506,7 @@
   "namespace"
   "event"
   "delegate"
+  "union"
 ] @keyword.type
 
 [
@@ -552,6 +533,9 @@
   "sealed"
   "virtual"
   "global"
+  "closed"
+  "safe"
+  "override"
 ] @keyword.modifier
 
 (scoped_type
@@ -575,3 +559,62 @@
   "return"
   "yield"
 ] @keyword.return
+
+"#" @keyword.directive
+
+(_
+  "#" @keyword.directive.define
+  .
+  [
+    (preproc_define)
+    (preproc_undef)
+  ])
+
+(preproc_define
+  "define" @keyword.directive.define)
+
+(preproc_undef
+  "undef" @keyword.directive.define)
+
+(preproc_if
+  "if" @keyword.directive)
+
+(preproc_endif
+  "endif" @keyword.directive)
+
+(preproc_region
+  "region" @keyword.directive)
+
+(preproc_endregion
+  "endregion" @keyword.directive)
+
+(preproc_line
+  "line" @keyword.directive)
+
+(preproc_pragma
+  "pragma" @keyword.directive)
+
+(preproc_nullable
+  "nullable" @keyword.directive)
+
+(preproc_error
+  "error" @keyword.directive)
+
+(preproc_warning
+  "warning" @keyword.directive)
+
+(shebang_directive) @keyword.directive
+
+(preproc_error) @keyword.exception
+
+[
+  (preproc_line)
+  (preproc_pragma)
+  (preproc_nullable)
+] @constant.macro
+
+(preproc_pragma
+  (identifier) @constant)
+
+(preproc_if
+  condition: (identifier) @constant)

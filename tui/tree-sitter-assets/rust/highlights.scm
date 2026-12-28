@@ -1,22 +1,18 @@
-; Forked from https://github.com/tree-sitter/tree-sitter-rust
-; Copyright (c) 2017 Maxim Sokolov
-; Licensed under the MIT license.
-; Identifier conventions
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 (shebang) @keyword.directive
 
 (identifier) @variable
 
 ((identifier) @type
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
 (const_item
   name: (identifier) @constant)
 
-; Assume all-caps names are constants
 ((identifier) @constant
-  (#lua-match? @constant "^[A-Z][A-Z%d_]*$"))
+  (#match? @constant "^_*[A-Z][A-Z0-9_]+$"))
 
-; Other identifiers
 (type_identifier) @type
 
 (primitive_type) @type.builtin
@@ -41,7 +37,6 @@
     (identifier)
   ] @label)
 
-; Function definitions
 (function_item
   (identifier) @function)
 
@@ -65,7 +60,6 @@
 (closure_parameters
   (_) @variable.parameter)
 
-; Function calls
 (call_expression
   function: (identifier) @function.call)
 
@@ -88,14 +82,12 @@
   function: (field_expression
     field: (field_identifier) @function.call))
 
-; Assume other uppercase names are enum constructors
 ((field_identifier) @constant
-  (#lua-match? @constant "^[A-Z]"))
+  (#match? @constant "^[A-Z]"))
 
 (enum_variant
   name: (identifier) @constant)
 
-; Assume that uppercase names in paths are types
 (scoped_identifier
   path: (identifier) @module)
 
@@ -108,7 +100,7 @@
 
 (scoped_type_identifier
   path: (identifier) @type
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
 (scoped_type_identifier
   (scoped_identifier
@@ -116,27 +108,27 @@
 
 ((scoped_identifier
   path: (identifier) @type)
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
 ((scoped_identifier
   name: (identifier) @type)
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
 ((scoped_identifier
   name: (identifier) @constant)
-  (#lua-match? @constant "^[A-Z][A-Z%d_]*$"))
+  (#match? @constant "^_*[A-Z][A-Z0-9_]+$"))
 
 ((scoped_identifier
   path: (identifier) @type
   name: (identifier) @constant)
-  (#lua-match? @type "^[A-Z]")
-  (#lua-match? @constant "^[A-Z]"))
+  (#match? @type "^[A-Z]")
+  (#match? @constant "^[A-Z]"))
 
 ((scoped_type_identifier
   path: (identifier) @type
   name: (type_identifier) @constant)
-  (#lua-match? @type "^[A-Z]")
-  (#lua-match? @constant "^[A-Z]"))
+  (#match? @type "^[A-Z]")
+  (#match? @constant "^[A-Z]"))
 
 [
   (crate)
@@ -158,35 +150,32 @@
 
 (use_list
   (identifier) @type
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
 (use_as_clause
   alias: (identifier) @type
-  (#lua-match? @type "^[A-Z]"))
+  (#match? @type "^[A-Z]"))
 
-; Correct enum constructors
 (call_expression
   function: (scoped_identifier
     "::"
     name: (identifier) @constant)
-  (#lua-match? @constant "^[A-Z]"))
+  (#match? @constant "^[A-Z]"))
 
-; Assume uppercase names in a match arm are constants.
 ((match_arm
   pattern: (match_pattern
     (identifier) @constant))
-  (#lua-match? @constant "^[A-Z]"))
+  (#match? @constant "^[A-Z]"))
 
 ((match_arm
   pattern: (match_pattern
     (scoped_identifier
       name: (identifier) @constant)))
-  (#lua-match? @constant "^[A-Z]"))
+  (#match? @constant "^[A-Z]"))
 
 ((identifier) @constant.builtin
   (#any-of? @constant.builtin "Some" "None" "Ok" "Err"))
 
-; Macro definitions
 "$" @function.macro
 
 (metavariable) @function.macro
@@ -194,7 +183,6 @@
 (macro_definition
   "macro_rules!" @function.macro)
 
-; Attribute macros
 (attribute_item
   (attribute
     (identifier) @function.macro))
@@ -207,12 +195,6 @@
   (scoped_identifier
     (identifier) @function.macro .))
 
-; Derive macros (assume all arguments are types)
-; (attribute
-;   (identifier) @_name
-;   arguments: (attribute (attribute (identifier) @type))
-;   (#eq? @_name "derive"))
-; Function-like macros
 (macro_invocation
   macro: (identifier) @function.macro)
 
@@ -220,7 +202,6 @@
   macro: (scoped_identifier
     (identifier) @function.macro .))
 
-; Literals
 (boolean_literal) @boolean
 
 (integer_literal) @number
@@ -236,7 +217,6 @@
 
 (char_literal) @character
 
-; Keywords
 [
   "use"
   "mod"
@@ -280,6 +260,9 @@
   "dyn"
   "extern"
 ] @keyword.modifier
+
+(const_item
+  "const" @keyword)
 
 (lifetime
   "'" @keyword.modifier)
@@ -343,7 +326,6 @@
 (for_expression
   "for" @keyword.repeat)
 
-; Operators
 [
   "!"
   "!="
@@ -395,7 +377,6 @@
     "..."
   ] @character.special)
 
-; Punctuation
 [
   "("
   ")"
@@ -463,22 +444,19 @@
   (#eq? @_identifier "panic"))
 
 (macro_invocation
-  macro: (identifier) @_identifier @keyword.exception
-  "!" @keyword.exception
-  (#contains? @_identifier "assert"))
-
-(macro_invocation
   macro: (identifier) @_identifier @keyword.debug
   "!" @keyword.debug
   (#eq? @_identifier "dbg"))
 
-; Comments
 [
   (line_comment)
   (block_comment)
+] @comment
+
+[
   (outer_doc_comment_marker)
   (inner_doc_comment_marker)
-] @comment @spell
+] @comment.documentation
 
 (line_comment
   (doc_comment)) @comment.documentation

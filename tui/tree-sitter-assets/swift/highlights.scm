@@ -1,8 +1,11 @@
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 [
   "."
   ";"
   ":"
   ","
+  "->"
 ] @punctuation.delimiter
 
 [
@@ -14,7 +17,6 @@
   "}"
 ] @punctuation.bracket
 
-; Identifiers
 (type_identifier) @type
 
 [
@@ -22,7 +24,6 @@
   (super_expression)
 ] @variable.builtin
 
-; Declarations
 [
   "func"
   "deinit"
@@ -36,6 +37,8 @@
   (parameter_modifier)
   (inheritance_modifier)
   (mutation_modifier)
+  "override"
+  "required"
 ] @keyword.modifier
 
 (simple_identifier) @variable
@@ -71,9 +74,7 @@
   "extension"
   "indirect"
   "nonisolated"
-  "override"
   "convenience"
-  "required"
   "some"
   "any"
   "weak"
@@ -135,50 +136,35 @@
     (user_type
       (type_identifier) @attribute)))
 
-; Function calls
 (call_expression
-  (simple_identifier) @function.call) ; foo()
+  (simple_identifier) @function.call)
 
 (call_expression
-  ; foo.bar.baz(): highlight the baz()
   (navigation_expression
     (navigation_suffix
       (simple_identifier) @function.call)))
 
 (call_expression
   (prefix_expression
-    (simple_identifier) @function.call)) ; .foo()
+    (simple_identifier) @function.call))
 
 ((navigation_expression
-  (simple_identifier) @type) ; SomeType.method(): highlight SomeType as a type
-  (#lua-match? @type "^[A-Z]"))
+  (simple_identifier) @type)
+  (#match? @type "^[A-Z]"))
 
 (directive) @keyword.directive
 
-; See https://docs.swift.org/swift-book/documentation/the-swift-programming-language/lexicalstructure/#Keywords-and-Punctuation
 [
   (diagnostic)
-  "#available"
-  "#unavailable"
-  "#fileLiteral"
-  "#colorLiteral"
-  "#imageLiteral"
-  "#keyPath"
-  "#selector"
-  "#externalMacro"
+  (availability_condition)
+  (playground_literal)
+  (key_path_string_expression)
+  (selector_expression)
+  (external_macro_definition)
 ] @function.macro
 
-[
-  "#column"
-  "#dsohandle"
-  "#fileID"
-  "#filePath"
-  "#file"
-  "#function"
-  "#line"
-] @constant.macro
+(special_literal) @constant.macro
 
-; Statements
 (for_statement
   "for" @keyword.repeat)
 
@@ -227,22 +213,20 @@
 
 (statement_label) @label
 
-; Comments
 [
   (comment)
   (multiline_comment)
-] @comment @spell
+] @comment
 
 ((comment) @comment.documentation
-  (#lua-match? @comment.documentation "^///[^/]"))
+  (#match? @comment.documentation "^///[^/]"))
 
 ((comment) @comment.documentation
-  (#lua-match? @comment.documentation "^///$"))
+  (#match? @comment.documentation "^///$"))
 
 ((multiline_comment) @comment.documentation
-  (#lua-match? @comment.documentation "^/[*][*][^*].*[*]/$"))
+  (#match? @comment.documentation "^/[*][*][^*][^]*[*]/$"))
 
-; String literals
 (line_str_text) @string
 
 (str_escaped_char) @string.escape
@@ -276,11 +260,9 @@
   "\"\"\""
 ] @string
 
-; Lambda literals
 (lambda_literal
   "in" @keyword.operator)
 
-; Basic literals
 [
   (integer_literal)
   (hex_literal)
@@ -292,14 +274,12 @@
 
 (boolean_literal) @boolean
 
-"nil" @constant.builtin
+(nil_literal) @constant.builtin
 
 (wildcard_pattern) @character.special
 
-; Regex literals
 (regex_literal) @string.regexp
 
-; Operators
 (custom_operator) @operator
 
 [
@@ -334,7 +314,6 @@
   "==="
   "?"
   "??"
-  "->"
   "..<"
   "..."
   (bang)

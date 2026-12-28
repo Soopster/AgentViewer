@@ -1,20 +1,18 @@
-; Query from: https://github.com/nvim-treesitter/nvim-treesitter/raw/refs/heads/master/queries/zig/highlights.scm
-; Variables
+; From https://github.com/nvim-treesitter/nvim-treesitter (Apache-2.0), rewritten by scripts/updateTreeSitterGrammars.mjs
+
 (identifier) @variable
 
-; Parameters
 (parameter
   name: (identifier) @variable.parameter)
 
 (payload
   (identifier) @variable.parameter)
 
-; Types
 (parameter
   type: (identifier) @type)
 
 ((identifier) @type
-  (#lua-match? @type "^[A-Z_][a-zA-Z0-9_]*"))
+  (#match? @type "^[A-Z_][a-zA-Z0-9_]*"))
 
 (variable_declaration
   (identifier) @type
@@ -31,9 +29,8 @@
   "anyframe"
 ] @type.builtin
 
-; Constants
 ((identifier) @constant
-  (#lua-match? @constant "^[A-Z][A-Z_0-9]+$"))
+  (#match? @constant "^_*[A-Z][A-Z0-9_]+$"))
 
 [
   "null"
@@ -49,14 +46,12 @@
   (container_field
     type: (identifier) @constant))
 
-; Labels
 (block_label
   (identifier) @label)
 
 (break_label
   (identifier) @label)
 
-; Fields
 (field_initializer
   .
   (identifier) @variable.member)
@@ -74,7 +69,6 @@
       .
       member: (identifier) @variable.member)))
 
-; Functions
 (builtin_identifier) @function.builtin
 
 (call_expression
@@ -87,26 +81,23 @@
 (function_declaration
   name: (identifier) @function)
 
-; Modules
 (variable_declaration
   (identifier) @module
   (builtin_function
     (builtin_identifier) @keyword.import
     (#any-of? @keyword.import "@import" "@cImport")))
 
-; Builtins
 [
   "c"
   "..."
 ] @variable.builtin
 
-((identifier) @variable.builtin
-  (#eq? @variable.builtin "_"))
+((identifier) @character.special
+  (#eq? @character.special "_"))
 
 (calling_convention
   (identifier) @variable.builtin)
 
-; Keywords
 [
   "asm"
   "defer"
@@ -182,7 +173,6 @@
   "threadlocal"
 ] @keyword.modifier
 
-; Operator
 [
   "="
   "*="
@@ -213,7 +203,6 @@
   ">="
   "<="
   "<"
-  "&"
   "^"
   "|"
   "<<"
@@ -222,7 +211,6 @@
   "+"
   "++"
   "+%"
-  "-%"
   "+|"
   "-|"
   "*"
@@ -238,7 +226,6 @@
   ".."
 ] @operator
 
-; Literals
 (character) @character
 
 ([
@@ -255,7 +242,6 @@
 
 (escape_sequence) @string.escape
 
-; Punctuation
 [
   "["
   "]"
@@ -270,15 +256,14 @@
   "."
   ","
   ":"
-  "=>"
   "->"
+  "=>"
 ] @punctuation.delimiter
 
 (payload
   "|" @punctuation.bracket)
 
-; Comments
-(comment) @comment @spell
+(comment) @comment
 
 ((comment) @comment.documentation
-  (#lua-match? @comment.documentation "^//!"))
+  (#match? @comment.documentation "^//!"))
