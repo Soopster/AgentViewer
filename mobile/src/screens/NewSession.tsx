@@ -1,0 +1,65 @@
+import { useNavigation, type StackNavigationProp } from 'nitro-ui-navigation'
+import { List, Text, useSafeAreaInsets, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
+import { useMemo, useState } from 'react'
+import type { Session } from '../../../lib/types'
+import { createSession } from '../api/session'
+import type { Routes } from '../routes'
+import { sessionList } from '../state/activity'
+import { activeMachine, clientFor, machines } from '../state/machines'
+import { useStore } from '../state/store'
+import { Pressable } from '../ui/Button'
+import { sessionPlace } from '../ui/labels'
+import { Notice } from '../ui/Notice'
+import { useTheme } from '../ui/theme'
+import { useRows } from '../ui/useRows'
+
+type Choice = { from: Session; start: (from: Session) => void }
+type Rows = { choice: Choice }
+
+function Item({ choice }: { choice: Choice }) {
+  const theme = useTheme()
+  return (
+    <Pressable onPress={() => choice.start(choice.from)} layout={{ marginHorizontal: 12, marginBottom: 8, padding: 14, gap: 4 }} style={{ background: theme.card, cornerRadius: 14 }}>
+      <Text fontSize={16} fontWeight="medium" color={theme.text}>{sessionPlace(choice.from)}</Text>
+      <Text fontSize={13} color={theme.muted} numberOfLines={2}>{choice.from.cwd ?? ''}</Text>
+    </Pressable>
+  )
+}
+const renderers: ListRenderers<Rows> = { choice: ({ item }) => <Item choice={item.data} /> }
+
+/** Offers each agent and folder already used together, which are known to work on that computer. */
+export function NewSession() {
+  const theme = useTheme()
+  const insets = useSafeAreaInsets()
+  const navigation = useNavigation<StackNavigationProp<Routes>>()
+  const machine = activeMachine(useStore(machines))
+  const { sessions } = useStore(sessionList)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const items = useMemo(() => {
+    const start = (from: Session) => {
+      if (!machine) return
+      setError(null)
+      setBusy(true)
+      createSession(clientFor(machine), from)
+        .then(session => navigation.replace('Conversation', { machine: machine.id, session }))
+        .catch((reason: unknown) => { setBusy(false); setError(reason instanceof Error ? reason.message : String(reason)) })
+    }
+    const seen = new Map<string, ListItem<Rows>>()
+    for (const from of sessions ?? []) {
+      if (!from.cwd || from.parentSessionId) continue
+      const key = `${from.provider}:${from.providerInstanceId ?? ''}:${from.cwd}`
+      if (!seen.has(key)) seen.set(key, { type: 'choice', key, data: { from, start } })
+    }
+    return busy ? [] : [...seen.values()].slice(0, 40)
+  }, [sessions, machine, navigation, busy])
+  const rows = useRows<Rows>(items, ['choice'])
+  return (
+    <View layout={{ flex: 1, paddingTop: insets.top + 8 }} style={{ background: theme.screen }}>
+      {error ? <Notice text={error} tone="bad" /> : null}
+      {busy ? <Notice text="Starting…" /> : null}
+      <List dataSource={rows} renderers={renderers} estimatedItemSize={76} layout={{ flex: 1 }} contentPadding={{ top: 8, bottom: insets.bottom + 16 }} />
+    </View>
+  )
+}

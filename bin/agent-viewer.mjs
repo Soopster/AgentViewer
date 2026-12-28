@@ -53,6 +53,7 @@ function parseArgs(rawArgs) {
   let production = false
   let host
   let scope
+  let app = false
 
   for (let i = 0; i < rawArgs.length; i += 1) {
     const arg = rawArgs[i]
@@ -147,6 +148,10 @@ function parseArgs(rawArgs) {
       continue
     }
 
+    if (arg === '--app') {
+      app = true
+      continue
+    }
     if (arg === '--scope') {
       const next = rawArgs[i + 1]
       if (next && !next.startsWith('-')) {
@@ -164,7 +169,7 @@ function parseArgs(rawArgs) {
     forwarded.push(arg)
   }
 
-  return { forwarded, port, legacy, attach, identity, ahpPort, noAhp, production, host, scope }
+  return { forwarded, port, legacy, attach, identity, ahpPort, noAhp, production, host, scope, app }
 }
 
 // HTTPS terminators such as Tailscale Serve connect over loopback.
@@ -236,6 +241,7 @@ Options:
   --production         Run a built Next.js app with \`next start\`
   --host <address>     Bind address in web mode (default: 127.0.0.1)
   --scope <scope>      Pairing scope for \`pair\`: full (default) or read-only
+  --app                Make \`pair\`'s code open the phone app instead of a browser
   --daemon             Host the work in a background daemon (started if needed) and
                        attach to it, so turns and teammates outlive this window.
                        \`agent-viewer daemon [status|start|stop]\` manages it.
@@ -457,7 +463,7 @@ async function runMachinesCommand(rawArgs) {
 }
 
 async function runPairCommand(rawArgs) {
-  const { attach, scope, port } = parseArgs(rawArgs)
+  const { attach, scope, port, app } = parseArgs(rawArgs)
   const base = normalizeAttachUrl(attach || port || process.env.AGENT_VIEWER_ATTACH || '3000')
   const { allowsCredentials } = await import('../lib/secureTransport.mjs')
   if (!allowsCredentials(base)) {
@@ -506,7 +512,8 @@ async function runPairCommand(rawArgs) {
   const origin = `https://${chosen.host}`
   // The code rides in the fragment so it never reaches the server; see
   // app/pair/page.tsx.
-  const url = `${origin}/pair#token=${encodeURIComponent(state.pairing.token)}`
+  const pageUrl = `${origin}/pair#token=${encodeURIComponent(state.pairing.token)}`
+  const url = app ? `brumby://pair?url=${encodeURIComponent(pageUrl)}` : pageUrl
   const expiresIn = Math.max(0, Math.round((Date.parse(state.pairing.expiresAt) - Date.now()) / 1000))
 
   try {

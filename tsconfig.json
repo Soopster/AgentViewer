@@ -39,6 +39,7 @@
     "node_modules",
     "channels",
     "src-tauri",
+    "mobile",
     "plugins/pstack/vendor",
     "plugins/matt-skills/vendor",
     "plugins/spec-kit/vendor",

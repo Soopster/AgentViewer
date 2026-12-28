@@ -1,0 +1,22 @@
+{
+  "environment": "bare",
+  "cxxNamespace": [
+    "app",
+    "appplatform"
+  ],
+  "apple": {
+    "moduleName": "AppPlatform"
+  },
+  "android": {
+    "namespace": [
+      "app",
+      "appplatform"
+    ],
+    "cxxLibName": "AppPlatform"
+  },
+  "ignorePaths": [
+    "**/node_modules",
+    "**/.build",
+    "**/.swiftpm"
+  ]
+}

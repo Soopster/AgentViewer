@@ -18,6 +18,7 @@
     "tui/tree-sitter-assets/**",
     "lib/codex-schema/**",
     "src-tauri/**",
+    "mobile/**",
     "public/**",
     ".next/**",
     ".agent-viewer-worktrees/**",

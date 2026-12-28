@@ -329,7 +329,7 @@ Workflow guidance for agents lives in the bundled skill, [`.agents/skills/coordi
 | `agent-viewer` | Terminal app (`--attach <port>`, `--daemon`, `--no-mouse`, `--full-repaint`, `--legacy`) |
 | `agent-viewer web` | Web app and daemon (`--port`, `--host`, `--production`, `--ahp-port`, `--no-ahp`) |
 | `agent-viewer daemon status\|start\|stop` | Manage a background daemon |
-| `agent-viewer pair [--scope read-only]` | Pair a phone or browser via QR code |
+| `agent-viewer pair [--scope read-only] [--app]` | Pair a phone or browser via QR code; `--app` opens the [phone app](mobile/README.md) |
 | `agent-viewer machines list\|add\|remove` | Show other machines' Coordinator teams in the rail |
 | `agent-viewer session list\|get\|read\|prompt\|wait\|interrupt\|report\|explain` | Script ordinary chats |
 | `agent-viewer terminal list\|read\|send\|keys\|run\|wait` | Drive the shells a running terminal app holds |

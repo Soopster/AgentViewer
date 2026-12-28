@@ -65,12 +65,14 @@ function endpointOrigin(endpoint: AdvertisedEndpoint, port: number): string {
   return `${scheme}://${endpoint.host}:${port}`
 }
 
-function pairingUrl(state: RemoteAccessState, endpoint: AdvertisedEndpoint | null): string | null {
+function pairingUrl(state: RemoteAccessState, endpoint: AdvertisedEndpoint | null, app = false): string | null {
   if (!state.pairing || !endpoint) return null
   // A plain URL, not a JSON payload — any phone's own Camera/QR scanner can
   // open this directly (no companion app needed). The code sits in the hash
   // so it never reaches the server; /pair reads it client-side.
-  return `${endpointOrigin(endpoint, state.port)}/pair#token=${encodeURIComponent(state.pairing.token)}`
+  const url = `${endpointOrigin(endpoint, state.port)}/pair#token=${encodeURIComponent(state.pairing.token)}`
+  // The phone app (mobile/) opens its own scheme; opened as a web page the code would pair the browser instead.
+  return app ? `brumby://pair?url=${encodeURIComponent(url)}` : url
 }
 
 function formatRelative(iso: string | null): string {
@@ -99,6 +101,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [justChanged, setJustChanged] = useState(false)
   const [scope, setScope] = useState<RemoteScope>('full')
+  const [forApp, setForApp] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [showAllEndpoints, setShowAllEndpoints] = useState(false)
@@ -139,7 +142,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
   )
 
   useEffect(() => {
-    const payload = state && pairingLive ? pairingUrl(state, selectedEndpoint) : null
+    const payload = state && pairingLive ? pairingUrl(state, selectedEndpoint, forApp) : null
     if (!state?.enabled || !payload) {
       setQrDataUrl(null)
       return
@@ -149,7 +152,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
       .then((url) => { if (!cancelled) setQrDataUrl(url) })
       .catch(() => { if (!cancelled) setQrDataUrl(null) })
     return () => { cancelled = true }
-  }, [state, pairingLive, selectedEndpoint])
+  }, [state, pairingLive, selectedEndpoint, forApp])
 
   useEffect(() => {
     if (!open) return
@@ -344,6 +347,26 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                     </div>
                   ) : pairingLive && qrDataUrl ? (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '4px 0' }}>
+                      <div role="radiogroup" aria-label="Open the code in" style={{ display: 'flex', gap: 6 }}>
+                        {([[false, 'Browser'], [true, 'Phone app']] as const).map(([app, label]) => (
+                          <button
+                            key={label}
+                            type="button"
+                            role="radio"
+                            aria-checked={forApp === app}
+                            className="av-hover-control"
+                            onClick={() => setForApp(app)}
+                            style={{
+                              ...scopeChipStyle,
+                              color: forApp === app ? 'var(--violet)' : 'var(--text-2)',
+                              borderColor: forApp === app ? 'color-mix(in srgb, var(--violet) 45%, var(--border))' : 'var(--border)',
+                              background: forApp === app ? 'color-mix(in srgb, var(--violet) 14%, var(--surface-2))' : 'var(--surface-2)',
+                            }}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={qrDataUrl}
