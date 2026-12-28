@@ -1,4 +1,5 @@
 import { createDeltaPace } from '../../../deltaPace';
+import { reportCodexDecision } from '../../../codexApprovalReviews';
 import { hasResearchToolPolicy } from '../../../sessionResearchPolicy';
 // Provider architecture extraction: SDK behavior preserved from the session backend.
 import { askPluginsAboutPermission } from '../../../plugins/permissionBridge';
@@ -527,6 +528,7 @@ export async function createCodexStream(sessionId: string, signal: AbortSignal, 
                 completionCloseTimer = setTimeout(() => closeStream(unsubscribe), 400);
             };
             const flushNotification = (notification: CodexNotification) => {
+                if (reportCodexDecision(sessionId, notification)) return;
                 if (publishReasoning(notification)) return;
                 const payload = formatCodexNotification(notification);
                 if (!payload)

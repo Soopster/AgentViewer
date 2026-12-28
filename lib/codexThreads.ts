@@ -41,8 +41,10 @@ export async function listCodexTurnsFull(sessionId: string): Promise<CodexThread
       limit: 200,
       sortDirection: 'asc',
       itemsView: 'full',
+      deferImages: false,
     })
-    turns.push(...response.data)
+    // The type allows image references in place of images, which only `deferImages` asks for.
+    turns.push(...response.data as CodexThread['turns'])
     cursor = response.nextCursor
   } while (cursor)
 

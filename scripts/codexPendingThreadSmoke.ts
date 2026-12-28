@@ -59,7 +59,7 @@ assert.deepEqual(await codexAdapter.readAllMessages!(sessionId), { messages: [],
 turnsError = null
 includeTurnsError = null
 thread.turns.push({
-  id: 'first-turn', rootTurnId: null, itemsView: 'full', status: 'completed',
+  id: 'first-turn', clientTurnId: null, rootTurnId: null, itemsView: 'full', status: 'completed',
   error: null, startedAt: 1_700_000_001, completedAt: 1_700_000_002, durationMs: 1000,
   items: [{ type: 'userMessage', id: 'first-message', clientId: null,
     content: [{ type: 'text', text: 'Hello from the first turn', text_elements: [] }] }],

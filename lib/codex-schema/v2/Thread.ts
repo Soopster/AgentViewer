@@ -19,7 +19,7 @@ export type Thread = {
  */
 id: string,
 /**
- * Current environments for a loaded thread, in priority order, primary first.
+ * Current environments for a loaded thread. Only a sole selection is the default.
  * `null` means the thread is not loaded or the server does not expose its selection.
  * An empty list means no environments are selected. This does not report connection status.
  */
@@ -149,7 +149,7 @@ name: string | null,
  */
 daybreakEnabled: boolean | null,
 /**
- * Whether the live thread joined the Daybreak propagation experiment at startup.
+ * For older clients, whether Daybreak propagation was enabled at session startup.
  * Null when only stored metadata is available. Older servers can omit this field.
  */
 daybreakProgramPropagationEnrolled: boolean | null,

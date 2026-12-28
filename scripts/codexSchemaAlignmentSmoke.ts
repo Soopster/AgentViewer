@@ -187,6 +187,7 @@ const orderedMessages = mapCodexThreadToMessages({
   ...thread,
   turns: [{
     rootTurnId: null,
+    clientTurnId: null,
     id: '01999999-0000-7000-8000-000000000000',
     items: [{
       type: 'userMessage',
@@ -204,6 +205,7 @@ const orderedMessages = mapCodexThreadToMessages({
       memoryCitation: null,
       delivery: null,
       questions: null,
+      fileEnvironment: null,
     }],
     itemsView: 'full',
     status: 'completed',
@@ -252,6 +254,7 @@ const userShellMessages = mapCodexThreadToMessages({
   ...thread,
   turns: [{
     rootTurnId: null,
+    clientTurnId: null,
     id: '01999999-0000-7000-8000-000000000000',
     items: [{
       ...commandItem,
@@ -308,7 +311,7 @@ for (const output of functionOutputs) {
 const fileImageMessages = mapCodexThreadToMessages({
   ...thread,
   turns: [{
-    id: 'file-image-turn', rootTurnId: null, itemsView: 'full', status: 'completed', error: null,
+    id: 'file-image-turn', rootTurnId: null, clientTurnId: null, itemsView: 'full', status: 'completed', error: null,
     startedAt: 1_700_000_000, completedAt: 1_700_000_010, durationMs: 10_000,
     items: [{
       type: 'userMessage', id: 'file-input', clientId: null,

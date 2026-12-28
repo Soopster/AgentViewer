@@ -127,7 +127,7 @@ import { claudeArtifactStore } from './claudeArtifactStore'
 import { clearClaudeSubagents, noteClaudeSubagentMessage } from './liveSubagents'
 import { noteShellEdit } from './claudeShellEditNotes'
 import { noteClaudeCommandsChanged } from './claudeCommandsStore'
-import { createClaudeViewerQueryExtensions, reportClaudeLostWrites, reportClaudePluginLoadFailures } from './claudeViewerIntegration'
+import { createClaudeViewerQueryExtensions, reportClaudeLoginEnding, reportClaudeLostWrites, reportClaudePluginLoadFailures } from './claudeViewerIntegration'
 import {
   claudeAgentPolicyKey,
   claudeAgentPolicyOptions,
@@ -930,7 +930,7 @@ class ClaudePool {
         // An init frame can repeat on every turn. Surface each distinct load
         // failure once for this process, including an init received before a
         // run() subscriber attaches. Keep the original frame in the stream.
-        try { reportClaudePluginLoadFailures(entry.sessionId, message, entry.reportedPluginFailures); reportClaudeLostWrites(entry.sessionId, message) }
+        try { reportClaudePluginLoadFailures(entry.sessionId, message, entry.reportedPluginFailures); reportClaudeLostWrites(entry.sessionId, message); reportClaudeLoginEnding(entry.sessionId, message) }
         catch { /* attention bookkeeping must not stop the query pump */ }
         // Fan messages out to harness observers (second tabs, a page reloaded
         // mid-turn) so the events SSE can refetch the canonical window in real
@@ -1695,7 +1695,7 @@ export function adoptClaudeSession(args: {
   return getPool().adopt(args)
 }
 
-export { reportClaudeLostWrites, reportClaudePluginLoadFailures } from './claudeViewerIntegration'
+export { reportClaudeLoginEnding, reportClaudeLostWrites, reportClaudePluginLoadFailures } from './claudeViewerIntegration'
 
 /**
  * Build the wire-format SDKUserMessage from either a plain text prompt or a

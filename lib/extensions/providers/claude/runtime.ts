@@ -1485,6 +1485,7 @@ export async function createClaudeStreamCold(args: ClaudeStreamColdArgs): Promis
                     try {
                         claudePoolModule().reportClaudePluginLoadFailures(messageSessionId ?? realizedSessionId ?? sessionId, msg, reportedPluginFailures);
                         claudePoolModule().reportClaudeLostWrites(messageSessionId ?? realizedSessionId ?? sessionId, msg);
+                        claudePoolModule().reportClaudeLoginEnding(messageSessionId ?? realizedSessionId ?? sessionId, msg);
                     }
                     catch { /* attention bookkeeping must not stop the cold turn */ }
                     if (!emittedSessionEvent && messageSessionId) {

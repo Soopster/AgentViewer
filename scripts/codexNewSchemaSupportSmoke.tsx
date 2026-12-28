@@ -11,7 +11,7 @@ import { buildThreadedMessages, stripToolCallBlocks } from '../lib/threading'
 import { formatTranscriptCards } from '../tui/format'
 import type { Thread, ThreadItem } from '../lib/codex-schema/v2'
 
-const question = { type: 'agentMessage', id: 'question', text: '', phase: 'final_answer', memoryCitation: null, moderation: null,
+const question = { type: 'agentMessage', id: 'question', text: '', phase: 'final_answer', memoryCitation: null, moderation: null, fileEnvironment: null,
   delivery: 'async', questions: [{ title: 'Which layout?', options: ['Compact', 'Spacious'] }, { title: 'Anything else?', options: null }] } satisfies ThreadItem
 const link = { type: 'resource_link', uri: 'https://example.com/report', name: 'Report' }
 const call = { type: 'mcpToolCall', id: 'call', server: 'reports', environmentId: null, tool: 'Read', status: 'completed', arguments: {},

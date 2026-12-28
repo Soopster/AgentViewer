@@ -10,7 +10,8 @@ import {
 } from '../lib/claudeDynamicMcp'
 import { deleteClaudeHookEvents, listClaudeHookEvents } from '../lib/claudeHookEvents'
 import { claudeResultHasQueuedTurns, sequenceClaudePoolConfiguration } from '../lib/claudePool'
-import { createClaudeViewerQueryExtensions, reportClaudePluginLoadFailures } from '../lib/claudeViewerIntegration'
+import { createClaudeViewerQueryExtensions, reportClaudeLoginEnding, reportClaudePluginLoadFailures } from '../lib/claudeViewerIntegration'
+import { loginEndingText } from '../lib/claudeSystemNotices'
 import { claudePluginLoadFailures } from '../lib/claudeSdkFeatures'
 import { dismissViewerAttention, listViewerAttention } from '../lib/viewerAttention'
 
@@ -36,6 +37,23 @@ const pluginAttention = listViewerAttention().filter((note) => note.sessionId ==
 assert.equal(pluginAttention.length, 1)
 assert.match(pluginAttention[0]!.detail ?? '', /Dependency missing/)
 for (const note of pluginAttention) dismissViewerAttention(note.id)
+
+const DAY = 24 * 60 * 60 * 1000
+const loginResult = (days: number) => ({ type: 'result', credential_expires_at: new Date(Date.now() + days * DAY).toISOString() })
+assert.equal(loginEndingText({}), null, 'an API key has no end date')
+assert.equal(loginEndingText({ credential_expires_at: 'soon' }), null)
+assert.equal(loginEndingText(loginResult(20)), null)
+assert.match(loginEndingText(loginResult(4))!, /ends around .*3 days sooner.*claude auth login/)
+assert.match(loginEndingText(loginResult(-1))!, /was due to end/)
+const endingLogin = loginResult(2)
+const loginSession = `login-smoke-${Date.now()}`
+assert.equal(reportClaudeLoginEnding(loginSession, { ...endingLogin, type: 'assistant' }), false)
+assert.equal(reportClaudeLoginEnding(loginSession, endingLogin), true)
+assert.equal(reportClaudeLoginEnding(loginSession, endingLogin), false, 'each result repeats the date')
+assert.equal(reportClaudeLoginEnding(loginSession, loginResult(3)), true, 'a new login is a new date')
+const loginNotes = listViewerAttention().filter((note) => note.sessionId === loginSession)
+assert.equal(loginNotes.length, 2)
+for (const note of loginNotes) dismissViewerAttention(note.id)
 
 assert.equal(claudeResultHasQueuedTurns({ type: 'result', queued_turn_count: 2 } as never), true)
 assert.equal(claudeResultHasQueuedTurns({ type: 'result', queued_turn_count: 0 } as never), false)

@@ -13,10 +13,11 @@ import { searchPersistedSessions } from './sessionPersistence'
 import { clearWaitingSession, setWaitingSession, readWaitingSessionObservation } from './sessionRuntime'
 import type { AgentProvider } from './types'
 import { postViewerAttention } from './viewerAttention'
+import { currentProviderInstance } from './providerInstances'
 import { appendClaudeHookEvent } from './claudeHookEvents'
 import { drainCooperativeInbox, recordCoordinatorBackgroundObservation } from './agentCoordination'
 import { claudePluginLoadFailures } from './claudeSdkFeatures'
-import { lostWritesText } from './claudeSystemNotices'
+import { loginEndingText, lostWritesText } from './claudeSystemNotices'
 
 export type ClaudeViewerContext = {
   getSessionId(): string
@@ -52,6 +53,25 @@ export function reportClaudeLostWrites(sessionId: string, message: unknown): boo
   const affected = Array.isArray(record.transcript_session_ids) && typeof record.transcript_session_ids[0] === 'string'
     ? record.transcript_session_ids[0] : sessionId
   postViewerAttention({ sessionId: affected, provider: 'claude', title: 'Claude could not save this session', detail: lostWritesText(record) })
+  return true
+}
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __agentViewerReportedLoginEnds: Set<string> | undefined
+}
+
+/** Every result repeats the date, so each login is mentioned once per process. */
+export function reportClaudeLoginEnding(sessionId: string, message: unknown): boolean {
+  const record = message as Record<string, unknown> | null
+  if (record?.type !== 'result') return false
+  const detail = loginEndingText(record)
+  if (!detail) return false
+  const reported = (globalThis.__agentViewerReportedLoginEnds ??= new Set())
+  const login = `${currentProviderInstance()?.id ?? 'claude'}:${record.credential_expires_at}`
+  if (reported.has(login)) return false
+  reported.add(login)
+  postViewerAttention({ sessionId, provider: 'claude', title: 'Your Claude login is about to end', detail })
   return true
 }
 

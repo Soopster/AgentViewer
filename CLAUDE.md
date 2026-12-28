@@ -202,6 +202,14 @@ listing and every 60s behind a poll, and reads the index otherwise. The index re
 `cwd`, so the scan's spelling is kept, and a folder-scoped listing always scans because that filter
 matches paths exactly.
 
+#### Codex can answer its own approvals
+
+With automatic approval review (`approvals_reviewer` in the user's Codex config, and the default for some sessions from
+0.180) a second model allows or refuses an action and no approval request is sent. `lib/codexApprovalReviews.ts` posts an
+attention note for a refusal, a review that timed out, and a turn moved to another model; approvals stay quiet. Overriding a
+refusal (`thread/approveGuardianDeniedAction`) is not offered: it wants Codex's internal event, which is not in the schema.
+`thread/prediction/request` is in the 0.180 schema, but the server answers "not implemented yet".
+
 #### ACP-transport providers (`claude-acp`, `codex-acp`, `acp`)
 
 Sibling provider ids that drive `claude-agent-acp`/`codex-acp` over the Agent Client Protocol (`session/new → session/prompt → session/update`) as an alternate transport for the same two SDKs — not a `transport` flag on `'claude'`/`'codex'`, and not something OpenCode/Copilot/Pi get (no upstream ACP agent exists for them). `lib/acpAgentSpawn.ts` resolves the subprocess command (env override `CLAUDE_AGENT_ACP_PATH`/`CODEX_ACP_PATH`, else bare command on `PATH`) — the coordinator's `bin/agent-viewer-acp-client.mjs` hand-duplicates this table rather than importing it, since it runs under vanilla `node` with no TS loader. `lib/acpClientPool.ts` is the singleton subprocess/session pool (modeled on `lib/claudePool.ts`): buffers push-based `session/update` notifications into a monotonically indexed array so `lib/sessionBackend.ts`'s poll+offset message model can slice it, queues `session/request_permission`/`elicitation/create` for a real UI round-trip, and reaps idle/stalled subprocesses. `lib/acpMapper.ts` maps buffered ACP updates to `SessionMessage`. `lib/permissions.ts` bridges the pool's pending-request queue into the same `PendingPermission` UI every other provider uses.
@@ -347,6 +355,8 @@ requests: one that is not a read (a turn, a resume, an open event stream) keeps 
   since the chat it hits may not be on screen. The SDK's history returns system rows without content, so compaction
   sizes and these cards show only for turns watched live.
 - **A change of Coordinator binding respawns too** (`claudeCoordinatorBindingCurrent`). The run-bound `agent-viewer` MCP server and `strictMcpConfig` are spawn-time options, so a session warmed before it became a lead kept the user's own MCP config — whose agent-viewer bridge has no identity — and every `coord_*` call answered "Join, create, or resume" for the rest of the chat. The registry keeps one record per identity (`registerCoordinatorMcpServer` is a no-op for the same run/agent/token), because every lead delivery re-registers and a fresh object per turn would respawn per turn. Pinned in `scripts/coordClaudeBindingSmoke.ts`.
+- **A Claude login about to end raises one attention note per login and process** (`loginEndingText`, from a result's
+  `credential_expires_at`). The date can be up to 3 days late, so it warns 5 days ahead. API keys carry no date.
 - **`worker_shutting_down`** marks the entry doomed (`pendingRecycleReason`) so `acquire`/`peek` never hand it out for a new turn. An in-turn doomed entry is still reused — recycling it there kills the live turn out from under its SSE stream.
 - **The system prompt is recorded for the conversation** (`snapshot: true` on both send paths). That is what keeps the API prompt-cache prefix stable across turns and resumes, and stops a prompt that shifted between launches from discarding extended thinking's earlier reasoning. Its cost is deliberate: a live `setModel` no longer re-renders the prompt, so a mid-session model switch inherits the recorded one until compaction or a new session. **Both paths must pass it** — a cold first turn that records a prompt the pooled turns decline to reuse is worse than neither doing it.
 - **A re-run of an interrupted turn is marked, or it reads as a duplicate.** When
@@ -4117,6 +4127,11 @@ Each panel is a module in `lib/panels/` and a CLI verb in `bin/agent-viewer-tool
   once picked. `lib/export.ts` keeps the remote import on purpose: an exported HTML file has no
   `app/fonts` to point at.
 - TypeScript path alias: `@/*` → repo root.
+
+### Browser preview (`lib/browser/preview.ts`, `plugins/browser`)
+
+A shared preview's agent endpoint also offers `tools` and `call`: the tools the page registers through WebMCP (`page.webmcp`,
+Playwright 1.64+, `--enable-features=WebMCP`). Answers are cut at 16,000 characters and say so. `npm run browser:smoke`.
 
 ## Working with the large files
 

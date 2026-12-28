@@ -1,4 +1,5 @@
 // Provider architecture extraction: SDK behavior preserved from the session backend.
+import { reportCopilotWarning } from '../../../copilotWarnings';
 import { parseQuestionAnswers, createTurnUsageReporter, parseAttachments, parseEffort, parseTurnRequestId } from '../runtimeCore'
 import { steerViewSession } from '../../../sessionSteering'
 import { listPendingProviderPermissionPayloads } from '../../../sessionControlPlane'
@@ -674,6 +675,7 @@ export async function createCopilotStream(sessionId: string, signal: AbortSignal
                             }
                         }
                     }
+                    reportCopilotWarning(sessionId, event);
                     if (event.type === 'session.error') {
                         emittedError = true;
                         const error = new Error(event.data.message);

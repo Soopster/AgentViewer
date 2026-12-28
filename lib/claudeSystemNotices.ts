@@ -14,6 +14,17 @@ export function lostWritesText(payload: Record<string, unknown>): string {
   return `Claude could not save ${what} because ${reason}.${lost.includes('transcript') ? ' Resuming may miss the latest messages. Free some space before you continue.' : ''}`
 }
 
+// The date is an estimate and the real end can be up to 3 days earlier, so the warning starts well before it.
+const LOGIN_WARNING_MS = 5 * 24 * 60 * 60 * 1000
+
+/** What to say about a Claude login that is about to end (a result's `credential_expires_at`), or null while it is not. */
+export function loginEndingText(result: Record<string, unknown>, now = Date.now()): string | null {
+  const at = typeof result.credential_expires_at === 'string' ? Date.parse(result.credential_expires_at) : NaN
+  if (!Number.isFinite(at) || at - now > LOGIN_WARNING_MS) return null
+  const day = new Date(at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+  return `${at <= now ? `The login was due to end on ${day}.` : `The login ends around ${day}, possibly up to 3 days sooner.`} Run \`claude auth login\` in a terminal so running and scheduled work does not stop.`
+}
+
 function tokens(value: number): string {
   return value >= 1000 ? `${(value / 1000).toFixed(value >= 100_000 ? 0 : 1).replace(/\.0$/, '')}k` : String(value)
 }

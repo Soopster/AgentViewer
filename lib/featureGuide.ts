@@ -31,6 +31,14 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'preview-page-tools', added: '2026-12-28', title: 'Agents can use a page’s own tools in the browser preview',
+    area: 'Agents', plugin: 'browser', command: 'window-browser',
+    summary: 'If the local app you preview registers WebMCP tools, an agent you share the preview with can list and call them instead of clicking through the page.',
+    tui: ['Open the Browser panel, type “preview” and your dev server’s port, then “share” to give the agent control. It is told how to list and call the page’s tools.'],
+    web: ['Open the Browser panel, start the interactive preview of a localhost address, then press “Share with agent”.'],
+    notes: ['WebMCP is an experimental browser feature: the page registers tools with document.modelContext. Pages that register none work as before.'],
+  },
+  {
     id: 'subagent-roster', added: '2026-12-27', title: 'Subagents at work, listed under the composer',
     area: 'Agents', command: 'view-studio-edit',
     summary: 'See each running Claude subagent with its type and what it is doing now, and how many the chat is still waiting for after its turn ends.',
