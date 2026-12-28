@@ -26,8 +26,14 @@
 	<array>
 		<string>_nitroui._tcp</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Brumby uses the camera to scan the code that pairs this phone with your computer.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Find NitroUI dev servers on your network.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Brumby listens while you dictate a message.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Brumby turns what you dictate into text.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

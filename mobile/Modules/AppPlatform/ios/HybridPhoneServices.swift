@@ -1,0 +1,117 @@
+internal import AVFoundation
+internal import Foundation
+internal import NitroModules
+internal import Speech
+internal import UIKit
+internal import UserNotifications
+
+final class HybridPhoneServices: HybridPhoneServicesSpec {
+  private let dictation = Dictation()
+  private let recording = Recording()
+
+  private static func permission() async -> PhonePermission {
+    switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+    case .notDetermined: return .undetermined
+    case .denied: return .denied
+    default: return .granted
+    }
+  }
+
+  func notificationPermission() throws -> any Promise<PhonePermission> {
+    return .async { await Self.permission() }
+  }
+
+  func requestNotificationPermission() throws -> any Promise<PhonePermission> {
+    return .async {
+      if await Self.permission() == .undetermined {
+        _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+      }
+      return await Self.permission()
+    }
+  }
+
+  func notify(id: String, title: String, body: String) throws {
+    let content = UNMutableNotificationContent()
+    content.title = title
+    content.body = body
+    content.sound = .default
+    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+  }
+
+  func setQuietNotification(id: String) throws {
+    PhoneNotifications.shared.setQuiet(id)
+  }
+
+  func setOnNotificationOpened(listener: any Callback<(String), Void>) throws {
+    PhoneNotifications.shared.setListener { listener.callAndForget($0) }
+  }
+
+  func setKeepAwake(enabled: Bool) throws {
+    DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = enabled }
+  }
+
+  func haptic(kind: Haptic) throws {
+    DispatchQueue.main.async {
+      switch kind {
+      case .light: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+      case .success: UINotificationFeedbackGenerator().notificationOccurred(.success)
+      case .warning: UINotificationFeedbackGenerator().notificationOccurred(.warning)
+      }
+    }
+  }
+
+  func pickImages(limit: Double, longestEdge: Double) throws -> any Promise<[PickedImage]> {
+    return .async { @MainActor in try await PhotoPicker.pick(limit: Int(limit), longestEdge: Int(longestEdge)) }
+  }
+
+  func microphonePermission() throws -> PhonePermission {
+    switch AVAudioSession.sharedInstance().recordPermission {
+    case .granted: return .granted
+    case .denied: return .denied
+    default: return .undetermined
+    }
+  }
+
+  func requestMicrophonePermission() throws -> any Promise<PhonePermission> {
+    return .async {
+      let granted = await withCheckedContinuation { done in
+        AVAudioSession.sharedInstance().requestRecordPermission { done.resume(returning: $0) }
+      }
+      return granted ? .granted : .denied
+    }
+  }
+
+  func startRecording() throws -> any Promise<Void> {
+    return .async { @MainActor in try self.recording.start() }
+  }
+
+  func finishRecording() throws -> any Promise<ArrayBuffer> {
+    return .async { @MainActor in try ArrayBuffer.copy(data: self.recording.finish()) }
+  }
+
+  func cancelRecording() throws {
+    DispatchQueue.main.async { self.recording.cancel() }
+  }
+
+  func canTranscribeOnDevice(language: String) throws -> Bool {
+    Dictation.recognizer(language)?.supportsOnDeviceRecognition ?? false
+  }
+
+  func dictationLanguages() throws -> [String] {
+    SFSpeechRecognizer.supportedLocales().map { $0.identifier(.bcp47) }.sorted()
+  }
+
+  func startDictation(
+    language: String, onText: any Callback<(String), Void>, onEnd: any Callback<(String), Void>
+  ) throws {
+    DispatchQueue.main.async {
+      self.dictation.start(
+        language: language,
+        onText: { onText.callAndForget($0) }, onEnd: { onEnd.callAndForget($0) })
+    }
+  }
+
+  func stopDictation() throws {
+    DispatchQueue.main.async { self.dictation.stop() }
+  }
+}

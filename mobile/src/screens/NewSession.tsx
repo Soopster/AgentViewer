@@ -1,16 +1,17 @@
 import { useNavigation, type StackNavigationProp } from 'nitro-ui-navigation'
 import { List, Text, useSafeAreaInsets, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Session } from '../../../lib/types'
 import { createSession } from '../api/session'
 import type { Routes } from '../routes'
 import { sessionList } from '../state/activity'
 import { activeMachine, clientFor, machines } from '../state/machines'
+import { useSettings } from '../state/settings'
 import { useStore } from '../state/store'
 import { Pressable } from '../ui/Button'
 import { Header } from '../ui/Header'
 import { Icon, providerIcon } from '../ui/Icon'
-import { sessionPlace } from '../ui/labels'
+import { agentId, sessionPlace } from '../ui/labels'
 import { Notice } from '../ui/Notice'
 import { useTheme } from '../ui/theme'
 import { useRows } from '../ui/useRows'
@@ -43,6 +44,9 @@ export function NewSession() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const { hiddenAgents, reuseLastFolder } = useSettings()
+  const reused = useRef(false)
+
   const items = useMemo(() => {
     const start = (from: Session) => {
       if (!machine) return
@@ -54,12 +58,19 @@ export function NewSession() {
     }
     const seen = new Map<string, ListItem<Rows>>()
     for (const from of sessions ?? []) {
-      if (!from.cwd || from.parentSessionId) continue
+      if (!from.cwd || from.parentSessionId || hiddenAgents.includes(agentId(from))) continue
       const key = `${from.provider}:${from.providerInstanceId ?? ''}:${from.cwd}`
       if (!seen.has(key)) seen.set(key, { type: 'choice', key, data: { from, start } })
     }
     return busy ? [] : [...seen.values()].slice(0, 40)
-  }, [sessions, machine, navigation, busy])
+  }, [sessions, machine, navigation, busy, hiddenAgents])
+  // Tried once: when it fails, the list is there to choose from.
+  useEffect(() => {
+    const first = items[0]
+    if (!reuseLastFolder || reused.current || !first) return
+    reused.current = true
+    first.data.start(first.data.from)
+  }, [items, reuseLastFolder])
   const rows = useRows<Rows>(items, ['choice'])
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.screen }}>

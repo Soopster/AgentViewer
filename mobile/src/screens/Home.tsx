@@ -3,19 +3,36 @@ import { Image, Text, useSafeAreaInsets, View } from 'nitro-ui-renderer'
 import { useEffect, useState } from 'react'
 import logo from '../assets/logo.png'
 import type { Routes } from '../routes'
-import { activity } from '../state/activity'
+import { activity, sessionList } from '../state/activity'
+import { findSession, openedAlert } from '../state/alerts'
 import { activeMachine, machines, offeredLink } from '../state/machines'
+import { useSettings } from '../state/settings'
 import { useStore } from '../state/store'
 import { Button, Pressable } from '../ui/Button'
 import { Glass, GlassButton } from '../ui/Glass'
 import { Icon, type IconName } from '../ui/Icon'
 import { useTheme } from '../ui/theme'
+import { PullRequests } from './PullRequests'
 import { Sessions } from './Sessions'
 import { Settings } from './Settings'
+import { Usage } from './Usage'
 
-type Tab = 'sessions' | 'activity' | 'settings'
-const TABS: ReadonlyArray<{ id: Tab; icon: IconName }> = [{ id: 'sessions', icon: 'chat' }, { id: 'activity', icon: 'bell' }, { id: 'settings', icon: 'settings' }]
+type Tab = 'sessions' | 'activity' | 'pulls' | 'usage' | 'settings'
 const BAR = 64
+
+/** Opens the session of a tapped alert once this computer's list is here. */
+function AlertOpener() {
+  const navigation = useNavigation<StackNavigationProp<Routes>>()
+  const alert = useStore(openedAlert)
+  const { machine, sessions } = useStore(sessionList)
+  useEffect(() => {
+    if (!alert || machine !== alert.machine || !sessions) return
+    openedAlert.set(null)
+    const session = findSession(alert.key)
+    if (session) navigation.push('Conversation', { machine: alert.machine, session })
+  }, [alert, machine, sessions, navigation])
+  return null
+}
 
 export function Home() {
   const theme = useTheme()
@@ -24,7 +41,17 @@ export function Home() {
   const machine = activeMachine(useStore(machines))
   const offered = useStore(offeredLink)
   const { running } = useStore(activity)
-  const [tab, setTab] = useState<Tab>('sessions')
+  const settings = useSettings()
+  const tabs: Array<{ id: Tab; icon: IconName }> = [
+    { id: 'sessions', icon: 'chat' },
+    ...(settings.showActivity ? [{ id: 'activity', icon: 'bell' } as const] : []),
+    ...(settings.showPulls ? [{ id: 'pulls', icon: 'pull' } as const] : []),
+    ...(settings.showUsage ? [{ id: 'usage', icon: 'usage' } as const] : []),
+    { id: 'settings', icon: 'settings' },
+  ]
+  const [wanted, setTab] = useState<Tab>(settings.startTab)
+  const tab = tabs.some(({ id }) => id === wanted) ? wanted : 'sessions'
+  const tabWidth = tabs.length > 4 ? 55 : 66
   // The Computers screen asks before it spends the link.
   useEffect(() => { if (offered) navigation.navigate('Machines') }, [offered, navigation])
 
@@ -46,13 +73,17 @@ export function Home() {
   const bottom = barBottom + BAR + 16
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
-      {tab === 'settings' ? <Settings machine={machine} bottom={bottom} /> : <Sessions key={`${machine.id}:${tab}`} machine={machine} only={tab === 'activity'} bottom={bottom} />}
+      <AlertOpener />
+      {tab === 'settings' ? <Settings machine={machine} bottom={bottom} />
+        : tab === 'pulls' ? <PullRequests key={machine.id} machine={machine} bottom={bottom} />
+        : tab === 'usage' ? <Usage key={machine.id} machine={machine} bottom={bottom} />
+        : <Sessions key={`${machine.id}:${tab}`} machine={machine} only={tab === 'activity'} bottom={bottom} />}
       <View layout={{ position: 'absolute', left: 0, right: 0, bottom: barBottom, flexDirection: 'row', justifyContent: 'center', gap: 12 }}>
         <Glass cornerRadius={BAR / 2} layout={{ height: BAR, padding: 5, flexDirection: 'row' }}>
-          {TABS.map(({ id, icon }) => (
-            <Pressable key={id} onPress={() => setTab(id)} layout={{ width: 68, height: BAR - 10, alignItems: 'center', justifyContent: 'center' }} style={{ background: tab === id ? theme.raised : '#00000000', cornerRadius: (BAR - 10) / 2 }}>
+          {tabs.map(({ id, icon }) => (
+            <Pressable key={id} onPress={() => setTab(id)} layout={{ width: tabWidth, height: BAR - 10, alignItems: 'center', justifyContent: 'center' }} style={{ background: tab === id ? theme.raised : '#00000000', cornerRadius: (BAR - 10) / 2 }}>
               <Icon name={icon} size={24} color={tab === id ? theme.accent : theme.text} />
-              {id === 'activity' && waiting ? <View layout={{ position: 'absolute', top: 13, right: 20, width: 10, height: 10 }} style={{ background: theme.warn, cornerRadius: 5 }} /> : null}
+              {id === 'activity' && waiting ? <View layout={{ position: 'absolute', top: 13, right: tabWidth / 2 - 14, width: 10, height: 10 }} style={{ background: theme.warn, cornerRadius: 5 }} /> : null}
             </Pressable>
           ))}
         </Glass>

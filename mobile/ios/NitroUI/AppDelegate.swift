@@ -1,3 +1,4 @@
+import AppPlatform
 import NitroUIApp
 import NitroUIDev
 import NitroUIRuntime
@@ -9,6 +10,7 @@ final class AppDelegate: NitroUIAppDelegate {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    PhoneNotifications.shared.install()
     nitroUIRegisterAppModules()
     registerDevLoader()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)

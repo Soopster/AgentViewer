@@ -3,13 +3,14 @@ import { readableContextText } from '../../../lib/composerContext'
 import { buildThreadedMessages, type ThreadedBlock } from '../../../lib/threading'
 import type { SessionMessage } from '../../../lib/types'
 
-export type Row =
-  | { kind: 'user'; key: string; text: string }
-  | { kind: 'text'; key: string; text: string }
-  | { kind: 'heading'; key: string; text: string }
-  | { kind: 'code'; key: string; text: string; language: string }
-  | { kind: 'tool'; key: string; name: string; summary: string; state: 'running' | 'done' | 'failed'; input: string; output: string }
-  | { kind: 'note'; key: string; text: string }
+/** `at` is when its message was written, when the agent records that. */
+export type Row = { key: string; at?: number } & (
+  | { kind: 'user' | 'text' | 'heading' | 'thinking'; text: string }
+  | { kind: 'code'; text: string; language: string }
+  | { kind: 'tool'; name: string; summary: string; /** What a shell call ran. */ command?: string; state: 'running' | 'done' | 'failed'; input: string; output: string }
+  /** A notice comes from background work, not from the conversation. */
+  | { kind: 'note'; text: string; notice?: true }
+)
 
 const MAX_DETAIL = 4000
 const clip = (text: string) => text.length > MAX_DETAIL ? `${text.slice(0, MAX_DETAIL)}\n… ${text.length - MAX_DETAIL} more characters. Open this session on your computer to read them.` : text
@@ -100,6 +101,8 @@ function noteFor(block: ThreadedBlock): string | null {
 export function buildRows(messages: SessionMessage[]): Row[] {
   const rows: Row[] = []
   for (const message of buildThreadedMessages(messages)) {
+    const time = message.timestamp ? Date.parse(message.timestamp) : NaN
+    const first = rows.length
     message.blocks.forEach((block, index) => {
       const key = `${message.uuid}:${index}`
       if (block.type === 'text') {
@@ -117,16 +120,21 @@ export function buildRows(messages: SessionMessage[]): Row[] {
           kind: 'tool', key: `tool:${toolUse.id}:${key}`,
           name: toolUse.mcp ? `${toolUse.mcp.server} · ${toolUse.mcp.tool}` : toolUse.name,
           summary: toolSummary(toolUse.input ?? {}),
+          ...(typeof toolUse.input?.command === 'string' ? { command: oneLine(toolUse.input.command).slice(0, 300) } : {}),
           // Whether a call without a result is running is only known with the turn, which the screen has.
           state: !result ? 'running' : result.is_error ? 'failed' : 'done',
           input: clip(JSON.stringify(toolUse.input ?? {}, null, 2)),
           output: result ? clip(contentText(result.content)) : '',
         })
+      } else if (block.type === 'thinking') {
+        const text = plainInline((block as { thinking?: string }).thinking ?? '').trim()
+        if (text) rows.push({ kind: 'thinking', key, text: clip(text) })
       } else {
         const note = noteFor(block)
-        if (note?.trim()) rows.push({ kind: 'note', key, text: note.trim() })
+        if (note?.trim()) rows.push({ kind: 'note', key, text: note.trim(), ...(block.type === 'task_notification' || block.type === 'coordinator_mail' ? { notice: true } : {}) })
       }
     })
+    if (Number.isFinite(time)) for (const row of rows.slice(first)) row.at = time
   }
   return rows
 }

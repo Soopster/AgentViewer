@@ -1,18 +1,21 @@
 import { useNavigation, type StackNavigationProp } from 'nitro-ui-navigation'
 import { List, ScrollView, ScrollViewContent, Text, TextInput, View, type ListItem, type ListRenderers } from 'nitro-ui-renderer'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { pathBasename } from '../../../lib/projectPaths'
-import type { Session } from '../../../lib/types'
+import type { AgentProvider, Session } from '../../../lib/types'
 import type { Machine } from '../api/pairing'
 import { sessionKey } from '../api/session'
 import type { Routes } from '../routes'
 import { activity, refreshSessions, sessionList } from '../state/activity'
+import { useSettings } from '../state/settings'
+import { clientFor } from '../state/machines'
 import { useStore } from '../state/store'
+import { useRemote } from '../state/useRemote'
 import { Pressable } from '../ui/Button'
 import { Chip, GlassButton } from '../ui/Glass'
 import { Header } from '../ui/Header'
 import { Icon, providerIcon } from '../ui/Icon'
-import { agentName, ago, sessionTitle } from '../ui/labels'
+import { agentId, agentName, ago, sessionPlace, sessionTitle } from '../ui/labels'
 import { connectionText, Notice } from '../ui/Notice'
 import { ChoiceSheet, type Choice } from '../ui/Sheet'
 import { useTheme } from '../ui/theme'
@@ -21,11 +24,19 @@ import { useRows } from '../ui/useRows'
 type Status = 'waiting' | 'running' | 'idle'
 type SessionRow = { session: Session; machine: string; status: Status; time: string; earlier: boolean }
 type Section = { title: string; project: boolean; count: number; open: boolean; toggle: () => void }
-type Rows = { section: Section; session: SessionRow; empty: string }
+type Match = { session: Session; machine: string; snippet: string }
+type Rows = { section: Section; session: SessionRow; heading: string; match: Match; empty: string }
+/** The part of lib/session-index/types.ts's PersistedSearchResponse read here. */
+type Found = { results: Array<{ session: { provider: AgentProvider; sessionId: string; title?: string | null; cwd?: string | null }; matches: Array<{ snippet: string }>; nativeSnippet?: string }> }
 
-/** A session stays under its project this long after its last message, then moves to Earlier. */
-const RECENT_MS = 3 * 24 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
+/** Sections that start closed, in the order shown. */
+const FOLDED = ['Snoozed', 'Settled', 'Earlier'] as const
+type Folded = (typeof FOLDED)[number]
 const EVERY = ''
+/** Sections that are not projects. The space keeps them apart from a folder of the same name. */
+const NEEDS = ' Needs you', WORKING = ' Working', PINNED = ' Pinned', RECENT = ' Recent'
+const rank = (section: string) => section === NEEDS ? 0 : section === WORKING ? 1 : section === PINNED ? 2 : 3
 
 function SectionRow({ section }: { section: Section }) {
   const theme = useTheme()
@@ -46,16 +57,36 @@ function SectionRow({ section }: { section: Section }) {
 export function SessionItem({ row }: { row: SessionRow }) {
   const theme = useTheme()
   const navigation = useNavigation<StackNavigationProp<Routes>>()
+  const { rowIcon, rowTime, rowDetail } = useSettings()
+  const detail = rowDetail === 'agent' ? sessionPlace(row.session) : rowDetail === 'folder' ? row.session.cwd ?? '' : ''
   const status = row.status === 'waiting' ? { text: 'Needs you', color: theme.warn } : row.status === 'running' ? { text: 'Working', color: theme.good } : null
   return (
     <Pressable
       onPress={() => navigation.push('Conversation', { machine: row.machine, session: row.session })}
-      layout={{ height: 48, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+      layout={{ height: rowDetail === 'none' ? 48 : 62, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 12 }}
     >
-      <View layout={{ width: 28, alignItems: 'center' }}><Icon name={providerIcon(row.session.provider)} size={18} color={theme.muted} /></View>
-      <Text fontSize={16} fontWeight="medium" color={row.earlier ? theme.muted : theme.text} numberOfLines={1} iosRenderer="core-text" layout={{ flex: 1 }}>{sessionTitle(row.session)}</Text>
+      {rowIcon ? <View layout={{ width: 28, alignItems: 'center' }}><Icon name={providerIcon(row.session.provider)} size={18} color={theme.muted} /></View> : null}
+      <View layout={{ flex: 1, gap: 2 }}>
+        <Text fontSize={16} fontWeight="medium" color={row.earlier ? theme.muted : theme.text} numberOfLines={1} iosRenderer="core-text">{sessionTitle(row.session)}</Text>
+        {detail ? <Text fontSize={13} color={theme.muted} numberOfLines={1} iosRenderer="core-text">{detail}</Text> : null}
+      </View>
       {row.status === 'waiting' ? <Icon name="alert" size={16} color={theme.warn} /> : null}
-      <Text fontSize={14} fontWeight={status ? 'semibold' : 'regular'} color={status?.color ?? theme.muted} numberOfLines={1} iosRenderer="core-text">{status?.text ?? row.time}</Text>
+      {status || rowTime ? <Text fontSize={14} fontWeight={status ? 'semibold' : 'regular'} color={status?.color ?? theme.muted} numberOfLines={1} iosRenderer="core-text">{status?.text ?? row.time}</Text> : null}
+    </Pressable>
+  )
+}
+
+function Heading({ text }: { text: string }) {
+  const theme = useTheme()
+  return <Text fontSize={15} fontWeight="semibold" color={theme.muted} layout={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 8 }}>{text}</Text>
+}
+function MatchRow({ match }: { match: Match }) {
+  const theme = useTheme()
+  const navigation = useNavigation<StackNavigationProp<Routes>>()
+  return (
+    <Pressable onPress={() => navigation.push('Conversation', { machine: match.machine, session: match.session })} layout={{ height: 66, paddingHorizontal: 20, justifyContent: 'center', gap: 2 }}>
+      <Text fontSize={16} fontWeight="medium" color={theme.text} numberOfLines={1} iosRenderer="core-text">{sessionTitle(match.session)}</Text>
+      <Text fontSize={13} color={theme.muted} numberOfLines={1} iosRenderer="core-text">{match.snippet}</Text>
     </Pressable>
   )
 }
@@ -68,6 +99,8 @@ function Empty({ text }: { text: string }) {
 const renderers: ListRenderers<Rows> = {
   section: ({ item }) => <SectionRow section={item.data} />,
   session: ({ item }) => <SessionItem row={item.data} />,
+  heading: ({ item }) => <Heading text={item.data} />,
+  match: ({ item }) => <MatchRow match={item.data} />,
   empty: ({ item }) => <Empty text={item.data} />,
 }
 
@@ -79,13 +112,21 @@ export function Sessions({ machine, only = false, bottom }: { machine: Machine; 
   const navigation = useNavigation<StackNavigationProp<Routes>>()
   const live = useStore(activity)
   const list = useStore(sessionList)
+  const { hiddenAgents, groupByProject, workingFirst, earlierAfterDays, rowDetail } = useSettings()
   const [closed, setClosed] = useState<ReadonlySet<string>>(() => new Set())
-  const [earlierOpen, setEarlierOpen] = useState(false)
+  const [unfolded, setUnfolded] = useState<ReadonlySet<Folded>>(() => new Set())
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const [inProject, setInProject] = useState(EVERY)
   const [withAgent, setWithAgent] = useState(EVERY)
   const [sheet, setSheet] = useState<'project' | 'agent' | null>(null)
+
+  const [asked, setAsked] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setAsked(query.trim()), 400)
+    return () => clearTimeout(timer)
+  }, [query])
+  const found = useRemote<Found>(clientFor(machine), asked.length > 2 ? `/api/session-index/search?limit=20&messagesOnly=1&q=${encodeURIComponent(asked)}` : null)
 
   const choices = useMemo(() => {
     const count = (name: (session: Session) => string): Choice[] => {
@@ -103,39 +144,59 @@ export function Sessions({ machine, only = false, bottom }: { machine: Machine; 
     const now = Date.now()
     const words = query.trim().toLowerCase()
     const groups = new Map<string, ListItem<Rows>[]>()
-    const earlier: ListItem<Rows>[] = []
+    const folded = new Map<Folded, ListItem<Rows>[]>()
     for (const session of list.sessions ?? []) {
       if (inProject && project(session) !== inProject) continue
+      if (!only && hiddenAgents.includes(agentId(session))) continue
       if (withAgent && agentName(session) !== withAgent) continue
       if (words && !`${sessionTitle(session)} ${session.cwd ?? ''}`.toLowerCase().includes(words)) continue
       const key = sessionKey(session)
       const asks = live.running?.get(key)
       const status: Status = asks?.length ? 'waiting' : asks ? 'running' : 'idle'
       if (only && status === 'idle') continue
-      const old = status === 'idle' && !words && now - (session.lastModified ?? 0) > RECENT_MS
-      const row: ListItem<Rows> = { type: 'session', key, data: { session, machine: machine.id, status, time: ago(session.lastModified, now), earlier: old } }
-      if (old) { earlier.push(row); continue }
-      const name = only ? (status === 'waiting' ? 'Needs you' : 'Working') : project(session)
+      const { inbox } = session
+      const resting = status === 'idle' && !words
+      const old = earlierAfterDays > 0 && now - (session.lastModified ?? 0) > earlierAfterDays * DAY_MS
+      const fold: Folded | null = !resting ? null : (inbox?.snoozedUntil ?? 0) > now ? 'Snoozed' : inbox?.settledAt ? 'Settled' : inbox?.pinnedAt ? null : old ? 'Earlier' : null
+      const row: ListItem<Rows> = { type: 'session', key: `${key}:${rowDetail === 'none' ? 1 : 2}`, data: { session, machine: machine.id, status, time: ago(session.lastModified, now), earlier: fold !== null } }
+      if (fold) { folded.set(fold, [...folded.get(fold) ?? [], row]); continue }
+      const atWork = status !== 'idle' && (only || workingFirst)
+      const name = atWork ? (only && status === 'waiting' ? NEEDS : WORKING) : inbox?.pinnedAt ? PINNED : groupByProject ? project(session) : RECENT
       const group = groups.get(name)
       if (!group) groups.set(name, [row])
       else if (status === 'waiting') group.unshift(row)
       else group.push(row)
     }
     const rows: ListItem<Rows>[] = []
-    for (const [title, group] of [...groups].sort(([a], [b]) => only ? a.localeCompare(b) : 0)) {
+    for (const [title, group] of [...groups].sort(([a], [b]) => rank(a) - rank(b))) {
       const open = !closed.has(title)
       const toggle = () => setClosed(held => { const next = new Set(held); if (!next.delete(title)) next.add(title); return next })
-      rows.push({ type: 'section', key: `project:${title}`, data: { title, project: !only, count: group.length, open, toggle } })
+      rows.push({ type: 'section', key: `project:${title}`, data: { title: title.trim(), project: !title.startsWith(' '), count: group.length, open, toggle } })
       if (open) rows.push(...group)
     }
-    if (earlier.length) {
-      rows.push({ type: 'section', key: 'earlier', data: { title: 'Earlier', project: false, count: earlier.length, open: earlierOpen, toggle: () => setEarlierOpen(open => !open) } })
-      if (earlierOpen) rows.push(...earlier)
+    for (const title of FOLDED) {
+      const group = folded.get(title)
+      if (!group) continue
+      const open = unfolded.has(title)
+      const toggle = () => setUnfolded(held => { const next = new Set(held); if (!next.delete(title)) next.add(title); return next })
+      rows.push({ type: 'section', key: `folded:${title}`, data: { title, project: false, count: group.length, open, toggle } })
+      if (open) rows.push(...group)
+    }
+    const hits = found.data?.results.filter(result => result.matches.length || result.nativeSnippet) ?? []
+    if (words && hits.length) {
+      rows.push({ type: 'heading', key: 'messages', data: 'In messages' })
+      for (const { session, matches, nativeSnippet } of hits) {
+        const known = list.sessions?.find(held => held.sessionId === session.sessionId && (held.provider ?? 'claude') === session.provider)
+        rows.push({ type: 'match', key: `match:${session.provider}:${session.sessionId}`, data: {
+          machine: machine.id, snippet: (matches[0]?.snippet ?? nativeSnippet ?? '').replace(/<\/?(?:mark|b)>/g, '').replace(/\s+/g, ' ').trim(),
+          session: known ?? { sessionId: session.sessionId, provider: session.provider, cwd: session.cwd ?? undefined, customTitle: session.title ?? undefined } as Session,
+        } })
+      }
     }
     if (!rows.length && list.sessions) rows.push({ type: 'empty', key: `empty:${words}`, data: only ? 'Nothing is running. Sessions at work or waiting for you show here.' : list.sessions.length ? 'No session matches.' : 'No sessions on this computer yet.' })
     return rows
-  }, [machine.id, list.sessions, live.running, query, inProject, withAgent, closed, earlierOpen, only])
-  const rows = useRows<Rows>(items, ['section', 'session', 'empty'])
+  }, [machine.id, list.sessions, live.running, query, inProject, withAgent, closed, unfolded, found.data, only, hiddenAgents, groupByProject, workingFirst, earlierAfterDays, rowDetail])
+  const rows = useRows<Rows>(items, ['section', 'session', 'heading', 'match', 'empty'])
 
   const problem = live.connection === 'refused' || list.error ? connectionText(live, machine.name) ?? `Sessions could not be loaded. ${list.error}` : null
   const offline = live.connection === 'offline'
@@ -146,7 +207,7 @@ export function Sessions({ machine, only = false, bottom }: { machine: Machine; 
         {only ? null : <GlassButton icon={searching ? 'close' : 'search'} onPress={() => { setSearching(!searching); setQuery('') }} />}
       </Header>
       {searching ? (
-        <TextInput placeholder="Search titles and folders" onTextChanged={change => setQuery(change.text)} layout={{ height: 46, marginHorizontal: 16, marginBottom: 10, paddingHorizontal: 18 }} style={{ background: theme.card, cornerRadius: 23 }} />
+        <TextInput placeholder="Search titles, folders and messages" onTextChanged={change => setQuery(change.text)} layout={{ height: 46, marginHorizontal: 16, marginBottom: 10, paddingHorizontal: 18 }} style={{ background: theme.card, cornerRadius: 23 }} />
       ) : null}
       {only ? null : (
         <ScrollView showsHorizontalScrollIndicator={false} contentInsetAdjustmentBehavior="never" layout={{ height: 48, flex: 0, flexDirection: 'row' }}>

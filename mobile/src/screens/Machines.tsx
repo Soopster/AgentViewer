@@ -1,4 +1,5 @@
 import { useNavigation, useRoute, type StackNavigationProp } from 'nitro-ui-navigation'
+import { Platform } from 'nitro-ui-core'
 import { Keyboard, List, Text, TextInput, useSafeAreaInsets, View, type ListItem, type ListRenderers, type TextInputRef } from 'nitro-ui-renderer'
 import { useMemo, useRef, useState } from 'react'
 import { parsePairingLink, type Machine } from '../api/pairing'
@@ -13,6 +14,10 @@ import { Sheet } from '../ui/Sheet'
 import { Notice } from '../ui/Notice'
 import { useTheme } from '../ui/theme'
 import { useRows } from '../ui/useRows'
+import { Scanner } from './Scanner'
+
+/** The scanner is iPhone only so far. Elsewhere the phone's own camera app opens the code's link. */
+const CAN_SCAN = Platform.OS === 'ios'
 
 type MachineRow = { machine: Machine; active: boolean; removing: boolean; choose: () => void; askRemove: () => void; remove: () => void }
 type Rows = { machine: MachineRow }
@@ -47,6 +52,7 @@ export function Machines() {
   const input = useRef<TextInputRef>(null)
   const [link, setLink] = useState('')
   const [pairing, setPairing] = useState(params?.pairing === true)
+  const [scanning, setScanning] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
@@ -99,13 +105,15 @@ export function Machines() {
       ) : pairing ? (
         <Sheet
           title="Pair a computer" onClose={() => { if (!busy) setPairing(false) }}
-          text="On your computer open Remote access, choose Phone app, and scan the code with this phone's camera. Or paste the link."
+          text={CAN_SCAN ? 'On your computer open Remote access and choose Phone app. Scan the code it shows, or paste its link.' : "On your computer open Remote access, choose Phone app, and scan the code with this phone's camera app. Or paste the link."}
         >
+          {CAN_SCAN ? <Button label="Scan QR code" icon="scan" tone="primary" disabled={busy} onPress={() => { void Keyboard.dismiss(); setError(null); setScanning(true) }} /> : null}
           <TextInput ref={input} placeholder="https://…/pair#token=…" onTextChanged={change => setLink(change.text)} layout={{ height: 50, paddingHorizontal: 20 }} style={{ background: theme.card, cornerRadius: 25 }} />
           {error ? <Text fontSize={14} color={theme.bad} textAlign="center">{error}</Text> : null}
-          <Button label={busy ? 'Pairing…' : 'Pair'} tone="primary" disabled={busy || !link.trim()} onPress={() => connect(link)} />
+          <Button label={busy ? 'Pairing…' : 'Pair with link'} tone={CAN_SCAN ? 'plain' : 'primary'} disabled={busy || !link.trim()} onPress={() => connect(link)} />
         </Sheet>
       ) : null}
+      {scanning ? <Scanner onClose={() => setScanning(false)} onLink={found => { setScanning(false); offeredLink.set(found) }} /> : null}
     </View>
   )
 }

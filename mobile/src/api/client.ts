@@ -13,7 +13,7 @@ export type Response = {
 export type Fetch = (url: string, init?: {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   headers?: Record<string, string>
-  body?: string
+  body?: string | ArrayBuffer
   signal?: AbortSignal
   credentials?: 'omit'
 }) => Promise<Response>
@@ -44,9 +44,9 @@ export function createClient(machine: Pick<Machine, 'origin' | 'credential'>, fe
     headers: {
       // The computer's own simulator reaches it over loopback, with no credential.
       ...(machine.credential ? { Authorization: `Bearer ${machine.credential}` } : {}),
-      ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(options.body === undefined ? {} : { 'Content-Type': options.body instanceof ArrayBuffer ? 'application/octet-stream' : 'application/json' }),
     },
-    ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+    ...(options.body === undefined ? {} : { body: options.body instanceof ArrayBuffer ? options.body : JSON.stringify(options.body) }),
     signal,
     // The credential is the header; iOS would otherwise keep a second copy in its cookie store.
     credentials: 'omit' as const,

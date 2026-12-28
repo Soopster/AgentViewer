@@ -1,7 +1,7 @@
 import { deliverComposerSteer, type ComposerSteerResult } from '../../../lib/composerSteering'
-import { prepareComposerTurnRequest } from '../../../lib/composerSubmission'
+import { prepareComposerTurnRequest, type ComposerTurnOptions } from '../../../lib/composerSubmission'
 import type { PendingPermission, PendingQuestionAnswers, PermissionResponse } from '../../../lib/permissions'
-import type { Session } from '../../../lib/types'
+import type { SendAttachment, Session } from '../../../lib/types'
 import { ApiError, type Client } from './client'
 
 export function sessionKey(session: Pick<Session, 'provider' | 'providerInstanceId' | 'sessionId'>): string {
@@ -19,6 +19,9 @@ export function sessionPath(session: Session, route: string, query: Record<strin
 
 const target = (session: Session) => ({ provider: session.provider, providerInstanceId: session.providerInstanceId })
 
+/** What the person picked for this conversation. Left out, the agent keeps what it was using. */
+export type ModelChoice = Pick<ComposerTurnOptions, 'model' | 'effort'>
+
 /** Labels a request so a retry is recognised; it guards nothing. */
 export function requestId(): string {
   return `mobile-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
@@ -30,12 +33,14 @@ export function requestId(): string {
  */
 export async function sendTurn(client: Client, session: Session, message: string, hooks: {
   signal: AbortSignal
+  attachments?: SendAttachment[]
+  choice?: ModelChoice
   onAccepted: () => void
   /** A new session gets its real id from the agent on its first turn. */
   onSession: (sessionId: string) => void
 }): Promise<void> {
   const body = {
-    ...prepareComposerTurnRequest(session, { message }, { turnRequestId: requestId() }),
+    ...prepareComposerTurnRequest(session, { message, ...(hooks.attachments?.length ? { attachments: hooks.attachments } : {}) }, { ...hooks.choice, turnRequestId: requestId() }),
     providerInstanceId: session.providerInstanceId,
   }
   let accepted = false
@@ -84,6 +89,23 @@ export async function answerPermission(client: Client, session: Session, permiss
       ...(typeof answer === 'string' ? { action: 'respondPermission', response: answer } : { action: 'respondQuestion', answers: answer }),
     },
   })
+}
+
+export type InboxAction = 'pin' | 'unpin' | 'settle' | 'reopen' | 'snooze' | 'unsnooze'
+
+export async function moveSession(client: Client, session: Session, action: InboxAction, snoozedUntil?: number): Promise<void> {
+  await client.json(`/api/sessions/${encodeURIComponent(session.sessionId)}/inbox`, { method: 'POST', body: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, action, snoozedUntil } })
+}
+
+export async function renameSession(client: Client, session: Session, title: string): Promise<void> {
+  await client.json(`/api/sessions/${encodeURIComponent(session.sessionId)}`, { method: 'PATCH', body: { ...target(session), title } })
+}
+
+/** A copy of the conversation so far that goes its own way. */
+export async function forkSession(client: Client, session: Session): Promise<Session> {
+  const { sessionId } = await client.json<{ sessionId: string }>(`/api/sessions/${encodeURIComponent(session.sessionId)}/fork`, { method: 'POST', body: { ...target(session), cwd: session.cwd }, timeoutMs: 60_000 })
+  const { inbox: _, ...rest } = session
+  return { ...rest, sessionId }
 }
 
 export async function createSession(client: Client, from: Pick<Session, 'provider' | 'providerInstanceId' | 'cwd'>): Promise<Session> {

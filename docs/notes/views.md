@@ -59,6 +59,8 @@ presentation, and that difference is preserved as `agentCards: 'none'`).
 
 ## The web and the TUI share views and sidebar rules
 
+- **The phone app reads the same views** (`mobile/src/api/look.ts`; see `mobile.md`). A new `ViewSpec` field needs nothing there unless a phone should draw it.
+
 - **Views:** the web reads and writes the same `customViews`/`builtinViewEdits` in tui.json through
   `GET/PUT /api/views`, so a view composed in either surface is listed in both. Which view is shown stays
   per surface: the TUI's is in tui.json, the web's in localStorage (`brumby:transcriptView`). The web

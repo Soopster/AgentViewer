@@ -1,5 +1,11 @@
 // The phone app's network code (mobile/src/api), run under Bun against a small server that behaves like the real one.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { alertId, newAlerts, readAlertId } from '../mobile/src/api/alerts'
+import { arrange, chosenView, lookOf, PHONE_VIEW, readViews, spent, viewChoices } from '../mobile/src/api/look'
+import { DEFAULT_SETTINGS, readSettings } from '../mobile/src/api/settings'
+import { BUILTIN_VIEW_SPECS } from '../tui/viewSpec'
+import { PALETTES_FILE, palettesSource } from './mobileThemes'
 import { createClient, ApiError, type Fetch } from '../mobile/src/api/client'
 import { keepStream, type Connection } from '../mobile/src/api/liveStream'
 import { pair, parsePairingLink } from '../mobile/src/api/pairing'
@@ -60,6 +66,40 @@ assert.deepEqual(buildRows([say('u', 'Fix it\n\n<brumby_project_memory>\nsecret\
 assert.deepEqual(rows.map(row => row.kind), ['user', 'text', 'tool', 'tool'])
 assert.deepEqual(rows.slice(2).map(row => row.kind === 'tool' && [row.summary, row.state]), [['ls -la', 'failed'], ['/a', 'running']])
 assert.equal(new Set(rows.map(row => row.key)).size, rows.length, 'a native list refuses duplicate keys')
+
+// Views
+const saved = readViews({ views: [{ id: 'view-1', name: 'My Default', base: 'scrollback', overrides: { messageLayout: 'continuous', turnBoundaries: 'rules', fromTheFuture: 1 } }], builtins: { codex: { promptMarker: '$' } } })
+const choices = viewChoices('mac', saved)
+assert.deepEqual(choices.slice(0, 2).map(choice => [choice.id, choice.label, choice.yours]), [[PHONE_VIEW, 'Phone', false], ['mac:view-1', 'My Default', true]])
+assert.ok(['claude-code', 'codex', 'stream'].every(id => choices.some(choice => choice.id === id)))
+assert.equal(new Set(choices.map(choice => choice.id)).size, choices.length)
+assert.equal(chosenView(choices, 'other-mac:view-1').id, PHONE_VIEW, 'a view of another computer is not mistaken for this one')
+assert.deepEqual([chosenView(choices, 'mac:view-1').look.promptMarker, chosenView(choices, 'mac:view-1').look.turns], ['', 'rule'])
+assert.equal(chosenView(choices, 'codex').look.promptMarker, '$', 'edits to a built-in are kept')
+assert.deepEqual(readViews('nonsense'), { views: [], builtins: {} })
+const at = (row: (typeof rows)[number], seconds: number) => ({ ...row, at: seconds * 1000 })
+const timed = [at(rows[0]!, 0), at(rows[1]!, 5), at(rows[2]!, 6), at(rows[3]!, 72), at({ ...rows[0]!, key: 'u2' }, 100)]
+const claude = arrange(timed, lookOf(BUILTIN_VIEW_SPECS['claude-code']), new Set(), false)
+assert.deepEqual(claude.map(drawn => drawn.type === 'row' ? drawn.row.kind : drawn.text), ['user', 'text', 'Ran 1 command, read 1 file', 'Worked for 1m 12s', 'user'])
+const calls = claude.find(drawn => drawn.type === 'calls')!
+assert.equal(arrange(timed, lookOf(BUILTIN_VIEW_SPECS['claude-code']), new Set([calls.key]), false).length, claude.length + 2, 'a run of calls unfolds')
+assert.deepEqual(arrange(timed, lookOf(BUILTIN_VIEW_SPECS.continue), new Set(), false).filter(drawn => drawn.type === 'row').length, 3, 'prose only')
+assert.ok(arrange(timed, lookOf(BUILTIN_VIEW_SPECS.full), new Set(), false).every(drawn => drawn.type !== 'row' || drawn.row.kind !== 'tool' || drawn.open))
+for (const choice of choices) { const keys = arrange(timed, choice.look, new Set(), true).map(drawn => drawn.key); assert.equal(new Set(keys).size, keys.length, choice.id) }
+assert.equal(spent(3_720_000), '1h 2m')
+
+// Settings, alerts, themes
+assert.deepEqual(readSettings(undefined), DEFAULT_SETTINGS)
+assert.deepEqual(readSettings('{'), DEFAULT_SETTINGS)
+assert.deepEqual(readSettings('{"scheme":"purple","keepAwake":true,"hiddenAgents":[1],"view":"codex"}'), { ...DEFAULT_SETTINGS, keepAwake: true, view: 'codex' })
+const before = new Map([['a', []], ['b', [{ id: '1' }]]])
+const now = new Map([['b', [{ id: '1' }, { id: '2' }]]])
+assert.deepEqual(newAlerts(null, now, 'all'), [], 'what was already waiting is not news')
+assert.deepEqual(newAlerts(before, now, 'needs'), [{ key: 'b', kind: 'needs' }])
+assert.deepEqual(newAlerts(before, now, 'all'), [{ key: 'b', kind: 'needs' }, { key: 'a', kind: 'finished' }])
+assert.deepEqual(readAlertId(alertId('mac', 'claude:1')), { machine: 'mac', key: 'claude:1' })
+assert.equal(readAlertId('x'), null)
+assert.equal(readFileSync(PALETTES_FILE, 'utf8'), palettesSource(), 'run npm run mobile:themes')
 
 // Against a server
 const sessionId = 'session/1'
@@ -131,6 +171,8 @@ const sent = bodies.at(-1)!
 assert.equal(sent.detachOnClientAbort, true, 'the turn outlives the phone')
 assert.equal(sent.manualPermissions, true, 'a phone never starts a turn that approves itself')
 assert.equal(sent.isPendingSession, true)
+await sendTurn(client, session, 'look', { ...hooks, choice: { model: 'opus', effort: 'high' }, attachments: [{ id: 'p', type: 'blob', mimeType: 'image/jpeg', data: 'AAAA', displayName: 'a.jpg' }] })
+assert.deepEqual([bodies.at(-1)!.model, bodies.at(-1)!.effort, (bodies.at(-1)!.attachments as unknown[]).length], ['opus', 'high', 1])
 await assert.rejects(sendTurn(client, session, 'fail', hooks), /Out of credit/)
 assert.equal(await steerTurn(client, session, 'yes'), true)
 assert.equal(await steerTurn(client, session, 'no'), false)

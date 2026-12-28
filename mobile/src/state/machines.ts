@@ -1,11 +1,10 @@
-import { AppPlatform } from 'app-appplatform'
 import { Platform } from 'nitro-ui-core'
 import { createClient, type Client, type Fetch } from '../api/client'
 import { pair, type Machine } from '../api/pairing'
+import { platform } from './phone'
 import { createStore } from './store'
 
 const KEY = 'machines.v1'
-const platform = new AppPlatform()
 export const nativeFetch = globalThis.fetch as unknown as Fetch
 
 export type Machines = {

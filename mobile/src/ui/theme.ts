@@ -1,4 +1,7 @@
 import { useColorScheme } from 'nitro-ui-renderer'
+import { createContext, useContext } from 'react'
+import { useSettings } from '../state/settings'
+import { PACK_PALETTES, VIEW_PALETTES } from './palettes'
 
 const dark = {
   screen: '#0c0c0e', card: '#19191d', raised: '#232328', border: '#36363d',
@@ -11,7 +14,30 @@ const light: typeof dark = {
   user: '#eeeef0', good: '#13774a', warn: '#ab4f15', bad: '#bf2626', dim: '#00000040',
 }
 export type Theme = typeof dark
+export type ThemeFamily = { id: string; label: string; light: Theme; dark: Theme }
+
+export const THEMES: readonly ThemeFamily[] = [{ id: 'brumby', label: 'Brumby', light, dark }, ...PACK_PALETTES]
+
+/** A theme that is no longer shipped falls back to Brumby's own. */
+export const themeFamily = (id: string): ThemeFamily => THEMES.find(theme => theme.id === id) ?? THEMES[0]!
+
+/** The colours a transcript view brings with it, when this app has them. */
+export function viewPalette(id: string | null): { scheme: 'light' | 'dark'; theme: Theme } | null {
+  for (const family of PACK_PALETTES) {
+    if (family.lightId === id) return { scheme: 'light', theme: family.light }
+    if (family.darkId === id) return { scheme: 'dark', theme: family.dark }
+  }
+  const canvas = VIEW_PALETTES.find(held => held.id === id)
+  return canvas ? { scheme: canvas.scheme, theme: canvas.theme } : null
+}
+
+/** Set around a conversation whose view has its own colours. */
+export const ViewTheme = createContext<Theme | null>(null)
 
 export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? dark : light
+  const view = useContext(ViewTheme)
+  const { lightTheme, darkTheme } = useSettings()
+  const scheme = useColorScheme()
+  if (view) return view
+  return scheme === 'dark' ? themeFamily(darkTheme).dark : themeFamily(lightTheme).light
 }
