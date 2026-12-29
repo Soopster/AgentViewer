@@ -4,6 +4,9 @@ import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import type { PlanReviewService, PlanSnapshot, PlanTarget } from './planReview'
 type State = { snapshot: PlanSnapshot | null; error: string | null }
 const EMPTY: State = { snapshot: null, error: null }
+/** Every change to a review raises its sequence. */
+const unchanged = (next: PlanSnapshot, previous: PlanSnapshot | null) => next.reviews === previous?.reviews
+  || (next.reviews.length === previous?.reviews.length && next.reviews.every((review, i) => review.id === previous.reviews[i]!.id && review.sequence === previous.reviews[i]!.sequence))
 function createEntry(service: PlanReviewService, cwd: string, target: PlanTarget | undefined, dispose: () => void) {
   let state = EMPTY, pending: Promise<void | false> | null = null, controller: AbortController | undefined, stop: (() => void) | undefined
   const listeners = new Set<() => void>()
@@ -13,7 +16,7 @@ function createEntry(service: PlanReviewService, cwd: string, target: PlanTarget
     const current = new AbortController(); controller = current
     pending = service.read(cwd, target, current.signal).then(snapshot => {
       if (current.signal.aborted) return
-      if (JSON.stringify(snapshot) === JSON.stringify(state.snapshot)) return false
+      if (!state.error && unchanged(snapshot, state.snapshot)) return false
       state = { snapshot, error: null }; notify()
     }).catch(cause => { if (!current.signal.aborted) { state = { ...state, error: cause instanceof Error ? cause.message : String(cause) }; notify() } }).finally(() => { if (controller === current) pending = null })
     return pending

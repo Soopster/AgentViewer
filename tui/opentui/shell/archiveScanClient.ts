@@ -1,13 +1,13 @@
 // One scan worker at a time, terminated when it finishes so its memory returns.
 import type { ArchiveScanStatus } from '../../../lib/archive/types'
-import { tuiWorkerUrl } from '../workerUrl'
+import { startWorker, type TuiWorker } from '../workerProcess'
 
-let worker: Worker | null = null
+let worker: TuiWorker | null = null
 let progress: ArchiveScanStatus | null = null
 
 export function requestArchiveScan(full: boolean): void {
   if (worker) return
-  const next = new Worker(tuiWorkerUrl('lib/archive/scanWorker'), { type: 'module' })
+  const next = startWorker('lib/archive/scanWorker')
   worker = next
   progress = { running: true, done: 0, total: 0, finishedAt: null, errors: 0 }
   const finish = (status: ArchiveScanStatus) => { progress = status; worker = null; next.terminate() }

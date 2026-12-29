@@ -17,6 +17,10 @@ Routes live under `app/api/`:
 
 `next.config.ts` marks Claude/Pi SDKs as `serverExternalPackages` because they rely on Node APIs and cannot be bundled. Do not import them from client components.
 
+**A plugin's data is not read in the server process** (`plugin-architecture.md`): its route calls `pluginService('<name>')` from
+`lib/plugins/services/web.ts`, which runs it in a forked Node process that ends 15s after the last call. Seventeen routes, same requests: the server
+held 232MB and settled at 133, now 82 and 78. It is a process because Node does not give back what a worker thread used.
+
 The page (`app/page.tsx`) drives polling: sessions list every 5s, active-session messages every 2s with an `offset` param for incremental delta.
 
 **`offset` is a positional index, not a stable cursor** (load-bearing). Every window is sliced from

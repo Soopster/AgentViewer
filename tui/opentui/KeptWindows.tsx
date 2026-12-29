@@ -2,6 +2,7 @@
 import { BoxRenderable, type BoxOptions, type Renderable, type RenderContext } from '@opentui/core'
 import { extend } from '@opentui/react'
 import { Activity, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { PREPARED_TRANSCRIPTS } from './buildId'
 import { useDistinctState } from './useDistinctState'
 
 /**
@@ -17,7 +18,7 @@ import { useDistinctState } from './useDistinctState'
  *
  * `scope` is all that a hidden one would not be told of (size, theme, view): a new one drops them.
  */
-export const KEEP_WINDOWS = 6
+export const KEEP_WINDOWS = PREPARED_TRANSCRIPTS ? 0 : 6
 export const KEEP_WINDOW_MS = 120_000
 export const KEEP_WINDOW_BYTES = 8 * 1024 * 1024
 

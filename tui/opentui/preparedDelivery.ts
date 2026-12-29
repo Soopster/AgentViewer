@@ -1,6 +1,7 @@
 // A reader's whole delivery, stored so the next open of an unchanged session is a file read
 // (lib/preparedTranscripts.ts). Runs in the transcript worker only.
 import { createHash } from 'node:crypto'
+import { closeSync, openSync } from 'node:fs'
 import type { FileHandle } from 'node:fs/promises'
 import { openPreparedTranscript, writePreparedTranscript, PREPARED_FILE_BYTES, type PreparedKey } from '../../lib/preparedTranscripts'
 import { readPluginSettings } from '../../lib/plugins/enablement'
@@ -8,6 +9,7 @@ import { localPluginDiscovery } from '../../lib/plugins/localPlugins'
 import type { Session, SessionMessage } from '../../lib/types'
 import type { SessionMessageWindow } from '../../lib/adapters/types'
 import { PREPARED_TRANSCRIPTS, TUI_BUILD } from './buildId'
+import { copyPartsFile, discardPartsFile, isFilePart, readPart as readFilePart, type PartBytes } from './deliveryFile'
 import { installImages } from './sourceImages'
 import { readDeliveryPage, type SourceDelivery } from './transcriptSourcePages'
 
@@ -48,11 +50,11 @@ function jsc(): { serialize(data: unknown): ArrayBuffer; deserialize(data: Uint8
 
 // A file is its parts' lengths, the compressed rows, then each large page and image as it is. Those are
 // compressed already, and are most of a long transcript: each is read once, into the buffer it is sent in.
-const OWN_PART_BYTES = 32 * 1024
+const OWN_PART_BYTES = 2 * 1024
 const MAX_PARTS = 100_000
 type Bytes = Uint8Array<ArrayBuffer>
 
-function mapBuffers(source: SourceDelivery, map: (bytes: Bytes) => Bytes): SourceDelivery {
+function mapBuffers(source: SourceDelivery, map: (bytes: Bytes) => PartBytes): SourceDelivery {
   return {
     ...source,
     ...source.sourcePages && { sourcePages: source.sourcePages.map(page => ({ ...page, bytes: map(page.bytes as Bytes) })) },
@@ -101,16 +103,28 @@ async function readRows(file: FileHandle, revision: string) {
   return delivery.revision === revision ? { delivery, lengths, at } : null
 }
 
-export async function loadPrepared(session: Session, cardsVariant: string, revision: string): Promise<PreparedDelivery | null> {
-  return openPreparedTranscript(preparedKey(session, cardsVariant), async file => {
+/** With `inPlace` its large parts are left in a copy of the file, for the reader to take what it draws. */
+export async function loadPrepared(session: Session, cardsVariant: string, revision: string, inPlace = false): Promise<PreparedDelivery | null> {
+  return openPreparedTranscript(preparedKey(session, cardsVariant), async (file, name) => {
     const rows = await readRows(file, revision)
     if (!rows) return null
     const { delivery, lengths } = rows
-    const parts: Bytes[] = []
     let at = rows.at + lengths[0]!
+    if (inPlace && lengths.length > 1) {
+      const partsFile = copyPartsFile(name, file.fd)
+      if (!partsFile) return null
+      const places = Array.from(lengths.subarray(1), size => ({ at: (at += size) - size, size }))
+      return { ...delivery, source: { ...mapBuffers(delivery.source, bytes => typeof bytes === 'number' ? places[bytes]! : bytes), partsFile } }
+    }
+    const parts: Bytes[] = []
     for (const length of lengths.subarray(1)) { parts.push(await readPart(file, at, length)); at += length }
     return { ...delivery, source: mapBuffers(delivery.source, bytes => typeof bytes === 'number' ? parts[bytes]! : bytes) }
   })
+}
+
+/** For one that is not sent after all. */
+export function discardPrepared({ source }: PreparedDelivery): void {
+  if (typeof source.partsFile === 'string') discardPartsFile(source.partsFile)
 }
 
 /** Without reading its pages and images. */
@@ -122,18 +136,22 @@ export async function hasPrepared(session: Session, cardsVariant: string, revisi
 export function keepTailParts(delivery: PreparedDelivery, limit: number): PreparedDelivery {
   const { source } = delivery
   const offset = Math.max(0, source.rawMessages.length - limit)
-  const { sourcePages, images, ...rows } = source
-  return {
-    ...delivery,
-    source: {
-      ...rows, threadedMessages: [], transcriptCards: [],
-      sourcePages: sourcePages?.filter(page => page.field === 'content' && page.start + page.count > offset).map(page => ({ ...page, bytes: page.bytes.slice() })),
-      // Images are only set aside in rows that are on no page.
-      images: images?.rows.rawMessages.some(row => row >= offset)
-        ? { ...images, data: images.data.map(bytes => bytes.slice()), rows: { rawMessages: images.rows.rawMessages, threadedMessages: [], transcriptCards: [] } }
-        : undefined,
-    },
-  }
+  const { sourcePages, images, partsFile, ...rows } = source
+  const file = typeof partsFile === 'string' ? openSync(partsFile, 'r') : undefined
+  const own = (bytes: PartBytes) => isFilePart(bytes) ? readFilePart(file!, bytes) : bytes.slice()
+  try {
+    return {
+      ...delivery,
+      source: {
+        ...rows, threadedMessages: [], transcriptCards: [],
+        sourcePages: sourcePages?.filter(page => page.field === 'content' && page.start + page.count > offset).map(page => ({ ...page, bytes: own(page.bytes) })),
+        // Images are only set aside in rows that are on no page.
+        images: images?.rows.rawMessages.some(row => row >= offset)
+          ? { ...images, data: images.data.map(own), rows: { rawMessages: images.rows.rawMessages, threadedMessages: [], transcriptCards: [] } }
+          : undefined,
+      },
+    }
+  } finally { if (file !== undefined) closeSync(file) }
 }
 
 /** The last `limit` messages, decoding only the pages they are on. */

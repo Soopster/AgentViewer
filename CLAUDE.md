@@ -67,6 +67,7 @@ This file holds only what applies everywhere. The design notes, with the traps a
 | Copilot reads | `provider-copilot.md` |
 | ACP agents; a second account or instance of a provider | `provider-acp.md` |
 | Web app: polling, event streams, timeline, web server CPU and memory, streaming markdown, browser preview | `web.md` |
+| **Any plugin's data, workers or lists**: what runs outside the app and how to add to it, web and terminal | `plugin-architecture.md` |
 | Themes and contrast | `theming.md` |
 | Transcript views, View Studio, sidebar rules, composer strip and plugin strip items | `views.md` |
 | Spaces and workspaces (`spaces.json`) | `spaces.md` |
@@ -132,6 +133,6 @@ Both
 - Stop a child process with `killProcessTree` (`lib/processTree.mjs`), never a bare `kill()`.
 - A file several processes write is a read-modify-write under `withFileLock` (`lib/fileLock.ts`).
 - Run programs with argv, never a shell string. Text from GitHub, MCP servers, mods and other agents is untrusted: strip control characters and never render it as markup.
-- Plugin code reaches the host only through the shell SDKs, never another plugin or a root.
+- Plugin code reaches the host only through the shell SDKs, never another plugin or a root. Its data comes from `pluginService(…)`, which runs outside the app; start a worker only with `startWorker`.
 - Measure before and after a performance change, interleaved rather than batched.
 - **A smoke in no script is run by nobody**: wire a new one into `package.json`.

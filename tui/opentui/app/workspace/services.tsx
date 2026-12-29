@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 // The services handed to plugin surfaces.
+import { listAddressable } from '../../shell/messagingService'
 import { useMemo, useEffect } from 'react'
 import { liveService } from '../../shell/liveServices'
 import { useDerivedCell } from '../../cell'
@@ -31,7 +32,7 @@ import { tuiSessionInsights } from '../../shell/sessionInsightsService'
 import { tuiRemoteAccess } from '../../shell/remoteAccessService'
 import { tuiHandoff } from '../../shell/handoffService'
 import type { Session } from '../../../../lib/types'
-import { runTuiSessionAction, listTuiAddressableSessions, sendTuiCrossSessionMessage, readTuiSessionDiagnostics } from '../../../../lib/tui/service'
+import { runTuiSessionAction, sendTuiCrossSessionMessage, readTuiSessionDiagnostics } from '../../../../lib/tui/service'
 import { sessionKey } from '../sessionList'
 import { rawDocument } from '../../rawTranscript'
 import { type PluginSurfaceId, getPluginSurface } from '../../../../lib/plugins/catalog'
@@ -298,7 +299,7 @@ export function usePluginServices({ props, shell, selection, interaction, lifecy
         if (result.stopped !== true) throw new Error('No running task to stop (session not warm)')
       },
     },
-    messaging: { list: (exclude?: string) => listTuiAddressableSessions(exclude), send: sendTuiCrossSessionMessage },
+    messaging: { list: listAddressable, send: sendTuiCrossSessionMessage },
     'session-diagnostics': {
       read: async (session: Session) => (await readTuiSessionDiagnostics(session)).sections ?? [],
       run: (session: Session, action: string, extra: Record<string, unknown>) => runTuiSessionAction(session, { ...extra, action }),

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { blameFileProvenance } from '@/lib/provenance'
+import { pluginService } from '@/lib/plugins/services/web'
 
 // Code-side provenance: GET /api/provenance/blame?file=<path>&cwd=<dir>
 // Attributes the file's current lines to the agent sessions that wrote them.
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'file query parameter is required' }, { status: 400 })
   }
   try {
-    const result = await blameFileProvenance({ file, cwd })
+    const result = await pluginService('provenance').blameFileProvenance({ file, cwd })
     return NextResponse.json(result)
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error'

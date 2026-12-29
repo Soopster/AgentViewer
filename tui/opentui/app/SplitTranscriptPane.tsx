@@ -1361,7 +1361,8 @@ export function SplitTranscriptPaneInner({
   const openPaneDiffNote = useCallback((selection: SelectedLineRange, cardKey?: string) => diffControls.openDiffNote(key, selection, cardKey), [diffControls.openDiffNote, key])
   const sendPaneDiffNote = useCallback((...args: Parameters<TranscriptWindowInputs['sendDiffNoteToComposer']>) => diffControls.sendDiffNoteToComposer(key, ...args), [diffControls.sendDiffNoteToComposer, key])
   const windowInputs: TranscriptWindowInputs = {
-    viewportRows: bodyRows, read,
+    // In a grid, focus alone: what each pane was read for once is most of what the grid mounts.
+    viewportRows: bodyRows, read: read && (paneCount <= 2 || focused),
     resident: scrollbackPage?.resident,
     paneCount,
     blockRestore,

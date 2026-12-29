@@ -80,5 +80,5 @@ export class DiscardedTranscripts {
  * Shared by the main-thread delivery layer, workspace loaders and view caches. Small where a
  * session left behind reopens from disk without being parsed again.
  */
-export const TRANSCRIPT_CACHE_BYTES = (PREPARED_TRANSCRIPTS ? 4 : 32) * 1024 * 1024
+export const TRANSCRIPT_CACHE_BYTES = (PREPARED_TRANSCRIPTS ? 1 : 32) * 1024 * 1024
 export const mainTranscriptBudget = new SessionCacheBudget(TRANSCRIPT_CACHE_BYTES)

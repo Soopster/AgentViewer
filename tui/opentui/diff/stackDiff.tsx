@@ -47,7 +47,7 @@ export function useStackDiffModel(options: StackDiffModelOptions) {
   const gutterDigits = useMemo(() => diffGutterDigits(rows), [rows])
   const textColumns = diffStackTextColumns(width, gutterDigits, showLineNumbers, trailingColumns)
   const heights = useMemo(() => rows.map(row => diffStackRowHeight(row, textColumns, tabWidth, wrap)), [rows, textColumns, tabWidth, wrap])
-  const geometry: DiffGeometry = useMemo(() => buildDiffGeometry(rows.map((row, index) => ({ keys: diffRowKeys(row), height: heights[index]! }))), [rows, heights])
+  const geometry: DiffGeometry = useMemo(() => buildDiffGeometry(rows.length, index => heights[index]!, index => diffRowKeys(rows[index]!)), [rows, heights])
   const hunkRows = useMemo(() => rows.flatMap((row, index) => row.tone === 'hunk' ? [index] : []), [rows])
   return {
     files: base?.files, rows, heights, geometry, hunkRows, gutterDigits, textColumns, tabWidth, wrap, showLineNumbers, width, documentKey, appearance, cwd,

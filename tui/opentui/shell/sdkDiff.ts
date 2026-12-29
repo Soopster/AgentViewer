@@ -13,4 +13,5 @@ export { sortTreePaths } from '../pierreLight'
 export { createScrollVelocityState, velocityScrollStep } from '../scrollVelocity'
 export { useWindowVisible, RetainedWindow } from '../windowActivity'
 
+export { diffViewOf } from '../diffViewOf'
 export { prepareGitFileTree, buildGitFileTree, gitFileTreeDirectories, type GitFileTreeNode } from '../gitFileTree'

@@ -1,38 +1,23 @@
-import { chmod, mkdir, realpath } from 'node:fs/promises'
+import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { homedir } from 'node:os'
 import { randomUUID } from 'node:crypto'
+import { createRepositoryDatabases, writeTransaction, type RepositoryDatabase as Database } from '../repositoryDatabase'
 import { anchorNote, reconcileNote, reviewDocument, reviewDigest } from './document'
 import { emptyReview, reviewRangeKey, type ReviewRequest, type ReviewSnapshot, type ReviewNote, type ReviewTarget } from './types'
 import { reviewRequestSchema, reviewSourceSchema } from './schema'
 import { readTuiDiffReviewState, tuiDiffReviewStorageKey } from '../tuiDiffReviewState'
 
-type Database = { exec(sql: string): void; prepare(sql: string): { get(...args: (string | number)[]): unknown; all(...args: (string | number)[]): unknown[]; run(...args: (string | number)[]): unknown } }
-const databases = new Map<string, Promise<Database>>()
+const databases = createRepositoryDatabases(db => {
+  db.exec('CREATE TABLE IF NOT EXISTS reviews (source TEXT PRIMARY KEY, snapshot TEXT NOT NULL, sequence INTEGER NOT NULL DEFAULT 0)')
+  const columns = db.prepare('PRAGMA table_info(reviews)').all() as { name: string }[]
+  if (!columns.some(column => column.name === 'sequence')) db.exec('ALTER TABLE reviews ADD COLUMN sequence INTEGER NOT NULL DEFAULT 0')
+})
 
 /** Keep every process and surface in the same repository-scoped transactional store. */
-async function database(cwd: string): Promise<Database> {
-  const canonical = await realpath(cwd)
-  let pending = databases.get(canonical)
-  if (!pending) {
-    pending = (async () => {
-      const directory = process.env.BRUMBY_REVIEW_DIR || path.join(homedir(), '.brumby', 'reviews')
-      await mkdir(directory, { recursive: true, mode: 0o700 })
-      const file = path.join(directory, `${reviewDigest(canonical)}.sqlite`)
-      // Same bundler-safe runtime selection as sessionPersistence.ts.
-      const db: Database = process.versions.bun
-        ? new (await (0, eval)('import("bun:sqlite")')).Database(file, { create: true })
-        : new (await (0, eval)('import("node:sqlite")')).DatabaseSync(file)
-      await chmod(file, 0o600)
-      db.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS reviews (source TEXT PRIMARY KEY, snapshot TEXT NOT NULL, sequence INTEGER NOT NULL DEFAULT 0)')
-      const columns = db.prepare('PRAGMA table_info(reviews)').all() as { name: string }[]
-      if (!columns.some(column => column.name === 'sequence')) db.exec('ALTER TABLE reviews ADD COLUMN sequence INTEGER NOT NULL DEFAULT 0')
-      return db
-    })()
-    databases.set(canonical, pending)
-    pending.catch(() => databases.delete(canonical))
-  }
-  return pending
+async function withDatabase<T>(cwd: string, run: (db: Database) => T, absent?: () => T): Promise<T> {
+  const directory = process.env.BRUMBY_REVIEW_DIR || path.join(homedir(), '.brumby', 'reviews')
+  return databases.use(path.join(directory, `${reviewDigest(await realpath(cwd))}.sqlite`), run, absent)
 }
 
 function read(db: Database, source: string): ReviewSnapshot {
@@ -41,20 +26,22 @@ function read(db: Database, source: string): ReviewSnapshot {
 }
 
 export async function readReview(cwd: string, source: string): Promise<ReviewSnapshot> {
-  return read(await database(cwd), reviewSourceSchema.parse(source))
+  reviewSourceSchema.parse(source)
+  return withDatabase(cwd, db => read(db, source), () => emptyReview(source))
 }
 
 /** Idle polling reads one integer, without decoding or transporting a large diff. */
 export async function readReviewIfChanged(cwd: string, source: string, after?: number): Promise<ReviewSnapshot | null> {
   reviewSourceSchema.parse(source)
-  const db = await database(cwd)
-  const row = db.prepare('SELECT sequence FROM reviews WHERE source=?').get(source) as { sequence: number } | undefined
-  if (after !== undefined && row?.sequence === after) return null
-  return read(db, source)
+  return withDatabase<ReviewSnapshot | null>(cwd, db => {
+    const row = db.prepare('SELECT sequence FROM reviews WHERE source=?').get(source) as { sequence: number } | undefined
+    if (after !== undefined && row?.sequence === after) return null
+    return read(db, source)
+  }, () => emptyReview(source))
 }
 
 export async function listReviews(cwd: string) {
-  const rows = (await database(cwd)).prepare('SELECT snapshot FROM reviews').all() as { snapshot: string }[]
+  const rows = await withDatabase(cwd, db => db.prepare('SELECT snapshot FROM reviews').all() as { snapshot: string }[], () => [])
   return rows.map(row => JSON.parse(row.snapshot) as ReviewSnapshot).map(state => ({
     source: state.source, revision: state.document.revision,
     files: state.document.files, notes: state.notes.length,
@@ -65,11 +52,9 @@ export async function listReviews(cwd: string) {
 /** Apply one idempotent operation under a SQLite write transaction; never replace another client's snapshot. */
 export async function mutateReview(input: ReviewRequest): Promise<ReviewSnapshot> {
   const request = reviewRequestSchema.parse(input)
-  const db = await database(request.cwd)
-  db.exec('BEGIN IMMEDIATE')
-  try {
+  return withDatabase(request.cwd, db => writeTransaction(db, () => {
     const state = read(db, request.source)
-    if (state.receipts.includes(request.requestId)) { db.exec('COMMIT'); return state }
+    if (state.receipts.includes(request.requestId)) return state
     const now = Date.now()
     if (request.publish) {
       const { patch, viewId, surface, close } = request.publish
@@ -143,7 +128,6 @@ export async function mutateReview(input: ReviewRequest): Promise<ReviewSnapshot
     state.sequence++
     state.receipts = [...state.receipts.slice(-1999), request.requestId]
     db.prepare('INSERT INTO reviews(source,snapshot,sequence) VALUES(?,?,?) ON CONFLICT(source) DO UPDATE SET snapshot=excluded.snapshot,sequence=excluded.sequence').run(request.source, JSON.stringify(state), state.sequence)
-    db.exec('COMMIT')
     return state
-  } catch (error) { db.exec('ROLLBACK'); throw error }
+  }))
 }

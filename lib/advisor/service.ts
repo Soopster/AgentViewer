@@ -180,11 +180,11 @@ export function createAdvisorService(overrides: Partial<AdvisorDeps> = {}) {
       return loopReason(toolName, count, config.blockOnLoop)
     },
     /** The gate worth consulting after a settled turn, or null. A trigger fires once, and never inside a plugin follow-up. */
-    async pendingGate(messages: Parameters<typeof detectGate>[0], followUpsSoFar: number): Promise<GateHit | null> {
+    async pendingGate(messages: () => Promise<Parameters<typeof detectGate>[0]>, followUpsSoFar: number): Promise<GateHit | null> {
       if (followUpsSoFar > 0) return null
       const config = await deps.readConfig()
-      if (config.simpleMode) return null
-      const hit = detectGate(messages, config)
+      if (config.simpleMode || !(config.planGate || config.failureGate || config.completionGate)) return null
+      const hit = detectGate(await messages(), config)
       if (!hit || firedGates.has(hit.key)) return null
       firedGates.add(hit.key)
       while (firedGates.size > 500) firedGates.delete(firedGates.values().next().value!)

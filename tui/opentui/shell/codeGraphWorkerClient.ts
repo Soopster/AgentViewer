@@ -1,5 +1,5 @@
 import type { CodeGraphSyncSummary } from '../../../lib/plugins/codeGraph'
-import { tuiWorkerUrl } from '../workerUrl'
+import { startWorker } from '../workerProcess'
 
 type Response = { id: number; ok: true; parsed: number; removed: number; durationMs: number } | { id: number; ok: false; error: string }
 let counter = 0
@@ -9,7 +9,7 @@ export function syncCodeGraphInWorker(cwd: string, force: boolean, signal?: Abor
   signal?.throwIfAborted()
   return new Promise((resolve, reject) => {
     const id = ++counter
-    const worker = new Worker(tuiWorkerUrl('lib/codeGraph/indexWorker'), { type: 'module' })
+    const worker = startWorker('lib/codeGraph/indexWorker')
     const finish = () => { signal?.removeEventListener('abort', onAbort); worker.onmessage = null; worker.onerror = null; worker.terminate() }
     const onAbort = () => { finish(); reject(new DOMException('Code graph sync cancelled', 'AbortError')) }
     signal?.addEventListener('abort', onAbort, { once: true })

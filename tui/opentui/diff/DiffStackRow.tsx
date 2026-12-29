@@ -45,13 +45,11 @@ export const DiffStackRow = React.memo(function DiffStackRow({
   const indicator = diffRowIndicator(row)
   return <box width={width} height={height} flexShrink={0} flexDirection="row" backgroundColor={background ?? diffRowBackground(row, theme)}
     onMouseDown={onMouseDown} onMouseDrag={onMouseDrag} onMouseOver={onMouseOver} onMouseMove={onMouseMove} onMouseUp={onMouseUp}>
-    {showLineNumbers ? <>
-      <text fg={theme.dim} wrapMode="none">{fitDiffCell(formatDiffLineNumber(row.oldLine, gutterDigits), gutterDigits)}</text>
-      <text fg={theme.dim} wrapMode="none"> </text>
-      <text fg={theme.dim} wrapMode="none">{fitDiffCell(formatDiffLineNumber(row.newLine, gutterDigits), gutterDigits)}</text>
-    </> : null}
-    <text fg={cursor ? theme.cyan : fg} wrapMode="none">{fitDiffCell(cursor ? `${icons.g('▶')}${indicator} ` : ` ${indicator} `, 3)}</text>
     <DiffCodeText text={row.text || ' '} spans={spans ?? row.spans} searchQuery={code ? searchQuery : ''} searchFg={theme.bg} searchBg={theme.amber}
+      gutter={[
+        ...(showLineNumbers ? [{ text: `${fitDiffCell(formatDiffLineNumber(row.oldLine, gutterDigits), gutterDigits)} ${fitDiffCell(formatDiffLineNumber(row.newLine, gutterDigits), gutterDigits)}`, fg: theme.dim }] : []),
+        { text: fitDiffCell(cursor ? `${icons.g('▶')}${indicator} ` : ` ${indicator} `, 3), fg: cursor ? theme.cyan : fg },
+      ]}
       columns={textColumns} tabWidth={tabWidth} wrap={wrap && code} offset={code ? offset : 0} fg={fg} />
     {trailing}
   </box>

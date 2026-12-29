@@ -3,10 +3,12 @@ import type { FileDiffMetadata } from '@pierre/diffs'
 import type { DiffFileSpanHighlights } from './pierreDiffView'
 import type { DiffHighlightRequest, DiffHighlightResponse } from './gitDiffHighlightWorker'
 import { DiffHighlightCache } from './diffHighlightCache'
-import { tuiWorkerUrl } from './workerUrl'
+import { startWorker, type TuiWorker } from './workerProcess'
 
 export const MAX_HIGHLIGHT_LINES = 12_000
 const MAX_HIGHLIGHT_CHARACTERS = 1_000_000
+/** Files scrolled past: enough to go back a little without waiting, as another process colours them again quickly. */
+const SCROLLED_PAST_BYTES = 1.5 * 1024 * 1024
 export type DiffHighlightTarget = DiffHighlightRequest & { path: string }
 const identities = new WeakMap<FileDiffMetadata, string>()
 export function diffHighlightTarget(file: FileDiffMetadata, path: string, appearance: 'dark' | 'light'): DiffHighlightTarget {
@@ -16,14 +18,14 @@ export function diffHighlightTarget(file: FileDiffMetadata, path: string, appear
 }
 
 /** One worker processes only the latest viewport's candidates, with bounded retained results. */
-export function createGitDiffHighlightClient(budget?: number) {
-  const cache = new DiffHighlightCache<DiffFileSpanHighlights | null>(budget)
+export function createGitDiffHighlightClient(budget = 8 * 1024 * 1024) {
+  const cache = new DiffHighlightCache<DiffFileSpanHighlights | null>(budget, Math.min(budget, SCROLLED_PAST_BYTES))
   const listeners = new Set<() => void>()
   let wanted: DiffHighlightTarget[] = []
   let signature = ''
   let attempted = new Set<string>()
   let busy: DiffHighlightTarget | undefined
-  let worker: Worker | undefined
+  let worker: TuiWorker | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let revision = 0
   let requests = 0
@@ -34,6 +36,7 @@ export function createGitDiffHighlightClient(budget?: number) {
     clearTimeout(timer)
     busy = undefined
     if (!cache.set(key, value, bytes)) cache.set(key, null, 8)
+    cache.release(new Set(wanted.map(item => item.key)))
     notify(); pump()
   }
   const pump = () => {
@@ -49,7 +52,7 @@ export function createGitDiffHighlightClient(budget?: number) {
     busy = target
     try {
       if (!worker) {
-        worker = new Worker(tuiWorkerUrl('tui/opentui/gitDiffHighlightWorker'), { type: 'module' })
+        worker = startWorker('tui/opentui/gitDiffHighlightWorker')
         worker.onmessage = (event: MessageEvent<DiffHighlightResponse>) => finish(event.data)
         worker.onerror = event => {
           event.preventDefault()

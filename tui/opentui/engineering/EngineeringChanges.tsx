@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { WindowedRows } from '../WindowedRows'
 import { useEffect, useImperativeHandle, useMemo, useRef, type Ref } from 'react'
 import { useTuiIcons } from '../shell/sdk'
 import type { ScrollBoxRenderable } from '@opentui/core'
@@ -192,7 +193,7 @@ export function EngineeringChanges(props: Props) {
     <text height={1} flexShrink={0} fg={props.focused ? theme.cyan : theme.muted} wrapMode="none">{` Files ${Math.max(0, fileOrder.indexOf(selectedPath ?? '') + 1)}/${files.length}`}</text>
     {props.onEvidence ? <Action id="engineering-file-evidence" theme={theme} label="Evidence for selected file (v)" onPress={props.onEvidence} /> : null}
     <scrollbox id="engineering-file-tree" ref={list} height={listRows} flexShrink={0}>
-      {nodes.map((node, index) => {
+      <WindowedRows rows={nodes} height={listRows} scrollRef={list}>{(node, index) => {
         const indent = '  '.repeat(node.depth)
         const selected = index === cursorIndex
         const file = node.kind === 'file' ? filesByPath.get(node.path)!.file : null
@@ -204,7 +205,7 @@ export function EngineeringChanges(props: Props) {
           <text width={2} fg={selected ? theme.cyan : theme.dim} wrapMode="none">{selected ? '▎ ' : '  '}</text>
           <text fg={selected ? theme.text : color} wrapMode="none">{fitText(label, Math.max(1, width - 6))}</text>
         </box>
-      })}
+      }}</WindowedRows>
       {!files.length ? <text fg={theme.dim}>{props.scope === 'session' ? ' This session changed none of these files.' : ' No changed files available.'}</text> : null}
     </scrollbox>
     <box height={2} flexShrink={0} border={['top']} borderColor={theme.border} backgroundColor={theme.surface2}>

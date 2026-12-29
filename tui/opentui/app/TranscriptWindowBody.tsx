@@ -22,7 +22,7 @@ import { type ProviderSelection } from '../../../lib/types'
 import { fitText, joinMeta } from '../textLayout'
 import { type CardLandmark, type CardDisplayData, type StableCardData } from './types'
 import { EMPTY_EXPANDED_KEYS } from './timing'
-import { gridReaderRows, READER_WINDOW_MARGIN, READER_CARD_WINDOW, READER_WINDOW_SLIDE, READER_SLIDE_REQUEST_TTL_MS, READER_SLIDE_AHEAD_VIEWPORTS, READER_EDGE_ROWS, READER_OPEN_WINDOW, READER_GROW_INTERVAL_MS, READER_EXPAND_FIRST, READER_EXPAND_STEP } from './layoutConstants'
+import { GRID_MARGIN_ROWS, gridReaderRows, READER_WINDOW_MARGIN, READER_CARD_WINDOW, READER_WINDOW_SLIDE, READER_SLIDE_REQUEST_TTL_MS, READER_SLIDE_AHEAD_VIEWPORTS, READER_EDGE_ROWS, READER_OPEN_WINDOW, READER_GROW_INTERVAL_MS, READER_EXPAND_FIRST, READER_EXPAND_STEP } from './layoutConstants'
 import { clamp } from './util'
 import { CARD_PROFILE } from './perf'
 import { sessionKey } from './sessionList'
@@ -358,11 +358,10 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // Large grids multiply every mounted Yoga node. Keep two viewports plus a slide
   // per tile, independent of focus, and preserve the same scroll anchors.
   // A window nobody has focused or scrolled keeps two: passing sessions in the rail opened each with
-  // four more screens of cards that were thrown away unseen.
-  const readingRows = (inputs.paneCount ?? 1) > 2
-    ? gridReaderRows(inputs.viewportRows)
-    : Math.max(120, inputs.viewportRows * 6)
-  const neededRows = inputs.read || !followTail || readerWindowStart !== null ? readingRows : Math.min(readingRows, Math.max(40, inputs.viewportRows * 2))
+  // four more screens of cards that were thrown away unseen. In a grid one that only follows its tail keeps a single screen.
+  const grid = (inputs.paneCount ?? 1) > 2
+  const readingRows = grid ? gridReaderRows(inputs.viewportRows) : Math.max(120, inputs.viewportRows * 6)
+  const neededRows = inputs.read || !followTail || readerWindowStart !== null ? readingRows : Math.min(readingRows, grid ? inputs.viewportRows + GRID_MARGIN_ROWS : Math.max(40, inputs.viewportRows * 2))
   // Held through small changes of height: a dock that opens, or the next workspace's, moved the far edge by a
   // card each time, and that card can be a hundred rows of Markdown, built and thrown away off screen.
   const heldRowsRef = useRef(0)

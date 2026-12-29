@@ -58,7 +58,10 @@ import { getSessionAdapter } from '../../lib/adapters/registry'
 import { applyShellEditNote, type ShellEditNote } from '../../lib/claudeShellEditNotes'
 import { getConfiguredProvider } from '../../lib/providerState'
 import { isRemoteAttached } from '../../lib/tui/remote'
-import { encodePrepared, hasPrepared, keepTailParts, loadPrepared, preparedDeliveries, preparedTail, storePrepared } from './preparedDelivery'
+import { pickMessages } from '../../lib/plugins/planReview'
+import { setPartsAside } from './deliveryFile'
+import { IS_TRANSCRIPT_PROCESS } from './transcriptWorkerProcess'
+import { discardPrepared, encodePrepared, hasPrepared, keepTailParts, loadPrepared, preparedDeliveries, preparedTail, storePrepared } from './preparedDelivery'
 import { collectAfterLoading, createIdleCollector, releaseCompiledCode } from './isolateMemory'
 import { installBulkReadHelper, prepareElsewhere } from './bulkReadClient'
 import { WORTH_HANDING_OVER } from '../../lib/claudeBulkRunner'
@@ -227,7 +230,8 @@ declare const self: {
 // Only the freshly compressed buffers belong exclusively to the delivery.
 // Provider payloads and baseline arrays remain usable by incremental reads.
 function sendSource(message: WorkerResponse & SourceDelivery, keep = false) {
-  const transfer = keep ? undefined : [...message.sourcePages?.map(page => page.bytes) ?? [], ...message.images?.data ?? []].map(bytes => bytes.buffer as ArrayBuffer)
+  if (IS_TRANSCRIPT_PROCESS) return self.postMessage(setPartsAside(message) as WorkerResponse)
+  const transfer = keep ? undefined : [...message.sourcePages?.map(page => page.bytes) ?? [], ...message.images?.data ?? []].map(bytes => (bytes as Uint8Array).buffer as ArrayBuffer)
   self.postMessage(message, transfer)
 }
 
@@ -856,7 +860,8 @@ self.onmessage = async (event) => {
       return
     }
     if (data.kind === 'session-window') {
-      const sessionWindow = await readPreparedWindow(data) ?? await listViewSessionMessageWindow(data.sessionId, data.params, data.provider, data.providerInstanceId)
+      const prepared = await readPreparedWindow(data)
+      const sessionWindow = prepared ? { ...prepared, messages: pickMessages(prepared.messages, data.params.only) } : await listViewSessionMessageWindow(data.sessionId, data.params, data.provider, data.providerInstanceId)
       self.postMessage({ id: data.id, ok: true, sessionWindow })
       return
     }
@@ -1069,15 +1074,16 @@ self.onmessage = async (event) => {
     // Still on screen without its diffs: read it for them, or the kept copy would answer for ever.
     const stayed = baseline?.provisional === true && !firstLook(sessionCacheKey)
     if (preparedDeliveries && revision && !lastSentByKey.has(sessionCacheKey) && !threadingCacheByKey.has(sessionCacheKey)) {
-      let prepared = stayed ? null : await loadPrepared(data.session, cardsVariant, revision)
+      let prepared = stayed ? null : await loadPrepared(data.session, cardsVariant, revision, IS_TRANSCRIPT_PROCESS)
       // First seen, or left without its diffs until now. One that is growing is followed here instead: every
       // change to it would otherwise reach the reader as a whole new transcript.
       if (!prepared && (!baseline || (stayed && baseline.revision === revision)) && worthPreparingElsewhere(data.session, revision)
         && await prepareElsewhere({ session: data.session, density: data.density, showToolCalls: data.showToolCalls, separateTurnDurations, complete: stayed })) {
-        prepared = await loadPrepared(data.session, cardsVariant, revision)
+        prepared = await loadPrepared(data.session, cardsVariant, revision, IS_TRANSCRIPT_PROCESS)
         const cold = coldDeliveries.get(sessionCacheKey)
         if (prepared && !prepared.provisional && cold && cold === baseline && cold.deliveryToken === data.previousDeliveryToken
           && cold.cardsVariant === cardsVariant && cold.parserVersion === blockParsersVersion() && cold.fingerprint === prepared.fingerprint) {
+          discardPrepared(prepared)
           cold.provisional = undefined
           cold.requestId = Math.max(cold.requestId, data.id)
           self.postMessage({ id: data.id, ok: true, info: await readTuiSessionInfo(data.session, cold.currentModel), unchanged: true,

@@ -47,13 +47,13 @@ export function useDiffViewport(
       if (positions.current.size > 80) positions.current.delete(positions.current.keys().next().value!)
     }
     const previousAnchor = previous?.group === anchorGroup ? captureDiffAnchor(previous.geometry, previous.top, previous.preferredKey) : undefined
-    const retainedAnchor = previousAnchor?.keys.some(key => geometry.byKey.has(key)) ? previousAnchor : undefined
+    const retainedAnchor = previousAnchor?.keys.some(key => geometry.indexOf(key) !== undefined) ? previousAnchor : undefined
     const anchor = positions.current.get(documentKey) ?? retainedAnchor
     const jumpIdentity = jumpKey ? JSON.stringify([jumpKey, jumpRevision]) : undefined
-    const jumpIndex = jumpKey && jumpIdentity !== lastJump.current ? geometry.byKey.get(jumpKey) : undefined
+    const jumpIndex = jumpKey && jumpIdentity !== lastJump.current ? geometry.indexOf(jumpKey) : undefined
     if (jumpIndex !== undefined || !jumpKey) lastJump.current = jumpIdentity
     if (jumpIndex !== undefined) onJump?.(jumpIndex)
-    const targetTop = jumpIndex !== undefined ? geometry.rows[jumpIndex]!.top : anchor ? resolveDiffAnchor(geometry, anchor) : 0
+    const targetTop = jumpIndex !== undefined ? geometry.row(jumpIndex)!.top : anchor ? resolveDiffAnchor(geometry, anchor) : 0
     const nextTop = Math.max(0, Math.min(targetTop, geometry.total - viewportHeight))
     current.current = { geometry, key: documentKey, group: anchorGroup, top: nextTop, preferredKey: anchor?.keys[0] }
     setTop(nextTop)

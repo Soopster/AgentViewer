@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { readFileLineCost, readLineCostReport } from '@/lib/lineCost/service'
+import { pluginService } from '@/lib/plugins/services/web'
 
 // Cost of code: GET /api/line-cost?cwd=<dir> for the repository holding <dir>,
 // or ?file=<path>&cwd=<dir> for one file of it.
@@ -8,8 +8,8 @@ export async function GET(request: Request) {
   const cwd = searchParams.get('cwd')?.trim() || null
   const file = searchParams.get('file')?.trim() || null
   try {
-    if (file) return NextResponse.json({ file: await readFileLineCost(file, cwd) })
-    return NextResponse.json(await readLineCostReport(cwd ?? process.cwd()))
+    if (file) return NextResponse.json({ file: await pluginService('lineCost').readFileLineCost(file, cwd) })
+    return NextResponse.json(await pluginService('lineCost').readLineCostReport(cwd ?? process.cwd()))
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 })
   }

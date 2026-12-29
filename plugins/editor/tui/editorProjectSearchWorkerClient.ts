@@ -1,5 +1,5 @@
 import type { EditorProjectSearchBuffer, EditorProjectSearchOptions, EditorProjectSearchResult } from './editorProjectSearch'
-import { createPluginResourceScope, tuiWorkerUrl } from '../../../tui/opentui/shell/sdk'
+import { createPluginResourceScope, startWorker, type TuiWorker } from '../../../tui/opentui/shell/sdk'
 
 type Pending = {
   resolve: (results: EditorProjectSearchResult[]) => void
@@ -11,7 +11,7 @@ type WorkerResponse =
   | { id: number; ok: true; results: EditorProjectSearchResult[] }
   | { id: number; ok: false; error: string; aborted?: boolean }
 
-let worker: Worker | null = null
+let worker: TuiWorker | null = null
 let resources: ReturnType<typeof createPluginResourceScope> | null = null
 let requestCounter = 0
 const pending = new Map<number, Pending>()
@@ -22,12 +22,12 @@ function abortError(): Error {
   return error
 }
 
-function ensureWorker(): Worker {
+function ensureWorker(): TuiWorker {
   if (worker) return worker
   resources = createPluginResourceScope('editor')
   if (resources.signal.aborted) { resources = null; throw abortError() }
-  let instance: Worker
-  try { instance = new Worker(tuiWorkerUrl('plugins/editor/tui/editorProjectSearchWorker'), { type: 'module' }) }
+  let instance: TuiWorker
+  try { instance = startWorker('plugins/editor/tui/editorProjectSearchWorker') }
   catch (error) { resources.dispose(); resources = null; throw error }
   instance.onmessage = (event: MessageEvent<WorkerResponse>) => {
     if (worker !== instance) return

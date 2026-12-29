@@ -1,8 +1,8 @@
 import type { MarkdownBlock } from './markdownBlocks'
 import type { MarkdownCodeChunk } from './markdownStructure'
 import type { SimpleHighlight } from '@opentui/core'
-import { createIdleStop } from './idleWorker'
-import { tuiWorkerUrl } from './workerUrl'
+import { createIdleStop } from '../../lib/idleWorker'
+import { startWorker, type TuiWorker } from './workerProcess'
 /** Triples of start, end and index into `scopes`, in the order of the text. */
 export type PackedCaptures = { offsets: Uint32Array; scopes: string[] }
 type Result = { blocks?: MarkdownBlock[]; chunks?: MarkdownCodeChunk[]; captures?: PackedCaptures | null; unsupported?: number[] }
@@ -13,7 +13,7 @@ type Operation =
   | { kind: 'highlight' | 'highlightChunks'; language: string }
   | { kind: 'highlightParts'; parts: readonly HighlightPart[] }
 type Job = { id: number; key: string; content: string; operation?: Operation; consumers: Set<Consumer> }
-let worker: Worker | undefined
+let worker: TuiWorker | undefined
 let counter = 0
 let active: Job | undefined
 const queue: Job[] = []
@@ -37,8 +37,8 @@ function dispatch() {
     active = job
     try {
       if (!worker) {
-        worker = new Worker(tuiWorkerUrl('tui/opentui/markdownBlocksWorker'), { type: 'module' })
-        ;(worker as unknown as { unref(): void }).unref()
+        worker = startWorker('tui/opentui/markdownBlocksWorker')
+        worker.unref()
         worker.onmessage = ({ data }: MessageEvent<Result & { id: number; error?: string }>) => {
           if (!active || active.id !== data.id) return
           const current = active

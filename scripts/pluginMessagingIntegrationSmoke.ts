@@ -26,11 +26,13 @@ mock.module('../lib/sessionRuntime', () => ({ ...runtime,
     steered.push(sessionIdentityKey(target)); return { delivered: true }
   },
 }))
-mock.module('../lib/sessionBackend', () => ({
+mock.module('../lib/sessionReads', () => ({
   listViewSessions: async (params: { provider: Session['provider']; providerInstanceId: string }) => {
     listCalls.push(params.providerInstanceId)
     return [{ sessionId: 'same', provider: params.provider, providerInstanceId: params.providerInstanceId, summary: 'Recipient', lastModified: Date.now() }]
   },
+}))
+mock.module('../lib/sessionBackend', () => ({
   streamViewSessionTurn: async (params: { provider: string; body: Record<string, unknown> }) => {
     assert.equal(params.provider, 'codex')
     assert.equal(params.body.providerInstanceId, 'personal')

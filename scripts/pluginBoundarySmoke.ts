@@ -133,5 +133,43 @@ for (const file of [...walk(path.join(root, 'tui/opentui')), ...walk(pluginsDir)
   }
 }
 
+// Memory. What a plugin loads, parses and caches is not the app's (docs/notes/plugin-architecture.md): its data comes from
+// `pluginService`, and its workers from `startWorker`. Take a file off a list when it moves; add one only for the reason given.
+const STARTS_THREADS = new Set([
+  'tui/opentui/workerProcess.ts', 'tui/opentui/transcriptWorkerProcess.ts', 'tui/opentui/selfTest.ts',
+  'lib/plugins/services/web.ts', 'lib/sqliteWorkerClient.ts',
+])
+for (const dir of ['app', 'lib', 'tui', 'plugins']) {
+  for (const file of walk(path.join(root, dir))) {
+    // Browser code: a Web Worker there is not the server's.
+    if (/(Smoke|Perf|Probe)\.tsx?$|\/(web|vendor)\//.test(file) || STARTS_THREADS.has(rel(file))) continue
+    if (/\bnew Worker\(/.test(readFileSync(file, 'utf8').replace(/^\s*(\/\/|\*).*$/gm, ''))) violations.push(`${rel(file)} starts a thread, whose heap counts as the app's: use startWorker (tui/opentui/workerProcess.ts)`)
+  }
+}
+/** The services that stay with the app, because each shares live state with a turn, a run or a timer in it. */
+const LIVE_SERVICES: Record<string, string> = {
+  'adaptiveUi/runtime': 'shapes seen by the behaviour host', 'advisor/panel': 'gates and answers under way', 'beads/service': 'starts turns and runs',
+  'chiefOfStaff/service': 'starts a coordinator run', 'conversations/service': 'hands a live conversation over', 'focus/service': 'holds notifications back',
+  'ide/service': 'opens an editor on this screen', 'modelRuns/service': 'runs under way', 'plan-review/service': 'sends turns', 'projects/native': 'follows its turns',
+  'proof/service': 'checks under way', 'schedules/service': 'the lease that fires them', 'schedules/engine': 'the lease that fires them', 'secondOpinion/service': 'reviews under way',
+}
+const HOSTED = [...readFileSync(path.join(root, 'lib/plugins/services/table.ts'), 'utf8').matchAll(/import\('\.\.\/\.\.\/([^']+)'\)/g)].map(match => `lib/${match[1]}`)
+assert(HOSTED.length >= 14, 'the table of plugin services was not read')
+const usedLive = new Set<string>()
+for (const file of [...walk(path.join(root, 'tui/opentui/shell')), ...walk(path.join(root, 'app/api'))]) {
+  if (/(Smoke|Perf)\.tsx?$/.test(file)) continue
+  const source = readFileSync(file, 'utf8')
+  for (const specifier of importsOf(file)) {
+    const target = resolve(file, specifier)
+    const targetRel = path.isAbsolute(target) ? rel(target) : target
+    if (HOSTED.includes(targetRel) && !new RegExp(`import type [^\\n]*${specifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(source)) deny(file, specifier, 'ask pluginService for it, or its data and imports become the app\'s')
+    const live = /^lib\/(.+\/(?:service|native|runtime|engine|panel))$/.exec(targetRel)?.[1]
+    if (live && live in LIVE_SERVICES) usedLive.add(live)
+    // lib/tui/service is the app's own.
+    else if (live && live !== 'tui/service' && !HOSTED.includes(targetRel) && file.includes('/shell/')) deny(file, specifier, 'a plugin service belongs in lib/plugins/services/table.ts, or in LIVE_SERVICES with its reason')
+  }
+}
+for (const name of Object.keys(LIVE_SERVICES)) if (!usedLive.has(name)) violations.push(`lib/${name} is not used by a shell any more: take it off LIVE_SERVICES`)
+
 assert.deepEqual(violations, [], `plugin boundaries:\n${violations.join('\n')}`)
 console.log(`plugin boundaries: PASS (${walk(pluginsDir).length} plugin files)`)

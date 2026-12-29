@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { actCompound, compoundTeamPlan, readCompound, readCompoundArtifact } from '@/lib/compound/service'
+import { pluginService } from '@/lib/plugins/services/web'
 import { STALE_ARTIFACT } from '@/lib/skillPacks/artifacts'
 import type { CeAction } from '@/lib/compound/types'
 
@@ -14,14 +14,14 @@ export async function GET(request: NextRequest) {
   if (!cwd) return NextResponse.json({ error: 'cwd is required' }, { status: 400 })
   try {
     const path = query.get('path'), team = query.get('team')
-    if (path) return NextResponse.json(await readCompoundArtifact(cwd, path))
-    if (team) return NextResponse.json(await compoundTeamPlan(cwd, team))
-    return NextResponse.json(await readCompound(cwd, query.get('session') ?? undefined))
+    if (path) return NextResponse.json(await pluginService('compound').readCompoundArtifact(cwd, path))
+    if (team) return NextResponse.json(await pluginService('compound').compoundTeamPlan(cwd, team))
+    return NextResponse.json(await pluginService('compound').readCompound(cwd, query.get('session') ?? undefined))
   } catch (error) { return failure(error, 500) }
 }
 
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null) as { cwd?: unknown; action?: CeAction } | null
   if (!body || typeof body.cwd !== 'string' || !body.cwd || typeof body.action?.action !== 'string') return NextResponse.json({ error: 'cwd and action are required' }, { status: 400 })
-  try { return NextResponse.json(await actCompound(body.cwd, body.action)) } catch (error) { return failure(error) }
+  try { return NextResponse.json(await pluginService('compound').actCompound(body.cwd, body.action)) } catch (error) { return failure(error) }
 }

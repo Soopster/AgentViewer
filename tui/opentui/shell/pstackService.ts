@@ -1,3 +1,4 @@
+import { pluginService } from '../pluginServices'
 import type { PluginPstackService } from '../../../lib/plugins/pstack'
 import { isRemoteAttached, remoteJson } from '../../../lib/tui/remote'
 
@@ -6,10 +7,10 @@ export const tuiPstack: PluginPstackService = {
   async read(cwd, signal) {
     signal?.throwIfAborted()
     if (isRemoteAttached()) return remoteJson(`/api/pstack?cwd=${encodeURIComponent(cwd)}`)
-    return (await import('../../../lib/pstack/service')).readPstack(cwd)
+    return pluginService('pstack').readPstack(cwd)
   },
   async saveRole(cwd, role, line) {
     if (isRemoteAttached()) return remoteJson('/api/pstack', { method: 'POST', body: JSON.stringify({ cwd, role, line }) })
-    return (await import('../../../lib/pstack/service')).savePstackRole(cwd, role, line)
+    return pluginService('pstack').savePstackRole(cwd, role, line)
   },
 }

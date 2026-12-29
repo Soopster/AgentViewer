@@ -13,7 +13,7 @@ import { diffRowAt, type DiffGeometry } from './geometry'
 export function useDiffSeen(rows: readonly SeenDiffRow[], geometry: DiffGeometry, top: number, viewportHeight: number, repoCwd: string | null | undefined, shown: boolean): void {
   const visible = useWindowVisible()
   const groups = useMemo(() => {
-    if (!shown || !visible || !repoCwd || geometry.rows.length === 0 || rows.length === 0) return []
+    if (!shown || !visible || !repoCwd || geometry.length === 0 || rows.length === 0) return []
     return addedLinesOfRows(rows.slice(diffRowAt(geometry, top), diffRowAt(geometry, top + Math.max(1, viewportHeight) - 1) + 1))
   }, [geometry, repoCwd, rows, shown, top, viewportHeight, visible])
   useCodeSeenGroups(groups, groups.length > 0, repoCwd)

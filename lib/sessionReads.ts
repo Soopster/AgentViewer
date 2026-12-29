@@ -42,6 +42,7 @@ import type {
 import type { ListFreshness, MessageListParams, SessionMessageWindow } from './adapters/types'
 import { getSessionAdapter, unsupported } from './adapters/registry'
 import { getLoadedProviderRuntime } from './extensions/providers/registry'
+import { pickMessages } from './plugins/planReview'
 import { delegateForInfo, delegateForMessages } from './sessionReadDelegate'
 import { PROVIDER_MANAGED_PERMISSION_OPTIONS } from './adapters/shared'
 import { getConfiguredProvider } from './providerState'
@@ -503,7 +504,10 @@ async function listViewSessionMessageWindowImpl(sessionId: string, params: Messa
   const provider = await resolveProvider(providerOverride)
   const delegate = delegateForMessages(provider, params, !!getLoadedProviderRuntime(provider))
   if (delegate) return delegate.readMessageWindow(sessionId, params, provider, providerInstanceId ?? chosenInstanceId(provider))
-  const read = () => readMessageWindow(provider, sessionId, params)
+  const read = async () => {
+    const window = await readMessageWindow(provider, sessionId, params)
+    return params.only ? { ...window, messages: pickMessages(window.messages, params.only) } : window
+  }
   return providerInstanceId ? withProviderInstance(providerInstanceId, provider, read) : withSessionInstance(provider, sessionId, read)
 }
 

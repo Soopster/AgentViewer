@@ -1,17 +1,25 @@
 // A picture at the size it is shown. Decoded whole, a screenshot is 8MB and a 4K one 33MB, for as long
 // as its card is on screen, to fill twelve rows.
 import { imageInfo, NativeImage } from '@opentui/core'
+import { readFileSync } from 'node:fs'
 import { thumbnailElsewhere } from './bulkReadClient'
+import { discardPartsFile } from './deliveryFile'
+import { imagePlace } from './sourceImages'
 
-export type ThumbnailRequest = { bytes: Uint8Array; width: number; height: number }
+type Size = { width: number; height: number }
+/** The renderer that will draw it. For a picture that belongs to none it keeps a second copy of the pixels. */
+type Owner = { owner?: NonNullable<Parameters<typeof NativeImage.decode>[1]>['owner'] }
+export type ThumbnailRequest = Size & ({ bytes: Uint8Array } | { file: string })
 export type Thumbnail = { data: Uint8Array; width: number; height: number }
 
+/** A larger file goes to the helper process unread. */
+const READ_HERE_BYTES = 128 * 1024
 /** Decoded, 2MB. Anything larger is decoded in the helper process. */
 const DECODED_HERE_PIXELS = 512 * 1024
 
 /** `width` and `height` are the most it may take, in pixels. It keeps its shape and is never enlarged. */
-function shrink({ bytes, width, height }: ThumbnailRequest): NativeImage {
-  const image = NativeImage.decode(bytes)
+function shrink({ width, height, ...from }: ThumbnailRequest, options: Owner = {}): NativeImage {
+  const image = NativeImage.decode('file' in from ? readFileSync(from.file) : from.bytes, options)
   const scale = Math.min(width / image.width, height / image.height)
   if (scale >= 1) return image
   try {
@@ -29,11 +37,22 @@ export function makeThumbnail(request: ThumbnailRequest): Thumbnail {
 }
 
 /** The caller disposes it. Rejects for a picture that cannot be read. */
-export async function loadThumbnail(request: ThumbnailRequest): Promise<NativeImage> {
+export async function loadThumbnail(sources: string[], index: number, size: Size, options: Owner = {}): Promise<NativeImage> {
+  const shown = (made: Thumbnail) => NativeImage.fromRgba(made.data, made.width, made.height, made.width * 4, options)
+  const place = imagePlace(sources, index)
+  if (place && place.part.size > READ_HERE_BYTES) {
+    const file = place.file.copyOut(place.part)
+    try {
+      const made = await thumbnailElsewhere({ ...size, file })
+      return made ? shown(made) : shrink({ ...size, file }, options)
+    } finally { discardPartsFile(file) }
+  }
+  const source = place ? '' : sources[index]!
+  const request = { ...size, bytes: place ? place.file.read(place.part) : Buffer.from(source.slice(source.indexOf(',') + 1), 'base64') }
   const { width, height } = imageInfo(request.bytes)
   if (width * height > DECODED_HERE_PIXELS) {
     const made = await thumbnailElsewhere(request)
-    if (made) return NativeImage.fromRgba(made.data, made.width, made.height)
+    if (made) return shown(made)
   }
-  return shrink(request)
+  return shrink(request, options)
 }

@@ -3,6 +3,7 @@
 // render only the rows on show, so OpenTUI's scrollbox bar has nothing to
 // measure. One column, a cell per visible row; a press on the track jumps there.
 import { useRef } from 'react'
+import { SpanText } from '../../SpanText'
 import type { BoxRenderable, MouseEvent } from '@opentui/core'
 import type { TuiThemePalette } from '../../../theme'
 
@@ -48,21 +49,19 @@ export function ListScrollbar({ id, total, rows, start, theme, onJump, draggable
           grab.current = Math.floor(thumbSize / 2)
           seek(event, grab.current)
         }
-      } : undefined}
+      } : (event) => {
+        event.stopPropagation()
+        const cell = event.y - (track.current?.y ?? 0)
+        if (event.button === 0) onJump(Math.round((cell / Math.max(rows - 1, 1)) * maxStart))
+      }}
       onMouseDrag={draggable ? (event) => { if (grab.current !== null) seek(event, grab.current) } : undefined}
       onMouseUp={draggable ? () => { grab.current = null } : undefined}>
-      {Array.from({ length: rows }, (_, cell) => {
-        const inThumb = cell >= thumb.from && cell < thumb.to
-        return (
-          <box key={cell} height={1} width={1}
-            onMouseDown={draggable ? undefined : (event: { button?: number; stopPropagation?: () => void }) => {
-              event.stopPropagation?.()
-              if ((event.button ?? 0) === 0) onJump(Math.round((cell / Math.max(rows - 1, 1)) * maxStart))
-            }}>
-            <text fg={inThumb ? draggable ? theme.cyan : theme.muted : theme.border} wrapMode="none" selectable={false}>{inThumb ? '█' : '│'}</text>
-          </box>
-        )
-      })}
+      {/* One text for the track, not two elements for each of its rows. */}
+      <SpanText fg={theme.border} width={1} height={rows} selectable={false}>
+        {'│\n'.repeat(thumb.from)}
+        <span fg={draggable ? theme.cyan : theme.muted}>{Array(thumbSize).fill('█').join('\n')}</span>
+        {'\n│'.repeat(rows - thumb.to)}
+      </SpanText>
     </box>
   )
 }

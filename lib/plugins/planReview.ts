@@ -1,5 +1,6 @@
 /** Shared Plan Review contract. No renderer or provider runtime dependencies. */
 import type { SessionIdentity } from '../sessionIdentity'
+import type { MessagePick } from '../adapters/types'
 import type { SessionMessage } from '../types'
 export type PlanTarget = SessionIdentity & { provider: NonNullable<SessionIdentity['provider']> }
 export type PlanSource = { kind: 'message' | 'file' | 'native'; target: PlanTarget; messageId?: string; path?: string; automatic?: boolean; permissionId?: string; permissionToken?: string }
@@ -42,6 +43,7 @@ export function explicitPlan(message: SessionMessage): string | null {
   if (message.type !== 'assistant' || message.ephemeral) return null
   const text = messageText(message)
   if (message.planArtifact) return text.replace(/^## Plan\s*\n/, '').trim() || null
+  if (!text.includes('<proposed_plan>')) return null
   let fence: { char: string; length: number } | null = null, body: string[] | null = null, result: string | null = null
   for (const line of text.split('\n')) {
     if (!fence && !body) {
@@ -62,6 +64,16 @@ export function explicitPlan(message: SessionMessage): string | null {
     }
   }
   return result
+}
+
+/** MessageListParams.only */
+export function pickMessages(messages: SessionMessage[], only: MessagePick | undefined): SessionMessage[] {
+  if (!only) return messages
+  if (only === 'plans') return messages.filter(explicitPlan)
+  if (only === 'text') return messages.filter(message => messageText(message).trim())
+  if (only === 'said') return messages.filter(message => message.type === 'assistant' && messageText(message).trim())
+  if ('said' in only) return messages.filter(message => message.type === 'assistant' && message.uuid === only.said)
+  return messages.filter(message => message.type === 'user' && messageText(message).includes(only.sent))
 }
 
 export function makePlanAnchor(text: string, start: number, end: number): PlanAnchor {

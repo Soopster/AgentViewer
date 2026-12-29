@@ -1,8 +1,9 @@
-/** Bound retained highlight data by estimated bytes, including empty-entry bookkeeping. */
+/** Bound retained highlight data by estimated bytes, including empty-entry bookkeeping. An entry over `budget` is refused. */
 export class DiffHighlightCache<T> {
   private entries = new Map<string, { value: T; bytes: number }>()
   bytes = 0
-  constructor(readonly budget = 8 * 1024 * 1024) {}
+  /** `idleBudget`: what entries the caller no longer shows may keep. */
+  constructor(readonly budget = 8 * 1024 * 1024, readonly idleBudget = budget) {}
   get size() { return this.entries.size }
   peek(key: string): T | undefined { return this.entries.get(key)?.value }
   get(key: string): T | undefined {
@@ -17,12 +18,18 @@ export class DiffHighlightCache<T> {
     if (previous) { this.bytes -= previous.bytes; this.entries.delete(key) }
     if (bytes > this.budget) return false
     this.entries.set(key, { value, bytes }); this.bytes += bytes
-    while (this.bytes > this.budget) {
-      const oldest = this.entries.entries().next().value!
-      this.entries.delete(oldest[0]); this.bytes -= oldest[1].bytes
-    }
+    this.trim(this.budget)
     return true
   }
+  private trim(limit: number, shown?: ReadonlySet<string>) {
+    for (const [key, entry] of this.entries) {
+      if (this.bytes <= limit) return
+      if (shown?.has(key)) continue
+      this.entries.delete(key); this.bytes -= entry.bytes
+    }
+  }
+  /** Let go of the oldest entries that are not shown, down to the idle budget. */
+  release(shown: ReadonlySet<string>) { this.trim(this.idleBudget, shown) }
   clear() { this.entries.clear(); this.bytes = 0 }
 }
 

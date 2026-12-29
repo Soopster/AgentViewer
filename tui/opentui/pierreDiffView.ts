@@ -1,4 +1,5 @@
 import { DiffHighlightCache, estimateHighlightBytes } from './diffHighlightCache'
+import { diffViewOf } from './diffViewOf'
 import { diffContextGap, type DiffContextGap } from './gitDiffContext'
 import { createHash } from 'node:crypto'
 import type { FileDiffMetadata } from '@pierre/diffs'
@@ -369,7 +370,97 @@ function buildFileSplitRows(
   return rows
 }
 
+// ─── Stacked row builder (per file) ──────────────────────────────────────────
+
+function buildFileStackRows(
+  file: FileDiffMetadata,
+  fileHighlights: TuiFileHighlights | undefined,
+  appearance: 'dark' | 'light',
+  keys: string,
+  fileIndex: number,
+  expandableContext: boolean,
+): TuiPierreDiffRow[] {
+  const rows: TuiPierreDiffRow[] = []
+  for (const [hunkIndex, hunk] of file.hunks.entries()) {
+    if (hunk.collapsedBefore > 0) {
+      rows.push({
+        key: `${keys}:file:${fileIndex}:hunk:${hunkIndex}:collapsed`,
+        tone: 'meta',
+        text: `... ${hunk.collapsedBefore} unchanged line${hunk.collapsedBefore === 1 ? '' : 's'}`,
+        contextGap: expandableContext ? diffContextGap(file, diffDisplayPath(file), hunkIndex, 'before') : undefined,
+      })
+    }
+    rows.push({
+      key: `${keys}:file:${fileIndex}:hunk:${hunkIndex}:header`,
+      tone: 'hunk',
+      text: cleanDiffLineText(
+        hunk.hunkSpecs ??
+          `@@ -${hunk.deletionStart},${hunk.deletionCount} +${hunk.additionStart},${hunk.additionCount} @@${hunk.hunkContext ? ` ${hunk.hunkContext}` : ''}`,
+      ),
+    })
+
+    let oldLine = hunk.deletionStart
+    let newLine = hunk.additionStart
+
+    for (const [contentIndex, content] of hunk.hunkContent.entries()) {
+      if (content.type === 'context') {
+        for (let lineIndex = 0; lineIndex < content.lines; lineIndex++) {
+          const rawText =
+            file.additionLines[content.additionLineIndex + lineIndex] ??
+            file.deletionLines[content.deletionLineIndex + lineIndex] ??
+            ''
+          const hastNode =
+            fileHighlights?.additionLines[content.additionLineIndex + lineIndex]
+          const spans = hastNode ? flattenHastLine(hastNode, appearance) : undefined
+          rows.push({
+            key: `${keys}:file:${fileIndex}:hunk:${hunkIndex}:ctx:${contentIndex}:${lineIndex}`,
+            tone: 'context',
+            text: cleanDiffLineText(rawText),
+            spans: spans?.length ? spans : undefined,
+            oldLine: oldLine++,
+            newLine: newLine++,
+            indicator: ' ',
+          })
+        }
+      } else {
+        for (let lineIndex = 0; lineIndex < content.deletions; lineIndex++) {
+          const rawText = file.deletionLines[content.deletionLineIndex + lineIndex] ?? ''
+          const hastNode =
+            fileHighlights?.deletionLines[content.deletionLineIndex + lineIndex]
+          const spans = hastNode ? flattenHastLine(hastNode, appearance, appearance === 'dark' ? '#71343b' : '#ffc1c0') : undefined
+          rows.push({
+            key: `${keys}:file:${fileIndex}:hunk:${hunkIndex}:del:${contentIndex}:${lineIndex}`,
+            tone: 'deletion',
+            text: cleanDiffLineText(rawText),
+            spans: spans?.length ? spans : undefined,
+            oldLine: oldLine++,
+            indicator: '-',
+          })
+        }
+        for (let lineIndex = 0; lineIndex < content.additions; lineIndex++) {
+          const rawText = file.additionLines[content.additionLineIndex + lineIndex] ?? ''
+          const hastNode =
+            fileHighlights?.additionLines[content.additionLineIndex + lineIndex]
+          const spans = hastNode ? flattenHastLine(hastNode, appearance, appearance === 'dark' ? '#275d3b' : '#a9edbd') : undefined
+          rows.push({
+            key: `${keys}:file:${fileIndex}:hunk:${hunkIndex}:add:${contentIndex}:${lineIndex}`,
+            tone: 'addition',
+            text: cleanDiffLineText(rawText),
+            spans: spans?.length ? spans : undefined,
+            newLine: newLine++,
+            indicator: '+',
+          })
+        }
+      }
+    }
+  }
+  return rows
+}
+
 // ─── Main builder ─────────────────────────────────────────────────────────────
+
+/** Row keys are React keys, one per row: a short stand-in for the document's own key, which can hold a whole path. */
+const rowKeyPrefix = (cacheKey: string) => createHash('sha256').update(cacheKey).digest('base64url').slice(0, 8)
 
 export function buildPierreDiffView(
   diffText: string,
@@ -379,152 +470,55 @@ export function buildPierreDiffView(
   includeTree = true,
   expandableContext = false,
 ): TuiPierreDiffView | null {
-  const rows: TuiPierreDiffRow[] = []
-  const splitRows: TuiPierreSplitRow[] = []
+  const keys = rowKeyPrefix(cacheKey)
   try {
     const parsed = parsePatchFiles(diffText, { cacheKeyPrefix: cacheKey })
     const files = parsed.flatMap((patch) => patch.files)
-    if (files.length === 0) return buildFallbackDiffView(diffText, cacheKey)
+    if (files.length === 0) return buildFallbackDiffView(diffText, keys)
 
     const patches = new Map<string, string>()
     const sections = diffText.split(/(?=^diff --git )/m).filter(section => section.startsWith('diff --git '))
     if (sections.length === files.length) files.forEach((file, index) => patches.set(diffDisplayPath(file), sections[index]!))
     const orderedFiles = orderDiffFiles(files)
-    if (includeTree && orderedFiles.length > 1) {
-      const summaryRow: TuiPierreDiffRow = {
-        key: `${cacheKey}:tree:summary`,
-        tone: 'meta',
-        text: `${orderedFiles.length} files changed`,
-      }
-      rows.push(summaryRow)
-      splitRows.push(summaryRow)
-      for (const [index, path] of diffTreePaths(orderedFiles).entries()) {
-        const treeRow: TuiPierreDiffRow = {
-          key: `${cacheKey}:tree:${index}`,
-          tone: 'tree',
-          filePath: path,
-          text: treePathLabel(path, index, orderedFiles.length),
-        }
-        rows.push(treeRow)
-        splitRows.push(treeRow)
-      }
-    }
-
-    // A blank row separates one file's hunks from the next file's header. A
-    // file with no hunks (binary, empty, mode-only) is a header alone, and a
-    // run of those is a list — a blank row after each doubled its length.
-    let previousFileHadBody = true
-    for (const [fileIndex, file] of orderedFiles.entries()) {
-      const rowStart = rows.length
-      const splitStart = splitRows.length
-      const filePath = diffDisplayPath(file)
-      const fileHighlights = highlights?.get(filePath)
-
-      if (fileIndex > 0 ? previousFileHadBody : rows.length > 0) {
-        const spacer: TuiPierreDiffRow = { key: `${cacheKey}:spacer:${fileIndex}`, tone: 'meta', text: '' }
-        rows.push(spacer)
-        splitRows.push(spacer)
-      }
-      const fileRow: TuiPierreDiffRow = {
-        key: `${cacheKey}:file:${fileIndex}`,
-        tone: 'file',
-        text: diffFileLabel(file),
-      }
-      const fileRowIndex = rows.length
-      rows.push(fileRow)
-      splitRows.push(fileRow)
-
-      // Append split rows for this file
-      splitRows.push(...buildFileSplitRows(file, fileHighlights, appearance, cacheKey, fileIndex, expandableContext))
-
-      for (const [hunkIndex, hunk] of file.hunks.entries()) {
-        if (hunk.collapsedBefore > 0) {
-          rows.push({
-            key: `${cacheKey}:file:${fileIndex}:hunk:${hunkIndex}:collapsed`,
-            tone: 'meta',
-            text: `... ${hunk.collapsedBefore} unchanged line${hunk.collapsedBefore === 1 ? '' : 's'}`,
-        contextGap: expandableContext ? diffContextGap(file, diffDisplayPath(file), hunkIndex, 'before') : undefined,
-          })
-        }
-        rows.push({
-          key: `${cacheKey}:file:${fileIndex}:hunk:${hunkIndex}:header`,
-          tone: 'hunk',
-          text: cleanDiffLineText(
-            hunk.hunkSpecs ??
-              `@@ -${hunk.deletionStart},${hunk.deletionCount} +${hunk.additionStart},${hunk.additionCount} @@${hunk.hunkContext ? ` ${hunk.hunkContext}` : ''}`,
-          ),
-        })
-
-        let oldLine = hunk.deletionStart
-        let newLine = hunk.additionStart
-
-        for (const [contentIndex, content] of hunk.hunkContent.entries()) {
-          if (content.type === 'context') {
-            for (let lineIndex = 0; lineIndex < content.lines; lineIndex++) {
-              const rawText =
-                file.additionLines[content.additionLineIndex + lineIndex] ??
-                file.deletionLines[content.deletionLineIndex + lineIndex] ??
-                ''
-              const hastNode =
-                fileHighlights?.additionLines[content.additionLineIndex + lineIndex]
-              const spans = hastNode ? flattenHastLine(hastNode, appearance) : undefined
-              rows.push({
-                key: `${cacheKey}:file:${fileIndex}:hunk:${hunkIndex}:ctx:${contentIndex}:${lineIndex}`,
-                tone: 'context',
-                text: cleanDiffLineText(rawText),
-                spans: spans?.length ? spans : undefined,
-                oldLine: oldLine++,
-                newLine: newLine++,
-                indicator: ' ',
-              })
-            }
-          } else {
-            for (let lineIndex = 0; lineIndex < content.deletions; lineIndex++) {
-              const rawText = file.deletionLines[content.deletionLineIndex + lineIndex] ?? ''
-              const hastNode =
-                fileHighlights?.deletionLines[content.deletionLineIndex + lineIndex]
-              const spans = hastNode ? flattenHastLine(hastNode, appearance, appearance === 'dark' ? '#71343b' : '#ffc1c0') : undefined
-              rows.push({
-                key: `${cacheKey}:file:${fileIndex}:hunk:${hunkIndex}:del:${contentIndex}:${lineIndex}`,
-                tone: 'deletion',
-                text: cleanDiffLineText(rawText),
-                spans: spans?.length ? spans : undefined,
-                oldLine: oldLine++,
-                indicator: '-',
-              })
-            }
-            for (let lineIndex = 0; lineIndex < content.additions; lineIndex++) {
-              const rawText = file.additionLines[content.additionLineIndex + lineIndex] ?? ''
-              const hastNode =
-                fileHighlights?.additionLines[content.additionLineIndex + lineIndex]
-              const spans = hastNode ? flattenHastLine(hastNode, appearance, appearance === 'dark' ? '#275d3b' : '#a9edbd') : undefined
-              rows.push({
-                key: `${cacheKey}:file:${fileIndex}:hunk:${hunkIndex}:add:${contentIndex}:${lineIndex}`,
-                tone: 'addition',
-                text: cleanDiffLineText(rawText),
-                spans: spans?.length ? spans : undefined,
-                newLine: newLine++,
-                indicator: '+',
-              })
-            }
-          }
-        }
-      }
-      const trailingGap = expandableContext ? diffContextGap(file, filePath, file.hunks.length - 1, 'after') : undefined
-      if (trailingGap) {
-        const marker: TuiPierreDiffRow = { key: `${trailingGap.id}:marker`, tone: 'meta', text: '', contextGap: trailingGap }
-        rows.push(marker)
-        splitRows.push(marker)
-      }
-      for (let index = rowStart; index < rows.length; index++) rows[index]!.filePath = filePath
-      for (let index = splitStart; index < splitRows.length; index++) splitRows[index]!.filePath = filePath
-      previousFileHadBody = rows.length > fileRowIndex + 1
-    }
-
-    return rows.length > 0 ? { rows, splitRows, files: orderedFiles, patches } : null
+    const layout = <Row extends TuiPierreDiffRow | TuiPierreSplitRow>(fileRows: (file: FileDiffMetadata, highlights: TuiFileHighlights | undefined, fileIndex: number) => Row[]) =>
+      layoutFiles(orderedFiles, keys, includeTree, expandableContext, (file, fileIndex) => fileRows(file, highlights?.get(diffDisplayPath(file)), fileIndex))
+    // A patch that parses but cannot be laid out still shows as plain text.
+    const orPlain = <T,>(build: () => T, plain: (view: TuiPierreDiffView | null) => T) => () => { try { return build() } catch { return plain(buildFallbackDiffView(diffText, keys)) } }
+    return diffViewOf({ files: orderedFiles, patches },
+      orPlain(() => layout((file, fileHighlights, fileIndex) => buildFileStackRows(file, fileHighlights, appearance, keys, fileIndex, expandableContext)), view => view?.rows ?? []),
+      orPlain(() => layout((file, fileHighlights, fileIndex) => buildFileSplitRows(file, fileHighlights, appearance, keys, fileIndex, expandableContext)), view => view?.splitRows ?? []))
   } catch {
-    return buildFallbackDiffView(diffText, cacheKey)
+    return buildFallbackDiffView(diffText, keys)
   }
+}
+
+/** The parts both layouts share: the file list, each file's header, the gap after its last hunk, and a blank row between files. */
+function layoutFiles<Row extends TuiPierreDiffRow | TuiPierreSplitRow>(files: FileDiffMetadata[], keys: string, includeTree: boolean, expandableContext: boolean, fileRows: (file: FileDiffMetadata, fileIndex: number) => Row[]): Row[] {
+  const rows: Row[] = []
+  const add = (row: TuiPierreDiffRow) => { rows.push(row as Row) }
+  if (includeTree && files.length > 1) {
+    add({ key: `${keys}:tree:summary`, tone: 'meta', text: `${files.length} files changed` })
+    for (const [index, path] of diffTreePaths(files).entries()) {
+      add({ key: `${keys}:tree:${index}`, tone: 'tree', filePath: path, text: treePathLabel(path, index, files.length) })
+    }
+  }
+  // A blank row separates one file's hunks from the next file's header. A
+  // file with no hunks (binary, empty, mode-only) is a header alone, and a
+  // run of those is a list — a blank row after each doubled its length.
+  let previousFileHadBody = true
+  for (const [fileIndex, file] of files.entries()) {
+    const filePath = diffDisplayPath(file)
+    const start = rows.length
+    if (fileIndex > 0 ? previousFileHadBody : rows.length > 0) add({ key: `${keys}:spacer:${fileIndex}`, tone: 'meta', text: '' })
+    const header = rows.length
+    add({ key: `${keys}:file:${fileIndex}`, tone: 'file', text: diffFileLabel(file) })
+    for (const row of fileRows(file, fileIndex)) rows.push(row)
+    const trailingGap = expandableContext ? diffContextGap(file, filePath, file.hunks.length - 1, 'after') : undefined
+    if (trailingGap) add({ key: `${trailingGap.id}:marker`, tone: 'meta', text: '', contextGap: trailingGap })
+    for (let index = start; index < rows.length; index++) rows[index]!.filePath = filePath
+    previousFileHadBody = rows.length > header + 1
+  }
+  return rows
 }
 
 // ─── Fallback (raw text diff coloring) ───────────────────────────────────────

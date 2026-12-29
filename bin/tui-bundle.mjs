@@ -69,6 +69,13 @@ export function tuiEngineEnv(entrypoint, bunLauncher) {
 
 /** Removes replaced bundles. One a window is still running keeps its files: it loads parts of itself on demand. */
 export function pruneBundles(root = TUI_BUNDLES, keep = 1) {
+  // What a build that was interrupted left.
+  try {
+    for (const name of readdirSync(root)) {
+      const builder = /^\d+\.(\d+)\.tmp$/.exec(name)?.[1]
+      if (builder && !isRunning(Number(builder))) rmSync(path.join(root, name), { recursive: true, force: true })
+    }
+  } catch { /* Nothing was built here, or another launch is removing it. */ }
   for (const name of bundles(root).slice(keep)) {
     const bundle = path.join(root, name)
     try {
@@ -84,8 +91,6 @@ export function noteBundleUse(entrypoint, pid) {
   try { writeFileSync(path.join(bundleOf(entrypoint), `run-${pid}`), '') } catch { /* Only pruning reads it. */ }
 }
 
-/** Set for the look after a build: a bundle that is out of date again already is not worth another. */
-const BUILT = 'BRUMBY_TUI_BUNDLE_BUILT'
 const BUILD_MS = 180_000
 /** After a failed build, launches run the source for this long before one waits again. */
 const RETRY_MS = 60 * 60_000
@@ -101,8 +106,19 @@ export function oldBunWarning(version) {
   return difference < 0 ? `Bun ${version.trim()} leaks memory while Brumby runs. Bun ${FIRST_BUN.join('.')} and later do not: bun upgrade` : null
 }
 
+/** The newest complete bundle and what it runs, current or not. */
+function lastBundle(root) {
+  const newest = bundles(root)[0]
+  if (!newest) return null
+  const bundle = path.join(root, newest)
+  try {
+    const { root: builtIn, executable } = engineOf(bundle)
+    // Its paths are absolute: in a copied checkout they are still the original's, whose app it would run.
+    return builtIn === packageRoot ? { bundle, entrypoint: path.join(bundle, executable ?? path.join('tui', 'opentui', 'main.js')) } : null
+  } catch { return null }
+}
+
 function build(bunLauncher, env, root) {
-  if (env[BUILT]) return false
   const failed = path.join(root, 'failed')
   try { if (Date.now() - statSync(failed).mtimeMs < RETRY_MS) return false } catch { /* It has not. */ }
   const warning = oldBunWarning(spawnSync(bunLauncher.command, [...bunLauncher.args, '--version'], { encoding: 'utf8', windowsHide: true }).stdout)
@@ -112,6 +128,11 @@ function build(bunLauncher, env, root) {
     stdio: 'ignore', windowsHide: true, timeout: BUILD_MS, env: { ...env, NODE_ENV: undefined },
   })
   let { status, signal } = run()
+  // Somebody is at work on the source, and would outrun the next build too.
+  if (status === EDITED_STATUS && lastBundle(root)) {
+    console.error('Brumby changed while it was being prepared: starting the version prepared before that.')
+    return true
+  }
   if (status === EDITED_STATUS) ({ status, signal } = run())
   if (signal === 'SIGINT') process.exit(130)
   try {
@@ -127,14 +148,7 @@ function build(bunLauncher, env, root) {
  */
 export function tuiEntrypoint(bunLauncher, env = process.env, root = TUI_BUNDLES) {
   if (env.BRUMBY_TUI_BUNDLE === '0' || env.BRUMBY_TUI_REACT_DEV === '1') return SOURCE
-  const newest = bundles(root)[0]
-  if (newest && isCurrentBundle(path.join(root, newest))) {
-    const bundle = path.join(root, newest)
-    try {
-      const { root: builtIn, executable } = engineOf(bundle)
-      // Its paths are absolute: in a copied checkout they are still the original's, whose app it would run.
-      if (builtIn === packageRoot) return path.join(bundle, executable ?? path.join('tui', 'opentui', 'main.js'))
-    } catch { /* Built again. */ }
-  }
-  return build(bunLauncher, env, root) ? tuiEntrypoint(bunLauncher, { ...env, [BUILT]: '1' }, root) : SOURCE
+  const newest = lastBundle(root)
+  if (newest && isCurrentBundle(newest.bundle)) return newest.entrypoint
+  return build(bunLauncher, env, root) ? lastBundle(root)?.entrypoint ?? SOURCE : SOURCE
 }

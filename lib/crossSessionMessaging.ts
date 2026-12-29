@@ -11,6 +11,7 @@
 import { sessionIdentityKey } from './sessionIdentity'
 import { randomUUID } from 'node:crypto'
 import type { Session } from './types'
+import { listRecentSessions } from './recentSessions'
 import { getRunningSessionInfo, interruptRunningSession, listRunningSessionRefs, steerRunningSessionIdempotent } from './sessionRuntime'
 
 import { resolveAddressableSession, type AddressableSession, type SendCrossSessionMessageResult } from './crossSessionMessagingTypes'
@@ -18,7 +19,6 @@ export type { AddressableSession, SendCrossSessionMessageResult } from './crossS
 export { resolveAddressableSession } from './crossSessionMessagingTypes'
 
 const RECENT_WINDOW_MS = 6 * 60 * 60 * 1000
-const MAX_PER_INSTANCE = 30
 const MAX_LISTED = 30
 const MAX_MESSAGE_CHARS = 20_000
 const RATE_WINDOW_MS = 60_000
@@ -57,24 +57,10 @@ export function addressableSessionName(session: Pick<Session, 'sessionId' | 'cus
   return `${baseName(session)}-${shortId(session.sessionId)}`
 }
 
-async function listRecentSessions(): Promise<Session[]> {
-  // Keep this import lazy: Claude's integrated MCP server imports this module
-  // while sessionBackend itself is still wiring claudePool. A static import
-  // here would create a provider-startup cycle.
-  const { listViewSessions } = await import('./sessionBackend')
-  const { listProviderInstances } = await import('./providerInstances')
-  // The built-in ACP transports mirror native sessions; match the unified catalog's discovery policy.
-  const instances = (await listProviderInstances()).filter(instance => instance.provider !== 'claude-acp' && instance.provider !== 'codex-acp')
-  const results = await Promise.allSettled(instances.map(instance => (
-    listViewSessions({ provider: instance.provider, providerInstanceId: instance.id, limit: MAX_PER_INSTANCE, offset: 0 })
-  )))
-  return results.flatMap((result, index) => result.status === 'fulfilled' ? result.value.map(session => ({ ...session, provider: instances[index].provider, providerInstanceId: instances[index].id })) : [])
-}
-
-/** Running turns first, followed by sessions active in the last six hours. */
-export async function listAddressableSessions(excludeSessionId?: string): Promise<AddressableSession[]> {
+/** Running turns first, followed by sessions active in the last six hours. The terminal reads `recent` out of its own process. */
+export async function listAddressableSessions(excludeSessionId?: string, readRecent: () => Promise<Session[]> = listRecentSessions): Promise<AddressableSession[]> {
   const runningByAddress = new Map(listRunningSessionRefs().map(ref => [sessionIdentityKey(ref), ref]))
-  const recent = await listRecentSessions()
+  const recent = await readRecent()
   const byAddress = new Map<string, AddressableSession>()
   const cutoff = Date.now() - RECENT_WINDOW_MS
 

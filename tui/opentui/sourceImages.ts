@@ -5,16 +5,17 @@
 // carries the bytes once, beside the rows; the renderer files them in its page store and puts a
 // getter where the text was, so whatever draws, exports or clones an image still finds it.
 import type { TuiTranscriptCard } from '../format'
+import { isFilePart, type DeliveryFile, type FilePart, type PartBytes } from './deliveryFile'
 import type { SourcePagePool } from './transcriptSourceStore'
 
 export type SourceImages = {
-  data: Uint8Array[]
+  data: PartBytes[]
   /** Images whose text is not plain base64, kept as they were written. */
   verbatim: number[]
   /** Rows holding a marker, by the array they are in. */
   rows: { rawMessages: number[]; threadedMessages: number[]; transcriptCards: number[] }
 }
-type Rows = { rawMessages: unknown[]; threadedMessages: unknown[]; transcriptCards: TuiTranscriptCard[]; images?: SourceImages }
+type Rows = { rawMessages: unknown[]; threadedMessages: unknown[]; transcriptCards: TuiTranscriptCard[]; images?: SourceImages; partsFile?: string | DeliveryFile }
 
 const MIN_CHARS = 4096
 const MARK = '\0image:'
@@ -96,19 +97,24 @@ export function setImagesAside<T extends Rows>(delivery: T): T {
 }
 
 /** Outside installImages, whose scope would keep the bytes it has just filed. */
-function pageText(page: { data: number | Uint8Array; pool?: SourcePagePool }, encoding: 'utf8' | 'base64') {
+function pageText(page: { data: number | PartBytes; pool?: { read(data: number | PartBytes): Uint8Array } }, encoding: 'utf8' | 'base64') {
   return () => {
     const bytes = page.pool ? page.pool.read(page.data) : page.data as Uint8Array
     return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString(encoding)
   }
 }
 
+type Place = { part: FilePart; file: DeliveryFile }
+const places = new WeakMap<string[], Map<number, Place>>()
+/** Where a card's picture is on disk, for whatever can use it from there: as text it is in memory several times over. */
+export const imagePlace = (sources: string[], index: number): Place | undefined => places.get(sources)?.get(index)
+
 /** Puts a getter in place of each marker, over bytes filed in `pool`, or left where they are without one. */
 export function installImages(delivery: Rows, pool?: SourcePagePool): void {
   const { images } = delivery
   if (!images) return
   const read = images.data.map((bytes, id) => pageText(
-    pool?.install('image', bytes, false) ?? { data: bytes }, images.verbatim.includes(id) ? 'utf8' : 'base64'))
+    isFilePart(bytes) ? { data: bytes, pool: delivery.partsFile as DeliveryFile } : pool?.install('image', bytes, false) ?? { data: bytes }, images.verbatim.includes(id) ? 'utf8' : 'base64'))
   const lazy = (target: object, key: string | number, prefix: string, id: number) => Object.defineProperty(target, key, {
     enumerable: true, configurable: true,
     get: () => prefix + read[id]!(),
@@ -128,7 +134,11 @@ export function installImages(delivery: Rows, pool?: SourcePagePool): void {
     const urls = delivery.transcriptCards[row]!.images!
     urls.forEach((url, i) => {
       const at = url.indexOf(MARK)
-      if (at >= 0) lazy(urls, i, url.slice(0, at), Number(url.slice(at + MARK.length)))
+      if (at < 0) return
+      const id = Number(url.slice(at + MARK.length))
+      const part = images.data[id]!
+      if (isFilePart(part) && !images.verbatim.includes(id)) places.set(urls, (places.get(urls) ?? new Map<number, Place>()).set(i, { part, file: delivery.partsFile as DeliveryFile }))
+      lazy(urls, i, url.slice(0, at), id)
     })
   }
 }

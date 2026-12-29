@@ -29,7 +29,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const OPENTUI = path.dirname(bun.resolveSync('@opentui/core', root))
 const RENDERERS = [...new Set(readFileSync(path.join(OPENTUI, 'package.json'), 'utf8').match(/@opentui\/core-[\w-]+/g))]
 
-/** Every worker the code starts, by the path it passes to `tuiWorkerUrl`. */
+/** Every worker the code starts, by the path it passes to `startWorker` (tui/opentui/workerProcess.ts) or `tuiWorkerUrl`. */
 export function tuiWorkerPaths(): string[] {
   const found = new Set<string>()
   const walk = (dir: string) => {
@@ -37,7 +37,7 @@ export function tuiWorkerPaths(): string[] {
       const file = path.join(dir, entry.name)
       if (entry.isDirectory()) { if (entry.name !== 'node_modules' && entry.name !== 'vendor') walk(file) }
       else if (/\.tsx?$/.test(entry.name) && !/Smoke|Perf/.test(entry.name)) {
-        for (const match of readFileSync(file, 'utf8').matchAll(/tuiWorkerUrl\(\s*'([^']+)'/g)) found.add(match[1]!)
+        for (const match of readFileSync(file, 'utf8').matchAll(/(?:tuiWorkerUrl|startWorker)\(\s*'([^']+)'/g)) found.add(match[1]!)
       }
     }
   }
@@ -77,7 +77,7 @@ function pierreLight(): string | null {
     import { parseInputPath } from ${treePath}
     import { comparePreparedPaths } from ${treeSort}
     export const pierreLightSource = 'internal'
-    export const sortTreePaths = (paths) => paths.map(parseInputPath).sort(comparePreparedPaths).map((entry) => entry.path)`
+    export const sortTreePaths = (paths: readonly string[]): string[] => (paths.map(parseInputPath).sort(comparePreparedPaths) as { path: string }[]).map(entry => entry.path)`
 }
 
 /**
@@ -174,12 +174,13 @@ function supportedEngineSettings(): string[] {
 }
 
 /** The app as one program, or null where that cannot be built or does not start. */
-async function buildExecutable(outfile: string, options: Record<string, unknown>, workers: string[]): Promise<BuildResult | null> {
+async function buildExecutable(outfile: string, options: Record<string, unknown>, workers: string[], ahead: boolean): Promise<BuildResult | null> {
   try {
     const result = await bun.build({
       ...options,
-      compile: { outfile },
-      bytecode: true,
+      // Compiled ahead of time the app needs a quarter less memory and half the CPU (docs/notes/tui-memory.md, "The
+      // ceiling"). Type errors stop such a build, and so may anything else: it is still experimental in Bun.
+      ...ahead ? { compile: { outfile, aot: true, allowCodeFromDisk: true } } : { compile: { outfile }, bytecode: true },
       define: { ...options.define as object, 'process.execPath': JSON.stringify(process.execPath) },
       // Only this platform's renderer is installed; the others stay unresolved behind their own checks.
       external: ['chromium-bidi/*', ...RENDERERS.filter(name => { try { bun.resolveSync(name, OPENTUI); return false } catch { return true } })],
@@ -222,7 +223,8 @@ export async function buildTuiBundle(outdir: string): Promise<void> {
     }
     const settings = supportedEngineSettings()
     const executable = `brumby-tui${process.platform === 'win32' ? '.exe' : ''}`
-    let result = await buildExecutable(path.join(partial, executable), options, workers)
+    let result = await buildExecutable(path.join(partial, executable), options, workers, true)
+      ?? await buildExecutable(path.join(partial, executable), options, workers, false)
     const compiled = result !== null
     result ??= await bun.build({ ...options, outdir: partial, external: ['@opentui/core-*', 'chromium-bidi/*', ...EXTERNAL], plugins: [plugin] })
     if (!result.success) throw new Error(result.logs.map(String).join('\n'))

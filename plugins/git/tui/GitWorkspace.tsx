@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { GitListRows } from './GitListRows'
+import { WindowedRows } from '../../../tui/opentui/shell/sdk'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable, TextareaRenderable } from '@opentui/core'
 import type { GitPopoverProps, GitKeyEvent } from './GitPopover'
@@ -262,7 +262,7 @@ export function GitWorkspace({ cwd, theme, width, height, docked, zIndex = 50, o
             <text fg={section === 'files' ? theme.surface : theme.muted} wrapMode="none">{`[2] ${side === 'staged' ? 'Staged' : 'Unstaged'} · t switch (${files.length})`}</text>
           </box>
           <scrollbox id="git-workspace-files" ref={fileScroll} flexGrow={1} scrollY scrollbarOptions={{ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface2 } }}>
-            <GitListRows rows={fileNodes} height={embedded ? sidebarH : fileH} scrollRef={fileScroll}>{(node, index) => {
+            <WindowedRows rows={fileNodes} height={embedded ? sidebarH : fileH} scrollRef={fileScroll}>{(node, index) => {
               const active = section === 'files' && index === treeIndex
               const conflict = node.kind === 'file' && isConflictEntry(node.x, node.y)
               const flags = node.kind === 'file' ? conflict ? node.x + node.y : node.x.trim() || node.y.trim() || '??' : ''
@@ -278,7 +278,7 @@ export function GitWorkspace({ cwd, theme, width, height, docked, zIndex = 50, o
                 <text fg={theme.cyan} wrapMode="none">{active ? '▎' : ' '}</text>
                 <text fg={active ? theme.text : color} wrapMode="none">{label}</text>
               </box>
-            }}</GitListRows>
+            }}</WindowedRows>
             {files.length === 0 ? <text fg={theme.dim}>empty</text> : null}
           </scrollbox>
         </box>

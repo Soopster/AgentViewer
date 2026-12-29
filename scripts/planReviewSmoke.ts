@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, rm, writeFile, symlink, realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { explicitPlan, latestPlan, makePlanAnchor, restorePlanAnchor, planFeedback, planApproved, planNotes, planRevisionDiff, planSourceOffsets, type PlanTarget, type PlanSource, type PlanSend } from '../lib/plugins/planReview'
+import { spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { pickMessages, explicitPlan, latestPlan, makePlanAnchor, restorePlanAnchor, planFeedback, planApproved, planNotes, planRevisionDiff, planSourceOffsets, type PlanTarget, type PlanSource, type PlanSend } from '../lib/plugins/planReview'
 import { publishPlan, readPlan, readPlans } from '../lib/plan-review/store'
 import { nativePlanReview, deliverPlan, resolvePlanFile, reconcilePlanDelivery } from '../lib/plan-review/service'
 import type { SessionMessage } from '../lib/types'
@@ -38,7 +40,22 @@ try {
   assert.equal(restorePlanAnchor({ ...repeated, prefix: '', suffix: '' }, 'duplicate duplicate').status, 'unmatched')
   assert.throws(() => makePlanAnchor(text, 0, 0))
   assert(planRevisionDiff('a\nb\nc', 'a\nd\nc').includes('- b\n+ d'))
+  assert.deepEqual(await readPlans(cwd), [])
+  await assert.rejects(readPlan(cwd, 'none'), /not found/)
+  assert(!existsSync(process.env.BRUMBY_PLAN_REVIEW_DIR), 'reading a repository without plans leaves nothing on disk')
   let review = await publishPlan(cwd, source, text)
+  const parsed = await readPlans(cwd)
+  assert.equal(await readPlans(cwd), parsed, 'a poll with nothing new parses nothing')
+  await publishPlan(cwd, { ...source, target: { ...target, sessionId: 'another' } }, text)
+  assert.equal((await readPlans(cwd)).length, 2, 'its own write is seen')
+  const elsewhere = spawnSync(process.execPath, ['-e', `import { publishPlan } from ${JSON.stringify(path.resolve('lib/plan-review/store.ts'))}; await publishPlan(${JSON.stringify(cwd)}, ${JSON.stringify({ ...source, target: { ...target, sessionId: 'third' } })}, 'Third')`], { env: { ...process.env } })
+  assert.equal(elsewhere.status, 0, elsewhere.stderr.toString())
+  assert.equal((await readPlans(cwd)).length, 3, "another process's write is seen")
+  // More repositories than stay open, and back to the first.
+  for (let i = 0; i < 6; i++) { const other = path.join(temp, `repo-${i}`); await mkdir(other); await publishPlan(other, source, `Plan ${i}`); assert.equal((await readPlans(other)).length, 1) }
+  assert.equal((await readPlans(cwd)).length, 3)
+  const said = message('Whole answer'), sent = { ...said, type: 'user', message: { role: 'user', content: 'before THE TEXT after' } } as SessionMessage
+  assert.deepEqual([pickMessages([said, sent], 'said').length, pickMessages([said, sent], { said: 'm' })[0], pickMessages([said, sent], { sent: 'THE TEXT' })[0], pickMessages([said, sent], 'plans').length], [1, said, sent, 0])
   assert.equal((await publishPlan(cwd, source, text)).sequence, review.sequence, 'polls do not duplicate a revision')
   assert.notEqual((await publishPlan(cwd, { ...source, target: { ...target, providerInstanceId: 'personal' } }, text)).id, review.id, 'provider accounts are isolated')
   review = await mutate(review, { type: 'annotate', id: 'note1', kind: 'comment', text: 'Test failures too', start: anchor.start, end: anchor.end })

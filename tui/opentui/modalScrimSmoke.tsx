@@ -46,8 +46,8 @@ await settle(300)
 act(() => { setup.mockInput.pressEnter() })
 await settle(1500)
 const guideFrame = setup.captureCharFrame()
-// The guide's entries change with every feature; its footer does not.
-if (!guideFrame.includes('o try it')) fail(`the palette did not open What's new in Brumby:\n${guideFrame}`)
+// The guide's entries change with every feature; the start of its footer does not.
+if (!guideFrame.includes('f area · ')) fail(`the palette did not open What's new in Brumby:\n${guideFrame}`)
 // The scrim's colour pass does not run under the test renderer, so the order is asserted, not the pixels.
 const { MODAL_SCRIM_Z_INDEX } = await import('./layers')
 const guideFrameBox = setup.renderer.root.findDescendantById('plugin-overlay-frame:feature-guide')

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { WindowedRows } from '../../../tui/opentui/shell/sdk'
 import { useEffect, useRef, useState } from 'react'
 import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import type { BoxRenderable, ScrollBoxRenderable, TextareaRenderable } from '@opentui/core'
@@ -26,7 +27,7 @@ function ProjectMemory(props: TuiPluginViewProps) {
   const [region, setRegion] = scoped<Region>('region', 'notes'), [sidebar, setSidebar] = scoped('sidebar', true)
   const [creating, setCreating] = scoped('creating', false), [initialized, setInitialized] = scoped('initialized', false)
   const [navigationOpen, setNavigationOpen] = useState(false), [help, setHelp] = useState(false)
-  const editor = useRef<TextareaRenderable>(null), list = useRef<ScrollBoxRenderable>(null), selectedRow = useRef<BoxRenderable>(null)
+  const editor = useRef<TextareaRenderable>(null), list = useRef<ScrollBoxRenderable>(null)
   const content = useRef<ScrollBoxRenderable>(null), helpScroll = useRef<ScrollBoxRenderable>(null)
   const excerpt = captureMemoryReply(services['session-transcript']?.detail?.rawMessages ?? []), session = services.session?.session
   const overlay = placement === 'overlay', w = overlay ? Math.max(1, Math.min(width - 4, 150)) : width, h = overlay ? Math.max(1, height - 4) : height
@@ -58,7 +59,6 @@ function ProjectMemory(props: TuiPluginViewProps) {
     if (!initialized && state.snapshot) { setInitialized(true); if (!state.draft.title && !state.draft.body && !creating && state.notes[0]) state.select(state.notes[0].id) }
   }, [initialized, state.snapshot, state.notes, state.draft.title, state.draft.body, creating, state.select, setInitialized])
   useEffect(() => { setCapture(focused ? editing ? 'input' : help : false); return () => setCapture(false) }, [editing, help, focused, setCapture])
-  useEffect(() => { if (selectedRow.current) list.current?.scrollChildIntoView(selectedRow.current) }, [state.note?.id, showNotes, filter])
   useEffect(() => { content.current?.scrollTo(0) }, [state.draft.id, tab])
   useEffect(() => {
     registerKeys(key => {
@@ -128,10 +128,10 @@ function ProjectMemory(props: TuiPluginViewProps) {
         {editing === 'search' ? <box height={3} flexShrink={0}><textarea ref={editor} initialValue={state.query} focused={focused} width="100%" onContentChange={() => state.setQuery(editor.current?.plainText ?? '')} /></box> : null}
         <scrollbox ref={list} flexGrow={1} minHeight={1}>
           {!state.note && hasDraft ? <box height={2} flexShrink={0} flexDirection="column" paddingX={1} backgroundColor={theme.surface3} onMouseDown={() => { if (focused) setRegion('detail') }}><text fg={theme.cyan} wrapMode="none">{fitText(`› ${state.draft.title || 'Untitled draft'}`, listWidth - 3)}</text><text fg={theme.amber}>Unsaved draft</text></box> : null}
-          {notes.map(note => <box key={note.id} ref={state.note?.id === note.id ? selectedRow : undefined} height={2} flexShrink={0} flexDirection="column" paddingX={1} backgroundColor={state.note?.id === note.id ? theme.surface3 : undefined} onMouseDown={() => { if (focused && !state.busy && !editing) choose(note.id) }}>
+          <WindowedRows rows={notes} rowHeight={2} scrollRef={list} reveal={notes.findIndex(note => note.id === state.note?.id)}>{note => <box key={note.id} height={2} flexShrink={0} flexDirection="column" paddingX={1} backgroundColor={state.note?.id === note.id ? theme.surface3 : undefined} onMouseDown={() => { if (focused && !state.busy && !editing) choose(note.id) }}>
             <text fg={state.note?.id === note.id ? theme.cyan : theme.text} wrapMode="none">{fitText(`${state.note?.id === note.id ? '›' : ' '} ${note.title}`, listWidth - 3)}</text>
             <text fg={note.author === 'agent' ? theme.cyan : note.reviewed ? theme.green : theme.dim} wrapMode="none">{fitText(`${note.kind} · ${note.author === 'agent' ? 'agent' : note.reviewed ? 'approved' : 'draft'}${note.pinned ? ' · pinned' : ''}`, listWidth - 3)}</text>
-          </box>)}
+          </box>}</WindowedRows>
           {!notes.length ? <box padding={1}><text fg={theme.dim} wrapMode="word">{state.snapshot ? all.length ? 'No notes match this view. Change the filter or search.' : 'No project notes yet.' : 'Loading project memory…'}</text></box> : null}
         </scrollbox>
       </box> : null}

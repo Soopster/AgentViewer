@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { isPanelId, panelService } from '@/lib/panels'
+import { isPanelId } from '@/lib/panels/types'
+import { pluginService } from '@/lib/plugins/services/web'
 import { isAgentProvider } from '@/lib/provider'
 
 export const maxDuration = 3600
@@ -14,9 +15,10 @@ export async function POST(request: Request) {
   const session = query.session && isAgentProvider(query.session.provider) && typeof query.session.sessionId === 'string' ? query.session : null
   const target = { panel: query.panel, cwd: text(query.cwd) ?? null, session }
   try {
-    const result = body.action === 'read'
-      ? await panelService.read({ ...target, query: text(query.query) })
-      : await panelService.act({ ...target, action: text(query.action) ?? '', id: text(query.id), value: text(query.value) })
+    if (body.action === 'read') return NextResponse.json({ result: await pluginService('panels').read({ ...target, query: text(query.query) }) })
+    const { result, build } = await pluginService('panels').act({ ...target, action: text(query.action) ?? '', id: text(query.id), value: text(query.value) })
+    // Its progress and its failure are in the panel.
+    if (build) void pluginService('panels').buildIndex().catch(() => {})
     return NextResponse.json({ result })
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 })

@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { PopoverDetachButton, popoverRootProps, useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
+import { PopoverDetachButton, popoverRootProps, useTuiIcons, KeyHints, WindowedRows } from '../../../tui/opentui/shell/sdk'
 import { useWorkspaceContext, useWorkspaceState } from '../../../tui/opentui/shell/sdk'
 import { buildEditorFileTree as buildTree, compareEditorPaths, type TreeNode } from './editorFileTree'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -5192,7 +5192,7 @@ export function EditorPopover({
               viewportCulling
               scrollbarOptions={paneScrollbarOptions}
             >
-              {treeRows.map((row, index) => {
+              <WindowedRows rows={treeRows} scrollRef={explorerScrollRef}>{(row, index) => {
                 const selected = index === treeCursor
                 const indent = '  '.repeat(row.depth)
                 const glyph = !icons.nerd ? row.kind === 'directory' ? (treeExpanded.has(row.path) ? '▾' : '▸') : '◇'
@@ -5225,7 +5225,7 @@ export function EditorPopover({
                     </text>
                   </box>
                 )
-              })}
+              }}</WindowedRows>
             </scrollbox>
           </box>
         ) : null}

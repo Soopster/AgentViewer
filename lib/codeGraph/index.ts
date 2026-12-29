@@ -8,9 +8,8 @@ import { languageForPath } from './parse'
 import { resolveRef, type ResolveWorld } from './resolve'
 import { CodeGraphStore, codeGraphFile, type FileRecord } from './store'
 import { listSourceFiles, MAX_FILE_BYTES, readCodeGraphConfig } from './walk'
-import { CODE_GRAPH_SCHEMA_VERSION, type CodeGraphStatus, type FileImport, type GraphEdge, type GraphNode, type GraphRef, type ImpactResult } from './types'
+import { CODE_GRAPH_SCHEMA_VERSION, SYNC_STALE_MS, type CodeGraphStatus, type FileImport, type GraphEdge, type GraphNode, type GraphRef, type ImpactResult } from './types'
 
-export const SYNC_STALE_MS = 5_000
 const UNINDEXED_LISTED = 20
 const YIELD_EVERY_FILES = 25
 const BATCH_FILES = 40

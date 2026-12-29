@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { listAddressable } from '../../shell/messagingService'
 import { rawDocument } from '../../rawTranscript'
 import { claudePermissionModeFromFrame } from '../../../../lib/claudePermissionMode'
 import { createLiveTextBatch } from '../../liveTextBatch'
@@ -27,7 +28,7 @@ import { TranscriptDetailCache } from '../../transcriptDetailCache'
 import { formatSessionTitle } from '../../../format'
 import { type ThreadedMessage } from '../../../../lib/threading'
 import { clearComposerQueueTarget, createComposerQueueItemId, rekeyComposerQueueTarget, removeComposerQueueItem, restoreComposerDraftPayload, selectComposerQueueTarget } from '../../../../lib/composerAttachments'
-import { runTuiSessionAction, streamTuiSessionTurn, sendTuiCrossSessionMessage, listTuiRunningSessions, listTuiAddressableSessions, type TuiSessionDetail } from '../../../../lib/tui/service'
+import { runTuiSessionAction, streamTuiSessionTurn, sendTuiCrossSessionMessage, listTuiRunningSessions, type TuiSessionDetail } from '../../../../lib/tui/service'
 import { extractClaudeStreamToolInputDelta, extractClaudeStreamToolResults, extractClaudeStreamToolUse, normalizeClaudeStreamThreadedMessage } from '../../../../lib/claudeMapper'
 import { applyLiveTurnUpdate, createLiveTurnRows, createToolInputReader } from '../../../../lib/liveTurnRows'
 import { hasLiveTurnRows } from '../../../../lib/liveTurnProviders'
@@ -301,7 +302,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     setComposerHistoryIndex(0)
     try {
       if (crossSessionCommand.kind === 'list') {
-        const targets = await listTuiAddressableSessions(composerTargetSession.sessionId)
+        const targets = await listAddressable(composerTargetSession.sessionId)
         const summary = targets.length === 0
           ? 'No other running or recently active sessions are reachable'
           : targets.map((target) => `${target.name} (${target.provider}${target.running ? ', running' : ''})`).join(' · ')

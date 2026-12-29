@@ -1,7 +1,7 @@
 // Each panel's module loads when first used.
 import { translatePanel } from '../i18n/languages'
 import { readLanguage } from '../i18n/setting'
-import { PANEL_IDS, type PanelId, type PanelModule, type PanelService } from './types'
+import type { PanelId, PanelModule, PanelService } from './types'
 
 const LOADERS: Record<PanelId, () => Promise<PanelModule>> = {
   'chat-import': async () => (await import('./chatImport')).chatImport,
@@ -16,8 +16,6 @@ const LOADERS: Record<PanelId, () => Promise<PanelModule>> = {
   about: async () => (await import('./about')).about,
   'project-map': async () => (await import('./projectMap')).projectMap,
 }
-
-export const isPanelId = (value: unknown): value is PanelId => PANEL_IDS.includes(value as PanelId)
 
 export const panelService: PanelService = {
   read: async (request) => translatePanel(await (await LOADERS[request.panel]()).read(request), await readLanguage()),

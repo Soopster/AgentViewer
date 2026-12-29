@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { WindowedRows } from '../../../tui/opentui/shell/sdk'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import type { BoxRenderable, ScrollBoxRenderable, TextareaRenderable } from '@opentui/core'
@@ -76,7 +77,7 @@ function SkillsManager(props: TuiPluginViewProps) {
   const [richMarkdown, setRichMarkdown] = scoped('rich-markdown', false)
   const [region, setRegion] = scoped<Region>('region', 'skills'), [sidebar, setSidebar] = scoped('sidebar', true)
   const [navigationOpen, setNavigationOpen] = useState(false), [searching, setSearching] = useState(false), [help, setHelp] = useState(false)
-  const input = useRef<TextareaRenderable>(null), skillList = useRef<ScrollBoxRenderable>(null), selectedSkillRow = useRef<BoxRenderable>(null)
+  const input = useRef<TextareaRenderable>(null), skillList = useRef<ScrollBoxRenderable>(null)
   const locationList = useRef<ScrollBoxRenderable>(null), selectedLocationRow = useRef<BoxRenderable>(null)
   const fileList = useRef<ScrollBoxRenderable>(null), selectedFileRow = useRef<BoxRenderable>(null)
   const helpScroll = useRef<ScrollBoxRenderable>(null)
@@ -109,7 +110,6 @@ function SkillsManager(props: TuiPluginViewProps) {
   const toggleReplacement = (at: number) => { if (focused && !state.busy) { setCursor(at); const target = state.preview?.targets[at]; if (target?.status === 'replace') state.toggleReplacement(target.rootId) } }
   const prepare = () => { void state.prepare().then(() => changeMode('preview')) }
   useEffect(() => { setCapture(focused ? searching ? 'input' : help : false); return () => setCapture(false) }, [searching, help, focused, setCapture])
-  useEffect(() => { if (selectedSkillRow.current) skillList.current?.scrollChildIntoView(selectedSkillRow.current) }, [state.skill?.id, showSkills])
   useEffect(() => { if (selectedLocationRow.current) locationList.current?.scrollChildIntoView(selectedLocationRow.current) }, [state.rootId, showLocations])
   useEffect(() => { if (selectedFileRow.current) fileList.current?.scrollChildIntoView(selectedFileRow.current) }, [cursor, mode])
   const fileOwner = useRef(state.skill?.id)
@@ -224,10 +224,10 @@ function SkillsManager(props: TuiPluginViewProps) {
         <box height={1} flexShrink={0} paddingX={1} onMouseDown={() => { if (focused) setSearching(true) }}><text fg={theme.dim} wrapMode="none">{fitText(`/ ${state.query || 'Search skills'}`, listWidth - 3)}</text></box>
         {searching ? <box height={3} flexShrink={0}><textarea ref={input} initialValue={state.query} focused={focused} width="100%" onContentChange={() => state.setQuery(input.current?.plainText ?? '')} /></box> : null}
         <scrollbox ref={skillList} flexGrow={1} minHeight={1}>
-          {state.skills.map(skill => <box key={skill.id} ref={skill.id === state.skill?.id ? selectedSkillRow : undefined} flexDirection="column" height={2} flexShrink={0} paddingX={1} backgroundColor={skill.id === state.skill?.id ? theme.surface3 : undefined} onMouseDown={() => { if (focused && !state.busy) { setSearching(false); state.setSkillId(skill.id); setCursor(0); if (narrow) setRegion('detail'); else setRegion('skills') } }}>
+          <WindowedRows rows={state.skills} rowHeight={2} scrollRef={skillList} reveal={state.skills.findIndex(skill => skill.id === state.skill?.id)}>{skill => <box key={skill.id} flexDirection="column" height={2} flexShrink={0} paddingX={1} backgroundColor={skill.id === state.skill?.id ? theme.surface3 : undefined} onMouseDown={() => { if (focused && !state.busy) { setSearching(false); state.setSkillId(skill.id); setCursor(0); if (narrow) setRegion('detail'); else setRegion('skills') } }}>
             <text fg={skill.id === state.skill?.id ? theme.cyan : theme.text} wrapMode="none">{fitText(`${skill.id === state.skill?.id ? '›' : ' '} ${skill.name}`, Math.max(1, listWidth - 4))}</text>
             <text fg={theme.dim} wrapMode="none">{fitText(`${state.snapshot?.roots.find(root => root.id === skill.rootId)?.label}${skill.linked ? ' · linked' : ''}`, Math.max(1, listWidth - 4))}</text>
-          </box>)}
+          </box>}</WindowedRows>
           {!state.skills.length ? <box padding={1}><text fg={theme.dim} wrapMode="word">{state.snapshot ? state.query ? 'No matching skills. Clear the search or choose another location.' : 'No skills in this location. Choose another location to browse.' : 'Loading skills…'}</text></box> : null}
         </scrollbox>
       </box> : null}

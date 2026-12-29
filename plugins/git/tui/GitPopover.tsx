@@ -4,10 +4,10 @@ import { useWindowVisible } from '../../../tui/opentui/shell/sdkDiff'
 import { GitDivider } from './GitDivider'
 import { GitBrowser } from './GitBrowser'
 import { PopoverDetachButton, popoverRootProps, popoverFrameCells, ShortcutHelp, useTuiIcons, type ShortcutHelpGroup } from '../../../tui/opentui/shell/sdk'
-import { GitListRows } from './GitListRows'
+import { SpanText, WindowedRows } from '../../../tui/opentui/shell/sdk'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useReview } from '../../../lib/review/useReview'
-import { localReviewTransport } from '../../../lib/review/localTransport'
+import { localReviewTransport } from '../../../tui/opentui/shell/sdk'
 import { reviewRangeKey, type ReviewTarget, type ReviewNote } from '../../../lib/review/types'
 import { ReviewBoard, type ReviewBoardKey } from '../../../tui/opentui/shell/sdkDiff'
 import { useRenderer } from '@opentui/react'
@@ -23,6 +23,7 @@ import { readGitWatchFingerprint, runGitCommand } from '../../../lib/gitNodeProv
 import { buildDiffCommentComposerPrompt } from '../../../lib/diffCommentComposer'
 import {
   buildPierreDiffView,
+  diffViewOf,
   diffDisplayPath,
   type TuiPierreDiffRow,
   type TuiPierreSplitRow,
@@ -181,29 +182,21 @@ function renderSplitSide(
   offset: number,
   height: number,
   searchQuery: string,
+  /** The line between the sides, where this one has no background to paint under it. */
+  divider?: { text: string; fg: string },
 ) {
   if (!side || side.kind === 'empty') {
-    return (
-      <box width={sideW} height={height} backgroundColor={theme.surface2}>
-        <text fg={theme.dim} wrapMode="none">{' '.repeat(sideW)}</text>
-      </box>
-    )
+    return <box width={sideW} height={height} backgroundColor={theme.surface2} />
   }
   const fg = splitSideFg(side, theme)
   const bg = splitSideBg(side, theme)
   const indicator = splitSideIndicator(side)
-  return (
-    <box width={sideW} height={height} flexShrink={0} flexDirection="row" backgroundColor={bg}>
-      {showLineNumbers ? (
-        <text fg={theme.dim} wrapMode="none">
-          {formatDiffLineNumber(side.lineNum, gutterDigits)}
-          {' '}
-        </text>
-      ) : null}
-      <text fg={fg} wrapMode="none">{` ${indicator} `}</text>
-      <DiffCodeText text={side.text || ' '} spans={side.spans} searchQuery={searchQuery} searchFg={theme.bg} searchBg={theme.amber} columns={textW} tabWidth={tabWidth} wrap={wrap} offset={offset} fg={fg} />
-    </box>
+  const code = (
+      <DiffCodeText gutter={[...(divider ? [divider] : []), ...(showLineNumbers ? [{ text: `${formatDiffLineNumber(side.lineNum, gutterDigits)} `, fg: theme.dim }] : []), { text: ` ${indicator} `, fg }]}
+        text={side.text || ' '} spans={side.spans} searchQuery={searchQuery} searchFg={theme.bg} searchBg={theme.amber} columns={textW} tabWidth={tabWidth} wrap={wrap} offset={offset} fg={fg} />
   )
+  // Most lines are unchanged ones, and an element that paints nothing is still native memory.
+  return bg ? <box width={sideW} height={height} flexShrink={0} flexDirection="row" backgroundColor={bg}>{code}</box> : code
 }
 
 // ─── Inline note rendering helpers ───────────────────────────────────────────
@@ -929,7 +922,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
 
   function revealDiffRow(index: number) {
     const scroll = diffScrollRef.current
-    const row = geometryRef.current.rows[index]
+    const row = geometryRef.current.row(index)
     if (!scroll || !row) return
     const top = revealDiffScrollTop(row.top, row.height, scroll.scrollTop, scroll.viewport.height)
     if (top !== scroll.scrollTop) scroll.scrollTo(Math.min(top, Math.max(0, geometryRef.current.total - scroll.viewport.height)))
@@ -1075,7 +1068,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
       if (nextIndex != null) {
         setDiffSelectionAnchorRow(null)
         setDiffCursorRow(nextIndex)
-        diffScrollRef.current?.scrollTo(geometryRef.current.rows[nextIndex]?.top ?? nextIndex)
+        diffScrollRef.current?.scrollTo(geometryRef.current.row(nextIndex)?.top ?? nextIndex)
       }
       return
     }
@@ -1379,10 +1372,9 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
     [baseDiffView, contextExpansions])
   const rightDiffView = useMemo(() => {
     if (!contextDiffView || !normalizedFilter) return contextDiffView
-    const rows = contextDiffView.rows.filter(row => row.filePath && fileMatches(row.filePath))
-    const splitRows = contextDiffView.splitRows.filter(row => row.filePath && fileMatches(row.filePath))
     const empty: TuiPierreDiffRow = { key: 'empty-filter', tone: 'meta', text: 'No files match this filter. / to edit, Esc to clear.' }
-    return { ...contextDiffView, rows: rows.length ? rows : [empty], splitRows: splitRows.length ? splitRows : [empty] }
+    const shown = <T extends { filePath?: string }>(rows: T[]) => { const kept = rows.filter(row => row.filePath && fileMatches(row.filePath)); return kept.length ? kept : [empty as unknown as T] }
+    return diffViewOf(contextDiffView, () => shown(contextDiffView.rows), () => shown(contextDiffView.splitRows))
   }, [contextDiffView, normalizedFilter, fileMatches])
   const diffLines = useMemo(() => {
     if (pane === 2 && fileDiffMode === 'viewer' && rightDiffView && rightContent !== 'Loading…') return []
@@ -1424,8 +1416,9 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
     selectedFilePathRef.current = selectedFilePath
     rightDiffViewRef.current = rightDiffView
   }, [rightDiffView, selectedFilePath])
-  const rightDiffRows = rightDiffView?.rows ?? EMPTY_DIFF_ROWS
-  const rightSplitRows = rightDiffView?.splitRows ?? EMPTY_SPLIT_ROWS
+  // Reading a layout builds it (diffViewOf), so only the one on screen is read.
+  const rightDiffRows = (diffLayout === 'split' ? undefined : rightDiffView?.rows) ?? EMPTY_DIFF_ROWS
+  const rightSplitRows = (diffLayout === 'split' ? rightDiffView?.splitRows : undefined) ?? EMPTY_SPLIT_ROWS
   const activeDiffRows = diffLayout === 'split' ? rightSplitRows : rightDiffRows
   useEffect(() => {
     const nav = review.navigation
@@ -1483,8 +1476,9 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   const rightDiffGutterWidth = useMemo(() => {
     let max = 1
     for (const row of rightDiffRows) max = Math.max(max, row.oldLine ?? 0, row.newLine ?? 0)
+    for (const { left, right } of rightSplitRows) max = Math.max(max, left?.lineNum ?? 0, right?.lineNum ?? 0)
     return String(max).length
-  }, [rightDiffRows])
+  }, [rightDiffRows, rightSplitRows])
 
   // Stack view text column width
   const stackGutterCols = showLineNumbers ? rightDiffGutterWidth * 2 + 2 : 0
@@ -1521,17 +1515,16 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   useLayoutEffect(() => { maxHorizontalOffsetRef.current = maxHorizontalOffset }, [maxHorizontalOffset])
   const visibleHorizontalOffset = Math.min(horizontalOffset, maxHorizontalOffset)
 
-  const geometry = useMemo(() => buildDiffGeometry(
+  const geometry = useMemo(() =>
     pane === 2 && fileDiffMode === 'viewer' && rightDiffView
-      ? activeDiffRows.map((row, index) => ({
-          keys: diffRowKeys(row),
-          height: !showHunkHeaders && row.tone === 'hunk' ? 0 : codeHeights[index]!
-            + (diffDraftSpan?.endIndex === index ? 6 : 0)
-            + (diffNotesByEndIndex.get(index) ?? []).reduce((height, { key, note }) =>
-              height + (key === draftNote?.rowKey || !note.text ? 0 : 3 + note.text.split('\n').length + (onSendDiffNoteToComposer ? 1 : 0)), 0),
-        }))
-      : diffLines.map((line, index) => ({ keys: [`text:${index}`, ...(pane === 2 && plainDiffRows[index]?.tone === 'file' && plainDiffRows[index]?.filePath ? [`${plainDiffRows[index]!.filePath}\0file`] : [])], height: diffTextHeight(line, rightW - 1, diffTabWidth, wrapDiffLines) })),
-  ), [activeDiffRows, codeHeights, diffTabWidth, wrapDiffLines, rightW, diffDraftSpan, diffLines, diffNotesByEndIndex, draftNote, fileDiffMode, onSendDiffNoteToComposer, pane, plainDiffRows, rightDiffView, showHunkHeaders])
+      ? buildDiffGeometry(activeDiffRows.length, index => !showHunkHeaders && activeDiffRows[index]!.tone === 'hunk' ? 0 : codeHeights[index]!
+          + (diffDraftSpan?.endIndex === index ? 6 : 0)
+          + (diffNotesByEndIndex.get(index) ?? []).reduce((height, { key, note }) =>
+            height + (key === draftNote?.rowKey || !note.text ? 0 : 3 + note.text.split('\n').length + (onSendDiffNoteToComposer ? 1 : 0)), 0),
+        index => diffRowKeys(activeDiffRows[index]!))
+      : buildDiffGeometry(diffLines.length, index => diffTextHeight(diffLines[index]!, rightW - 1, diffTabWidth, wrapDiffLines),
+        index => { const row = pane === 2 ? plainDiffRows[index] : undefined; return [`text:${index}`, ...(row?.tone === 'file' && row.filePath ? [`${row.filePath}\0file`] : [])] })
+  , [activeDiffRows, codeHeights, diffTabWidth, wrapDiffLines, rightW, diffDraftSpan, diffLines, diffNotesByEndIndex, draftNote, fileDiffMode, onSendDiffNoteToComposer, pane, plainDiffRows, rightDiffView, showHunkHeaders])
   const geometryRef = useRef<DiffGeometry>(geometry)
   useLayoutEffect(() => { geometryRef.current = geometry }, [geometry])
   const window = useDiffViewport(diffScrollRef, geometry, loadedContentKey + ':' + fileDiffMode + ':filter:' + normalizedFilter,
@@ -1560,7 +1553,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   // The file list follows the diff cursor while it is on screen, and the top of the viewport otherwise
   // (the wheel scrolls without moving it). Following only the top left the list a file behind as the
   // cursor walked into the next file, which is only scrolled into view near the bottom.
-  const cursorGeometryRow = focusSide === 'right' && fileDiffMode === 'viewer' ? geometry.rows[diffCursorRow] : undefined
+  const cursorGeometryRow = focusSide === 'right' && fileDiffMode === 'viewer' ? geometry.row(diffCursorRow) : undefined
   const followRow = cursorGeometryRow && cursorGeometryRow.top + cursorGeometryRow.height > window.top
     && cursorGeometryRow.top < window.top + diffViewportHeight ? diffCursorRow : diffRowAt(geometry, window.top)
   const followFilePath = useMemo(() => progressAt(followRow)?.filePath, [progressAt, followRow])
@@ -1731,7 +1724,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
             scrollY
             scrollbarOptions={{ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface2 } }}
           >
-            <GitListRows rows={visibleNodes} height={fileTreeH} scrollRef={fileTreeScrollRef}>{(node, i) => {
+            <WindowedRows rows={visibleNodes} height={fileTreeH} scrollRef={fileTreeScrollRef}>{(node, i) => {
               const isCursor = i === treeCursor && pane === 2
               const indent = '  '.repeat(node.depth)
               let label: string
@@ -1769,11 +1762,10 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                     }
                   }}
                 >
-                  <text fg={theme.cyan} wrapMode="none">{isCursor ? '▎' : ' '}</text>
-                  <text fg={labelColor} wrapMode="none">{label}</text>
+                  <SpanText fg={labelColor} wrapMode="none"><span fg={theme.cyan}>{isCursor ? '▎' : ' '}</span>{label}</SpanText>
                 </box>
               )
-            }}</GitListRows>
+            }}</WindowedRows>
             {(!data || data.status.length === 0) ? (
               <box paddingX={1}><text fg={theme.dim}>clean</text></box>
             ) : null}
@@ -1985,9 +1977,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                         </box>
                       ) : noteCards.length > 0 ? (
                         <text fg={theme.violet} wrapMode="none"> ● </text>
-                      ) : (
-                        <text fg={theme.dim} wrapMode="none">{'   '}</text>
-                      )}
+                      ) : null}
                     />
                     {hasDraft && draftNote ? renderNoteDraft(draftNote, rightW, draftNote.filePath, theme) : null}
                     {noteCards.map(({ key, note, label }) => (
@@ -2085,6 +2075,8 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                 }
                 // Paired change/context rows — hover shows [+] badge on divider
                 const isHoveredSplit = hoveredDiffRowKey === row.key && anchor !== null
+                const divider = { text: noteCards.length > 0 ? '●' : '│', fg: noteCards.length > 0 ? theme.violet : isCursor ? theme.cyan : theme.border }
+                const dividerInside = !isHoveredSplit && Boolean(row.right) && row.right!.kind !== 'empty' && !splitSideBg(row.right!, theme)
                 return (
                   <React.Fragment key={row.key}>
                     <box
@@ -2129,12 +2121,8 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                         >
                           <text fg={theme.cyan} bg={theme.surface3} wrapMode="none">+</text>
                         </box>
-                      ) : (
-                        <text fg={noteCards.length > 0 ? theme.violet : isCursor ? theme.cyan : theme.border}>
-                          {noteCards.length > 0 ? '●' : '│'}
-                        </text>
-                      )}
-                      {renderSplitSide(row.right ? { ...row.right, spans: diffHighlights.get(row.filePath ?? '')?.new.get(row.right.lineNum!) ?? row.right.spans } : undefined, splitRightHalfW, splitRightTextW, theme, showLineNumbers, splitGutterCols, rightDiffGutterWidth, diffTabWidth, wrapDiffLines, visibleHorizontalOffset, codeHeights[idx]!, reviewActions.query)}
+                      ) : dividerInside ? null : <text fg={divider.fg}>{divider.text}</text>}
+                      {renderSplitSide(row.right ? { ...row.right, spans: diffHighlights.get(row.filePath ?? '')?.new.get(row.right.lineNum!) ?? row.right.spans } : undefined, splitRightHalfW, splitRightTextW, theme, showLineNumbers, splitGutterCols, rightDiffGutterWidth, diffTabWidth, wrapDiffLines, visibleHorizontalOffset, codeHeights[idx]!, reviewActions.query, dividerInside ? divider : undefined)}
                     </box>
                     {hasDraft && draftNote ? renderNoteDraft(draftNote, rightW, draftNote.filePath, theme) : null}
                     {noteCards.map(({ key, note, label }) => (

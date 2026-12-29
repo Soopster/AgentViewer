@@ -1,3 +1,4 @@
+import type { PartBytes } from './deliveryFile'
 import { TranscriptPageStore } from './transcriptPageStore'
 
 type Allocation = { id?: number; size: number }
@@ -56,8 +57,8 @@ export class SourcePagePool {
     return page
   }
 
-  read(data: Uint8Array | number) {
-    return typeof data === 'number' ? this.store!.read(data, 0) : data
+  read(data: PartBytes | number): Uint8Array {
+    return typeof data === 'number' ? this.store!.read(data, 0) : data as Uint8Array
   }
 }
 

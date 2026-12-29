@@ -35,6 +35,7 @@ import { type MouseEvent } from '@opentui/core'
 import { type TuiDiffLayout, type TuiTranscriptWidth } from '../../../../lib/tui/service'
 import { type ProtocolRunSnapshot } from '../../../../lib/agentProtocol'
 import { RetainedWindow } from '../../windowActivity'
+import { noteWindowUsed, RestingWindow } from '../../restingWindows'
 import { type SendState } from '../../../../lib/types'
 import { type MenuPoint, type PaneFocus } from '../types'
 import { FLOATING_PANE_INDEX } from '../layoutConstants'
@@ -119,11 +120,15 @@ export function runRenderSurfaceBodyInner(ctx: RenderSurfaceBodyInnerContext, ki
   // A popover's handler takes its own key type, a subset of what the root sends.
   const keysReady = (panelRef: { current: SurfaceKeyHandler | null }) => <K,>(handler: (key: K) => unknown) => {
     const surfaceHandler = handler as unknown as SurfaceKeyHandler
-    if (slot) windowSurfaceKeysRef.current.set(slot, surfaceHandler)
+    // Escape leaves a window; any other key may leave something in it.
+    if (slot) windowSurfaceKeysRef.current.set(slot, (key) => { if (key.name !== 'escape') noteWindowUsed(slot); return surfaceHandler(key) })
     else panelRef.current = surfaceHandler
   }
   const captureChange = <T extends 'none' | 'input' | 'terminal' | boolean>(panelRef: { current: T }) => (capture: T) => {
-    if (slot) windowSurfaceCaptureRef.current.set(slot, capture)
+    if (slot) {
+      if (capture && capture !== 'none') noteWindowUsed(slot)
+      windowSurfaceCaptureRef.current.set(slot, capture)
+    }
     else panelRef.current = capture
   }
   // Plugin surfaces in windows and the side panel. A popover kind's close
@@ -435,9 +440,11 @@ export function runRenderSurfaceWindow(ctx: RenderSurfaceWindowContext, surface:
         <WindowButton id={`surface-window-to-panel:${surface}`} label={surfaceKindOf(surface) === 'engineering-inspector' ? ' ⇥ inspector ' : isPopoverWindowKind(surfaceKindOf(surface)) ? ' ⤢ ' : ' ⇥ panel '} theme={theme} onPress={() => moveSurfaceToPanel(surface)} />
         <WindowButton id={`surface-window-close:${surface}`} label=" × " theme={theme} tone="danger" onPress={() => closeSurfaceWindow(surface)} />
       </box>
-      <box flexGrow={1} overflow="hidden">
+      <box flexGrow={1} overflow="hidden" onMouseDown={() => noteWindowUsed(surface)} onMouseScroll={() => noteWindowUsed(surface)}>
         <RetainedWindow visible={!hidden}>
+        <RestingWindow surface={surface} visible={!hidden}>
         {renderSurfaceBody(surfaceKindOf(surface), { width: Math.max(10, size.width - 2), height: Math.max(3, height - 2) }, () => closeSurfaceWindow(surface), focused && !composerActive, surface)}
+        </RestingWindow>
         </RetainedWindow>
       </box>
     </SectionFrame>

@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import React from 'react'
-import { createCliRenderer } from '@opentui/core'
+import { createCliRenderer, NativeSession } from '@opentui/core'
 import { createRoot } from '@opentui/react'
 import { openTuiStartupScreen } from './shell/startupPlugins'
 import { installFrameRequests } from './frameRequests'
@@ -40,13 +40,23 @@ installUserKeys(resolveChords(readUserKeyConfig(), new Map(COMMANDS.map((command
 // Two seconds in: well after the first frame, and off the boot path.
 if (!isRemoteAttached()) bootSchedules({ delayMs: 2000 })
 
+// Frames wait here to be written. The library keeps 128 blocks of 64KB and uses each in turn, so all
+// 8MB are in memory within a few hundred frames; one frame of this app is a few KB.
+const compacting = TUI_RENDER_POLICY.compactOutput ? createCompactingStdout() : undefined
+const nativeSession = new NativeSession(compacting ?? process.stdout, {
+  output: { chunkSize: 16_384, spanCapacity: 64, maxBytes: BigInt(1_048_576), controlCapacity: 4_096 },
+  // Room for this many native objects is set aside at once. 60 sessions browsed left ~1,600; the library allows for 65,536.
+  context: { objectCapacity: 32_768, renderCellsMax: 1_000_000 },
+})
+
 const renderer = await createCliRenderer({
+  nativeSession,
   exitOnCtrlC: false,
   screenMode: 'alternate-screen',
   useMouse: !mouseDisabled,
   // Bound terminal output on Windows while preserving fast-host navigation.
   maxFps: TUI_RENDER_POLICY.maxFps,
-  ...(TUI_RENDER_POLICY.compactOutput ? { stdout: createCompactingStdout() } : {}),
+  ...(compacting ? { stdout: compacting } : {}),
   useKittyKeyboard: {
     disambiguate: true,
     alternateKeys: true,

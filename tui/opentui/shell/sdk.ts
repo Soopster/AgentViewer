@@ -2,8 +2,10 @@
 // presentation primitives through this module only, never App.tsx or another
 // root module, so the host can change its internals without breaking them.
 export { PopoverDetachButton, popoverFrameCells, popoverRootProps } from '../dockedPopover'
-export { tuiWorkerUrl } from '../workerUrl'
-export { createIdleStop } from '../idleWorker'
+export { startWorker, type TuiWorker } from '../workerProcess'
+export { pluginService } from '../pluginServices'
+export { localReviewTransport } from './reviewTransport'
+export { createIdleStop } from '../../../lib/idleWorker'
 export type { TuiThemePalette } from '../../theme'
 export type { TuiPluginView, TuiPluginViewProps, TuiPluginServices, TuiPluginKeyEvent, TuiPluginCapture, TuiPluginWidget, TuiPluginWidgetProps } from './pluginTypes'
 export { useWorkspaceContext, useWorkspaceState } from '../workspaceContext'
@@ -34,6 +36,8 @@ export { toBmpSafe } from '../bmp'
 export { ShortcutHelp, type ShortcutHelpGroup } from './ShortcutHelp'
 
 export { SpanText } from '../SpanText'
+export { WindowedRows } from '../WindowedRows'
 export { ClickableTabs, fieldMouse, KeyButton, KeyDispatchProvider, KeyHints, KeyPrompt, menuRowMouse, pressKeysLater, pickByArrows, selectMouse, keyFromLabel, parseKeyHints, rowMouse, useKeyDispatch, wheelKeys, type KeyDispatch, type SyntheticKey } from '../mouseKeys'
 export { useWindowVisible } from '../windowActivity'
 export { AnimatedCells, CellHost, ClockCells, LiveCells, useBeatValue, type CellSpan } from '../app/cellAnimation'
+export { useStableEvent } from '../useStableEvent'

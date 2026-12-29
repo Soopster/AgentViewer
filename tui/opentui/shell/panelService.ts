@@ -2,19 +2,18 @@
 // hundreds of transcripts never holds the render thread.
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
+import { pluginService } from '../pluginServices'
 import type { PanelService } from '../../../lib/panels/types'
 
 const startBuild = () => {
   spawn(process.execPath, ['run', fileURLToPath(new URL('../../../bin/brumby-tools.ts', import.meta.url)), 'semantic', 'build'], { stdio: 'ignore', detached: true }).unref()
 }
 
-async function panels(): Promise<PanelService> {
-  const [{ panelService }, { setBuildStarter }] = await Promise.all([import('../../../lib/panels'), import('../../../lib/panels/semanticSearch')])
-  setBuildStarter(startBuild)
-  return panelService
-}
-
 export const tuiPanels: PanelService = {
-  read: async (request) => (await panels()).read(request),
-  act: async (request) => (await panels()).act(request),
+  read: request => pluginService('panels').read(request),
+  async act(request) {
+    const { result, build } = await pluginService('panels').act(request)
+    if (build) startBuild()
+    return result
+  },
 }

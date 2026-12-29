@@ -118,6 +118,16 @@ callbacks. If a required capability is missing, add a narrow typed host service
 or shared contribution point, then implement the feature through it in both
 apps. Do not pass the root state object or arbitrary setters into a plugin.
 
+**A plugin's data stays out of the app's memory.** Reading files, databases,
+git history or an index goes in a service listed in
+`lib/plugins/services/table.ts` and is called with `pluginService('<name>')`,
+which runs it in another process on web and terminal alike; return what the
+screen draws, not what the store holds. In the terminal, start workers with
+`startWorker` and draw any list that can be long with `WindowedRows`, both from
+the shell SDK. A service stays in the app only when it shares live state with a
+running turn. Read `docs/notes/plugin-architecture.md` first;
+`npm run plugins:smoke` enforces it.
+
 Manifests are metadata only. Lazy entries perform no work at import time.
 Capture immutable targets before asynchronous work, including provider instance
 identity; never reconstruct session keys or read the current selection after an

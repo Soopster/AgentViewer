@@ -2,33 +2,38 @@
 
 ## The ceiling
 
-**The app's own process stays under 100MB, however many sessions are open, peaks included.** Read it as Activity Monitor does:
-`ri_phys_footprint` from `proc_pid_rusage`, ~7MB more than `footprint` prints. The provider's CLI and the helper below are other processes.
+**The app's own process stays under 50MB, however many sessions are open, peaks included.** Read it as Activity Monitor does:
+`ri_phys_footprint` from `proc_pid_rusage`, ~7MB more than `footprint` prints. The provider's CLI and the processes below are other processes;
+report theirs beside it (80-95MB at work, none of it held while idle except the transcript's).
 
-- **What needs more than that for a moment is done by a helper process that then ends** (`bulkReadProcess.ts`, `bulkReadClient.ts`,
-  stopped after 1.5s idle, one job at a time). A heap that has held a 245MB transcript does not get small again, so collecting after is no answer.
-  It does the Claude SDK's whole-transcript reads (`lib/claudeBulkReads.ts`; `runClaudeBulkRead` hands over from 1MB), whole
-  prepared transcripts (`prepareTranscript`, from 1MB) and pictures (`thumbnail.ts`). Without one (`BRUMBY_TUI_BULK_READS=0`, the web) the same
-  functions run in place. Its own peak follows the transcript: 80-150MB for most, ~480MB for the 245MB one, for about a second.
-- **A guard watches the footprint** (`memoryCeiling.ts`): every 100ms, every 25ms at launch and from 76MB. It pulls one lever a look, cheapest first:
-  collect the worker, collect here, release the worker's compiled code, drop unshown transcripts, and at 94MB release this
-  isolate's compiled code (`Bun.shrink`, ~30ms for the next frame; the only place it may run while somebody is working). A lever waits
-  for 4MB of new memory before it is pulled again. No guard on Windows, which has no reader in `footprint.ts`. `BRUMBY_TUI_CEILING=0`.
-- **Buffers are freed where they are finished with, not at the next collection** (`transfer(0)`, `SourcePagePool.install`): 10MB of pages per long session.
-  A delivery's pages are *transferred* to the renderer (`sendSource`); a plain `postMessage` of them made two more copies.
-- **A prepared file is its rows, compressed, then each large page and image as it is** (`preparedDelivery.ts`), read straight into the buffer that is sent.
-  Compressed as one, opening held it three times over. `hasPrepared` reads only the rows.
+- **Where it goes**: ~36MB at rest, of which ~9MB is the operating system's (linking the program) and ~8MB the renderer's screen buffers. A 290x75
+  terminal costs more than a small one. That leaves ~14MB for sessions and screens.
+- **What needs more than that is done by another process** and arrives small. Three kinds:
+  the transcript's (`transcriptWorkerProcess.ts`: reads, threads and prepares sessions), the bulk reader (`bulkReadProcess.ts`, ends after 1.5s idle),
+  and the worker process below. A heap that has held a 245MB transcript does not get small again, so collecting after is no answer.
+- **A session's pages stay on disk until a row on them is drawn** (`deliveryFile.ts`): the app is told where each compressed page is, not sent it.
+- **A guard watches the footprint** (`memoryCeiling.ts`): every 100ms, every 25ms at launch and when tight. It pulls one lever a look, cheapest first:
+  collect (once a second from 44MB), take down open windows that are off screen and untouched, drop unshown transcripts, and at 49MB release this isolate's compiled code (`Bun.shrink`, the only place it may run
+  while somebody is working; it does nothing in an ahead-of-time build). No guard on Windows, which has no reader in `footprint.ts`. `BRUMBY_TUI_CEILING=0`.
+- **The bundle is compiled ahead of time** (`compile: { aot: true }`): machine code is mapped from the file and shared, where compiling while running
+  made it the app's own. Falls back to bytecode, then to a loose bundle. The source starts at ~128MB, so only a bundle can hold the ceiling.
+- **Mounted elements are native memory** that no heap snapshot shows: `heap -s <pid>` does. Long lists use `WindowedRows`; see `plugin-architecture.md`.
+- **Buffers are freed where they are finished with, not at the next collection** (`transfer(0)`, `SourcePagePool.install`).
 - **A picture is decoded at the size it is shown** (`thumbnail.ts`). `<image>` keeps every pixel it decodes: 8MB for a screenshot, 33MB for a 4K one.
-  Never give it encoded bytes of unknown size.
-- **Only a bundle can hold it.** The source starts at ~128MB, so `tuiEntrypoint` builds before the first launch after an update (~12s) and runs the
-  source only if that fails, `BRUMBY_TUI_BUNDLE=0`, or `tui:dev`.
-- **`forceMiniVMMode` is what leaves room** (`TUI_ENGINE_ENV`). It costs ~15ms on a session change (settled 105 → 120ms, compiled app). Without it
-  150 switches peak at 99-108MB, whatever the levers; `largeHeapSize` (4, 8 or 16MB) and `useUnlinkedCodeBlockJettisoning` alone stay at 103-108MB.
-- **Bun before 1.4.2 kept ~0.2MB of every worker that ended** (200 workers: 11 → 46MB on 1.2.20, 1.3.0 and 1.3.10; flat on 1.4.2, 1.4.4, 1.4.5 and 1.5.0).
-  The launcher says so (`oldBunWarning`).
-- Measured with `phys_footprint` every 20ms, 290x75 terminal, 40 real sessions of up to 23MB. Before → after: launch 111-140 → 73-89MB; opening the live
-  245MB session 244-743 → 77MB; 60 opens in tabs and split panes 167 → 86MB. After only: 150 session switches at 3.5 a second 90-93MB, settling at 73;
-  Git review 87, Codex 73-93, OpenCode 82. `memoryCeilingSmoke.ts` pins the order and the helper, not the total.
+- **`forceMiniVMMode` is what leaves room** (`TUI_ENGINE_ENV`). It costs ~15ms on a session change.
+- **Bun before 1.4.2 kept ~0.2MB of every worker that ended.** The launcher says so (`oldBunWarning`).
+- **Measured** with `phys_footprint` every 20ms, 290x75, every plugin on, 40 real sessions of up to 23MB. Peaks: 250-400 session switches 45-46MB, 3,000-4,000
+  rows streamed into a session 43-44, 30 tabs in four or six panes 49-50, all 84 plugin screens in four runs, each over the windows of the last, 44-50 (Git with
+  104 changed files is the 50). Resting: 36-42. No run climbed. **Four panes and Git are at the line**: weigh what is added to either.
+  `memoryCeilingSmoke.ts` pins the order and the helper, not the total.
+
+### The worker process
+
+`startWorker(path)` (`workerProcess.ts`) is how every worker but the transcript's starts, plugins' included. In a compiled program they are threads of
+one other process, this program again with `BRUMBY_TUI_WORKER_PROCESS` set; it ends 15s after the last worker. From source, or with
+`BRUMBY_TUI_WORKERS=thread`, they are threads of the app. A client cannot tell: `postMessage`, `onmessage`, `onerror`, `terminate`, `ref` and `unref` are
+the same, except that nothing is transferred, only copied. If the process dies every worker in it gets `onerror`.
+The build finds workers by their `startWorker('…')` and `tuiWorkerUrl('…')` calls, so the path must be a literal.
 
 ## OpenTUI memory patterns
 
@@ -185,7 +190,7 @@ output, and allocator arenas.
   build runs the program once (`selfTest.ts`: the renderer and every worker load) and falls back to a script bundle if that fails.
 - **JSC settings go with the bundle, never on their own** (`TUI_ENGINE_ENV`). **Bun refuses to start on a `BUN_JSC_*` name it does not
   know**, so the build tries each on that Bun and records the ones it accepts (`engine.json`); another Bun gets none.
-- **A worker asked something now and then is stopped 3s after its last answer** (`createIdleStop`, `tui/opentui/idleWorker.ts`). Each is a JavaScript
+- **A worker asked something now and then is stopped 3s after its last answer** (`createIdleStop`, `lib/idleWorker.ts`). Each is a JavaScript
   engine with its own heap; three sat idle beside the transcript worker. Starting one again is ~10ms on its own thread, and 40 restarts retained nothing.
   What a worker remembers goes with it, so its client must know (`workerHas` in the island widget). Settled footprint 88 → 81MB.
 - **Image bytes stay out of the renderer's heap** (`sourceImages.ts`): a delivery carries each once, `installImages` files it in the page store and

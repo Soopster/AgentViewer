@@ -3,7 +3,7 @@ import { readPluginSettings } from '../../lib/plugins/enablement'
 import { formatTranscriptExpandedText } from '../format'
 import { tuiToolFormattersVersion } from '../format/registry'
 import type { TextBatch, TextReply } from './transcriptTextWorker'
-import { tuiWorkerUrl } from './workerUrl'
+import { startWorker } from './workerProcess'
 
 // Full exports can be much larger than the visible transcript. Use a short-lived
 // worker so formatting cannot delay the session loader. Acknowledge each batch
@@ -11,7 +11,7 @@ import { tuiWorkerUrl } from './workerUrl'
 export async function transcriptText(messages: ThreadedMessage[]): Promise<string> {
   // In-process plugin callbacks cannot be cloned into a worker.
   if (tuiToolFormattersVersion() !== 0) return formatTranscriptExpandedText(messages)
-  const worker = new Worker(tuiWorkerUrl('tui/opentui/transcriptTextWorker'), { type: 'module' })
+  const worker = startWorker('tui/opentui/transcriptTextWorker')
   try {
     return await new Promise<string>((resolve, reject) => {
       let index = 0

@@ -1,4 +1,5 @@
-import type { TimeMachineService } from '../../../lib/plugins/timeMachine'
+import { pluginService } from '../pluginServices'
+import type { HistoryRequest, HistoryResults, TimeMachineService } from '../../../lib/plugins/timeMachine'
 
-export const tuiTimeMachine: TimeMachineService = async (cwd, action, input, signal) =>
-  (await import('../../../lib/timeMachine')).timeMachine(cwd, action, input, signal)
+export const tuiTimeMachine: TimeMachineService = <K extends keyof HistoryRequest>(cwd: string, action: K, input: HistoryRequest[K], signal?: AbortSignal) =>
+  pluginService('timeMachine').timeMachine(cwd, action, input, signal) as Promise<HistoryResults[K]>

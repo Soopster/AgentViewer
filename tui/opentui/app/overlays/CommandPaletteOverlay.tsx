@@ -75,6 +75,8 @@ function CommandPalette({ width, height, palette, commands, top: commandPaletteT
   const followStart = clamp((selectedRowIndex === -1 ? 0 : selectedRowIndex) - Math.floor(commandPaletteBodyRows / 2), 0, maxStart)
   const startIdx = clamp(wheelStart ?? followStart, 0, maxStart)
   const visibleRows = paletteDisplayRows.slice(startIdx, startIdx + commandPaletteBodyRows)
+  // Inside the border and the padding, beside the scrollbar when there is one.
+  const rowW = paletteW - 4 - (paletteDisplayRows.length > visibleRows.length ? 1 : 0)
   const hiddenAbove = startIdx
   const hiddenBelow = Math.max(0, paletteDisplayRows.length - (startIdx + commandPaletteBodyRows))
   const scrollBy = (delta: number) => setWheelStart(clamp(startIdx + delta, 0, maxStart))
@@ -133,20 +135,19 @@ function CommandPalette({ width, height, palette, commands, top: commandPaletteT
             ) : visibleRows.map((row, i) => {
               if (row.kind === 'header') {
                 return (
-                  <box key={`palette-row:${i}`} paddingX={1} backgroundColor={theme.surface2} flexDirection="row">
-                    <text fg={theme.cyan} wrapMode="none" selectable={false}>{'┄ '}</text>
-                    <text fg={theme.cyan} wrapMode="none" selectable={false}>{row.label.toUpperCase()}</text>
+                  <box key={`palette-row:${i}`} paddingX={1} backgroundColor={theme.surface2}>
+                    <text fg={theme.cyan} wrapMode="none" selectable={false}>{`┄ ${row.label.toUpperCase()}`}</text>
                   </box>
                 )
               }
               const isSelected = row.cmdIndex === commandPaletteIndex
+              const label = fitText(row.cmd.label, labelW - 1), key = fitText(row.cmd.key, shortcutW)
               return (
                 <box
                   key={`palette-row:${i}`}
                   id={`command-palette-row:${row.cmd.id}`}
                   paddingX={1}
                   backgroundColor={isSelected ? theme.surface3 : theme.surface}
-                  flexDirection="row"
                   onMouseOver={() => { if (!isSelected) { hoveredIndex.current = row.cmdIndex; mouse?.select(row.cmdIndex) } }}
                   onMouseDown={(event: MouseLike) => {
                     event.stopPropagation?.()
@@ -156,17 +157,13 @@ function CommandPalette({ width, height, palette, commands, top: commandPaletteT
                     mouse?.run(row.cmd.id)
                   }}
                 >
-                  <text fg={theme.cyan} wrapMode="none" selectable={false}>{isSelected ? tuiIcon(icons, 'prompt', '▎') : ' '}</text>
-                  <box flexGrow={1}>
-                    <text fg={isSelected ? theme.text : theme.muted} wrapMode="none" selectable={false}>
-                      {fitText(row.cmd.label, labelW - 1)}
-                    </text>
-                  </box>
-                  <box width={shortcutW} justifyContent="flex-end">
-                    <text fg={isSelected ? theme.cyan : theme.dim} wrapMode="none" selectable={false}>
-                      {fitText(row.cmd.key, shortcutW)}
-                    </text>
-                  </box>
+                  {/* One text for the row: there are as many as the terminal is tall, and each element is native memory. */}
+                  <SpanText fg={isSelected ? theme.text : theme.muted} wrapMode="none" selectable={false}>
+                    <span fg={theme.cyan}>{isSelected ? tuiIcon(icons, 'prompt', '▎') : ' '}</span>
+                    {label}
+                    {' '.repeat(Math.max(0, rowW - 1 - (labelW - 1) - shortcutW))}
+                    <span fg={isSelected ? theme.cyan : theme.dim}>{key}</span>
+                  </SpanText>
                 </box>
               )
             })}

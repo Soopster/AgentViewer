@@ -1,10 +1,10 @@
 import type { EngineeringRepository } from './engineering/repository'
 import type { EngineeringRepositoryRequest, EngineeringRepositoryResponse } from './engineeringRepositoryWorker'
-import { tuiWorkerUrl } from './workerUrl'
+import { startWorker, type TuiWorker } from './workerProcess'
 
 /** Owned by the visible Engineering frame. Disposing never touches user processes. */
 export function createEngineeringRepositoryClient() {
-  let worker: Worker | null = null
+  let worker: TuiWorker | null = null
   let nextId = 0
   const pending = new Map<number, { resolve: (value: EngineeringRepository) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>()
   const dispose = () => {
@@ -17,7 +17,7 @@ export function createEngineeringRepositoryClient() {
       return new Promise((resolve, reject) => {
         try {
           if (!worker) {
-            worker = new Worker(tuiWorkerUrl('tui/opentui/engineeringRepositoryWorker'), { type: 'module' })
+            worker = startWorker('tui/opentui/engineeringRepositoryWorker')
             worker.onmessage = ({ data }: MessageEvent<EngineeringRepositoryResponse>) => {
               const request = pending.get(data.id)
               if (!request) return

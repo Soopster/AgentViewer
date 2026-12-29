@@ -32,7 +32,7 @@ assert.equal(packed.images?.data.length, 2, 'the same image is sent once')
 const text = JSON.stringify([packed.rawMessages, packed.threadedMessages, packed.transcriptCards])
 assert(!text.includes(png.slice(0, 200)), 'image text still crosses with the rows')
 
-const wire = structuredClone(packed, { transfer: packed.images!.data.map(bytes => bytes.buffer as ArrayBuffer) })
+const wire = structuredClone(packed, { transfer: packed.images!.data.map(bytes => (bytes as Uint8Array).buffer as ArrayBuffer) })
 const pool = new SourcePagePool()
 installTranscriptSource(wire, pool)
 assert.equal(pool.usage().resident, 0, 'the bytes stay in memory')

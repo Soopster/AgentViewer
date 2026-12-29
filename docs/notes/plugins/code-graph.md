@@ -20,8 +20,8 @@ C#, Python, Go and Rust; grammar wasm is the vendored `tui/tree-sitter-assets/`.
   changed files, refs naming changed symbols (including import aliases) and files whose imports moved. A `resolved` meta marker lets a sync that
   died between storing and resolving recover. Prepared statements are cached (`stmt()`): uncached, a cold index of this repo peaked ~1.4GB, now ~650MB.
   `Object.hasOwn` guards import-name lookups: a call named `constructor` must not find `Object.prototype`.
-- **Parsing leaves the render thread.** The TUI's view syncs run in `lib/codeGraph/indexWorker.ts` (`tui/opentui/shell/codeGraphWorkerClient.ts`),
-  terminated after each sync so the parse memory returns. Agent tool calls still sync on the calling thread when the index is older than
+- **Reading and parsing are not the app's** (`plugin-architecture.md`). Views read through `pluginService('codeGraph')`; the TUI's syncs run in
+  `lib/codeGraph/indexWorker.ts` (`tui/opentui/shell/codeGraphWorkerClient.ts`), terminated after each sync so the parse memory returns. Agent tool calls still sync on the calling thread when the index is older than
   `SYNC_STALE_MS`; a cold first index there is not off-thread.
 - **Tool results are size-bounded** (`TOOL_RESULT_MAX_CHARS`, the `explore` budget) and say what they omitted. Same-named symbols in different files
   are returned as a question, never resolved by picking one (`src/a.ts#name` selects).

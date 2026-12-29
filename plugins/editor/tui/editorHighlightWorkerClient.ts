@@ -2,13 +2,13 @@
 // one tokenizer per buffer id inside it. Responses are routed by buffer id;
 // the facade (editorSyntaxBuffer.ts) decides whether a response is still
 // current.
-import { createIdleStop, tuiWorkerUrl } from '../../../tui/opentui/shell/sdk'
+import { createIdleStop, startWorker, type TuiWorker } from '../../../tui/opentui/shell/sdk'
 import type { EditorHighlightRequest, EditorHighlightResponse } from './editorHighlightProtocol'
 
 type Listener = (response: EditorHighlightResponse) => void
 type Failure = (message: string) => void
 
-let worker: Worker | undefined
+let worker: TuiWorker | undefined
 let broken = false
 const listeners = new Map<number, { onResponse: Listener; onFailure: Failure }>()
 // With no buffer open there is nothing in it but the grammars it loaded.
@@ -22,11 +22,11 @@ function fail(message: string) {
   for (const { onFailure } of [...listeners.values()]) onFailure(message)
 }
 
-function ensureWorker(): Worker | undefined {
+function ensureWorker(): TuiWorker | undefined {
   if (broken) return undefined
   if (worker) return worker
   try {
-    const created = new Worker(tuiWorkerUrl('plugins/editor/tui/editorHighlightWorker'), { type: 'module' })
+    const created = startWorker('plugins/editor/tui/editorHighlightWorker')
     ;(created as unknown as { unref(): void }).unref()
     created.onmessage = ({ data }: MessageEvent<EditorHighlightResponse>) => listeners.get(data.id)?.onResponse(data)
     created.onerror = event => fail(event.message || 'editor highlight worker failed')

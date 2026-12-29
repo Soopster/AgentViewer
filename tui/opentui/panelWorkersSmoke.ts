@@ -1,7 +1,7 @@
 // The editor and Analytics each start a worker, an engine with a heap of its own. Closing the panel must end it:
 // nothing on screen shows one left behind, and it stays for the life of the app.
 import assert from 'node:assert/strict'
-import { WORKER_IDLE_MS } from './idleWorker'
+import { WORKER_IDLE_MS } from '../../lib/idleWorker'
 
 const live = new Set<FakeWorker>()
 class FakeWorker {

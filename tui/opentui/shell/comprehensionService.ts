@@ -1,14 +1,13 @@
+import { pluginService } from '../pluginServices'
 import type { PluginComprehensionService } from '../../../lib/plugins/comprehension'
 
-/** In process: the seen store and the index are local to the TUI. */
+/** Read here and not through a daemon: the seen store and the index are local to the TUI. */
 export const tuiComprehension: PluginComprehensionService = {
   async report(cwd, signal) {
     signal?.throwIfAborted()
-    const { readComprehensionReport } = await import('../../../lib/comprehension/service')
-    return readComprehensionReport(cwd ?? process.cwd())
+    return pluginService('comprehension').readComprehensionReport(cwd ?? process.cwd())
   },
   async markRead(file) {
-    const { markFileSeen } = await import('../../../lib/comprehension/service')
-    await markFileSeen(file)
+    await pluginService('comprehension').markFileSeen(file)
   },
 }

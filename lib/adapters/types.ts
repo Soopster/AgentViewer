@@ -46,6 +46,9 @@ export type ListParams = {
   freshness?: ListFreshness
 }
 
+/** Those holding a plan; those with words in them, and not only tool work; what the assistant said; one of those by id; the user's that contain a text. */
+export type MessagePick = 'plans' | 'text' | 'said' | { said: string } | { sent: string }
+
 export type MessageListParams = {
   limit: number
   offset: number
@@ -66,6 +69,9 @@ export type MessageListParams = {
   /** The caller asks again, or has no use for the diffs, so a long transcript may come
    *  without those that take a second pass over it. The window then has `diffsFollow`. */
   diffsMayFollow?: boolean
+  /** Of that window, only these messages (lib/plugins/planReview.ts pickMessages). Chosen where the
+   *  transcript is, so that a check made on every open does not bring all of it to another process. */
+  only?: MessagePick
 }
 
 export type SessionMessageWindow = {

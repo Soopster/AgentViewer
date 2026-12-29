@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { WindowedRows } from '../../../tui/opentui/shell/sdk'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import type { GitKeyEvent, GitPopoverProps } from './GitPopover'
@@ -100,7 +101,7 @@ export function RevisionTree({ cwd, revision, theme, width, height, refreshRevis
     <box height={1}><text fg={theme.muted} wrapMode="none">{error || `${selectedPath || 'File Tree'} · Tab focus · - hide tree · [ ] resize`}</text></box>
     <box flexGrow={1} minHeight={0} flexDirection="row">
       {!hidden ? <box width={leftW} flexShrink={0} flexDirection="column">
-        <scrollbox ref={treeScroll} flexGrow={1} scrollY>{rows.map(({ entry, depth }, index) => <box key={entry.path} height={1} flexShrink={0} backgroundColor={cursor === index ? theme.surface3 : undefined} onMouseDown={e => { e.stopPropagation(); setFocus('tree'); choose(index, true) }}><text fg={entry.kind === 'tree' ? theme.cyan : theme.text} wrapMode="none">{`${'  '.repeat(depth)}${entry.kind === 'tree' ? icons.tree(expanded.has(entry.path)) : entry.kind === 'submodule' ? icons.icon('submodule', '▣') : ' '} ${entry.kind === 'submodule' ? '' : icons.file(entry.name, entry.kind === 'tree' ? 'dir' : 'file', expanded.has(entry.path))}${entry.name.replace(/[\x00-\x1f\x7f]/g, ' ')}`}</text></box>)}{!rows.length ? <text fg={theme.dim}>{revision === undefined ? 'Select a commit.' : directories.has('') ? 'Empty tree.' : 'Loading…'}</text> : null}</scrollbox>
+        <scrollbox ref={treeScroll} flexGrow={1} scrollY><WindowedRows rows={rows} height={height} scrollRef={treeScroll}>{({ entry, depth }, index) => <box key={entry.path} height={1} flexShrink={0} backgroundColor={cursor === index ? theme.surface3 : undefined} onMouseDown={e => { e.stopPropagation(); setFocus('tree'); choose(index, true) }}><text fg={entry.kind === 'tree' ? theme.cyan : theme.text} wrapMode="none">{`${'  '.repeat(depth)}${entry.kind === 'tree' ? icons.tree(expanded.has(entry.path)) : entry.kind === 'submodule' ? icons.icon('submodule', '▣') : ' '} ${entry.kind === 'submodule' ? '' : icons.file(entry.name, entry.kind === 'tree' ? 'dir' : 'file', expanded.has(entry.path))}${entry.name.replace(/[\x00-\x1f\x7f]/g, ' ')}`}</text></box>}</WindowedRows>{!rows.length ? <text fg={theme.dim}>{revision === undefined ? 'Select a commit.' : directories.has('') ? 'Empty tree.' : 'Loading…'}</text> : null}</scrollbox>
         <box position="absolute" top={0} right={0} width={1} height={Math.max(1, height - 1)}><GitDivider id="git-tree-divider" vertical width={1} height={Math.max(1, height - 1)} size={leftW} theme={theme} onResize={value => setTreeWidth(Math.max(12, Math.min(value, Math.floor(width * .45))))} /></box>
       </box> : null}
       <scrollbox ref={previewScroll} flexGrow={1} minWidth={0} scrollY onMouseDown={() => setFocus('preview')}>

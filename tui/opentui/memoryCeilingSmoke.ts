@@ -1,4 +1,4 @@
-// What keeps the app under 100MB: the guard's order of work, and the helper process that does what needs more.
+// What keeps the app under 50MB: the guard's order of work, and the helper process that does what needs more.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { deflateSync } from 'node:zlib'
@@ -8,28 +8,38 @@ import { CEILING_BYTES, createMemoryCeiling, memoryLevers } from './memoryCeilin
 import { loadThumbnail } from './thumbnail'
 
 const MB = 1024 * 1024
-let bytes: number | null = 50 * MB, now = 0
+let bytes: number | null = 30 * MB, now = 0, drawn = true
 const pulled: string[] = []
 const note = (name: string) => () => { pulled.push(name) }
-const levers = memoryLevers({ collectWorker: note('worker'), releaseWorker: note('worker code'), dropCaches: note('caches'), release: note('code'), collect: note('main') })
+const options = { drawn: () => drawn, dropCaches: note('caches'), release: note('code'), collect: () => { drawn = false; pulled.push('main') } }
+const levers = memoryLevers({ ...options, worker: { collect: note('worker'), release: note('worker code') } })
 assert.ok(levers.every((lever, i) => lever.from < CEILING_BYTES && (!i || lever.from > levers[i - 1]!.from)), 'the cheapest comes first, and all before the ceiling')
+assert.deepEqual(memoryLevers({ ...options, hiddenWindows: { any: () => true, rest: () => {} } }).map(lever => lever.name), ['collect', 'rest-windows', 'drop-caches', 'release'], "a worker in its own process has nothing of this one's to give back")
 const ceiling = createMemoryCeiling(() => bytes, levers, () => now)
 const look = (at: number, megabytes: number | null) => { now = at; bytes = megabytes === null ? null : megabytes * MB; pulled.length = 0; return ceiling.check() }
 
-assert.equal(look(0, 60), false)
+assert.equal(look(0, 40), false)
 assert.deepEqual(pulled, [], 'nothing is done with room to spare')
-assert.equal(look(100, 81), true, 'it looks again sooner when little is left')
+assert.equal(look(100, 44), true, 'it looks again sooner when little is left')
 assert.deepEqual(pulled, ['worker'], 'one at a time')
-look(125, 81)
+look(125, 44)
 assert.deepEqual(pulled, ['main'])
-look(5_000, 81)
-assert.deepEqual(pulled, [], 'what did not help is not repeated for the same memory')
-look(5_100, 70)
-look(5_200, 77)
+look(5_000, 44)
+assert.deepEqual(pulled, [], 'an app that draws nothing is left alone, however long it is near the ceiling')
+drawn = true
+look(5_050, 44)
+assert.deepEqual(pulled, ['main'], 'one that draws is collected again')
+drawn = true
+look(5_500, 44)
+assert.deepEqual(pulled, [], 'but not twice a second')
+look(6_100, 41)
+drawn = false
+look(6_200, 44)
 assert.deepEqual(pulled, ['worker'], 'it is for new memory')
-look(5_300, 60)
+look(6_300, 40)
 const order: string[] = []
-for (let at = 60_000; at < 60_200; at += 25) { look(at, 99); order.push(...pulled) }
+drawn = true
+for (let at = 60_000; at < 60_200; at += 25) { look(at, 49.5); order.push(...pulled) }
 assert.deepEqual(order, ['worker', 'main', 'worker code', 'caches', 'main', 'code'])
 assert.equal(look(70_000, null), false)
 
@@ -57,10 +67,10 @@ const helpers = () => spawnSync('pgrep', ['-P', String(process.pid)], { encoding
 const elsewhere = await thumbnailElsewhere({ bytes: png, width: 800, height: 240 })
 assert.deepEqual([elsewhere?.width, elsewhere?.height, elsewhere?.data.byteLength], [427, 240, 427 * 240 * 4])
 if (process.platform !== 'win32') assert.ok(helpers(), 'it was decoded here')
-const shown = await loadThumbnail({ bytes: png, width: 800, height: 240 })
+const shown = await loadThumbnail([`data:image/png;base64,${png.toString('base64')}`], 0, { width: 800, height: 240 })
 assert.deepEqual([shown.width, shown.height], [427, 240])
 shown.dispose()
-await assert.rejects(loadThumbnail({ bytes: Buffer.from('not a picture'), width: 8, height: 8 }))
+await assert.rejects(loadThumbnail([`data:image/png;base64,${Buffer.from('not a picture').toString('base64')}`], 0, { width: 8, height: 8 }))
 await new Promise(resolve => setTimeout(resolve, 2_500))
 if (process.platform !== 'win32') assert.equal(helpers(), '', 'the helper stays after its last job')
 console.log('memory ceiling smoke passed')

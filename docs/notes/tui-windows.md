@@ -109,7 +109,9 @@ drawn in have one source; `windowLayoutSmoke.ts` checks every arrangement tiles 
   area when zoomed or peeked, the floating rect when floating). A move between grid rows, a tab
   switch, a float or a dock is then a position or visibility change, so the files view, the diff's
   cursor and the PR keep their state — under the old parent-per-row rendering each was a remount.
-  Background tabs and windows past what fits stay mounted, hidden; a hidden Git surface keeps
+  Background tabs and windows past what fits stay mounted, hidden, once somebody has typed or clicked in them. One nobody
+  has (`restingWindows.tsx`) is built when first shown, and taken down when memory is short: three such windows were 7MB.
+  The terminal, editor and browser are always kept. A new surface whose state exists without being touched joins that list. A hidden Git surface keeps
   polling like any open one. The flow and the layer must agree cell for cell, which
   `checkSurfaceAlignment` in `windowingMoreSmoke.tsx` asserts after moves. Moving between the side
   panel and a window still remounts (a different parent).

@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server'
-import { exportSession } from '@/lib/archive/export'
-import { scanArchive } from '@/lib/archive/scanner'
-import { generateArchiveInsight, readArchiveReport } from '@/lib/archive/service'
+import { pluginService } from '@/lib/plugins/services/web'
 import type { ArchiveExportRequest } from '@/lib/archive/exportTypes'
 import { ARCHIVE_RANGES, type ArchiveRequest } from '@/lib/archive/types'
 import { REPORT_VIEWS } from '@/lib/archive/reports'
 import { isAgentProvider } from '@/lib/provider'
 
 export const maxDuration = 300
+
+// Its progress and its failure are in the next report.
+const scan = (full: boolean) => { void pluginService('archive').scan(full).catch(() => {}) }
 
 // The session archive: reports, rescans and session export. POST only, so the
 // route needs write scope: transcripts, secret findings and gists are not for a
@@ -32,10 +33,13 @@ export async function POST(request: Request) {
         session,
         options: Object.fromEntries(Object.entries(query.options ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string')),
       }
-      return NextResponse.json({ result: body.action === 'read' ? await readArchiveReport(request) : await generateArchiveInsight(request) })
+      if (body.action === 'insight') return NextResponse.json({ result: await pluginService('archive').insight(request) })
+      const { document, stale } = await pluginService('archive').report(request)
+      if (stale) scan(false)
+      return NextResponse.json({ result: document })
     }
     if (body.action === 'rescan') {
-      void scanArchive({ full: body.full === true }).catch(() => {})
+      scan(body.full === true)
       return NextResponse.json({ result: null })
     }
     if (body.action === 'export') {
@@ -46,7 +50,7 @@ export async function POST(request: Request) {
       if (!['text', 'file', 'gist', 'gist-public'].includes(query.target) || !['markdown', 'html'].includes(query.format)) {
         return NextResponse.json({ error: 'Unknown export target or format' }, { status: 400 })
       }
-      return NextResponse.json({ result: await exportSession(query) })
+      return NextResponse.json({ result: await pluginService('archive').exportSession(query) })
     }
     return NextResponse.json({ error: 'Unknown action' }, { status: 400 })
   } catch (err) {

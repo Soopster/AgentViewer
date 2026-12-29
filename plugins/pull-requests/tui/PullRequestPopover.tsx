@@ -1,10 +1,11 @@
 /** @jsxImportSource @opentui/react */
+import { WindowedRows } from '../../../tui/opentui/shell/sdk'
 import { KeyButton } from '../../../tui/opentui/shell/sdk'
 import { useCodeSeenGroups } from '../../../lib/comprehension/useCodeSeen'
 import { PopoverDetachButton, createScrollVelocityState, velocityScrollStep, tuiIcons, useTuiIcons, type TuiIcons, type TuiThemePalette, KeyHints } from '../../../tui/opentui/shell/sdk'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useReview } from '../../../lib/review/useReview'
-import { localReviewTransport } from '../../../lib/review/localTransport'
+import { localReviewTransport } from '../../../tui/opentui/shell/sdk'
 import { reviewRangeKey, type ReviewTarget } from '../../../lib/review/types'
 import { DiffCodeText, ReviewBoard, flattenHastLine, loadDiffHighlights, type ReviewBoardKey, type TuiFileHighlights, type TuiRenderSpan } from '../../../tui/opentui/shell/sdkDiff'
 import { TextAttributes } from '@opentui/core'
@@ -1450,7 +1451,7 @@ export function PullRequestPopover({
                 scrollY
                 scrollbarOptions={{ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface2 } }}
               >
-                {treeRows.map((row, index) => {
+                <WindowedRows rows={treeRows} scrollRef={treeRef}>{(row, index) => {
                   const isCursor = index === treeCursor && pane === 2
                   const indent = '  '.repeat(row.depth)
                   if (row.kind === 'dir') {
@@ -1488,7 +1489,7 @@ export function PullRequestPopover({
                       </text>
                     </box>
                   )
-                })}
+                }}</WindowedRows>
                 {treeRows.length === 0 ? (
                   <box paddingX={1}><text fg={theme.dim}>{loading ? 'loading…' : 'no files'}</text></box>
                 ) : null}

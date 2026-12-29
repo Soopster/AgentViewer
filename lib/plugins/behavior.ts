@@ -1,5 +1,6 @@
 // Renderer-independent behavior contract. Implementations live in server entries;
 // importing these types never loads a provider SDK or a plugin implementation.
+import type { MessagePick } from '../adapters/types'
 import type { PluginRuntimeEventContext } from './runtimeEvents'
 import type { CardBlock } from './cardBlocks'
 import type { AgentProvider, SessionMessage } from '../types'
@@ -29,8 +30,11 @@ export type PluginAfterTurnContext = {
   readonly target: PluginTurnTarget
   /** Aborted when the plugin is turned off or its host is disposed. */
   readonly signal: AbortSignal
-  /** The session's newest messages, read on demand (most hooks never need them). */
-  readonly readMessages: (limit?: number) => Promise<SessionMessage[]>
+  /**
+   * The session's newest messages, read on demand (most hooks never need them). `only` keeps some of those:
+   * in the terminal the others, tool output above all, are then never copied out of the transcript worker.
+   */
+  readonly readMessages: (limit?: number, only?: MessagePick) => Promise<SessionMessage[]>
   /** How many plugin follow-ups have run since the user last sent a turn. */
   readonly followUps: number
   /** When the settled runtime entry began, if recorded. */

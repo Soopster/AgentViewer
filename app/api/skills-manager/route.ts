@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { nativeSkillsManager } from '@/lib/skills-manager/service'
+import { pluginService } from '@/lib/plugins/services/web'
 import { applyPluginSettings, isPluginEnabled } from '@/lib/plugins/enablement'
 import { readPluginSettingsFile } from '@/lib/plugins/settingsFile'
 export const runtime = 'nodejs'
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams, cwd = params.get('cwd'); check(cwd)
     const action = params.get('action') ?? 'scan'
     if (action !== 'scan' && action !== 'file') throw new Error('Unknown read operation')
-    const result = action === 'scan' ? await nativeSkillsManager.scan(cwd, request.signal) : await nativeSkillsManager.file(cwd, params.get('skillId') ?? '', params.get('file') ?? '', request.signal)
+    const result = action === 'scan' ? await pluginService('skillsManager').scan(cwd, request.signal) : await pluginService('skillsManager').file(cwd, params.get('skillId') ?? '', params.get('file') ?? '', request.signal)
     return NextResponse.json({ result }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) { return failure(error) }
 }
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json(); check(body.cwd)
     if (body.action !== 'preview' && body.action !== 'apply') throw new Error('Unknown Skills Manager operation')
-    const result = body.action === 'preview' ? await nativeSkillsManager.preview(body.cwd, body.input, request.signal) : await nativeSkillsManager.apply(body.cwd, body.input, request.signal)
+    const result = body.action === 'preview' ? await pluginService('skillsManager').preview(body.cwd, body.input, request.signal) : await pluginService('skillsManager').apply(body.cwd, body.input, request.signal)
     return NextResponse.json({ result }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) { return failure(error) }
 }

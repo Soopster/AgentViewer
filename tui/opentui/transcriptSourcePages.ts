@@ -5,6 +5,8 @@ import { sourcePagePool } from './transcriptSourceStore'
 import { summarizeDeferredToolSource, type TuiTranscriptCard } from '../format'
 import { findSessionPullRequest, type SessionPullRequest } from '../../lib/github/sessionPr'
 import { BODY_IMAGES, BODY_PATCH, installPackedBody, pageBodyFields, type PageBodyData } from './transcriptBodies'
+import { isFilePart, type DeliveryFile, type PartBytes } from './deliveryFile'
+import { PREPARED_TRANSCRIPTS } from './buildId'
 import type { SessionMessage } from '../../lib/types'
 import { threadHeaders, type ThreadPart } from './threadDocument'
 import type { ThreadedMessage } from '../../lib/threading'
@@ -56,7 +58,7 @@ export function matchesColdTranscript(rows: SessionMessage[], expected: string) 
 }
 
 type Field = 'content' | 'blocks' | 'body'
-type Page = { start: number; count: number; bytes: Uint8Array } & (
+type Page = { start: number; count: number; bytes: PartBytes } & (
   | { field: 'content'; headers: RawHeaders }
   | { field: 'blocks'; thread: ReturnType<typeof threadHeaders> }
   | { field: 'body'; lines: Int32Array; chars: Uint32Array; fields: Uint8Array }
@@ -66,6 +68,8 @@ export type SourceDelivery = {
   threadedMessages: ThreadedMessage[]
   transcriptCards: TuiTranscriptCard[]
   sourcePages?: Page[]
+  /** Where the parts that are not in the message are (deliveryFile.ts): a name when sent, and open once received. */
+  partsFile?: string | DeliveryFile
   images?: SourceImages
   checkpoint?: ReturnType<typeof durableCheckpoint>
   pullRequest?: SessionPullRequest | null
@@ -73,10 +77,15 @@ export type SourceDelivery = {
 }
 
 // The foreground reader mounts up to 120 cards plus one eight-card slide.
-const tail = 128
-const width = 64
+// Where pages stay on disk (deliveryFile.ts) a session of any length is worth paging, and so are the
+// source rows behind the last cards: the cards are what is drawn.
+const tail = PREPARED_TRANSCRIPTS ? 32 : 128
+const width = PREPARED_TRANSCRIPTS ? 32 : 64
 const pageLimit = 512 * 1024
-const minimumRows = 512
+const minimumRows = PREPARED_TRANSCRIPTS ? 64 : 512
+const TAIL_WIDTH = 4
+/** Rows of the tail that together are smaller than this are sent as they are. */
+const TAIL_PAGE_BYTES = 32 * 1024
 const batch = minimumRows - tail
 
 // Small appends normally send just the changed suffix. Once another batch
@@ -105,7 +114,7 @@ function packPages(
   const pullRequest = findSessionPullRequest(fullThread)
   if (!jsc || !bun?.zstdCompressSync || !bun.zstdDecompressSync
     || process.env.BRUMBY_TUI_PAGED_TRANSCRIPTS === '0') return { rawMessages, threadedMessages, transcriptCards, pullRequest }
-  if (Math.max(rawMessages.length, threadedMessages.length, transcriptCards.length) < minimumRows) {
+  if (!PREPARED_TRANSCRIPTS && Math.max(rawMessages.length, threadedMessages.length, transcriptCards.length) < minimumRows) {
     return { rawMessages, threadedMessages, transcriptCards, pullRequest }
   }
 
@@ -113,16 +122,18 @@ function packPages(
   const threaded = threadedMessages.slice()
   const cards = transcriptCards.slice()
   const sourcePages: Page[] = []
-  function encode(field: Field, start: number, values: unknown[]) {
+  function encode(field: Field, start: number, values: unknown[], atLeast = 4096) {
     const data = jsc!.serialize(values)
     if (data.byteLength > pageLimit) {
-      if (values.length === 1) return
-      const split = values.length >>> 1
-      encode(field, start, values.slice(0, split))
-      encode(field, start + split, values.slice(split))
-      return
+      if (values.length === 1 && !PREPARED_TRANSCRIPTS) return
+      if (values.length > 1) {
+        const split = values.length >>> 1
+        encode(field, start, values.slice(0, split), atLeast)
+        encode(field, start + split, values.slice(split), atLeast)
+        return
+      }
     }
-    if (data.byteLength < 4096) return
+    if (data.byteLength < atLeast) return
     const bytes = bun!.zstdCompressSync(data, { level: 1 })
     // Account for the renderer's per-field locator as well as packed bytes.
     if (data.byteLength < 65536 && bytes.byteLength + values.length * 128 >= data.byteLength * 0.8) return
@@ -141,7 +152,7 @@ function packPages(
         const card = cards[start + i]!
         lines[i] = card.expandedLines.length
         chars[i] = card.markdownContent?.length ?? 0
-        fields[i] = pageBodyFields(card)
+        fields[i] = pageBodyFields(values[i] as TuiTranscriptCard)
         cards[start + i] = { ...card, expandedLines: [], codeBlocks: undefined, markdownContent: undefined,
           editDiff: fields[i]! & BODY_PATCH ? undefined : card.editDiff,
           images: fields[i]! & BODY_IMAGES ? undefined : card.images }
@@ -163,9 +174,15 @@ function packPages(
         if ('deferredTool' in card || card.expandedLines[0]?.text.startsWith('tool TodoWrite')) return null
         const markdownContent = card.markdownContent
         if (markdownContent !== undefined && !markdownContent.trim()) return null
-        if (!card.editDiff && !card.images?.length && !card.codeBlocks && card.expandedLines.length < 8 && (markdownContent?.length ?? 0) < 1024) return null
-        return { expandedLines: card.expandedLines, codeBlocks: card.codeBlocks, markdownContent, editDiff: card.editDiff, images: card.images }
+        if (!card.editDiff && (PREPARED_TRANSCRIPTS || !card.images?.length) && !card.codeBlocks && card.expandedLines.length < 8 && (markdownContent?.length ?? 0) < 1024) return null
+        return { expandedLines: card.expandedLines, codeBlocks: card.codeBlocks, markdownContent, editDiff: card.editDiff,
+          // Set aside on their own (sourceImages.ts), not decoded with the text of 32 rows.
+          images: PREPARED_TRANSCRIPTS ? undefined : card.images }
       }))
+    }
+    if (PREPARED_TRANSCRIPTS) {
+      for (let i = Math.max(0, raw.length - tail); i < raw.length; i += TAIL_WIDTH) encode('content', i, raw.slice(i, i + TAIL_WIDTH), TAIL_PAGE_BYTES)
+      for (let i = Math.max(0, threaded.length - tail); i < threaded.length; i += TAIL_WIDTH) encode('blocks', i, threaded.slice(i, i + TAIL_WIDTH), TAIL_PAGE_BYTES)
     }
     // Grouping reads headers for the entire history. Compute them while
     // the worker owns the source, before the renderer has to open a page.
@@ -185,11 +202,11 @@ function packPages(
 }
 
 /** A page's rows, straight from the wire. */
-export function readDeliveryPage<T>(page: { bytes: Uint8Array }): T[] {
-  return jsc!.deserialize(bun!.zstdDecompressSync(page.bytes)) as T[]
+export function readDeliveryPage<T>(page: { bytes: PartBytes }): T[] {
+  return jsc!.deserialize(bun!.zstdDecompressSync(page.bytes as Uint8Array)) as T[]
 }
 
-type ResidentPage = { field: Field; data: number | Uint8Array; pool: typeof sourcePagePool }
+type ResidentPage = { field: Field; data: number | PartBytes; pool: { read(data: number | PartBytes): Uint8Array } }
 const decoded = new WeakMap<ResidentPage, WeakRef<unknown[]>>()
 export const sourcePageMetrics = {
   installed: { content: 0, blocks: 0, body: 0 },
@@ -220,7 +237,7 @@ export function installTranscriptSource(delivery: SourceDelivery, pool = sourceP
   const raw: RawPart[] = []
   const thread: ThreadPart[] = []
   for (const wire of sourcePages ?? []) {
-    const page = pool.install(wire.field, wire.bytes)
+    const page: ResidentPage = isFilePart(wire.bytes) ? { field: wire.field, data: wire.bytes, pool: delivery.partsFile as DeliveryFile } : pool.install(wire.field, wire.bytes)
     sourcePageMetrics.installed[page.field]++
     if (wire.field === 'content') {
       raw.push({ start: wire.start, count: wire.count, offset: 0, page: { headers: wire.headers, read: pageReader<SessionMessage>(page) } })

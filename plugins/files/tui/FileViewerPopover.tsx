@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { WindowedRows } from '../../../tui/opentui/shell/sdk'
 import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { PopoverDetachButton } from '../../../tui/opentui/shell/sdk'
 import { useWorkspaceState } from '../../../tui/opentui/shell/sdk'
@@ -264,6 +265,7 @@ export function FileViewerPopover({
   const [previewExpanded, setPreviewExpanded] = useWorkspaceState('files:previewExpanded', false)
   const [previewWindowStart, setPreviewWindowStart] = useWorkspaceState('files:previewWindowStart', 0)
   const listScrollRef = useRef<ScrollBoxRenderable>(null)
+  const parentScrollRef = useRef<ScrollBoxRenderable>(null)
   const previewScrollRef = useRef<ScrollBoxRenderable>(null)
   const requestRef = useRef(0)
   const pendingSelection = useRef<string | null>(null)
@@ -553,8 +555,8 @@ export function FileViewerPopover({
       <box flexDirection="row" height={contentH}>
         {!previewExpanded && !narrow ? <box width={leftW} border borderStyle="single" borderColor={theme.border} title=" Parent " flexDirection="column">
           <text fg={theme.dim}>{fitText(parentPath, leftW - 2)}</text>
-          <scrollbox id="files-parent-scroll" scrollY style={{ height: contentH - 3 }}>
-            {parentEntries.map((entry) => {
+          <scrollbox id="files-parent-scroll" ref={parentScrollRef} scrollY style={{ height: contentH - 3 }}>
+            <WindowedRows rows={parentEntries} height={contentH} scrollRef={parentScrollRef}>{(entry) => {
               const selected = entry.path === directory
               const icon = entryIcon(entry)
               return (
@@ -569,13 +571,13 @@ export function FileViewerPopover({
                   <span fg={selected ? theme.text : entry.kind === 'directory' ? theme.cyan : theme.muted}>{fitText(entry.name, leftW - 6)}</span>
                 </SpanText>
               )
-            })}
+            }}</WindowedRows>
           </scrollbox>
         </box> : null}
         {!previewExpanded ? <box width={middleW} onMouseDown={event => { if (event.button === 0) setPreviewFocused(false) }} border borderStyle="single" borderColor={!previewFocused ? theme.cyan : theme.border} title={` ${filteredEntries.length} items `}>
           {loading ? <text fg={theme.dim}>Loading…</text> : (
             <scrollbox id="files-list-scroll" scrollY ref={listScrollRef} style={{ height: contentH - 2 }}>
-              {filteredEntries.map((entry, index) => {
+              <WindowedRows rows={filteredEntries} height={contentH} scrollRef={listScrollRef}>{(entry, index) => {
                 const selected = index === cursor
                 const meta = entry.kind === 'directory' ? '' : formatSize(entry.size)
                 const nameWidth = Math.max(4, middleW - meta.length - 7)
@@ -592,14 +594,14 @@ export function FileViewerPopover({
                     <text fg={theme.dim} selectable={false}>{meta}</text>
                   </box>
                 )
-              })}
+              }}</WindowedRows>
             </scrollbox>
           )}
         </box> : null}
         <box id="files-preview" width={previewW} onMouseDown={event => { if (event.button === 0) setPreviewFocused(true) }} onMouseScroll={() => setPreviewFocused(true)} border borderStyle="single" borderColor={previewFocused ? theme.cyan : theme.border} title={` ${fitText(selectedEntry?.name ?? 'Preview', previewW - 6)} `}>
           {previewLoading ? <text fg={theme.dim}>Loading preview…</text> : preview.kind === 'directory' ? (
             <scrollbox id="files-preview-scroll" scrollY ref={previewScrollRef} style={{ height: contentH - 2 }}>
-              {preview.entries.map((entry) => {
+              <WindowedRows rows={preview.entries} height={contentH} scrollRef={previewScrollRef}>{(entry) => {
                 const icon = entryIcon(entry)
                 return (
                   <SpanText key={entry.path} id={`files-preview-entry:${entry.name}`} wrapMode="none" selectable={false} onMouseDown={event => {
@@ -611,7 +613,7 @@ export function FileViewerPopover({
                     <span fg={entry.kind === 'directory' ? theme.cyan : theme.muted}>{fitText(entry.name, previewW - 5)}</span>
                   </SpanText>
                 )
-              })}
+              }}</WindowedRows>
             </scrollbox>
           ) : preview.kind === 'text' ? (() => {
             const totalLines = preview.lines.length

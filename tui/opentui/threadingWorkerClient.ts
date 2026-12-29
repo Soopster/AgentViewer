@@ -17,7 +17,7 @@ import type { LiveSubagent, StoredSubagent } from '../../lib/subagentActivity'
 import { readRemoteWorkingSubagents, readTuiComposerOptions, readTuiSessionMetadata, readTuiSlashCommands, wantTuiEarlierHistory } from '../../lib/tui/reads'
 import { createKeyedWorkerQueue } from './latestWorkerQueue'
 import { sameThreadedMessage } from './messageFingerprint'
-import { takeTranscriptWorker } from './transcriptWorkerProcess'
+import { takeTranscriptWorker, type TranscriptWorker } from './transcriptWorkerProcess'
 import { onShellEditNote } from '../../lib/claudeShellEditNotes'
 import { readPluginSettings, subscribePluginEnablement } from '../../lib/plugins/enablement'
 import { restoreDeliveredPrefix } from './transcriptDelivery'
@@ -164,7 +164,7 @@ type WorkerResponse = (
   | { id: number; ok: false; error: string }
 ) & { estimatedRetainedBytes?: number }
 
-let worker: Worker | null = null
+let worker: TranscriptWorker | null = null
 subscribePluginEnablement(() => {
   pageFlights.clear()
   worker?.postMessage({ kind: 'plugin-settings', settings: readPluginSettings() })
@@ -427,7 +427,7 @@ export function collectTranscriptWorker(): void { worker?.postMessage({ kind: 'c
 /** Every transcript kept only in case it is opened again. */
 export function dropUnshownTranscripts(): void { sessionBudget.trim(undefined, 0) }
 
-function ensureWorker(): Worker {
+function ensureWorker(): TranscriptWorker {
   if (worker) return worker
   const w = takeTranscriptWorker()
   w.onmessage = (event: MessageEvent<WorkerResponse>) => {

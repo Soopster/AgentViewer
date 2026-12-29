@@ -150,7 +150,8 @@
   new code never sees a highlight ahead of the selection. Render per step with `j` held 6.4 → 1.9ms, per session opened ~22 → ~16ms; what
   is left of that is mostly the new transcript's cards. `railBrowseSmoke.tsx`.
 - **A window mounts two screens of cards until it is read** (`read` in `SplitTranscriptPane.tsx`: focused, or scrolled up), then the six that
-  reading needs. Browsing used to build the other four for every session passed. The window's row budget is also held through small changes of
+  reading needs. With more than two panes the focused one keeps two screens and a slide, and one that only follows its end a single screen (`GRID_MARGIN_ROWS`).
+  Browsing used to build the other four for every session passed. The window's row budget is also held through small changes of
   height (`heldRowsRef`): a dock opening moved its far edge by a card, which can be a hundred rows of Markdown. Cards added above hold the
   text still unless the view is **at the bottom**, never merely `followTail`, which the wheel leaves set. `openedWindowSmoke.tsx`.
 - **A card is as few renderables as its look needs.** A box that only pads becomes a margin on the text or padding on the card, and the

@@ -1,4 +1,7 @@
 // @jsxImportSource @opentui/react
+import { rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import * as React from 'react'
 import { act as reactAct, useMemo, type ReactNode } from 'react'
 import { SyntaxStyle } from '@opentui/core'
@@ -9,6 +12,12 @@ import { guardRootReads, drawn } from './cell'
 
 installFrameRequests()
 guardRootReads()
+
+// Each throwaway repository a smoke opened left a review database in the developer's own ~/.brumby, thousands of them.
+const stores = path.join(tmpdir(), `brumby-smoke-${process.pid}`)
+process.env.BRUMBY_REVIEW_DIR ??= path.join(stores, 'reviews')
+process.env.BRUMBY_PLAN_REVIEW_DIR ??= path.join(stores, 'plan-reviews')
+process.on('exit', () => rmSync(stores, { recursive: true, force: true }))
 
 /**
  * OpenTUI 0.6 writes each frame to the terminal asynchronously, so a synchronous capture that lands

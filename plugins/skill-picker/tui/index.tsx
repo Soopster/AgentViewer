@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 // TUI entry for the Skill picker: loaded on first open, never at boot.
+import { WindowedRows } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BoxRenderable, ScrollBoxRenderable } from '@opentui/core'
 import { useTuiIcons, KeyHints, rowMouse } from '../../../tui/opentui/shell/sdk'
@@ -75,7 +76,6 @@ function SkillPickerSurface({ services, theme, width, height, placement, zIndex,
   const { docked, totalW, totalH, inner, narrow, leftW, rightW } = pickerDimensions(width, height, placement)
   const [preview, setPreview] = useState(false)
   const list = useRef<ScrollBoxRenderable>(null)
-  const activeRow = useRef<BoxRenderable>(null)
   const reader = useRef<ScrollBoxRenderable>(null)
   const scrollbarOptions = useMemo(() => ({ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface3 } }), [theme])
   const [mode, setMode] = useState<Mode>({ kind: 'browse' })
@@ -116,10 +116,7 @@ function SkillPickerSurface({ services, theme, width, height, placement, zIndex,
   }, [skills])
   const showList = !narrow || !preview
   const showPreview = !narrow || preview
-  useEffect(() => {
-    if (cursor === 0) list.current?.scrollTo(0)
-    else if (activeRow.current) list.current?.scrollChildIntoView(activeRow.current)
-  }, [cursor, showList, rows, totalH])
+  useEffect(() => { if (cursor === 0) list.current?.scrollTo(0) }, [cursor, showList, rows, totalH])
   useEffect(() => { reader.current?.scrollTo(0) }, [selected?.key])
 
   // Cancelled reads must remain retryable when moving quickly through the list.
@@ -230,7 +227,8 @@ function SkillPickerSurface({ services, theme, width, height, placement, zIndex,
   const toggle = () => { if (selected && mode.kind === 'browse') setPreview(value => !value) }
   const title = narrow ? `Skills · ${provider} · ${count}` : `✦ SKILLS · ${provider} · ${count}`
   const legend = narrow ? preview ? '‹ List' : 'Preview ›' : '● Ready   ○ Attach or install'
-  let position = -1
+  // The cursor counts skills, not the headings between them.
+  const positionOf = useMemo(() => { let position = -1; return rows.map(row => row.kind === 'header' ? -1 : ++position) }, [rows])
   return (
     <box
       {...(docked
@@ -250,22 +248,22 @@ function SkillPickerSurface({ services, theme, width, height, placement, zIndex,
           </box>
           <scrollbox ref={list} flexGrow={1} minHeight={1} scrollbarOptions={scrollbarOptions}>
             {snapshot && !rows.length ? <text fg={theme.muted}>{query ? ' No matching skills' : ' No skills installed'}</text> : null}
-            {rows.map(row => {
+            <WindowedRows rows={rows} scrollRef={list} reveal={cursor === 0 ? undefined : selectable[cursor]}>{(row, index) => {
               if (row.kind === 'header') return <text key={row.label} height={1} fg={theme.amber}>{` ${row.label}`}</text>
-              const at = ++position
+              const at = positionOf[index]!
               const on = at === cursor
               const skill = row.skill
               const tag = icons.g(skill.nativeForProvider ? '●' : '○')
               const label = duplicates.has(skill.name) ? `${skill.name} · ${skill.key}` : skill.name
               return (
-                <box key={`${row.suggested ? 'suggested' : 'skill'}:${skill.key}`} ref={on ? activeRow : undefined}
+                <box key={`${row.suggested ? 'suggested' : 'skill'}:${skill.key}`}
                   height={1} flexShrink={0} backgroundColor={on ? theme.surface3 : theme.surface2} flexDirection="row"
                   {...(mode.kind === 'browse' ? rowMouse({ index: at, selected: on && !preview, select: i => { setIndex(i); setPreview(false) }, activate: choose }) : {})}>
                   <text fg={skill.nativeForProvider ? theme.green : theme.dim} wrapMode="none">{`${on ? '›' : ' '}${tag} `}</text>
                   <text fg={on ? theme.text : theme.muted} wrapMode="none">{fitText(label, leftW - 6)}</text>
                 </box>
               )
-            })}
+            }}</WindowedRows>
           </scrollbox>
         </box> : null}
         {showPreview && selected ? <box width={rightW}>

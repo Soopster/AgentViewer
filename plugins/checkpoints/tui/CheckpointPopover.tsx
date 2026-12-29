@@ -6,6 +6,7 @@
 //  REVIEW tab: the current working diff as individually rejectable hunks
 //    (plus untracked files), then commit everything and open a PR — without
 //    leaving the terminal.
+import { WindowedRows } from '../../../tui/opentui/shell/sdk'
 import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiThemePalette, KeyHints, rowMouse, useKeyDispatch } from '../../../tui/opentui/shell/sdk'
 import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -438,7 +439,7 @@ export function CheckpointPopover({
   // The diff lines on screen count as read (Comprehension debt); a finding under a line takes its own rows.
   const diffScrollTop = useScrollTop(scrollRef, !!diffLines)
   const diffSeenRows = useMemo(() => rowsOfUnifiedDiff(diffLines ?? []), [diffLines])
-  const diffSeenGeometry = useMemo(() => buildDiffGeometry((diffLines ?? []).map((_, index) => ({ keys: [], height: 1 + (diffFindings.get(index)?.length ?? 0) }))), [diffFindings, diffLines])
+  const diffSeenGeometry = useMemo(() => buildDiffGeometry(diffLines?.length ?? 0, index => 1 + (diffFindings.get(index)?.length ?? 0)), [diffFindings, diffLines])
   useDiffSeen(diffSeenRows, diffSeenGeometry, diffScrollTop, bodyH, cwd, !!diffLines)
   // So does the selected hunk's preview on the review tab (the scroll keeps the selected row in view).
   const reviewPreview = !diffLines && tab === 'review' ? reviewRows[clampedCursor] : undefined
@@ -492,7 +493,7 @@ export function CheckpointPopover({
       >
         <box paddingX={1} flexDirection="column">
           {diffLines ? (
-            diffLines.map((line, index) => (
+            <WindowedRows rows={diffLines} rowHeight={(_, index) => 1 + (diffFindings.get(index)?.length ?? 0)} height={bodyH} scrollRef={scrollRef}>{(line, index) => (
               <box key={`diff-${index}`} flexDirection="column">
                 <text
                   fg={line.startsWith('+') ? theme.green : line.startsWith('-') ? theme.red : line.startsWith('@@') ? theme.cyan : theme.muted}
@@ -504,7 +505,7 @@ export function CheckpointPopover({
                   <text key={finding.id} fg={findingColor(finding)} wrapMode="none">{findingLine(finding, '  ')}</text>
                 ))}
               </box>
-            ))
+            )}</WindowedRows>
           ) : loading ? (
             <box paddingTop={1}>
               <text fg={theme.dim}>Loading…</text>

@@ -27,6 +27,9 @@ export function gridReaderRows(viewportRows: number) {
   return Math.max(48, viewportRows * 2 + READER_WINDOW_SLIDE)
 }
 
+/** Rows above the screen in a grid's window that has no focus and is at its end. */
+export const GRID_MARGIN_ROWS = 16
+
 export function scrollbackTailSize(height: number, paneCount: number) {
   if (paneCount <= 2) return READER_CARD_WINDOW
   // Compact stream cards can occupy a single row. Leave enough resident

@@ -4,6 +4,8 @@
 // on the shared send path (lib/sessionBackend.ts), and afterTurn runs off the
 // runtime's turn-settled event, so every provider and every surface (Web, TUI,
 // a goal continuation, a plugin's own follow-up) reaches both.
+import type { SessionMessage } from '../types'
+import type { MessagePick } from '../adapters/types'
 import { isResearchSession } from '../sessionResearchPolicy'
 import { PLUGIN_MANIFESTS } from './catalog'
 import { createPluginBehaviorHost } from './behaviorHost'
@@ -152,6 +154,8 @@ export async function pluginFollowUpBody(target: PluginTurnTarget, pluginId: str
   return { message, [PLUGIN_FOLLOW_UP_FIELD]: pluginId, ...(cwd ? { cwd } : {}) }
 }
 
+const SHARED_READ_MS = 2_000
+
 async function runAfterTurn(target: PluginTurnTarget, startedAt?: number): Promise<void> {
   applyPluginSettings(readPluginSettingsFile())
   const { getRunningSession } = await import('../sessionRuntime')
@@ -164,10 +168,24 @@ async function runAfterTurn(target: PluginTurnTarget, startedAt?: number): Promi
     const { withProviderInstance } = await import('../providerInstances')
     return withProviderInstance(target.providerInstanceId, target.provider, run)
   }
-  const readMessages = async (limit = 200) => scoped(async () => {
+  const read = (limit: number, only?: MessagePick) => scoped(async () => {
     const { listViewSessionMessages } = await import('../sessionReads')
-    return listViewSessionMessages(target.sessionId, { limit: Math.max(1, Math.min(limit, 2_000)), offset: 0, tail: true }, target.provider)
+    return listViewSessionMessages(target.sessionId, { limit, offset: 0, tail: true, ...(only ? { only, diffsMayFollow: true } : {}) }, target.provider)
   })
+  // The hooks run one after another and several want the same tail, megabytes of it.
+  let shared: { limit: number; messages: Promise<SessionMessage[]> } | undefined
+  const readMessages = async (wanted = 200, only?: MessagePick) => {
+    const limit = Math.max(1, Math.min(wanted, 2_000))
+    if (only) return read(limit, only)
+    if (!shared || shared.limit < limit) {
+      const current = shared = { limit, messages: read(limit) }
+      // A hook may take minutes over a model call.
+      const forget = () => { if (shared === current) shared = undefined }
+      setTimeout(forget, SHARED_READ_MS).unref?.()
+      current.messages.catch(forget)
+    }
+    return (await shared.messages).slice(-limit)
+  }
   const followUp = await host().afterTurn({ target, readMessages, followUps, startedAt })
   if (!followUp) return
   if (followUps >= PLUGIN_FOLLOW_UP_LIMIT) {

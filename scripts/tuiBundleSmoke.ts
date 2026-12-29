@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { EDITED_STATUS, isCurrentBundle, noteBundleUse, oldBunWarning, pruneBundles, tuiCommand, tuiEngineEnv, tuiEntrypoint } from '../bin/tui-bundle.mjs'
+import { EDITED_STATUS, isCurrentBundle, noteBundleUse, oldBunWarning, packageRoot, pruneBundles, tuiCommand, tuiEngineEnv, tuiEntrypoint } from '../bin/tui-bundle.mjs'
 import { dropTuiAllocatorEnv, TUI_ENGINE_ENV, withTuiAllocatorEnv } from '../lib/tuiAllocatorEnv.mjs'
 import { buildTuiBundle, tuiWorkerPaths } from './buildTuiBundle'
 
@@ -69,6 +69,20 @@ try {
   assert.equal(test(['tui/opentui/noSuchWorker']).status, 1, 'the self-test passes without its worker')
   assert(!/\breact(?:-reconciler)?\.development\.js/.test(readFileSync(entry, 'latin1')), "the program holds React's development build")
 
+  // Workers run in one other process of the program (tui/opentui/workerProcess.ts), which ends with the app.
+  const answer = await new Promise<{ id: number; data?: { value?: unknown } }>((resolve, reject) => {
+    const { NODE_CHANNEL_FD: _, ...clean } = process.env
+    const child = (globalThis as unknown as { Bun: { spawn(command: string[], options: object): { send(value: unknown): void; exited: Promise<number>; disconnect(): void } } }).Bun.spawn([entry], {
+      env: { ...withTuiAllocatorEnv(clean, engine), BRUMBY_TUI_WORKER_PROCESS: '1' }, stdin: 'ignore', stdout: 'ignore', stderr: 'inherit', serialization: 'advanced',
+      ipc: (message: { id: number }) => { child.disconnect(); void child.exited.then(() => resolve(message)) },
+    })
+    setTimeout(() => reject(new Error('the worker process never answered')), 30_000).unref()
+    child.send({ id: 7, start: 'tui/opentui/pluginServiceWorker' })
+    child.send({ id: 7, data: { id: 1, service: 'mattSkills', method: 'readMattSkills', args: [process.cwd()] } })
+  })
+  assert.equal(answer.id, 7)
+  assert(answer.data?.value, `a plugin service failed in the program: ${JSON.stringify(answer)}`)
+
   // Without a current bundle the launch waits for one. A build that fails is not waited for again at
   // the next launch; one that was edited under is tried twice, and is no failure.
   const calls = path.join(scratch, 'calls'), stub = path.join(scratch, 'stub-bun')
@@ -86,11 +100,17 @@ try {
     assert.equal(builds(), 3)
     launchWith(EDITED_STATUS, 'edited')
     assert.equal(builds(), 5, 'an edit during a build was taken for a failure')
+    const before = path.join(scratch, 'at-work', '5')
+    mkdirSync(before, { recursive: true })
+    writeFileSync(path.join(before, 'engine.json'), JSON.stringify({ root: packageRoot, settings: [], executable: 'brumby-tui' }))
+    assert.equal(launchWith(EDITED_STATUS, 'at-work'), path.join(before, 'brumby-tui'), 'a launch waits for whoever is editing')
+    assert.equal(builds(), 6)
   }
   assert.match(oldBunWarning('1.3.10\n')!, /1\.3\.10/)
   for (const version of ['1.4.2', '1.5.0', '2.0.0', '', undefined]) assert.equal(oldBunWarning(version), null)
 
   // Replaced bundles go, except one a window is still running from.
+  mkdirSync(path.join(root, '970.99999999.tmp'))
   for (const name of ['900', '950']) { mkdirSync(path.join(root, name, 'tui', 'opentui'), { recursive: true }) }
   noteBundleUse(path.join(root, '900', 'brumby-tui'), process.pid)
   pruneBundles(root)

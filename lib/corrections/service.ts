@@ -260,7 +260,7 @@ export function createCorrections(deps: CorrectionsDeps = {}) {
   /** afterTurn: the prompt that started the turn just finished, scored against the reply it answered. */
   async function noteTurn(context: PluginAfterTurnContext): Promise<boolean> {
     if (!enabled()) return false
-    const exchange = lastExchange(await context.readMessages(60))
+    const exchange = lastExchange(await context.readMessages(60, 'text'))
     if (!exchange) return false
     const candidate = await candidateFor(context.target, exchange.prompt, exchange.prior, { interrupted: exchange.interrupted, steer: false })
     return candidate ? note(candidate) : false

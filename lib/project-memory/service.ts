@@ -1,4 +1,4 @@
-import { mkdir, chmod, realpath, stat } from 'node:fs/promises'
+import { realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
@@ -6,9 +6,9 @@ import { z } from 'zod'
 import { isAgentProvider } from '../provider'
 import { isPluginEnabled } from '../plugins/enablement'
 import { isAgentNote, memoryTitleKey, projectMemoryRecall, type ProjectMemoryService, type ProjectMemorySnapshot, type MemoryOperation } from '../plugins/projectMemory'
+import { createRepositoryDatabases, writeTransaction, type RepositoryDatabase as DB } from '../repositoryDatabase'
 import { findRepoRoot } from '../worktreeTasks'
 import type { PluginBeforeTurnContext } from '../plugins/behavior'
-type DB = { exec(sql: string): void; prepare(sql: string): { get(...args: (string | number)[]): unknown; run(...args: (string | number)[]): unknown } }
 const short = z.string().min(1).max(512), key = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/)
 const version = z.number().int().min(0)
 const source = z.strictObject({ provider: z.string().refine(isAgentProvider), providerInstanceId: short.optional(), sessionId: short, messageUuid: short.optional() })
@@ -30,9 +30,8 @@ export type NativeProjectMemory = ProjectMemoryService & {
   /** The stored snapshot, or the empty default when the project has none. Never creates a store. */
   peek(cwd: string, signal?: AbortSignal): Promise<ProjectMemorySnapshot>
 }
-const exists = (file: string) => stat(file).then(() => true, () => false)
 export function createProjectMemory(directory: () => string = defaultDirectory): NativeProjectMemory {
-  const databases = new Map<string, Promise<DB>>()
+  const databases = createRepositoryDatabases(db => db.exec('CREATE TABLE IF NOT EXISTS memory(id INTEGER PRIMARY KEY CHECK(id=1), snapshot TEXT NOT NULL); CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS note_versions(id TEXT PRIMARY KEY, version INTEGER NOT NULL)'))
   const roots = new Map<string, string>()
   const hashed = (key: string) => path.join(directory(), `${createHash('sha256').update(key).digest('hex')}.sqlite`)
   // One memory per repository: worktrees and subdirectories share it. A store kept under the exact directory
@@ -42,39 +41,23 @@ export function createProjectMemory(directory: () => string = defaultDirectory):
     let root = roots.get(real)
     if (!root) { root = (await findRepoRoot(real)) ?? real; if (roots.size > 500) roots.clear(); roots.set(real, root) }
     const primary = hashed(root)
-    if (root === real || databases.has(primary) || await exists(primary)) return primary
+    if (root === real || databases.has(primary)) return primary
     const legacy = hashed(real)
-    return databases.has(legacy) || await exists(legacy) ? legacy : primary
-  }
-  const database = async (cwd: string) => {
-    const location = await file(cwd)
-    let pending = databases.get(location)
-    if (!pending) {
-      pending = (async () => {
-        await mkdir(path.dirname(location), { recursive: true, mode: 0o700 })
-        const db: DB = process.versions.bun ? new (await (0, eval)('import("bun:sqlite")')).Database(location, { create: true }) : new (await (0, eval)('import("node:sqlite")')).DatabaseSync(location)
-        await chmod(location, 0o600)
-        db.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS memory(id INTEGER PRIMARY KEY CHECK(id=1), snapshot TEXT NOT NULL); CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY); CREATE TABLE IF NOT EXISTS note_versions(id TEXT PRIMARY KEY, version INTEGER NOT NULL)')
-        return db
-      })()
-      databases.set(location, pending); pending.catch(() => databases.delete(location))
-    }
-    return pending
+    return databases.has(legacy) ? legacy : primary
   }
   const read = (db: DB): ProjectMemorySnapshot => { const row = db.prepare('SELECT snapshot FROM memory WHERE id=1').get() as { snapshot: string } | undefined; return row ? JSON.parse(row.snapshot) : structuredClone(EMPTY) }
   return {
     file,
     async peek(cwd, signal) {
       const location = await file(cwd); signal?.throwIfAborted()
-      if (!databases.has(location) && !await exists(location)) return structuredClone(EMPTY)
-      return read(await database(cwd))
+      return databases.use(location, read, () => structuredClone(EMPTY))
     },
-    async read(cwd, signal) { signal?.throwIfAborted(); const result = read(await database(cwd)); signal?.throwIfAborted(); return result },
+    async read(cwd, signal) { signal?.throwIfAborted(); const result = await this.peek(cwd, signal); signal?.throwIfAborted(); return result },
     async mutate(cwd, requestId, raw, signal) {
       if (!isPluginEnabled('project-memory')) throw new Error('Project Memory is disabled')
-      key.parse(requestId); const operation = operationSchema.parse(raw) as MemoryOperation, db = await database(cwd)
-      signal?.throwIfAborted(); db.exec('BEGIN IMMEDIATE')
-      try {
+      key.parse(requestId); const operation = operationSchema.parse(raw) as MemoryOperation, location = await file(cwd)
+      signal?.throwIfAborted()
+      return databases.use(location, db => writeTransaction(db, () => {
         const snapshot = read(db)
         if (!db.prepare('SELECT id FROM receipts WHERE id=?').get(requestId)) {
           if (operation.type === 'settings') {
@@ -118,8 +101,8 @@ export function createProjectMemory(directory: () => string = defaultDirectory):
           db.prepare('INSERT INTO memory(id,snapshot) VALUES (1,?) ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot').run(JSON.stringify(snapshot))
           db.prepare('INSERT INTO receipts(id) VALUES (?)').run(requestId)
         }
-        db.exec('COMMIT'); return snapshot
-      } catch (error) { db.exec('ROLLBACK'); throw error }
+        return snapshot
+      }))
     },
   }
 }

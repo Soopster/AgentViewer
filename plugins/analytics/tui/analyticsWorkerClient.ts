@@ -1,5 +1,5 @@
 import type { Analytics, AnalyticsInput } from '../../../lib/analytics'
-import { createIdleStop, createPluginResourceScope, tuiWorkerUrl } from '../../../tui/opentui/shell/sdk'
+import { createIdleStop, createPluginResourceScope, startWorker, type TuiWorker } from '../../../tui/opentui/shell/sdk'
 
 type Pending = {
   resolve: (analytics: Analytics) => void
@@ -10,18 +10,18 @@ type WorkerResponse =
   | { id: number; ok: true; analytics: Analytics }
   | { id: number; ok: false; error: string }
 
-let worker: Worker | null = null
+let worker: TuiWorker | null = null
 let resources: ReturnType<typeof createPluginResourceScope> | null = null
 let requestCounter = 0
 const pending = new Map<number, Pending>()
 const idleStop = createIdleStop(() => { if (!pending.size) disposeAnalyticsWorker() })
 
-function ensureWorker(): Worker {
+function ensureWorker(): TuiWorker {
   if (worker) return worker
   resources = createPluginResourceScope('analytics')
   if (resources.signal.aborted) { resources = null; throw cancellationError() }
-  let w: Worker
-  try { w = new Worker(tuiWorkerUrl('plugins/analytics/tui/analyticsWorker'), { type: 'module' }) }
+  let w: TuiWorker
+  try { w = startWorker('plugins/analytics/tui/analyticsWorker') }
   catch (error) { resources.dispose(); resources = null; throw error }
   w.onmessage = (event: MessageEvent<WorkerResponse>) => {
     if (worker !== w) return

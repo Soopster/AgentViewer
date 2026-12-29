@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAgentProvider } from '@/lib/provider'
-import { sessionProvenanceSummary } from '@/lib/provenance'
+import { pluginService } from '@/lib/plugins/services/web'
 import { getConfiguredProvider } from '@/lib/providerState'
 
 // Session-side provenance: GET /api/sessions/[sessionId]/provenance?provider=…
@@ -15,7 +15,7 @@ export async function GET(
   const configured = isAgentProvider(providerParam) ? providerParam : await getConfiguredProvider()
   const provider = isAgentProvider(configured) ? configured : 'claude'
   try {
-    const result = await sessionProvenanceSummary(provider, sessionId)
+    const result = await pluginService('provenance').sessionProvenanceSummary(provider, sessionId)
     // `edits=1` adds the recorded edits with their prompts (the Files touched view).
     if (new URL(request.url).searchParams.get('edits') === '1') {
       const { readFileEditsForSession } = await import('@/lib/sessionPersistence')

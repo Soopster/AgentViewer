@@ -12,6 +12,7 @@ const CACHE_TTL_MS = 5_000
 // browsing several projects in one session can't accumulate hundreds of MB of
 // stale filename arrays.
 const CACHE_MAX_ENTRIES = 8
+let expiry: ReturnType<typeof setTimeout> | undefined
 const cache = new Map<string, { at: number; entries: ProjectFileEntry[] }>()
 
 function rememberProjectFileEntries(cwd: string, entries: ProjectFileEntry[]): void {
@@ -22,6 +23,10 @@ function rememberProjectFileEntries(cwd: string, entries: ProjectFileEntry[]): v
     if (oldest === undefined) break
     cache.delete(oldest)
   }
+  // A list past its age is never read again: let it go rather than hold every project's names.
+  clearTimeout(expiry)
+  expiry = setTimeout(() => cache.clear(), CACHE_TTL_MS)
+  expiry.unref?.()
 }
 
 const FALLBACK_IGNORE = new Set([

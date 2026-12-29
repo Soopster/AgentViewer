@@ -34,6 +34,10 @@ rendering) and `StackDiffView` (the windowed scrollbox). The Git review draws it
 inspector uses the model and view whole, and drives them through `EngineeringChangesHandle`. A
 change to how a diff row looks belongs in the toolkit, or the two views drift apart.
 
+**The review store is not read in the app.** `lib/review/service.ts` runs outside it (`plugin-architecture.md`), reached through `localReviewTransport`
+in the terminal and `/api/review` on the web. What comes back has one locating line for each hunk and no receipts: the store keeps the whole patch.
+Files are listed with `WindowedRows`, and a split row drops the box of a side that has no colour of its own.
+
 `gitWorkspaceStatusSmoke.tsx` builds a real repository with a paused merge, a staged rename and two
 sibling worktrees (one deleted from disk); eight mutations were verified to fail it. Not done: a
 sibling cannot be opened from the pane, and the web file tree does not show rename origins.

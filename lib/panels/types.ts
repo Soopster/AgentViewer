@@ -45,3 +45,5 @@ export type PanelService = {
   /** Resolves to a line saying what happened. */
   readonly act: (request: PanelActRequest) => Promise<string>
 }
+
+export const isPanelId = (value: unknown): value is PanelId => PANEL_IDS.includes(value as PanelId)

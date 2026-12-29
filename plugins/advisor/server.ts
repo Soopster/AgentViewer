@@ -55,7 +55,7 @@ export const behavior: PluginBehaviorModule = {
   // Gates and loop detection: advice, never a veto. A failed gate fails open.
   async afterTurn({ target, readMessages, followUps, signal }) {
     const service = await advisor()
-    const hit = await service.pendingGate(await readMessages(60), followUps).catch(() => null)
+    const hit = await service.pendingGate(() => readMessages(60), followUps).catch(() => null)
     if (!hit) return
     try {
       const result = await service.ask({ question: hit.question, draft: hit.draft }, { session: { provider: target.provider, sessionId: target.sessionId } }, signal, hit.trigger)

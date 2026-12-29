@@ -101,3 +101,6 @@ export type ImpactResult = {
 }
 
 export const CODE_GRAPH_SCHEMA_VERSION = 1
+
+/** An index older than this is synced before it is read. */
+export const SYNC_STALE_MS = 5_000

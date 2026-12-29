@@ -1,7 +1,7 @@
 import type { ComposerMentionFileEntry } from './composerMentionRanking'
-import { createIdleStop } from './idleWorker'
+import { createIdleStop } from '../../lib/idleWorker'
 import { createLatestWorkerQueue } from './latestWorkerQueue'
-import { tuiWorkerUrl } from './workerUrl'
+import { startWorker, type TuiWorker } from './workerProcess'
 
 type Pending = {
   resolve: (matches: ComposerMentionFileEntry[]) => void
@@ -22,14 +22,14 @@ type MentionRequest = {
   reject: (error: Error) => void
 }
 
-let worker: Worker | null = null
+let worker: TuiWorker | null = null
 let requestCounter = 0
 const pending = new Map<number, Pending>()
 const idleStop = createIdleStop(() => { worker?.terminate(); worker = null })
 
-function ensureWorker(): Worker {
+function ensureWorker(): TuiWorker {
   if (worker) return worker
-  const w = new Worker(tuiWorkerUrl('tui/opentui/composerMentionWorker'), { type: 'module' })
+  const w = startWorker('tui/opentui/composerMentionWorker')
   w.onmessage = (event: MessageEvent<WorkerResponse>) => {
     const data = event.data
     const entry = pending.get(data.id)

@@ -32,12 +32,12 @@ export async function readPreparedTranscript(key: PreparedKey): Promise<Uint8Arr
 }
 
 /** For a reader that takes a file part by part, so that a long one is never in memory twice. */
-export async function openPreparedTranscript<T>(key: PreparedKey, read: (file: FileHandle) => Promise<T>): Promise<T | null> {
+export async function openPreparedTranscript<T>(key: PreparedKey, read: (file: FileHandle, name: string) => Promise<T>): Promise<T | null> {
   const file = fileFor(key)
   try {
     const handle = await open(/* turbopackIgnore: true */ file)
     try {
-      const answer = await read(handle)
+      const answer = await read(handle, file)
       void utimes(file, new Date(), new Date()).catch(() => {})
       return answer
     } finally { await handle.close() }

@@ -8,7 +8,7 @@ import type { ActivityInput, ActivityStatus } from '../../../lib/plugins/activit
 import { retainTaskActivities, subscribeActiveSessions } from '../retained'
 import { useActivityActions } from '../useActivityActions'
 import { shortenScratchPaths, summarizeActivities } from '../summary'
-import { createIdleStop, tuiWorkerUrl } from '../../../tui/opentui/shell/sdk'
+import { createIdleStop, startWorker, type TuiWorker } from '../../../tui/opentui/shell/sdk'
 import { getLoadingProviders, getServerLoadingProviders, providerLoadingLabel, subscribeLoadingProviders } from '../../../lib/providerLoading'
 import { sendTaskSnapshot } from './taskTransfer'
 import { tuiNotifications } from '../../../lib/plugins/notifications'
@@ -57,7 +57,7 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
   const notices = useSyncExternalStore(tuiNotifications.subscribe, tuiNotifications.getSnapshot, tuiNotifications.getServerSnapshot)
   useActivitySource(feed, 'notifications', notices.map(item => ({ ...item, id: `notification:${item.id}`, source: 'notifications' })))
   useEffect(() => {
-    let worker: Worker | undefined
+    let worker: TuiWorker | undefined
     let busy = false
     let stopped = false
     let sent: readonly ObservedTranscript[] = []
@@ -85,7 +85,7 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
           feed.replaceSource('background-tasks', retainTaskActivities([], []))
           return
         }
-        try { worker = new Worker(tuiWorkerUrl('plugins/dynamic-island/tui/taskWorker'), { type: 'module' }) }
+        try { worker = startWorker('plugins/dynamic-island/tui/taskWorker') }
         catch (error) { console.error('Activity task worker unavailable:', error); return }
         worker.onmessage = receive
         worker.onerror = event => { busy = false; console.error('Activity task worker failed:', event) }

@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import type { NativeImage } from '@opentui/core'
+import { resolveImageRenderProtocol, type NativeImage } from '@opentui/core'
 import { useRenderer } from '@opentui/react'
 import React, { useEffect, useState } from 'react'
 import { loadThumbnail } from './thumbnail'
@@ -18,14 +18,10 @@ function TranscriptImage({ sources, index, width, muted }: { sources: string[]; 
     let wanted = true
     const { resolution, terminalWidth, terminalHeight } = renderer
     const cell = resolution?.width && resolution.height ? { width: resolution.width / terminalWidth, height: resolution.height / terminalHeight } : CELL
-    const read = async () => {
-      const source = sources[index]!
-      return loadThumbnail({
-        bytes: Buffer.from(source.slice(source.indexOf(',') + 1), 'base64'),
-        width: Math.ceil(COLUMNS * cell.width), height: Math.ceil(ROWS * cell.height),
-      })
-    }
-    void read().then(loaded => { if (wanted) setImage(loaded); else loaded.dispose() }, () => { if (wanted) setImage('failed') })
+    // Drawn as coloured blocks, a cell shows two pixels by four at the most.
+    const graphics = !renderer.capabilities || resolveImageRenderProtocol('auto', renderer.capabilities, Boolean(resolution)) !== 'blocks'
+    const size = graphics ? { width: Math.ceil(COLUMNS * cell.width), height: Math.ceil(ROWS * cell.height) } : { width: COLUMNS * 2, height: ROWS * 4 }
+    void loadThumbnail(sources, index, size, { owner: renderer.nativeScene.resourceContext }).then(loaded => { if (wanted) setImage(loaded); else loaded.dispose() }, () => { if (wanted) setImage('failed') })
     return () => { wanted = false }
   }, [sources, index, renderer])
   useEffect(() => () => { if (image && image !== 'failed') image.dispose() }, [image])

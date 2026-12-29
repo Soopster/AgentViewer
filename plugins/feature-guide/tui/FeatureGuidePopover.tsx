@@ -2,6 +2,7 @@
 // What's new in Brumby: recent features as the list, how to use the
 // selected one as the detail. `/` searches, `f` narrows to an area, `o` runs the
 // feature's own command. Narrow panels show one pane at a time with a way back.
+import { WindowedRows } from '../../../tui/opentui/shell/sdk'
 import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { KeyHints } from '../../../tui/opentui/shell/sdk'
 import { MODAL_CONTENT_Z_INDEX, PopoverDetachButton, ShortcutHelp, popoverFrameCells, popoverRootProps, type ShortcutHelpGroup, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
@@ -188,7 +189,7 @@ export function FeatureGuidePopover({ theme, accentColor, width, height, onClose
     <box width={listW} height={bodyH} flexDirection="column" flexShrink={0} onMouseDown={() => setPane('list')}>
       {featureRows.length === 0 ? <text fg={theme.dim} wrapMode="word" width={listW}>No feature matches that search.</text> : null}
       <scrollbox ref={listRef} flexGrow={1} minHeight={0} scrollY scrollbarOptions={{ trackOptions: { foregroundColor: theme.dim, backgroundColor: theme.surface } }}>
-        {rows.map((row, index) => {
+        <WindowedRows rows={rows} rowHeight={(row, index) => row.type === 'date' ? 1 : rowLayout[index]!.height} height={bodyH} scrollRef={listRef}>{(row, index) => {
           const layout = rowLayout[index]!
           if (row.type === 'date') {
             return (
@@ -214,7 +215,7 @@ export function FeatureGuidePopover({ theme, accentColor, width, height, onClose
               <text fg={theme.dim} wrapMode="none">{fit(`      ${row.entry.area}${row.isNew ? ' · new' : ''}`, listW - 2)}</text>
             </box>
           )
-        })}
+        }}</WindowedRows>
       </scrollbox>
     </box>
   )

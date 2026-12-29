@@ -1,13 +1,17 @@
 /** @jsxImportSource @opentui/react */
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
 import type { BoxRenderable, TextareaRenderable, ScrollBoxRenderable } from '@opentui/core'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import { latestPlan, planApproved, planNotes, planRevisionDiff, PLAN_LABELS, type PlanTarget } from '../../../lib/plugins/planReview'
 import { useReviewView } from '../useReviewView'
-import { popoverRootProps, PopoverDetachButton, fitText, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
+import { popoverRootProps, PopoverDetachButton, fitText, useStableEvent, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
 const TABS = ['Plan', 'Notes', 'History'] as const
 type ReviewTab = typeof TABS[number]
+/** A plan can be thousands of lines, and moving the cursor changes two. */
+const PlanLine = memo(function PlanLine({ index, value, current, marked, annotated, theme, onPick }: { index: number; value: string; current: boolean; marked: boolean; annotated: boolean; theme: TuiPluginViewProps['theme']; onPick: (index: number) => void }) {
+  return <text bg={marked ? theme.surface3 : undefined} fg={marked ? theme.cyan : theme.text} wrapMode="word" onMouseDown={() => onPick(index)}>{`${current ? '›' : ' '} ${String(index + 1).padStart(3)} ${annotated ? '●' : ' '} ${value || ' '}`}</text>
+})
 function Review({ services, theme, width, height, placement, close, detach, focused, registerKeys, setCapture, useState: scoped }: TuiPluginViewProps) {
   const icons = useTuiIcons()
   const session = services.session?.session
@@ -26,8 +30,10 @@ function Review({ services, theme, width, height, placement, close, detach, focu
   const editor = useRef<TextareaRenderable>(null), scroll = useRef<ScrollBoxRenderable>(null)
   const planList = useRef<ScrollBoxRenderable>(null), noteList = useRef<ScrollBoxRenderable>(null)
   const selectedPlanRow = useRef<BoxRenderable>(null), selectedNoteRow = useRef<BoxRenderable>(null)
-  const review = state.review, revision = review && latestPlan(review), lines = revision?.text.split('\n') ?? []
+  const review = state.review, revision = review && latestPlan(review), lines = useMemo(() => revision?.text.split('\n') ?? [], [revision?.text])
   const selectedLine = Math.min(line, Math.max(0, lines.length - 1)), notes = review ? planNotes(review) : []
+  const notedLines = new Set(notes.flatMap(note => !note.resolved && note.anchor?.status === 'active' ? [note.anchor.line] : []))
+  const pickLine = useStableEvent((index: number) => { if (focused) setLine(index) })
   const noteIndex = Math.max(0, Math.min(noteCursor, notes.length - 1))
   const reviews = state.snapshot?.reviews ?? []
   const pending = notes.filter(note => !note.resolved).length
@@ -200,8 +206,8 @@ function Review({ services, theme, width, height, placement, close, detach, focu
               <text fg={theme.text} wrapMode="word">{note.text || 'Remove this passage.'}</text>
             </box>) : <text fg={theme.dim}>No notes yet. Select plan lines to comment, or press g for general feedback.</text> : lines.map((value, index) => {
               const selected = mark !== null && index >= Math.min(mark, selectedLine) && index <= Math.max(mark, selectedLine)
-              const annotated = notes.some(note => !note.resolved && note.anchor?.status === 'active' && note.anchor.line === index + 1)
-              return <text key={`${revision?.hash}:${index}`} bg={index === selectedLine || selected ? theme.surface3 : undefined} fg={index === selectedLine || selected ? theme.cyan : theme.text} wrapMode="word" onMouseDown={() => { if (focused) setLine(index) }}>{`${index === selectedLine ? '›' : ' '} ${String(index + 1).padStart(3)} ${annotated ? '●' : ' '} ${value || ' '}`}</text>
+              const annotated = notedLines.has(index + 1)
+              return <PlanLine key={`${revision?.hash}:${index}`} index={index} value={value} current={index === selectedLine} marked={index === selectedLine || selected} annotated={annotated} theme={theme} onPick={pickLine} />
             })}
           </scrollbox>
         </>}

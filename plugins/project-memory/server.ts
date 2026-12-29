@@ -43,7 +43,7 @@ export const behavior: PluginBehaviorModule = {
   async beforeTurn(context) { const message = await recallProjectMemory(context); if (message) return { action: 'patch', body: { message } } },
   // Memory tags in the reply become notes. Keyed on the reply's message, so a turn observed twice saves once.
   async afterTurn(context) {
-    const reply = latestTurnReply(await context.readMessages(40))
+    const reply = latestTurnReply(await context.readMessages(40, 'text'))
     if (!reply) return
     const tags = parseMemoryTags(reply.text)
     if (!tags.length) return

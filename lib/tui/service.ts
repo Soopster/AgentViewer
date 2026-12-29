@@ -292,13 +292,13 @@ export async function readTuiProviderInstances(): Promise<{ selected: string | n
   }
 }
 
-export async function listTuiAddressableSessions(excludeSessionId?: string): Promise<AddressableSession[]> {
+export async function listTuiAddressableSessions(excludeSessionId?: string, readRecent?: () => Promise<Session[]>): Promise<AddressableSession[]> {
   if (isRemoteAttached()) {
     const query = excludeSessionId ? `?exclude=${encodeURIComponent(excludeSessionId)}` : ''
     const result = await remoteJson<{ sessions: AddressableSession[] }>(`/api/agents${query}`)
     return result.sessions
   }
-  return listAddressableSessions(excludeSessionId)
+  return listAddressableSessions(excludeSessionId, readRecent)
 }
 
 export async function sendTuiCrossSessionMessage(params: import('../crossSessionMessagingTypes').SendCrossSessionMessageParams): Promise<SendCrossSessionMessageResult> {

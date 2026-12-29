@@ -2,7 +2,8 @@
 // React (see reactProduction.ts), so the app itself loads dynamically.
 import './reactProduction'
 import { compileLessEagerly } from './isolateMemory'
-import { startTranscriptWorkerEarly } from './transcriptWorkerProcess'
+import { runTranscriptProcess, startTranscriptWorkerEarly, TRANSCRIPT_PROCESS } from './transcriptWorkerProcess'
+import { runWorkerProcess, WORKER_PROCESS } from './workerProcess'
 import { scrubInheritedAgentIdentity } from '../../lib/inheritedIdentityEnv.mjs'
 import { dropTuiAllocatorEnv } from '../../lib/tuiAllocatorEnv.mjs'
 import { applyPluginSettings } from '../../lib/plugins/enablement'
@@ -16,6 +17,14 @@ compileLessEagerly()
 if (process.env.BRUMBY_TUI_BULK_READ_HELPER === '1') {
   // This program again, started by bulkReadClient.ts for one job. It ends when its parent lets go of it.
   await import('./bulkReadProcess')
+  await new Promise(() => {})
+}
+if (process.env[TRANSCRIPT_PROCESS] === '1') {
+  await runTranscriptProcess()
+  await new Promise(() => {})
+}
+if (process.env[WORKER_PROCESS] === '1') {
+  runWorkerProcess()
   await new Promise(() => {})
 }
 if (process.env.BRUMBY_TUI_SELF_TEST !== undefined) {

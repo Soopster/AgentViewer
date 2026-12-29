@@ -1,7 +1,7 @@
 import { readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { explicitPlan, latestPlan, makePlanAnchor, messageText, planApproved, planFeedback, planPendingNotes, type PlanOpen, type PlanReviewService, type PlanSource, type PlanTarget, type PlanSend, type PlanReview } from '../plugins/planReview'
-import { changePlan, publishPlan, readPlan, readPlans, digest, planSourceKey } from './store'
+import { changePlan, findPlan, publishPlan, readPlan, readPlans, digest, planSourceKey } from './store'
 import { withProviderInstance } from '../providerInstances'
 import { listViewSessionMessages, readViewSessionInfo } from '../sessionReads'
 import { listPendingProviderPermissionPayloads } from '../sessionControlPlane'
@@ -52,7 +52,7 @@ export async function discoverPlans(cwd: string, target: PlanTarget, messages: r
   const message = [...messages].reverse().find(item => explicitPlan(item))
   if (message) {
     const source: PlanSource = { kind: 'message', target, messageId: message.uuid, automatic: true }
-    const existing = (await readPlans(cwd)).find(item => item.id === digest(planSourceKey(source)))
+    const existing = await findPlan(cwd, digest(planSourceKey(source)))
     // An old transcript artifact must not replace a newer native handoff after its gate disappears.
     if (existing && latestPlan(existing).source.kind === 'native' && (!message.timestamp || Date.parse(message.timestamp) <= latestPlan(existing).createdAt)) return
     await publishPlan(cwd, source, explicitPlan(message)!)
@@ -72,7 +72,7 @@ async function openPlan(cwd: string, input: PlanOpen, signal?: AbortSignal): Pro
     if (!permission || coordinatorPermissionToken(permission) !== source.permissionToken) throw new Error('Plan approval request changed')
     text = permission.plan!
   } else {
-    const messages = await scoped(source.target, () => listViewSessionMessages(source.target.sessionId, { offset: 0, tail: true, limit: 2000 }, source.target.provider))
+    const messages = await scoped(source.target, () => listViewSessionMessages(source.target.sessionId, { offset: 0, tail: true, limit: 2000, diffsMayFollow: true, only: { said: source.messageId ?? '' } }, source.target.provider))
     const message = messages.find(item => item.uuid === source.messageId && item.type === 'assistant')
     if (!message) throw new Error('Assistant message not found in the recent transcript')
     text = source.automatic ? explicitPlan(message) ?? '' : explicitPlan(message) ?? messageText(message)
@@ -166,7 +166,7 @@ export const nativePlanReview: PlanReviewService = {
       else if (!getRunningSession(target.sessionId, target)) {
         const key = JSON.stringify([cwd, target.provider, target.providerInstanceId, target.sessionId])
         if (!info.lastModified || scanned.get(key) !== info.lastModified) {
-          const messages = await scoped(target, () => listViewSessionMessages(target.sessionId, { offset: 0, tail: true, limit: 200, diffsMayFollow: true }, target.provider))
+          const messages = await scoped(target, () => listViewSessionMessages(target.sessionId, { offset: 0, tail: true, limit: 200, diffsMayFollow: true, only: 'plans' }, target.provider))
           await discoverPlans(cwd, target, messages, signal)
           if (scanned.size >= SCANNED_LIMIT) scanned.clear()
           if (info.lastModified) scanned.set(key, info.lastModified)
@@ -178,9 +178,10 @@ export const nativePlanReview: PlanReviewService = {
   },
   async messages(rawTarget, signal) {
     const target = planTarget(rawTarget)
-    const messages = await scoped(target, () => listViewSessionMessages(target.sessionId, { offset: 0, tail: true, limit: 200, diffsMayFollow: true }, target.provider))
+    const messages = await scoped(target, () => listViewSessionMessages(target.sessionId, { offset: 0, tail: true, limit: 200, diffsMayFollow: true, only: 'said' }, target.provider))
     signal?.throwIfAborted()
-    return messages.filter(item => item.type === 'assistant' && messageText(item).trim()).map(item => ({ id: item.uuid, text: messageText(item) }))
+    // For a list with one line each; opening one reads it whole.
+    return messages.map(item => ({ id: item.uuid, text: messageText(item).trim().slice(0, 400) }))
   },
   open: openPlan,
   async reconcile(cwd, reviewId, deliveryId) {
@@ -190,7 +191,7 @@ export const nativePlanReview: PlanReviewService = {
     if (!receipt || !revision) throw new Error('Delivery receipt not found')
     await checkTarget(cwd, revision.source.target)
     const target = revision.source.target
-    const messages = await scoped(target, () => listViewSessionMessages(target.sessionId, { offset: 0, tail: true, limit: 2000 }, target.provider))
+    const messages = await scoped(target, () => listViewSessionMessages(target.sessionId, { offset: 0, tail: true, limit: 2000, diffsMayFollow: true, only: { sent: receipt.text } }, target.provider))
     return reconcilePlanDelivery(cwd, reviewId, deliveryId, messages)
   },
   async mutate(cwd, raw) {

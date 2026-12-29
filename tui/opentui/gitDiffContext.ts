@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import type { FileDiffMetadata } from '@pierre/diffs'
+import { diffViewOf } from './diffViewOf'
 import type { TuiPierreDiffRow, TuiPierreDiffView, TuiPierreSplitRow } from './pierreDiffView'
 
 export type DiffContextGap = {
@@ -88,7 +89,7 @@ export function applyDiffContext(view: TuiPierreDiffView, expansions: ReadonlyMa
     }
     return result
   }
-  return { ...view, rows: expandRows(view.rows, false), splitRows: expandRows(view.splitRows, true) }
+  return diffViewOf(view, () => expandRows(view.rows, false), () => expandRows(view.splitRows, true))
 }
 
 /** Keyboard actions target the selected gap, expanded line owner, or nearest gap in this file. */

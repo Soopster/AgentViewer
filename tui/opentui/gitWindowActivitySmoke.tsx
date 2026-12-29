@@ -15,7 +15,7 @@ let reads = 0
 const publications: ReviewRequest[] = []
 const specifier = 'bun:test'
 const { mock } = await import(specifier) as { mock: { module(name: string, factory: () => unknown): void } }
-mock.module('../../lib/review/localTransport', () => ({ localReviewTransport: {
+mock.module('./shell/reviewTransport', () => ({ localReviewTransport: {
   read: async (_cwd: string, source: string) => { reads++; return emptyReview(source) },
   mutate: async (request: ReviewRequest) => {
     publications.push(request)

@@ -3,6 +3,7 @@
 // and the files each change touched. Revisions and their highlights are the list;
 // the selected one is the detail, with the files it changed. Narrow panels show
 // one pane at a time with a way back.
+import { WindowedRows } from '../../../tui/opentui/shell/sdk'
 import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { KeyHints } from '../../../tui/opentui/shell/sdk'
 import { MODAL_CONTENT_Z_INDEX, PopoverDetachButton, ShortcutHelp, popoverFrameCells, popoverRootProps, type ShortcutHelpGroup, type TuiThemePalette } from '../../../tui/opentui/shell/sdk'
@@ -189,7 +190,7 @@ export function WhatsNewPopover({ theme, accentColor, width, height, read, onClo
   const listPane = (
     <box width={listW} height={bodyH} flexDirection="column" flexShrink={0} onMouseDown={() => setPane('list')}>
       <scrollbox ref={listRef} flexGrow={1} minHeight={0} scrollY scrollbarOptions={{ trackOptions: { foregroundColor: theme.dim, backgroundColor: theme.surface } }}>
-        {rows.map((row, index) => {
+        <WindowedRows rows={rows} rowHeight={(_, index) => rowLayout[index]!.height} height={bodyH} scrollRef={listRef}>{(row, index) => {
           const selected = row.key === activeKey
           const layout = rowLayout[index]!
           const pad = ' '.repeat(layout.indent)
@@ -212,7 +213,7 @@ export function WhatsNewPopover({ theme, accentColor, width, height, read, onClo
               <text fg={theme.dim} wrapMode="none">{fit(`${pad}${row.meta}`, listW - 2)}</text>
             </box>
           )
-        })}
+        }}</WindowedRows>
       </scrollbox>
     </box>
   )

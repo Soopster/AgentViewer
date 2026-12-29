@@ -216,8 +216,8 @@ try {
     await resetting.ask({ question: 'stuck?' }, { session: claude }, signal, 'loop'); assert.equal(await resetting.checkLoop('claude:S1', 'Bash', { c: 1 }), null, 'consulting the advisor ends the loop')
     const gated = loopService({ completionGate: true })
     const done = [prompt, msg('assistant', 'All done, the implementation is complete.')]
-    assert((await gated.pendingGate(done, 1)) === null, 'never inside a plugin follow-up'); assert((await gated.pendingGate(done, 0))?.trigger === 'completion'); assert.equal(await gated.pendingGate(done, 0), null, 'a trigger fires once')
-    assert.equal(await loopService({ completionGate: true, simpleMode: true }).pendingGate(done, 0), null)
+    assert((await gated.pendingGate(async () => done, 1)) === null, 'never inside a plugin follow-up'); assert((await gated.pendingGate(async () => done, 0))?.trigger === 'completion'); assert.equal(await gated.pendingGate(async () => done, 0), null, 'a trigger fires once')
+    assert.equal(await loopService({ completionGate: true, simpleMode: true }).pendingGate(async () => done, 0), null)
   }
   pass('gates')
 

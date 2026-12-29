@@ -44,7 +44,7 @@ export function useGitDiffReviewActions({ rows, geometry, scrollRef, cursor, anc
     const text = split.left || split.right ? (active.side === 'old' ? split.left?.text : split.right?.text) ?? '' : source.text ?? ''
     const prefix = text.slice(0, active.start)
     if (!wrap) onOffset(Math.max(0, diffTextWidth(prefix, tabWidth) - Math.floor(columns / 3)))
-    const top = (geometry.rows[active.row]?.top ?? 0) + (wrap ? diffTextHeight(prefix + (Array.from(text.slice(active.start))[0] ?? ''), columns, tabWidth, true) - 1 : 0)
+    const top = (geometry.row(active.row)?.top ?? 0) + (wrap ? diffTextHeight(prefix + (Array.from(text.slice(active.start))[0] ?? ''), columns, tabWidth, true) - 1 : 0)
     const timer = setTimeout(() => {
       const scroll = scrollRef.current
       if (scroll && (top < scroll.scrollTop || top >= scroll.scrollTop + scroll.viewport.height)) scroll.scrollTo(top)
