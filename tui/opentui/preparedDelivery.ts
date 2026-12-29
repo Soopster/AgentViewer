@@ -1,7 +1,8 @@
 // A reader's whole delivery, stored so the next open of an unchanged session is a file read
 // (lib/preparedTranscripts.ts). Runs in the transcript worker only.
 import { createHash } from 'node:crypto'
-import { readPreparedTranscript, writePreparedTranscript, PREPARED_FILE_BYTES, type PreparedKey } from '../../lib/preparedTranscripts'
+import type { FileHandle } from 'node:fs/promises'
+import { openPreparedTranscript, writePreparedTranscript, PREPARED_FILE_BYTES, type PreparedKey } from '../../lib/preparedTranscripts'
 import { readPluginSettings } from '../../lib/plugins/enablement'
 import { localPluginDiscovery } from '../../lib/plugins/localPlugins'
 import type { Session, SessionMessage } from '../../lib/types'
@@ -45,11 +46,34 @@ function preparedKey(session: Session, cardsVariant: string): PreparedKey {
 
 function jsc(): { serialize(data: unknown): ArrayBuffer; deserialize(data: Uint8Array): unknown } { return require('bun:jsc') }
 
+// A file is its parts' lengths, the compressed rows, then each large page and image as it is. Those are
+// compressed already, and are most of a long transcript: each is read once, into the buffer it is sent in.
+const OWN_PART_BYTES = 32 * 1024
+const MAX_PARTS = 100_000
+type Bytes = Uint8Array<ArrayBuffer>
+
+function mapBuffers(source: SourceDelivery, map: (bytes: Bytes) => Bytes): SourceDelivery {
+  return {
+    ...source,
+    ...source.sourcePages && { sourcePages: source.sourcePages.map(page => ({ ...page, bytes: map(page.bytes as Bytes) })) },
+    ...source.images && { images: { ...source.images, data: source.images.data.map(bytes => map(bytes as Bytes)) } },
+  }
+}
+
 /** Encode before sending: a delivery's page buffers are transferred, and gone from here after. */
 export function encodePrepared(delivery: PreparedDelivery): Uint8Array | null {
   try {
-    const data = jsc().serialize(delivery)
-    return data.byteLength > PREPARED_FILE_BYTES * 4 ? null : bun!.zstdCompressSync(data, { level: 1 })
+    const parts: Uint8Array[] = []
+    const source = mapBuffers(delivery.source, bytes => bytes.byteLength < OWN_PART_BYTES ? bytes : (parts.push(bytes) - 1) as never)
+    const rows = jsc().serialize({ ...delivery, source })
+    if (rows.byteLength > PREPARED_FILE_BYTES * 4) return null
+    parts.unshift(bun!.zstdCompressSync(rows, { level: 1 }))
+    const lengths = Uint32Array.of(parts.length, ...parts.map(part => part.byteLength))
+    const file = new Uint8Array(parts.reduce((total, part) => total + part.byteLength, lengths.byteLength))
+    file.set(new Uint8Array(lengths.buffer))
+    let at = lengths.byteLength
+    for (const part of parts) { file.set(part, at); at += part.byteLength }
+    return file
   } catch { return null }
 }
 
@@ -57,13 +81,59 @@ export function storePrepared(session: Session, cardsVariant: string, bytes: Uin
   return writePreparedTranscript(preparedKey(session, cardsVariant), bytes)
 }
 
+async function readPart(file: FileHandle, at: number, length: number): Promise<Bytes> {
+  const part = new Uint8Array(length)
+  for (let done = 0; done < length;) {
+    const { bytesRead } = await file.read(part, done, length - done, at + done)
+    if (!bytesRead) throw new Error('A prepared transcript ended early')
+    done += bytesRead
+  }
+  return part
+}
+
+/** The rows, with numbers where their large buffers go. Null for another revision. */
+async function readRows(file: FileHandle, revision: string) {
+  const count = new Uint32Array((await readPart(file, 0, 4)).buffer)[0]!
+  if (!count || count > MAX_PARTS) return null
+  const lengths = new Uint32Array((await readPart(file, 4, count * 4)).buffer)
+  const at = 4 + count * 4
+  const delivery = jsc().deserialize(bun!.zstdDecompressSync(await readPart(file, at, lengths[0]!))) as PreparedDelivery
+  return delivery.revision === revision ? { delivery, lengths, at } : null
+}
+
 export async function loadPrepared(session: Session, cardsVariant: string, revision: string): Promise<PreparedDelivery | null> {
-  const bytes = await readPreparedTranscript(preparedKey(session, cardsVariant))
-  if (!bytes) return null
-  try {
-    const delivery = jsc().deserialize(bun!.zstdDecompressSync(bytes)) as PreparedDelivery
-    return delivery.revision === revision ? delivery : null
-  } catch { return null }
+  return openPreparedTranscript(preparedKey(session, cardsVariant), async file => {
+    const rows = await readRows(file, revision)
+    if (!rows) return null
+    const { delivery, lengths } = rows
+    const parts: Bytes[] = []
+    let at = rows.at + lengths[0]!
+    for (const length of lengths.subarray(1)) { parts.push(await readPart(file, at, length)); at += length }
+    return { ...delivery, source: mapBuffers(delivery.source, bytes => typeof bytes === 'number' ? parts[bytes]! : bytes) }
+  })
+}
+
+/** Without reading its pages and images. */
+export async function hasPrepared(session: Session, cardsVariant: string, revision: string): Promise<boolean> {
+  return await openPreparedTranscript(preparedKey(session, cardsVariant), file => readRows(file, revision)) !== null
+}
+
+/** What preparedTail needs, in buffers of its own: sending a delivery takes the ones it came in. */
+export function keepTailParts(delivery: PreparedDelivery, limit: number): PreparedDelivery {
+  const { source } = delivery
+  const offset = Math.max(0, source.rawMessages.length - limit)
+  const { sourcePages, images, ...rows } = source
+  return {
+    ...delivery,
+    source: {
+      ...rows, threadedMessages: [], transcriptCards: [],
+      sourcePages: sourcePages?.filter(page => page.field === 'content' && page.start + page.count > offset).map(page => ({ ...page, bytes: page.bytes.slice() })),
+      // Images are only set aside in rows that are on no page.
+      images: images?.rows.rawMessages.some(row => row >= offset)
+        ? { ...images, data: images.data.map(bytes => bytes.slice()), rows: { rawMessages: images.rows.rawMessages, threadedMessages: [], transcriptCards: [] } }
+        : undefined,
+    },
+  }
 }
 
 /** The last `limit` messages, decoding only the pages they are on. */

@@ -18,6 +18,8 @@ import { claudeSessionStoreOptions } from './claudeSessionStore'
 import { claudeSessionOptions, readClaudeSessionInfo } from './claudeSessionFolder'
 import { claudeArtifactStore } from './claudeArtifactStore'
 import { LONG_TRANSCRIPT_BYTES, claudeShellEditsDue, claudeShellEditsPostponed, hydrateClaudeShellEdits } from './claudeShellEdits'
+import { claudeBulkRead } from './claudeBulkReads'
+import { claudeBulkReadsHandedOver } from './claudeBulkRunner'
 import { readClaudeTranscript } from './claudeTranscriptPass'
 import { currentProviderInstanceId } from './providerInstances'
 import { normalizeClaudeHistoryMessages } from './claudeMapper'
@@ -194,7 +196,9 @@ async function loadClaudeSessionMessages(
   postpone = false,
 ): Promise<SessionMessage[]> {
   // The token starts with the file's size.
-  const { messages: mainRaw, readReports } = await readClaudeTranscript(sessionId, token !== null && Number.parseInt(token) < LONG_TRANSCRIPT_BYTES)
+  const bytes = token === null ? Infinity : Number.parseInt(token)
+  const { sessionStore } = claudeSessionOptions(sessionId)
+  const { messages: mainRaw, readReports } = await readClaudeTranscript(sessionId, bytes < LONG_TRANSCRIPT_BYTES && !claudeBulkReadsHandedOver(bytes), bytes)
 
   // Content signature for the case where no token could be derived: the same
   // guarantee the cache had before the token existed.
@@ -204,13 +208,10 @@ async function loadClaudeSessionMessages(
   const cached = token ? null : readMappedMessagesCache(cacheKey, signature)
   if (cached) return cached
 
-  const subagentRaw = await Promise.all(
-    subagentIds.map(async (agentId) => ({
-      agentId,
-      messages: await getSubagentMessages(sessionId, agentId, claudeSessionOptions(sessionId))
-        .catch(() => [] as SessionMessage[]),
-    })),
-  )
+  const subagentRows = !subagentIds.length ? [] : sessionStore
+    ? await Promise.all(subagentIds.map(id => getSubagentMessages(sessionId, id, { sessionStore }).catch(() => null)))
+    : await claudeBulkRead('subagents', { sessionId, ids: subagentIds })
+  const subagentRaw = subagentIds.map((agentId, index) => ({ agentId, messages: subagentRows[index] ?? [] }))
 
   // parent_agent_id (SDK 0.3.202+) names the subagent that spawned each agent,
   // null for agents spawned by the main loop. Encode the spawn chain into the

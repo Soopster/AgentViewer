@@ -5,6 +5,7 @@
 // read once and handed back to it: the same messages, for about half the CPU of two passes.
 import { getSessionMessages, importSessionToStore, type SessionStoreEntry } from '@anthropic-ai/claude-agent-sdk'
 import { claudeSessionOptions } from './claudeSessionFolder'
+import { claudeBulkRead } from './claudeBulkReads'
 import { readClaudeEntries, type ReadEntries } from './claudeShellEdits'
 
 type Pass = { messages: Awaited<ReturnType<typeof getSessionMessages>>; readReports?: ReadEntries }
@@ -13,7 +14,7 @@ type Pass = { messages: Awaited<ReturnType<typeof getSessionMessages>>; readRepo
  * `whole`: small enough to hold every entry at once. Without it the SDK reads the file its own way,
  * which leaves out what came before a compaction, and `readReports` is left to a pass of its own.
  */
-export async function readClaudeTranscript(sessionId: string, whole: boolean): Promise<Pass> {
+export async function readClaudeTranscript(sessionId: string, whole: boolean, bytes?: number): Promise<Pass> {
   const configured = claudeSessionOptions(sessionId)
   const entries: SessionStoreEntry[] = []
   if (whole && !configured.sessionStore) {
@@ -22,6 +23,7 @@ export async function readClaudeTranscript(sessionId: string, whole: boolean): P
       load: async () => null,
     }, { includeSubagents: false, dir: configured.dir }).catch(() => { entries.length = 0 })
   }
+  if (!entries.length && !configured.sessionStore) return { messages: await claudeBulkRead('messages', { sessionId }, bytes) }
   if (!entries.length) return { messages: await getSessionMessages(sessionId, { includeSystemMessages: true, ...configured }) }
 
   const messages = await getSessionMessages(sessionId, {

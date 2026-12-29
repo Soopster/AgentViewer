@@ -23,8 +23,14 @@ export function compileLessEagerly() {
   try { runtime?.unsafe?.setJITPolicy?.(Number(process.env.BRUMBY_TUI_JIT_SCALE) || JIT_SCALE) } catch { /* Not in this Bun. */ }
 }
 
+/** What loading a large module graph leaves behind, before the work that comes next adds its own. */
+export function collectAfterLoading() {
+  runtime?.gc(true)
+}
+
 const heapBytes = () => process.memoryUsage().heapUsed
 const GROWTH_BYTES = 4 * 1024 * 1024
+const SOON_WORTH_BYTES = 1024 * 1024
 
 /**
  * Collects garbage once work has stopped for `settleMs`, if enough has built up. The engine only
@@ -45,6 +51,12 @@ export function createIdleCollector(settleMs: number, later?: { laterMs: number;
     timer.unref?.()
   }
   return {
+    /** Without waiting for a pause: the app is near its ceiling. */
+    now() {
+      if (read() - settled < SOON_WORTH_BYTES) return
+      collect()
+      settled = read()
+    },
     /** Something was just read, formatted or drawn. */
     worked() {
       clearTimeout(timer)

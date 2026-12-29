@@ -4,6 +4,7 @@
 // SDK reads it: a finished agent's last message says its turn ended, and a working one's last tool call says
 // what it is doing.
 import { getSessionMessages, getSubagentMessages, listSubagents } from '@anthropic-ai/claude-agent-sdk'
+import { agentCallsOf, claudeBulkRead } from './claudeBulkReads'
 import { claudeSessionOptions } from './claudeSessionFolder'
 import { mapConcurrent } from './adapters/shared'
 import { subagentActivityOfTool, type StoredSubagent } from './subagentActivity'
@@ -56,19 +57,12 @@ export function readWorkingSubagent(rows: readonly unknown[], now: number): { la
  * answer yet, so it is matched on the prompt the agent starts with, which a compaction of the agent removes.
  */
 async function readTasks(sessionId: string, prompts: ReadonlyMap<string, string>, tasks: Map<string, Task>) {
-  const blocks = (await getSessionMessages(sessionId, claudeSessionOptions(sessionId)) as Row[]).flatMap(blocksOf)
-  const calls = blocks.filter(block => block.type === 'tool_use' && (block.name === 'Agent' || block.name === 'Task'))
-  const callIds = new Set(calls.map(call => call.id))
-  const launches = new Map<string, string>()
-  for (const { type, tool_use_id: callId, content } of blocks) {
-    if (type !== 'tool_result' || !callId || !callIds.has(callId)) continue
-    const agentId = /agentId: ([\w-]+)/.exec(typeof content === 'string' ? content : JSON.stringify(content))?.[1]
-    if (agentId) launches.set(agentId, callId)
-  }
+  const { sessionStore } = claudeSessionOptions(sessionId)
+  const calls = sessionStore ? agentCallsOf(await getSessionMessages(sessionId, { sessionStore }) as Row[]) : await claudeBulkRead('agentCalls', { sessionId })
   for (const [id, prompt] of prompts) {
-    const input = calls.findLast(call => launches.has(id) ? call.id === launches.get(id) : typeof call.input?.prompt === 'string' && call.input.prompt.trim() === prompt.trim())?.input
+    const call = calls.findLast(call => call.agentId === id) ?? calls.findLast(call => !call.agentId && call.prompt.trim() === prompt.trim())
     // One that another agent started is not in this transcript.
-    tasks.set(id, { type: String(input?.subagent_type ?? (input ? 'general-purpose' : 'agent')), description: String(input?.description ?? '') })
+    tasks.set(id, { type: call?.type ?? 'agent', description: call?.description ?? '' })
   }
 }
 

@@ -3,7 +3,8 @@
 // hands to a session store. That is a second pass over the transcript, so each
 // Bash call is looked up once, and only when it could have written something and
 // no turn running here has said what it did.
-import { getSessionMessages, importSessionToStore } from '@anthropic-ai/claude-agent-sdk'
+import { getSessionMessages } from '@anthropic-ai/claude-agent-sdk'
+import { claudeBulkRead } from './claudeBulkReads'
 import { claudeSessionOptions } from './claudeSessionFolder'
 import { keepShellEdits, knownShellEdits, shellEditKey as sessionKey, shellEditSessions } from './claudeShellEditNotes'
 import { registerProviderDiagnostics } from './providerDiagnostics'
@@ -43,7 +44,7 @@ export function claudeShellEditsDue(sessionId: string, now = performance.now()):
 }
 
 export const readClaudeEntries: ReadEntries = async (sessionId, includeSubagents, visit) => {
-  const { sessionStore, dir } = claudeSessionOptions(sessionId)
+  const { sessionStore } = claudeSessionOptions(sessionId)
   if (sessionStore) {
     // The store is the transcript here; the SDK names the key when it loads.
     await getSessionMessages(sessionId, {
@@ -58,10 +59,7 @@ export const readClaudeEntries: ReadEntries = async (sessionId, includeSubagents
     })
     return
   }
-  await importSessionToStore(sessionId, {
-    append: async (_key, batch) => { for (const entry of batch) visit(entry as unknown as Entry) },
-    load: async () => null,
-  }, { includeSubagents, dir })
+  for (const report of await claudeBulkRead('shellReports', { sessionId, includeSubagents })) visit(report)
 }
 
 function blocksOf(message: SessionMessage): ContentBlock[] {

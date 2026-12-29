@@ -4,6 +4,11 @@ type Allocation = { id?: number; size: number }
 
 // Source pages can outlive a cache entry through an active reader, a patch
 // prefix or a plugin. Release storage only when the last row lets go.
+/** Now, and not at the next collection: a long transcript is 10MB of these, and is on disk already. */
+function letGo(bytes: Uint8Array) {
+  if (bytes.byteLength === bytes.buffer.byteLength) (bytes.buffer as ArrayBuffer & { transfer?(size: number): ArrayBuffer }).transfer?.(0)
+}
+
 export class SourcePagePool {
   private store?: TranscriptPageStore
   private serial = 0
@@ -29,7 +34,7 @@ export class SourcePagePool {
 
   usage() { return { resident: this.resident, spilled: this.spilled } }
 
-  /** `inMemory` false files the bytes at once, whatever room is left. */
+  /** Takes `bytes`, which may be empty after. `inMemory` false files them at once, whatever room is left. */
   install<T extends string>(field: T, bytes: Uint8Array, inMemory = true) {
     const size = bytes.byteLength
     if (!this.disabled && (!inMemory || this.resident + size > this.memoryLimit) && this.spilled + size <= this.diskLimit) {
@@ -38,6 +43,7 @@ export class SourcePagePool {
         this.store ??= TranscriptPageStore.open()
         this.store.write(id, 0, bytes)
         this.spilled += size
+        letGo(bytes)
         const page = { field, data: id, pool: this }
         this.allocations.register(page, { id, size })
         return page

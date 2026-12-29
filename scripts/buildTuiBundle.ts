@@ -6,7 +6,7 @@
 // because code here starts Bun scripts through it. The executable built beside it (with bytecode, so
 // a launch parses nothing) has the path of the Bun that built it written in for that reason.
 //
-//   bun scripts/buildTuiBundle.ts [<directory of bundles>] [--now]
+//   bun scripts/buildTuiBundle.ts [<directory of bundles>]
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -14,7 +14,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { SERVER_STYLED_THEME_CSS } from '../lib/themes'
-import { bunIdentity, packageRoot, pruneBundles, TUI_BUNDLES } from '../bin/tui-bundle.mjs'
+import { bunIdentity, EDITED_STATUS, packageRoot, pruneBundles, TUI_BUNDLES } from '../bin/tui-bundle.mjs'
 import { TUI_ENGINE_ENV } from '../lib/tuiAllocatorEnv.mjs'
 
 type LoadResult = { contents: string; loader: 'js' | 'ts' | 'tsx' } | undefined
@@ -196,6 +196,8 @@ async function buildExecutable(outfile: string, options: Record<string, unknown>
   return null
 }
 
+class EditedError extends Error {}
+
 /** Builds into `outdir`, which appears only once it is complete. */
 export async function buildTuiBundle(outdir: string): Promise<void> {
   const started = Date.now()
@@ -229,7 +231,7 @@ export async function buildTuiBundle(outdir: string): Promise<void> {
     // The Bun written into the program has to still be there.
     writeFileSync(path.join(partial, 'inputs.json'), JSON.stringify([...inputs, process.execPath].map((file) => {
       const { size, mtimeMs } = statSync(file)
-      if (mtimeMs >= started) throw new Error(`${file} changed during the build`)
+      if (mtimeMs >= started) throw new EditedError(`${file} changed during the build`)
       return [file, size, mtimeMs]
     })))
     writeFileSync(path.join(partial, 'engine.json'), JSON.stringify({ root: packageRoot, bun: bunIdentity(process.execPath), settings, ...(compiled ? { executable } : {}) }))
@@ -243,8 +245,9 @@ export async function buildTuiBundle(outdir: string): Promise<void> {
 if (import.meta.main) {
   const args = process.argv.slice(2)
   const bundles = path.resolve(args.find(arg => !arg.startsWith('--')) ?? TUI_BUNDLES)
-  // Started by a launch, this waits until that window is up rather than slow it down.
-  if (!args.includes('--now')) await new Promise(resolve => setTimeout(resolve, 5_000))
-  await buildTuiBundle(path.join(bundles, String(Date.now())))
+  try { await buildTuiBundle(path.join(bundles, String(Date.now()))) } catch (error) {
+    console.error(error)
+    process.exit(error instanceof EditedError ? EDITED_STATUS : 1)
+  }
   pruneBundles(bundles)
 }

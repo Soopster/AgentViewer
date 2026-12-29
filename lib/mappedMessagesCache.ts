@@ -17,6 +17,9 @@ import type { SessionMessage } from './types'
 
 const MAPPED_MESSAGE_TTL = 60_000
 export const MAPPED_MESSAGE_CACHE_MAX = 4
+let kept = MAPPED_MESSAGE_CACHE_MAX
+/** Fewer where a transcript left behind opens again from disk (tui/opentui/threadingWorker.ts). */
+export function keepMappedMessages(sessions: number): void { kept = sessions }
 
 type MappedMessageCacheEntry = {
   signature: string
@@ -61,13 +64,15 @@ export function writeMappedMessagesCache(key: string, signature: string, message
   pruneMappedMessageCache()
   if (mappedMessageCache.has(key)) mappedMessageCache.delete(key)
   mappedMessageCache.set(key, { signature, messages, ts: Date.now() })
-  while (mappedMessageCache.size > MAPPED_MESSAGE_CACHE_MAX) {
+  while (mappedMessageCache.size > kept) {
     const oldest = mappedMessageCache.keys().next().value
     if (oldest === undefined) break
     mappedMessageCache.delete(oldest)
   }
   return messages
 }
+
+export function forgetMappedMessages(): void { mappedMessageCache.clear() }
 
 /** Entry count plus total retained messages, for the server memory report.
  *  Entry count alone hides the real weight here — entries are whole mapped

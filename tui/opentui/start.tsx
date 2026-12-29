@@ -16,7 +16,10 @@ import { COMMANDS } from './app/commands'
 import { installTuiUiInteractionSink } from './uiInteractionSink'
 import { isRemoteAttached } from '../../lib/tui/remote'
 import { bootSchedules } from '../../lib/schedules/boot'
+import { installBulkReadHelper } from './bulkReadClient'
+import { stopRecordingRawFrames } from '../../lib/rawFrames'
 import { installIdleMemory } from './idleMemory'
+import { collectAfterLoading } from './isolateMemory'
 
 // A runtime warning prints straight onto the alternate screen; send it to
 // OpenTUI's captured console instead.
@@ -106,7 +109,7 @@ if (process.env.BRUMBY_TERMINAL_CONTROL !== '0') {
 }
 
 // The app loads, mounts and reads its first session behind the startup screen.
-const startup = await openTuiStartupScreen(renderer)
+let startup = await openTuiStartupScreen(renderer)
 function CoverWithStartup() {
   React.useLayoutEffect(() => startup?.cover(), [])
   return null
@@ -115,9 +118,14 @@ try {
   if (!renderer.isDestroyed) {
     const [{ default: OpenTuiApp }, { installWorkerSessionReads }] = await Promise.all([import('./App'), import('./workerSessionReads'), preloadLegacyDrafts()])
     installWorkerSessionReads()
+    installBulkReadHelper()
+    stopRecordingRawFrames()
+    collectAfterLoading()
     if (!renderer.isDestroyed) {
       createRoot(renderer).render(<><OpenTuiApp startupCommand={process.env.BRUMBY_START_COMMAND} /><CoverWithStartup /></>)
       startup?.closeWhen(startupReady)
+      // Its animation is ~1.5MB of cells.
+      void startupReady.then(() => { startup = undefined })
     }
   }
 } catch (error) {

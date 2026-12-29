@@ -87,6 +87,10 @@ function bucketFor(sessionId: string): Map<string, RawFrame> {
   return created
 }
 
+let recording = true
+/** For a process that never serves them: only the web's raw route reads frames back. */
+export function stopRecordingRawFrames(): void { recording = false; bySession.clear() }
+
 /** Records the frame a message was normalized from. Silently a no-op when the
  *  message has no session or uuid to key on — provenance is a debugging aid
  *  and must never be able to fail a mapper. */
@@ -95,7 +99,7 @@ export function recordRawFrame(
   uuid: string | undefined,
   frame: Omit<RawFrame, 'capturedAt'>,
 ): void {
-  if (!sessionId || !uuid) return
+  if (!recording || !sessionId || !uuid) return
   const bucket = bucketFor(sessionId)
   if (bucket.has(uuid)) bucket.delete(uuid)
   bucket.set(uuid, { ...frame, capturedAt: Date.now() })

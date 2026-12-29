@@ -1,5 +1,35 @@
 # Terminal memory
 
+## The ceiling
+
+**The app's own process stays under 100MB, however many sessions are open, peaks included.** Read it as Activity Monitor does:
+`ri_phys_footprint` from `proc_pid_rusage`, ~7MB more than `footprint` prints. The provider's CLI and the helper below are other processes.
+
+- **What needs more than that for a moment is done by a helper process that then ends** (`bulkReadProcess.ts`, `bulkReadClient.ts`,
+  stopped after 1.5s idle, one job at a time). A heap that has held a 245MB transcript does not get small again, so collecting after is no answer.
+  It does the Claude SDK's whole-transcript reads (`lib/claudeBulkReads.ts`; `runClaudeBulkRead` hands over from 1MB), whole
+  prepared transcripts (`prepareTranscript`, from 1MB) and pictures (`thumbnail.ts`). Without one (`BRUMBY_TUI_BULK_READS=0`, the web) the same
+  functions run in place. Its own peak follows the transcript: 80-150MB for most, ~480MB for the 245MB one, for about a second.
+- **A guard watches the footprint** (`memoryCeiling.ts`): every 100ms, every 25ms at launch and from 76MB. It pulls one lever a look, cheapest first:
+  collect the worker, collect here, release the worker's compiled code, drop unshown transcripts, and at 94MB release this
+  isolate's compiled code (`Bun.shrink`, ~30ms for the next frame; the only place it may run while somebody is working). A lever waits
+  for 4MB of new memory before it is pulled again. No guard on Windows, which has no reader in `footprint.ts`. `BRUMBY_TUI_CEILING=0`.
+- **Buffers are freed where they are finished with, not at the next collection** (`transfer(0)`, `SourcePagePool.install`): 10MB of pages per long session.
+  A delivery's pages are *transferred* to the renderer (`sendSource`); a plain `postMessage` of them made two more copies.
+- **A prepared file is its rows, compressed, then each large page and image as it is** (`preparedDelivery.ts`), read straight into the buffer that is sent.
+  Compressed as one, opening held it three times over. `hasPrepared` reads only the rows.
+- **A picture is decoded at the size it is shown** (`thumbnail.ts`). `<image>` keeps every pixel it decodes: 8MB for a screenshot, 33MB for a 4K one.
+  Never give it encoded bytes of unknown size.
+- **Only a bundle can hold it.** The source starts at ~128MB, so `tuiEntrypoint` builds before the first launch after an update (~12s) and runs the
+  source only if that fails, `BRUMBY_TUI_BUNDLE=0`, or `tui:dev`.
+- **`forceMiniVMMode` is what leaves room** (`TUI_ENGINE_ENV`). It costs ~15ms on a session change (settled 105 → 120ms, compiled app). Without it
+  150 switches peak at 99-108MB, whatever the levers; `largeHeapSize` (4, 8 or 16MB) and `useUnlinkedCodeBlockJettisoning` alone stay at 103-108MB.
+- **Bun before 1.4.2 kept ~0.2MB of every worker that ended** (200 workers: 11 → 46MB on 1.2.20, 1.3.0 and 1.3.10; flat on 1.4.2, 1.4.4, 1.4.5 and 1.5.0).
+  The launcher says so (`oldBunWarning`).
+- Measured with `phys_footprint` every 20ms, 290x75 terminal, 40 real sessions of up to 23MB. Before → after: launch 111-140 → 73-89MB; opening the live
+  245MB session 244-743 → 77MB; 60 opens in tabs and split panes 167 → 86MB. After only: 150 session switches at 3.5 a second 90-93MB, settling at 73;
+  Git review 87, Codex 73-93, OpenCode 82. `memoryCeilingSmoke.ts` pins the order and the helper, not the total.
+
 ## OpenTUI memory patterns
 
 The TUI's footprint is dominated by **parsed module code across isolates**, not by live objects. A
@@ -148,7 +178,7 @@ output, and allocator arenas.
   tabs in one: 199 → 139MB, peak 244 → 184MB; CPU unchanged. Collecting, `malloc_zone_pressure_relief` and mimalloc's other options free none of it.
   The variable is undocumented; a macOS that drops it just ignores it. `npm run tui:dev` runs without either. `inheritedIdentitySmoke.ts`.
 - **The TUI runs a bundle built from this checkout** (`scripts/buildTuiBundle.ts`, chosen by `tuiEntrypoint` in `bin/tui-bundle.mjs`),
-  only while every input file is unchanged; otherwise it runs the source. The bundle is what makes a revision of the
+  only while every input file is unchanged; otherwise it is built again first. The bundle is what makes a revision of the
   code nameable, which the kept transcripts below need. It is one program with bytecode in it, so a launch parses nothing: first
   screen ~1.0 → 0.4s, launch CPU 1.45 → 0.6s. **In a compiled program `process.execPath` is that program**, and code here starts Bun scripts through it,
   which relaunched the app without end: the build writes the real Bun's path in its place. Packages left out are given by absolute path. The

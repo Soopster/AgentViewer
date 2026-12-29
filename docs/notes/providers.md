@@ -48,7 +48,8 @@ requests: one that is not a read (a turn, a resume, an open event stream) keeps 
 `lib/rawFrames.ts` keeps the provider's original frame beside every message the mappers normalize,
 so "the card rendered wrong — what did the SDK actually send?" is answerable. Served by
 `GET /api/sessions/[sessionId]/messages/[uuid]/raw` (full scope only — a frame carries whatever the
-provider sent) and surfaced as the `RAW` action on a transcript row.
+provider sent) and surfaced as the `RAW` action on a transcript row. The terminal app never reads one and
+records none (`stopRecordingRawFrames`): they were 11MB of its transcript worker.
 
 Deliberate boundaries: a frame is never a field on `SessionMessage`, never reaches the SQLite index,
 and lives only in this process. **Retention is pinned to the mapped-message cache** — frames are

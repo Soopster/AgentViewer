@@ -19,6 +19,7 @@ const ALONE = new Set([
   'lib/acpClientPool.ts', // POSIX: descendants that left the group, by pid
   'bin/brumby-coord-admin.mjs', // POSIX: asks a worker, which stops its own child
   'lib/git/command.ts', 'lib/git/workspaceService.ts', // git reads
+  'tui/opentui/bulkReadClient.ts', // reads files and answers, and is only stopped when idle
   'tui/opentui/transcriptCompilerClient.ts', 'tui/opentui/app/clipboard.ts', 'tui/opentui/voiceRecorder.ts', 'plugins/editor/tui/editorProjectSearch.ts',
 ])
 const used = new Set<string>()

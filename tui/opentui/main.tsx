@@ -13,6 +13,11 @@ scrubInheritedAgentIdentity()
 dropTuiAllocatorEnv()
 applyPluginSettings(readPluginSettingsFile())
 compileLessEagerly()
+if (process.env.BRUMBY_TUI_BULK_READ_HELPER === '1') {
+  // This program again, started by bulkReadClient.ts for one job. It ends when its parent lets go of it.
+  await import('./bulkReadProcess')
+  await new Promise(() => {})
+}
 if (process.env.BRUMBY_TUI_SELF_TEST !== undefined) {
   const { selfTest } = await import('./selfTest')
   await selfTest(process.env.BRUMBY_TUI_SELF_TEST.split(',').filter(Boolean)).then(() => process.exit(0), (error) => { console.error(error); process.exit(1) })

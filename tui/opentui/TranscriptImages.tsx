@@ -1,16 +1,40 @@
 /** @jsxImportSource @opentui/react */
-import React, { useMemo, useState } from 'react'
+import type { NativeImage } from '@opentui/core'
+import { useRenderer } from '@opentui/react'
+import React, { useEffect, useState } from 'react'
+import { loadThumbnail } from './thumbnail'
+
+const COLUMNS = 80
+const ROWS = 12
+/** A cell in pixels, for a terminal that does not say. */
+const CELL = { width: 10, height: 20 }
 
 /** Bounded previews: protocol=auto uses terminal graphics or colored blocks. */
-function TranscriptImage({ source, width, muted }: { source: string; width: number; muted: string }) {
-  const [failed, setFailed] = useState(false)
-  const bytes = useMemo(() => Buffer.from(source.slice(source.indexOf(',') + 1), 'base64'), [source])
-  if (failed) return <text fg={muted}>Image preview unavailable</text>
-  return <image source={bytes} width={Math.max(1, Math.min(width, 80))} height={12} fit="fit" protocol="auto" onError={() => setFailed(true)} />
+function TranscriptImage({ sources, index, width, muted }: { sources: string[]; index: number; width: number; muted: string }) {
+  const renderer = useRenderer()
+  const [image, setImage] = useState<NativeImage | 'failed'>()
+  // `sources` and not the text in it: reading one is reading megabytes back from disk (sourceImages.ts).
+  useEffect(() => {
+    let wanted = true
+    const { resolution, terminalWidth, terminalHeight } = renderer
+    const cell = resolution?.width && resolution.height ? { width: resolution.width / terminalWidth, height: resolution.height / terminalHeight } : CELL
+    const read = async () => {
+      const source = sources[index]!
+      return loadThumbnail({
+        bytes: Buffer.from(source.slice(source.indexOf(',') + 1), 'base64'),
+        width: Math.ceil(COLUMNS * cell.width), height: Math.ceil(ROWS * cell.height),
+      })
+    }
+    void read().then(loaded => { if (wanted) setImage(loaded); else loaded.dispose() }, () => { if (wanted) setImage('failed') })
+    return () => { wanted = false }
+  }, [sources, index, renderer])
+  useEffect(() => () => { if (image && image !== 'failed') image.dispose() }, [image])
+  if (image === 'failed') return <text fg={muted}>Image preview unavailable</text>
+  return <image source={image} width={Math.max(1, Math.min(width, COLUMNS))} height={ROWS} fit="fit" protocol="auto" onError={() => setImage('failed')} />
 }
 
 export function TranscriptImages({ sources, width, muted }: { sources: string[]; width: number; muted: string }) {
   return <box flexDirection="column" flexShrink={0}>
-    {sources.map((source, index) => <TranscriptImage key={index} source={source} width={width} muted={muted} />)}
+    {Array.from({ length: sources.length }, (_, index) => <TranscriptImage key={index} sources={sources} index={index} width={width} muted={muted} />)}
   </box>
 }

@@ -1,11 +1,11 @@
-// What `brumby` runs for the terminal app: a bundle of the source when a current one
-// exists, else the source itself, with a bundle built behind it for the next launch.
+// What `brumby` runs for the terminal app: a bundle of the source, built first when no current one exists.
 //
-// A launch never waits for a build, and a bundle that is missing, out of date or broken only
-// costs the source's slower start. Bundles live in node_modules/.cache, inside the package, so
-// what they leave out (the native renderer) still resolves from them.
-import { spawn } from 'node:child_process'
-import { readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+// Run from source the app needs over 100MB before it has opened anything (docs/notes/tui-memory.md, "The
+// ceiling"), so the first launch after an update waits for the build, and the source only runs where that
+// fails. Bundles live in node_modules/.cache, inside the package, so what they leave out (the native
+// renderer) still resolves from them.
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { TUI_ENGINE_ENV } from '../lib/tuiAllocatorEnv.mjs'
@@ -84,8 +84,45 @@ export function noteBundleUse(entrypoint, pid) {
   try { writeFileSync(path.join(bundleOf(entrypoint), `run-${pid}`), '') } catch { /* Only pruning reads it. */ }
 }
 
+/** Set for the look after a build: a bundle that is out of date again already is not worth another. */
+const BUILT = 'BRUMBY_TUI_BUNDLE_BUILT'
+const BUILD_MS = 180_000
+/** After a failed build, launches run the source for this long before one waits again. */
+const RETRY_MS = 60 * 60_000
+/** The build's exit status when a source file changed under it: nothing is wrong, and another try may do. */
+export const EDITED_STATUS = 75
+/** Before this, Bun kept ~0.2MB of every worker that ended, and this app ends them all the time. */
+const FIRST_BUN = [1, 4, 2]
+
+/** What to tell somebody whose Bun leaks, or null. */
+export function oldBunWarning(version) {
+  const parts = /^(\d+)\.(\d+)\.(\d+)/.exec(version ?? '')?.slice(1).map(Number)
+  const difference = parts && parts.map((part, i) => part - FIRST_BUN[i]).find(Boolean)
+  return difference < 0 ? `Bun ${version.trim()} leaks memory while Brumby runs. Bun ${FIRST_BUN.join('.')} and later do not: bun upgrade` : null
+}
+
+function build(bunLauncher, env, root) {
+  if (env[BUILT]) return false
+  const failed = path.join(root, 'failed')
+  try { if (Date.now() - statSync(failed).mtimeMs < RETRY_MS) return false } catch { /* It has not. */ }
+  const warning = oldBunWarning(spawnSync(bunLauncher.command, [...bunLauncher.args, '--version'], { encoding: 'utf8', windowsHide: true }).stdout)
+  if (warning) console.error(warning)
+  console.error('Preparing Brumby (about 15 seconds, once after each update)…')
+  const run = () => spawnSync(bunLauncher.command, [...bunLauncher.args, 'run', path.join(packageRoot, 'scripts', 'buildTuiBundle.ts'), root], {
+    stdio: 'ignore', windowsHide: true, timeout: BUILD_MS, env: { ...env, NODE_ENV: undefined },
+  })
+  let { status, signal } = run()
+  if (status === EDITED_STATUS) ({ status, signal } = run())
+  if (signal === 'SIGINT') process.exit(130)
+  try {
+    if (status === 0) rmSync(failed, { force: true })
+    else if (status !== EDITED_STATUS) { mkdirSync(root, { recursive: true }); writeFileSync(failed, '') }
+  } catch { /* The next launch tries again. */ }
+  return status === 0
+}
+
 /**
- * The file to launch (tuiCommand). `BRUMBY_TUI_BUNDLE=0` always runs the source, as does asking for
+ * The file to launch (tuiCommand), once it is there. `BRUMBY_TUI_BUNDLE=0` always runs the source, as does asking for
  * React's development build, which a bundle does not hold.
  */
 export function tuiEntrypoint(bunLauncher, env = process.env, root = TUI_BUNDLES) {
@@ -99,13 +136,5 @@ export function tuiEntrypoint(bunLauncher, env = process.env, root = TUI_BUNDLES
       if (builtIn === packageRoot) return path.join(bundle, executable ?? path.join('tui', 'opentui', 'main.js'))
     } catch { /* Built again. */ }
   }
-  try {
-    const build = spawn(bunLauncher.command, [...bunLauncher.args, 'run', path.join(packageRoot, 'scripts', 'buildTuiBundle.ts'), root], {
-      detached: true, stdio: 'ignore', windowsHide: true,
-      env: { ...env, NODE_ENV: undefined },
-    })
-    build.on('error', () => {})
-    build.unref()
-  } catch { /* The source runs either way. */ }
-  return SOURCE
+  return build(bunLauncher, env, root) ? tuiEntrypoint(bunLauncher, { ...env, [BUILT]: '1' }, root) : SOURCE
 }

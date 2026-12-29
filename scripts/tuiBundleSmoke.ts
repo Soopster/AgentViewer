@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { isCurrentBundle, noteBundleUse, pruneBundles, tuiCommand, tuiEngineEnv, tuiEntrypoint } from '../bin/tui-bundle.mjs'
+import { EDITED_STATUS, isCurrentBundle, noteBundleUse, oldBunWarning, pruneBundles, tuiCommand, tuiEngineEnv, tuiEntrypoint } from '../bin/tui-bundle.mjs'
 import { dropTuiAllocatorEnv, TUI_ENGINE_ENV, withTuiAllocatorEnv } from '../lib/tuiAllocatorEnv.mjs'
 import { buildTuiBundle, tuiWorkerPaths } from './buildTuiBundle'
 
@@ -23,6 +23,7 @@ try {
   const engineFile = path.join(bundle, 'engine.json'), builtHere = readFileSync(engineFile, 'utf8')
   writeFileSync(engineFile, JSON.stringify({ ...JSON.parse(builtHere), root: '/another/checkout/' }))
   assert.match(tuiEntrypoint({ command: path.join(scratch, 'no-bun'), args: [] }, {} as NodeJS.ProcessEnv, root), /main\.tsx$/, 'a bundle copied from another checkout runs that one\'s app')
+  rmSync(path.join(root, 'failed'))
   writeFileSync(engineFile, builtHere)
   assert.match(entrypointFor({ BRUMBY_TUI_REACT_DEV: '1' }), /main\.tsx$/)
   assert.deepEqual(tuiCommand(entry, bun, ['--x']), { command: entry, args: ['--x'] })
@@ -67,6 +68,27 @@ try {
   assert.equal(run.stdout.trim(), process.execPath)
   assert.equal(test(['tui/opentui/noSuchWorker']).status, 1, 'the self-test passes without its worker')
   assert(!/\breact(?:-reconciler)?\.development\.js/.test(readFileSync(entry, 'latin1')), "the program holds React's development build")
+
+  // Without a current bundle the launch waits for one. A build that fails is not waited for again at
+  // the next launch; one that was edited under is tried twice, and is no failure.
+  const calls = path.join(scratch, 'calls'), stub = path.join(scratch, 'stub-bun')
+  const builds = () => readFileSync(calls, 'utf8').split('\n').filter(line => line.includes('buildTuiBundle.ts')).length
+  const launchWith = (status: number, folder: string) => {
+    writeFileSync(stub, `#!/bin/sh\necho "$@" >> '${calls}'\n[ "$1" = --version ] && echo 1.5.0 && exit 0\nexit ${status}\n`, { mode: 0o755 })
+    return tuiEntrypoint({ command: stub, args: [] }, process.env, path.join(scratch, folder))
+  }
+  if (process.platform !== 'win32') {
+    assert.match(launchWith(1, 'fails'), /main\.tsx$/)
+    assert.equal(builds(), 1, 'a launch without a bundle did not build one')
+    assert.match(launchWith(1, 'fails'), /main\.tsx$/)
+    assert.equal(builds(), 1, 'every launch waits for a build that fails')
+    assert.match(launchWith(EDITED_STATUS, 'edited'), /main\.tsx$/)
+    assert.equal(builds(), 3)
+    launchWith(EDITED_STATUS, 'edited')
+    assert.equal(builds(), 5, 'an edit during a build was taken for a failure')
+  }
+  assert.match(oldBunWarning('1.3.10\n')!, /1\.3\.10/)
+  for (const version of ['1.4.2', '1.5.0', '2.0.0', '', undefined]) assert.equal(oldBunWarning(version), null)
 
   // Replaced bundles go, except one a window is still running from.
   for (const name of ['900', '950']) { mkdirSync(path.join(root, name, 'tui', 'opentui'), { recursive: true }) }

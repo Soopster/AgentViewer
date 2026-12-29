@@ -58,8 +58,18 @@ import { getSessionAdapter } from '../../lib/adapters/registry'
 import { applyShellEditNote, type ShellEditNote } from '../../lib/claudeShellEditNotes'
 import { getConfiguredProvider } from '../../lib/providerState'
 import { isRemoteAttached } from '../../lib/tui/remote'
-import { encodePrepared, loadPrepared, preparedDeliveries, preparedTail, storePrepared } from './preparedDelivery'
-import { createIdleCollector, releaseCompiledCode } from './isolateMemory'
+import { encodePrepared, hasPrepared, keepTailParts, loadPrepared, preparedDeliveries, preparedTail, storePrepared } from './preparedDelivery'
+import { collectAfterLoading, createIdleCollector, releaseCompiledCode } from './isolateMemory'
+import { installBulkReadHelper, prepareElsewhere } from './bulkReadClient'
+import { WORTH_HANDING_OVER } from '../../lib/claudeBulkRunner'
+import { forgetMappedMessages, keepMappedMessages } from '../../lib/mappedMessagesCache'
+import { stopRecordingRawFrames } from '../../lib/rawFrames'
+import { footprintReader, type ReadFootprint } from './footprint'
+import { CROWDED_BYTES } from './memoryCeiling'
+
+installBulkReadHelper()
+stopRecordingRawFrames()
+if (preparedDeliveries) keepMappedMessages(1)
 
 // Reads the session from disk/SDK *inside the worker*, then threads + formats.
 // Keeping the read here means the full transcript (and the read/normalize/sort
@@ -73,6 +83,8 @@ type DetailRequest = {
   separateTurnDurations?: boolean
   previousDeliveryToken?: number
 }
+/** `complete`: with its shell diffs, however long finding them takes. */
+export type PrepareRequest = Omit<DetailRequest, 'kind' | 'id'> & { complete: boolean }
 type FormatRequest = {
   kind: 'format'
   id: number
@@ -143,7 +155,7 @@ type SubagentTranscriptRequest = { kind: 'subagent-transcript'; id: number; sess
 type EarlierRequest = { kind: 'earlier'; id: number; session: Session }
 type SessionWindowRequest = { kind: 'session-window'; id: number; sessionId: string; params: MessageListParams; provider: AgentProvider; providerInstanceId?: string }
 type SessionInfoRequest = { kind: 'session-info'; id: number; sessionId: string; provider: AgentProvider; providerInstanceId?: string }
-type WorkerRequest = { kind: 'release-code' } | { kind: 'cache-headroom'; bytes: number } | { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: number } & PageQuery) | EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | { kind: 'shell-edit'; note: ShellEditNote } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | WorkingSubagentsRequest | SubagentsRequest | SessionWindowRequest | SessionInfoRequest
+type WorkerRequest = { kind: 'release-code' } | { kind: 'collect' } | { kind: 'cache-headroom'; bytes: number } | { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: number } & PageQuery) | EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | { kind: 'shell-edit'; note: ShellEditNote } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | WorkingSubagentsRequest | SubagentsRequest | SessionWindowRequest | SessionInfoRequest
 
 type WorkerResponse = (
   | { id: number; ok: true; page: PageRange }
@@ -392,11 +404,31 @@ function rememberColdDelivery(key: string, delivery: ColdDelivery) {
 
 /** The sessions last opened from disk, for code that then asks for the end of the transcript. */
 const openedPrepared = new Map<string, { session: Session; cardsVariant: string }>()
+/** Opening a session is followed at once by a look at its end (plan review). Kept for that one question, which read the whole file again. */
+const OPENED_TAIL = 200
+let openedTail: { session: Session; revision: string; limit: number; window: SessionMessageWindow } | undefined
+const opening = new Map<string, Promise<void>>()
+function beginOpening(session: Session): () => void {
+  const key = preparedWindowKey(session.sessionId, session.provider)
+  const { promise, resolve } = Promise.withResolvers<void>()
+  opening.set(key, promise)
+  return () => { if (opening.get(key) === promise) opening.delete(key); resolve() }
+}
 const preparedWindowKey = (sessionId: string, provider: string | undefined) => `${provider ?? 'claude'}:${sessionId}`
 async function readPreparedWindow({ sessionId, params, provider, providerInstanceId }: SessionWindowRequest): Promise<SessionMessageWindow | null> {
-  const opened = params.tail && openedPrepared.get(preparedWindowKey(sessionId, provider))
+  if (!params.tail) return null
+  // Asked while the session is still opening, it would read the same transcript beside it.
+  await opening.get(preparedWindowKey(sessionId, provider))
+  const opened = openedPrepared.get(preparedWindowKey(sessionId, provider))
   if (!opened || (providerInstanceId && opened.session.providerInstanceId && opened.session.providerInstanceId !== providerInstanceId)) return null
   const revision = await readTuiTranscriptRevision(opened.session)
+  const tail = openedTail
+  openedTail = undefined
+  if (tail && tail.session === opened.session && tail.revision === revision && tail.limit >= params.limit) {
+    const { offset, total, messages } = tail.window
+    const skipped = Math.max(0, messages.length - params.limit)
+    return { ...tail.window, offset: offset + skipped, total, messages: messages.slice(skipped) }
+  }
   const prepared = revision && await loadPrepared(opened.session, opened.cardsVariant, revision)
   return prepared ? preparedTail(prepared, params.limit) : null
 }
@@ -429,11 +461,24 @@ async function prepareAhead({ session, density, showToolCalls, separateTurnDurat
   const revision = await readTuiTranscriptRevision(session)
   if (!revision) return false
   if (knownPrepared.get(`${key}|${cardsVariant}|${blockParsersVersion()}`) === revision) return true
-  if (await loadPrepared(session, cardsVariant, revision)) {
+  if (await hasPrepared(session, cardsVariant, revision)) {
     notePrepared(key, cardsVariant, revision)
     return true
   }
-  const { info, rawMessages, externalWriter, provisional } = await readTuiSessionDetailSource(session, { diffsMayFollow: true })
+  const request = { session, density, showToolCalls, separateTurnDurations, complete: false }
+  if (!(worthPreparingElsewhere(session, revision) && await prepareElsewhere(request)) && !await prepareTranscript(request, revision)) return false
+  notePrepared(key, cardsVariant, revision)
+  return true
+}
+
+/** Reads a transcript and keeps what a reader would be sent. In the helper process too (bulkReadProcess.ts). */
+export async function prepareTranscript({ session, density, showToolCalls, separateTurnDurations = false, complete }: PrepareRequest, known?: string): Promise<boolean> {
+  const key = cacheKey(session)
+  const cardsVariant = cardsVariantKey(density, showToolCalls, separateTurnDurations)
+  // Asked before the read, so that a write landing in between leaves a copy nobody asks for.
+  const revision = known ?? await readTuiTranscriptRevision(session)
+  if (!revision) return false
+  const { info, rawMessages, externalWriter, provisional } = await readTuiSessionDetailSource(session, complete ? undefined : { diffsMayFollow: true })
   if (externalWriter) return false
   localPluginDiscovery()
   const threaded = buildThreadedMessages(rawMessages)
@@ -446,7 +491,6 @@ async function prepareAhead({ session, density, showToolCalls, separateTurnDurat
   })
   if (!bytes) return false
   await storePrepared(session, cardsVariant, bytes)
-  notePrepared(key, cardsVariant, revision)
   return true
 }
 
@@ -719,11 +763,23 @@ function firstLook(key: string): boolean {
   return performance.now() - lookedAt.get(key)! < DIFFS_FOLLOW_MS
 }
 const pageJobs = new Map<number, AbortController>()
+let footprint: ReadFootprint | undefined
+void footprintReader().then(read => { footprint = read })
+function collectIfCrowded() { if ((footprint?.() ?? 0) >= CROWDED_BYTES) collector.now() }
+
+/** A Claude revision names the transcript's size first (claudeTranscriptToken). The other providers' reads need a server that this isolate already runs. */
+const worthPreparingElsewhere = (session: Session, revision: string) => (session.provider ?? 'claude') === 'claude'
+  && !isRemoteAttached() && !earlierRequested.has(cacheKey(session)) && Number(/^\["claude","(\d+):/.exec(revision)?.[1]) >= WORTH_HANDING_OVER
 
 self.onmessage = async (event) => {
   const data = event.data
   if (data.kind === 'release-code') {
+    if (preparedDeliveries) forgetMappedMessages()
     releaseCompiledCode()
+    return
+  }
+  if (data.kind === 'collect') {
+    collector.now()
     return
   }
   if (data.kind === 'cache-headroom') {
@@ -743,6 +799,10 @@ self.onmessage = async (event) => {
   reportWorkerHeap('threading')
   let finish: ((changed?: boolean) => void) | undefined
   let changed = false
+  const opened = data.kind === 'detail' ? beginOpening(data.session) : undefined
+  // What a transcript leaves behind goes before the next one arrives, not on top of it.
+  const large = data.kind === 'detail' || data.kind === 'warm' || data.kind === 'page'
+  if (large) collectIfCrowded()
   try {
     if (data.kind === 'detail' || data.kind === 'format' || data.kind === 'warm') {
       const key = cacheKey(data.session)
@@ -1008,8 +1068,23 @@ self.onmessage = async (event) => {
     }
     // Still on screen without its diffs: read it for them, or the kept copy would answer for ever.
     const stayed = baseline?.provisional === true && !firstLook(sessionCacheKey)
-    if (!stayed && preparedDeliveries && revision && !lastSentByKey.has(sessionCacheKey) && !threadingCacheByKey.has(sessionCacheKey)) {
-      const prepared = await loadPrepared(data.session, cardsVariant, revision)
+    if (preparedDeliveries && revision && !lastSentByKey.has(sessionCacheKey) && !threadingCacheByKey.has(sessionCacheKey)) {
+      let prepared = stayed ? null : await loadPrepared(data.session, cardsVariant, revision)
+      // First seen, or left without its diffs until now. One that is growing is followed here instead: every
+      // change to it would otherwise reach the reader as a whole new transcript.
+      if (!prepared && (!baseline || (stayed && baseline.revision === revision)) && worthPreparingElsewhere(data.session, revision)
+        && await prepareElsewhere({ session: data.session, density: data.density, showToolCalls: data.showToolCalls, separateTurnDurations, complete: stayed })) {
+        prepared = await loadPrepared(data.session, cardsVariant, revision)
+        const cold = coldDeliveries.get(sessionCacheKey)
+        if (prepared && !prepared.provisional && cold && cold === baseline && cold.deliveryToken === data.previousDeliveryToken
+          && cold.cardsVariant === cardsVariant && cold.parserVersion === blockParsersVersion() && cold.fingerprint === prepared.fingerprint) {
+          cold.provisional = undefined
+          cold.requestId = Math.max(cold.requestId, data.id)
+          self.postMessage({ id: data.id, ok: true, info: await readTuiSessionInfo(data.session, cold.currentModel), unchanged: true,
+            deliveryToken: cold.deliveryToken, estimatedRetainedBytes: cold.estimatedRetainedBytes })
+          return
+        }
+      }
       if (prepared) {
         const { source, turnDurationLabels, estimatedRetainedBytes, currentModel, provisional } = prepared
         if (provisional && !baseline?.provisional) noteLook(sessionCacheKey)
@@ -1021,8 +1096,10 @@ self.onmessage = async (event) => {
           provisional, revision, currentModel, requestId: data.id, deliveryToken: data.id, cardsVariant, estimatedRetainedBytes,
           parserVersion: blockParsersVersion(), count: source.rawMessages.length, fingerprint: prepared.fingerprint,
         })
-        self.postMessage({ id: data.id, ok: true, info, ...source, deliveryToken: data.id, rawPrefix: 0, threadedPrefix: 0, cardsPrefix: 0,
+        const tail = keepTailParts(prepared, OPENED_TAIL)
+        sendSource({ id: data.id, ok: true, info, ...source, deliveryToken: data.id, rawPrefix: 0, threadedPrefix: 0, cardsPrefix: 0,
           turnDurationLabels, estimatedRetainedBytes, provisional })
+        openedTail = { session: data.session, revision, limit: OPENED_TAIL, window: preparedTail(tail, OPENED_TAIL) }
         return
       }
     }
@@ -1223,6 +1300,8 @@ self.onmessage = async (event) => {
     })
   } finally {
     finish?.(changed)
+    opened?.()
+    if (large) collectIfCrowded()
     collector.worked()
   }
 }
@@ -1236,5 +1315,5 @@ startRawHeapSampler('threading')
 // The first request is the session list, and most of what it takes is loading the provider's
 // package. This worker starts before the app has loaded, so do that part meanwhile.
 if (!isRemoteAttached()) {
-  void getConfiguredProvider().then(provider => { if (provider !== 'all') return getSessionAdapter(provider) }).catch(() => {})
+  void getConfiguredProvider().then(provider => { if (provider !== 'all') return getSessionAdapter(provider) }).then(collectAfterLoading, () => {})
 }

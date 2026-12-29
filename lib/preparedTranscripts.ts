@@ -5,7 +5,8 @@
 // with the transcript's revision (SessionAdapter.readTranscriptRevision), and sent again while the
 // provider still reports that revision. It is only ever a copy: nothing is lost by deleting it.
 import { createHash } from 'node:crypto'
-import { chmod, mkdir, readFile, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, open, readFile, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import type { FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 
 const DIRECTORY = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'prepared-transcripts')
@@ -27,6 +28,19 @@ export async function readPreparedTranscript(key: PreparedKey): Promise<Uint8Arr
     // The oldest by this date go first.
     void utimes(file, new Date(), new Date()).catch(() => {})
     return bytes
+  } catch { return null }
+}
+
+/** For a reader that takes a file part by part, so that a long one is never in memory twice. */
+export async function openPreparedTranscript<T>(key: PreparedKey, read: (file: FileHandle) => Promise<T>): Promise<T | null> {
+  const file = fileFor(key)
+  try {
+    const handle = await open(/* turbopackIgnore: true */ file)
+    try {
+      const answer = await read(handle)
+      void utimes(file, new Date(), new Date()).catch(() => {})
+      return answer
+    } finally { await handle.close() }
   } catch { return null }
 }
 

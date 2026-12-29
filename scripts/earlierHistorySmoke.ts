@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { joinCompactions } from '../lib/claudeEarlierHistory'
+import { joinCompactions } from '../lib/claudeBulkReads'
 import { compactionSummary, withEarlierHistory } from '../lib/earlierHistory'
 
 const joined = joinCompactions([

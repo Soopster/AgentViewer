@@ -423,6 +423,9 @@ export function retainTranscriptSession(session: Session): () => void {
 
 /** For a TUI nobody is using: see releaseCompiledCode. */
 export function releaseTranscriptWorkerCode(): void { worker?.postMessage({ kind: 'release-code' }) }
+export function collectTranscriptWorker(): void { worker?.postMessage({ kind: 'collect' }) }
+/** Every transcript kept only in case it is opened again. */
+export function dropUnshownTranscripts(): void { sessionBudget.trim(undefined, 0) }
 
 function ensureWorker(): Worker {
   if (worker) return worker

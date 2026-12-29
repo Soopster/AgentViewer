@@ -1,6 +1,7 @@
 import type { CliRenderer } from '@opentui/core'
 import { createIdleCollector, releaseCompiledCode } from './isolateMemory'
-import { releaseTranscriptWorkerCode } from './threadingWorkerClient'
+import { installMemoryCeiling, memoryLevers } from './memoryCeiling'
+import { collectTranscriptWorker, dropUnshownTranscripts, releaseTranscriptWorkerCode } from './threadingWorkerClient'
 
 /** Drawing has stopped for this long: collect what it left. A collection is a 12-22ms pause. */
 const SETTLE_MS = 1_500
@@ -28,8 +29,15 @@ export function installIdleMemory(renderer: CliRenderer): void {
     } else unused.refresh()
   }
   renderer.on('frame', onFrame)
+  let destroyed = false
+  let uninstall = () => {}
+  void installMemoryCeiling(memoryLevers({
+    collectWorker: collectTranscriptWorker, dropCaches: dropUnshownTranscripts, releaseWorker: releaseTranscriptWorkerCode, release: releaseCompiledCode,
+  })).then(stop => { if (destroyed) stop(); else uninstall = stop })
   renderer.once('destroy', () => {
     renderer.off('frame', onFrame)
     clearTimeout(unused)
+    destroyed = true
+    uninstall()
   })
 }
