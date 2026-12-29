@@ -1,6 +1,7 @@
 'use client'
 // State both Compound Engineering views share: the repository reading, the open document and its draft.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { usePolledRead } from '../../lib/plugins/steady'
 import type { PluginCompoundService } from '../../lib/plugins/compound'
 import type { PluginPlaybookService } from '../../lib/plugins/playbooks'
 import type { PluginRunLaunchService } from '../../lib/plugins/runLaunch'
@@ -15,44 +16,20 @@ const text = (error: unknown) => error instanceof Error ? error.message : String
 
 export function useCompound(options: { service: PluginCompoundService; cwd: string; session?: string; useViewState: ViewState; playbooks?: PluginPlaybookService; launch?: PluginRunLaunchService }) {
   const { service, cwd, session, useViewState, playbooks, launch } = options
-  const [state, setState] = useState<CeState | null>(null)
+  const [notice, setNotice] = useState('')
+  const failed = (error: unknown) => setNotice(text(error))
+  const { value: state, refresh } = usePolledRead(signal => service.read(cwd, session, signal), { every: POLL_MS, key: `${cwd}\n${session ?? ''}`, onError: failed })
   const [tab, setTab] = useViewState<CeTab>('tab', 'overview')
   const [path, setPath] = useViewState<string | null>('document', null)
   const [query, setQuery] = useViewState('query', '')
   const [draft, setDraft] = useViewState<CeDraft | null>('draft', null)
   const [open, setOpen] = useViewState('editor-open', false)
-  const [artifact, setArtifact] = useState<CeArtifact | null>(null)
   const [team, setTeam] = useState<{ plan: CePlan; playbook: RunPlaybook } | null>(null)
-  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
-  const wanted = useRef(path)
-  wanted.current = path
 
-  const refresh = useCallback(async (signal?: AbortSignal) => {
-    try {
-      const next = await service.read(cwd, session, signal)
-      if (signal?.aborted) return
-      setState(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next)
-    } catch (error) { if (!signal?.aborted) setNotice(text(error)) }
-  }, [service, cwd, session])
-
-  const readOpen = useCallback(async (signal?: AbortSignal) => {
-    const file = wanted.current
-    if (!file) return
-    try {
-      const content = await service.artifact(cwd, file, signal)
-      if (!signal?.aborted && wanted.current === file) setArtifact(previous => previous?.sha256 === content.sha256 && previous.path === content.path ? previous : content)
-    } catch (error) { if (!signal?.aborted) setNotice(text(error)) }
-  }, [service, cwd])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const both = () => { void refresh(controller.signal); void readOpen(controller.signal) }
-    both()
-    const timer = setInterval(both, POLL_MS)
-    return () => { controller.abort(); clearInterval(timer) }
-  }, [refresh, readOpen, path])
+  // Read beside the repository reading, not after it: a row can only be acted on once its file is here.
+  const { value: artifact, refresh: readOpen } = usePolledRead(async signal => path ? service.artifact(cwd, path, signal) : null, { every: POLL_MS, key: `${cwd}\n${path}`, onError: failed })
 
   const run = useCallback(async (work: () => Promise<string | void>) => {
     if (lock.current) return false

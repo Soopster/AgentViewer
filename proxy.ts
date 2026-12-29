@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { evaluateRequestTrust, isLocalOrigin } from '@/lib/remoteAuth'
 import { requiredScopeFor } from '@/lib/routeScopes'
-import { isLocalPeer, isSecurePeer } from '@/lib/peerHeader'
+import { isLocalPeer, isSecurePeer, PEER_HEADER } from '@/lib/peerHeader'
 import { installPeerGuard } from '@/lib/peerGuard'
 
 // Also done at startup by instrumentation.ts. Repeated here because a dev server
@@ -49,6 +49,10 @@ function pageResponse(request: NextRequest) {
 }
 
 export async function proxy(request: NextRequest) {
+  // A page asked for in the server's first moments, before the guard was installed: sent again, it is marked.
+  if (request.method === 'GET' && !request.headers.has(PEER_HEADER) && !request.nextUrl.pathname.startsWith('/api')) {
+    return NextResponse.redirect(request.nextUrl, 307)
+  }
   if (!isLocalPeer(request.headers) && !isSecurePeer(request.headers)) {
     return NextResponse.json({ error: 'Remote access requires HTTPS' }, { status: 403 })
   }

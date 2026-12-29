@@ -86,14 +86,16 @@ for (const dir of ['components/shell', 'tui/opentui/shell', 'lib/plugins']) {
 }
 assert(hosts >= 6, `only ${hosts} plugin hosts were recognised; did one move?`)
 // Written before the hook existed. Take a file off when it moves to `usePolledRead`; never add one for a read.
-const OWN_TIMERS = new Set(['adaptive-ui/useAdaptiveView.ts', 'beads/useBeadsView.ts', 'better/useBetterPrompt.ts', 'chief-of-staff/tui/index.tsx', 'compound-engineering/useCompound.ts', 'coordination/tui/CoordinationPopover.tsx', 'desk/tui/DeskView.tsx', 'editor/tui/EditorPopover.tsx', 'files/tui/FileViewerPopover.tsx', 'focus-mode/store.ts', 'focus-mode/tui/index.tsx', 'git/tui/GitPopover.tsx', 'github/tui/GitHubPopover.tsx', 'goals/tui/useGoalState.ts', 'herdr/useHerdr.ts', 'projects/useProjects.ts', 'remote-access/web/RemoteAccessPopover.tsx', 'schedules/tui/widget.tsx', 'second-opinion/useSecondOpinionView.ts', 'spec-kit/useSpecKit.ts', 'tamagotchi/sprite.ts', 'tasks/tui/TaskPanelPopover.tsx', 'toasts/web/index.tsx'])
+// A timeout that starts a read again is the same thing: two composer strips had one, and kept the plugin process alive.
+const RESCHEDULES = /setTimeout\((?:async )?(?:\(\) => \{?\s*(?:timer = undefined;?\s*)?(?:void |await )?)?(?:read|refresh|reload|load|poll|tick)\b/
+const OWN_TIMERS = new Set(['tasks/web/TaskRail.tsx', 'browser/tui/BrowserSurfaceView.tsx', 'browser/web/InteractivePreview.tsx', 'coordination/web/CoordinatorConversation.tsx', 'diagnostics/tui/DiagnosticsView.tsx', 'diagnostics/web/useDiagnostics.ts', 'model-runs/useRuns.ts', 'omni-bar/tui/index.tsx', 'adaptive-ui/useAdaptiveView.ts', 'beads/useBeadsView.ts', 'better/useBetterPrompt.ts', 'chief-of-staff/tui/index.tsx', 'coordination/tui/CoordinationPopover.tsx', 'desk/tui/DeskView.tsx', 'editor/tui/EditorPopover.tsx', 'files/tui/FileViewerPopover.tsx', 'focus-mode/store.ts', 'focus-mode/tui/index.tsx', 'git/tui/GitPopover.tsx', 'github/tui/GitHubPopover.tsx', 'goals/tui/useGoalState.ts', 'herdr/useHerdr.ts', 'projects/useProjects.ts', 'remote-access/web/RemoteAccessPopover.tsx', 'schedules/tui/widget.tsx', 'second-opinion/useSecondOpinionView.ts', 'tamagotchi/sprite.ts', 'tasks/tui/TaskPanelPopover.tsx', 'toasts/web/index.tsx'])
 for (const file of walk(pluginsDir)) {
   const name = path.relative(pluginsDir, file), source = readFileSync(file, 'utf8')
   if (/\/vendor\//.test(name) || /Smoke\.tsx?$/.test(name)) continue
   // A module without React has no render to waste: a bar item, a store.
   if (/from ['"]react['"]/.test(source)) {
-    const own = /\bsetInterval\(/.test(source)
-    if (own && !OWN_TIMERS.has(name)) violations.push(`plugins/${name} polls with setInterval: use usePolledRead from the shell sdk`)
+    const own = /\bsetInterval\(/.test(source) || RESCHEDULES.test(source)
+    if (own && !OWN_TIMERS.has(name)) violations.push(`plugins/${name} polls with a timer of its own: use usePolledRead (a view the person opened) or useBackgroundRead (one that is always there)`)
     if (!own && OWN_TIMERS.has(name)) violations.push(`plugins/${name} has no timer of its own any more: take it off OWN_TIMERS`)
   }
   if (/modAppStore\.subscribe,\s*modAppStore\.getSnapshot/.test(source)) violations.push(`plugins/${name} subscribes to the whole app snapshot: use useAppValue (lib/plugins/useAppValue.ts)`)

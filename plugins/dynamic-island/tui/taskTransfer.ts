@@ -16,6 +16,19 @@ export type TaskTransfer =
 // Other publishers keep the full transcript and its original UUID slots.
 function taskSource(entry: ObservedTranscript) { return entry.taskSnapshot ?? entry.persisted }
 
+/** Rows seen without background work, so that a long transcript is looked through once. */
+const quiet = new WeakSet<ThreadedMessage>()
+function showsBackgroundWork(message: ThreadedMessage): boolean {
+  if (quiet.has(message)) return false
+  const shows = taskRegistryMessage(message).blocks.some(block => block.type === 'claude_system' || block.type === 'task_notification'
+    || (block.type === 'tool_thread' && block.toolUse.name === 'Bash' && block.result !== null))
+  if (!shows) quiet.add(message)
+  return shows
+}
+/** Without a report of background work the summary is empty (taskActivities.ts), whatever else is in the transcripts. */
+export const hasBackgroundWork = (transcripts: readonly ObservedTranscript[]) =>
+  transcripts.some(entry => entry.live.messages.some(showsBackgroundWork) || taskSource(entry).some(showsBackgroundWork))
+
 // postMessage serializes on the caller. Reuse the worker's last acknowledged
 // immutable history during streaming, and yield between chunks on a cold read.
 export async function sendTaskSnapshot(

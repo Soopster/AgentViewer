@@ -64,6 +64,8 @@ export function takeTranscriptWorker(): TranscriptWorker {
 
 /** In that process: gives threadingWorker.ts the `self` a worker thread has. */
 export async function runTranscriptProcess(): Promise<void> {
+  // Not for the programs it runs.
+  delete process.env[TRANSCRIPT_PROCESS]
   const scope = globalThis as unknown as { onmessage: ((event: { data: unknown }) => void) | null; postMessage(message: unknown): void }
   scope.postMessage = message => { process.send!(message) }
   const early: unknown[] = []

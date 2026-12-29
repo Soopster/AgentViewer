@@ -10,7 +10,7 @@ import { useActivityActions } from '../useActivityActions'
 import { shortenScratchPaths, summarizeActivities } from '../summary'
 import { createIdleStop, startWorker, type TuiWorker } from '../../../tui/opentui/shell/sdk'
 import { getLoadingProviders, getServerLoadingProviders, providerLoadingLabel, subscribeLoadingProviders } from '../../../lib/providerLoading'
-import { sendTaskSnapshot } from './taskTransfer'
+import { hasBackgroundWork, sendTaskSnapshot } from './taskTransfer'
 import { tuiNotifications } from '../../../lib/plugins/notifications'
 import { useActivitySource } from '../../../lib/plugins/useActivityFeed'
 import { useExpandedActivity } from '../../../lib/plugins/useActivityFeed'
@@ -81,7 +81,7 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
       if (!worker) {
         // Switching workspaces remounts the widget. Skip worker startup for
         // empty workspaces and visits shorter than the initial debounce.
-        if (!pending.length) {
+        if (!hasBackgroundWork(pending)) {
           feed.replaceSource('background-tasks', retainTaskActivities([], []))
           return
         }

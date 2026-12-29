@@ -356,7 +356,7 @@
   rendered whole on every root render, since each passed new closures. Name only callbacks that are called later, never one called
   while rendering. Core chrome that takes many callbacks uses it too (`SidebarFilters`, `WorkspaceTabs`); it costs ~5-10us itself, so
   a component that small is better left alone. A plugin polls with `usePolledRead` and reads the app with `useAppValue`;
-  `pluginBoundarySmoke.ts` refuses a new `setInterval` in a plugin's React code, and `steadySmoke.tsx` mounts the real hosts.
+  something always on screen uses `useBackgroundRead` (plugin-architecture.md); `pluginBoundarySmoke.ts` refuses a timer of a plugin's own, and `steadySmoke.tsx` mounts the real hosts.
   The shell overview is `useSteadyValue`, so the bar renders for a difference in it, not for each thing it is made from.
   `INPUT_COUNT_RENDERS=1` now says which renders changed nothing on screen, `INPUT_OPEN=git,editor` measures with those windows open,
   and `npm run tui:surfaceperf 0 1` reports what each surface costs at rest.

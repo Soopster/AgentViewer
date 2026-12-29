@@ -30,10 +30,30 @@ report theirs beside it (80-95MB at work, none of it held while idle except the 
 ### The worker process
 
 `startWorker(path)` (`workerProcess.ts`) is how every worker but the transcript's starts, plugins' included. In a compiled program they are threads of
-one other process, this program again with `BRUMBY_TUI_WORKER_PROCESS` set; it ends 15s after the last worker. From source, or with
+one other process, this program again with `BRUMBY_TUI_WORKER_PROCESS` set; it ends 2s after the last worker. From source, or with
 `BRUMBY_TUI_WORKERS=thread`, they are threads of the app. A client cannot tell: `postMessage`, `onmessage`, `onerror`, `terminate`, `ref` and `unref` are
 the same, except that nothing is transferred, only copied. If the process dies every worker in it gets `onerror`.
 The build finds workers by their `startWorker('…')` and `tuiWorkerUrl('…')` calls, so the path must be a literal.
+
+### Transcripts of any length
+
+**Just after a compaction the Claude SDK holds the whole file**, at every read, until ~1MB follows it: it tries the last 2 and 4MB, and what those hold does not
+pass its own checks. For a conversation of 269MB that was 413-548MB in the helper, every few seconds while it was being followed.
+
+- `sessionMessages` (`lib/claudeBulkReads.ts`) is the one place that asks the SDK for messages. The helper watches its own memory during that call; past 48MB of
+  growth it answers `heavy` and ends, and `bulkReadClient.ts` asks another one with `streamed`: the SDK hands over one batch of rows at a time and
+  `sinceCompaction` keeps what is shown. 33MB, and 0.8s of CPU instead of 0.4s, so the ordinary read is tried again after ten.
+- The web server has no helper and cannot end, so there one costly read is found out by its size and the next ones stream (`claudeTranscriptPass.ts`).
+- The two reads gave the same messages in 263 of 272 cuts over 44 real sessions; in 8 of the others the SDK's own whole read adds a false "Tool call interrupted".
+- "Load earlier history" is opt-in and holds every message of the conversation: 84MB of JSON for that one. It leaves out `toolUseResult` and rows never shown (half the memory).
+- Measured opening the 12 longest transcripts here (269, 122, 87, 62MB...): app 44MB at most, helper 63MB.
+
+### 9MB that the next Bun gives back
+
+Every process of Bun 1.5.0 on macOS holds ~9MB of private copies of system library data: the executable exports its own `operator new`, and dyld points every use of
+it in the shared cache there. `footprint` does not list it; `vmmap` calls it "unused but dirty shlib __DATA". Fixed in Bun PRs 51486 and 51500, not released as of 1.5.0.
+A copy of the program without `MH_WEAK_DEFINES` measured what to expect: app peaks 40-46 → 33-38MB, the whole tree 110 → 80MB on average.
+**Do not ship that patch**: Bun calls `std::string` functions in the system's C++ library, which would then free memory that Bun's allocator owns.
 
 ## OpenTUI memory patterns
 

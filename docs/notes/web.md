@@ -161,6 +161,12 @@ An unfocused window reads pages rather than the transcript, so `PageRange.earlie
 which then put the history in front of the tail for that session, read once per compaction. The command must
 `loader.invalidate` before it refreshes, or the cached detail is shown again and nothing changes.
 
+**A page asked for in the server's first moments is sent round again.** Next opens its port before `instrumentation.ts` has installed the peer guard, so the first
+request carries no mark and was refused with 403 (5 of 8 starts, asking at once as the desktop app does). `proxy.ts` answers an unmarked page GET with a redirect to itself; an unmarked API call is still refused.
+
+**No ahead-of-time compile.** Node has none. Its compile cache (`NODE_COMPILE_CACHE`) opens the first page in 350ms instead of 425 and holds 6-7MB more, so it is off;
+the built server under Bun was slower and larger (445ms, 135MB against 98).
+
 ## Streaming markdown renders a block at a time
 
 `lib/markdownStream.ts` splits a document into top-level blocks so a streaming

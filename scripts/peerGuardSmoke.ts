@@ -31,6 +31,11 @@ assert.equal(fake('127.0.0.1', '127.0.0.1', { forwarded: 'for=192.168.1.20' }), 
 // No guard installed: a request claiming to be local is not believed.
 const claim = new NextRequest('http://localhost/api/sessions', { headers: { 'x-brumby-peer': 'undefined local' } })
 assert.equal((await proxy(claim)).status, 403)
+// A page asked for before the guard was there is asked for again; anything else is refused.
+const early = await proxy(new NextRequest('http://localhost/analytics?a=1'))
+assert.deepEqual([early.status, early.headers.get('location')], [307, 'http://localhost/analytics?a=1'])
+assert.equal((await proxy(new NextRequest('http://localhost/api/sessions'))).status, 403)
+assert.equal((await proxy(new NextRequest('http://localhost/', { headers: { 'x-brumby-peer': 'undefined local' } }))).status, 403)
 
 installPeerGuard()
 installPeerGuard()

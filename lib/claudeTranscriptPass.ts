@@ -6,7 +6,31 @@
 import { getSessionMessages, importSessionToStore, type SessionStoreEntry } from '@anthropic-ai/claude-agent-sdk'
 import { claudeSessionOptions } from './claudeSessionFolder'
 import { claudeBulkRead } from './claudeBulkReads'
+import { claudeBulkReadsHandedOver } from './claudeBulkRunner'
 import { readClaudeEntries, type ReadEntries } from './claudeShellEdits'
+
+const LONG_BYTES = 32_000_000
+/** The SDK's own cheap read of the end works again once about this much follows a compaction. */
+const COSTLY_FOR_BYTES = 2_000_000
+/** Sessions the SDK last had to hold whole, and how long each was then. */
+const costly = new Map<string, number>()
+
+/**
+ * For a long session just after a compaction the SDK holds the whole file (400MB for one of 270MB),
+ * at every read until enough follows it. One read finds that out; the next ones go row by row.
+ * Where a helper process reads, it stops such a read itself (tui/opentui/bulkReadProcess.ts).
+ */
+async function readLongTranscript(sessionId: string, bytes: number) {
+  const since = costly.get(sessionId)
+  if (since !== undefined && bytes >= since && bytes < since + COSTLY_FOR_BYTES) return claudeBulkRead('messages', { sessionId, streamed: true }, bytes)
+  costly.delete(sessionId)
+  const { messages, wholeFile } = await claudeBulkRead('messagesCosted', { sessionId, bytes }, bytes)
+  if (wholeFile) {
+    costly.set(sessionId, bytes)
+    if (costly.size > 50) costly.delete(costly.keys().next().value!)
+  }
+  return messages
+}
 
 type Pass = { messages: Awaited<ReturnType<typeof getSessionMessages>>; readReports?: ReadEntries }
 
@@ -23,7 +47,9 @@ export async function readClaudeTranscript(sessionId: string, whole: boolean, by
       load: async () => null,
     }, { includeSubagents: false, dir: configured.dir }).catch(() => { entries.length = 0 })
   }
-  if (!entries.length && !configured.sessionStore) return { messages: await claudeBulkRead('messages', { sessionId }, bytes) }
+  if (!entries.length && !configured.sessionStore) {
+    return { messages: bytes && bytes >= LONG_BYTES && !claudeBulkReadsHandedOver(bytes) ? await readLongTranscript(sessionId, bytes) : await claudeBulkRead('messages', { sessionId }, bytes) }
+  }
   if (!entries.length) return { messages: await getSessionMessages(sessionId, { includeSystemMessages: true, ...configured }) }
 
   const messages = await getSessionMessages(sessionId, {

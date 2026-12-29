@@ -9,7 +9,8 @@ import { claudeBulkReadsHandedOver, runClaudeBulkRead } from './claudeBulkRunner
 import { claudeSessionOptions } from './claudeSessionFolder'
 
 type Entry = Record<string, unknown>
-type Target = { sessionId: string; dir?: string }
+/** `streamed`: row by row (messagesStreamed). */
+type Target = { sessionId: string; dir?: string; streamed?: boolean }
 type Row = { type: string; timestamp?: string; message?: { stop_reason?: string | null; content?: unknown } }
 type Block = { type?: string; text?: string; id?: string; name?: string; input?: Record<string, unknown>; tool_use_id?: string; content?: unknown }
 
@@ -35,10 +36,71 @@ export function joinCompactions<T extends Entry>(entries: T[]): T[] {
     : entry)
 }
 
+const SHOWN_ROWS = new Set(['user', 'assistant', 'system', 'attachment', 'progress'])
+/** A row without what getSessionMessages leaves out: two thirds of a long session, held only to be dropped. */
+function shownPart(entry: Entry): Entry | null {
+  if (!SHOWN_ROWS.has(String(entry.type))) return null
+  if (entry.toolUseResult === undefined) return entry
+  const { toolUseResult: _, ...rest } = entry
+  return rest
+}
+
+type Compaction = { preservedMessages?: { uuids?: unknown }; preservedSegment?: unknown }
+
+/** Keeps what the SDK shows of a session as its rows go by: from the newest compaction on, and what that one carried over. */
+export function sinceCompaction() {
+  let rows: Entry[] = []
+  return {
+    add(whole: Entry) {
+      const entry = shownPart(whole)
+      if (!entry) return
+      if (entry.type === 'system' && entry.subtype === 'compact_boundary' && !entry.isSidechain) {
+        const { preservedMessages, preservedSegment } = (entry.compactMetadata ?? {}) as Compaction
+        if (Array.isArray(preservedMessages?.uuids)) {
+          const carried = new Set(preservedMessages.uuids)
+          rows = rows.filter(row => carried.has(row.uuid))
+        } else if (!preservedSegment) rows = []
+      }
+      rows.push(entry)
+    },
+    rows: () => rows,
+  }
+}
+
 const at = ({ dir }: Target) => dir ? { dir } : {}
 
+/** What getSessionMessages gives, one row at a time: more CPU, and a tenth of the memory for a session of 270MB. */
+async function streamMessages(target: Target, options: { includeSystemMessages?: boolean }) {
+  const kept = sinceCompaction()
+  await importSessionToStore(target.sessionId, {
+    append: async (key, batch) => { if (!key.subpath) for (const entry of batch) kept.add(entry as unknown as Entry) },
+    load: async () => null,
+  }, { includeSubagents: false, ...at(target) })
+  return getSessionMessages(target.sessionId, { ...options, sessionStore: { append: async () => {}, load: async key => key.subpath ? null : kept.rows() as never } })
+}
+let watch: (() => () => void) | undefined
+let streamAll = false
+/** For a process that can end instead of holding a whole file: `start` runs before such a read and returns what ends the watch. */
+export function watchWholeFileReads(start: () => () => void): void { watch = start }
+export function streamEveryRead(on: boolean): void { streamAll = on }
+
+/** The SDK holds the whole file for this at every read until ~1MB follows a compaction: 400MB for one of 270MB. */
+async function sessionMessages(target: Target, options: { includeSystemMessages?: boolean } = {}) {
+  if (target.streamed || streamAll) return streamMessages(target, options)
+  const done = watch?.()
+  try { return await getSessionMessages(target.sessionId, { ...options, ...at(target) }) }
+  finally { done?.() }
+}
+
 export const CLAUDE_BULK_READS = {
-  messages: (target: Target) => getSessionMessages(target.sessionId, { includeSystemMessages: true, ...at(target) }),
+  messages: (target: Target) => sessionMessages(target, { includeSystemMessages: true }),
+
+  /** `wholeFile`: the SDK had to hold all of it, as it does until ~1MB follows a compaction. */
+  async messagesCosted({ bytes, ...target }: Target & { bytes: number }) {
+    const before = process.memoryUsage.rss()
+    const messages = await CLAUDE_BULK_READS.messages(target)
+    return { messages, wholeFile: process.memoryUsage.rss() - before > bytes / 2 }
+  },
 
   /** Null for one that could not be read. */
   subagents: ({ ids, ...target }: Target & { ids: string[] }) =>
@@ -58,14 +120,14 @@ export const CLAUDE_BULK_READS = {
   async earlier(target: Target) {
     const entries: Entry[] = []
     await importSessionToStore(target.sessionId, {
-      append: async (key, batch) => { if (!key.subpath) for (const entry of batch) entries.push(entry as unknown as Entry) },
+      append: async (key, batch) => { if (!key.subpath) for (const entry of batch) { const part = shownPart(entry as unknown as Entry); if (part) entries.push(part) } },
       load: async () => null,
     }, { includeSubagents: false, ...at(target) })
     const store: SessionStore = { append: async () => {}, load: async () => entries.length ? joinCompactions(entries) as never : null }
     return getSessionMessages(target.sessionId, { sessionStore: store })
   },
 
-  async agentCalls(target: Target) { return agentCallsOf(await getSessionMessages(target.sessionId, at(target)) as Row[]) },
+  async agentCalls(target: Target) { return agentCallsOf(await sessionMessages(target) as Row[]) },
 }
 
 /** The calls that launched an agent, each with the id its answer names. */

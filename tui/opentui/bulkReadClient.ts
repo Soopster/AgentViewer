@@ -17,7 +17,8 @@ type Options = {
   onExit: () => void
 }
 const runtime = (globalThis as unknown as { Bun?: { spawn(command: string[], options: Options): Child } }).Bun
-type Waiting = { resolve: (answer: { value: unknown } | undefined) => void; reject: (error: Error) => void }
+type Answer = { value: unknown } | 'heavy' | undefined
+type Waiting = { resolve: (answer: Answer) => void; reject: (error: Error) => void }
 
 let child: Child | undefined
 let idle: ReturnType<typeof setTimeout> | undefined
@@ -44,10 +45,11 @@ function stop() {
 function start(): Child {
   const current = runtime!.spawn(command(), {
     env: { ...process.env, [BULK_READ_HELPER]: '1' }, stdin: 'ignore', stdout: 'ignore', stderr: 'ignore', serialization: 'advanced',
-    ipc: ({ id, value, error }) => {
+    ipc: ({ id, value, error, heavy }) => {
       if (current !== child) return
       const request = waiting.get(id)
       waiting.delete(id)
+      if (heavy) { stop(); request?.resolve('heavy'); return }
       if (error !== undefined) request?.reject(new Error(error))
       else request?.resolve({ value })
     },
@@ -57,7 +59,28 @@ function start(): Child {
   return current
 }
 
+/** Sessions the SDK would hold whole, and how many more reads go row by row before that is tried again. */
+const heavySessions = new Map<string, number>()
+const HEAVY_READS = 10
+
+function sessionOf({ name, input }: HelperJob): string | undefined {
+  return name === 'prepare' ? input.session.sessionId : name === 'thumbnail' ? undefined : (input as { sessionId?: string }).sessionId
+}
+
 async function ask(job: HelperJob): Promise<{ value: unknown } | undefined> {
+  const sessionId = sessionOf(job) ?? ''
+  const left = heavySessions.get(sessionId) ?? 0
+  heavySessions.delete(sessionId)
+  if (left > 1) heavySessions.set(sessionId, left - 1)
+  let answer = await send(job, left > 0)
+  if (answer === 'heavy') {
+    heavySessions.set(sessionId, HEAVY_READS)
+    answer = await send(job, true)
+  }
+  return answer === 'heavy' ? undefined : answer
+}
+
+async function send(job: HelperJob, streamed: boolean): Promise<Answer> {
   clearTimeout(idle)
   try {
     child ??= start()
@@ -65,7 +88,7 @@ async function ask(job: HelperJob): Promise<{ value: unknown } | undefined> {
     return await new Promise((resolve, reject) => {
       waiting.set(id, { resolve, reject })
       // The account is chosen by the environment, which a read may have changed for its own duration.
-      child!.send({ ...job, id, env: { CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR } })
+      child!.send({ ...job, id, streamed, env: { CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR } })
     })
   } finally {
     if (child) { clearTimeout(idle); idle = setTimeout(stop, IDLE_MS); idle.unref?.() }

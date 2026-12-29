@@ -1,6 +1,6 @@
 'use client'
 // The composer strip's reading and choices, shared by both renderers.
-import { useEffect, useState } from 'react'
+import { useBackgroundRead } from '../../lib/plugins/backgroundRead'
 import type { PluginCompoundService } from '../../lib/plugins/compound'
 import type { ComposerAccessoryProps } from '../../lib/plugins/composer'
 import { ceSessionKey, type CeState } from '../../lib/compound/types'
@@ -13,27 +13,15 @@ export interface Strip { text: string; warn: boolean; actions: StripAction[]; sk
 const PIPELINE_POLL_MS = 5_000, ADOPTED_POLL_MS = 15_000, IDLE_POLL_MS = 60_000
 
 export function useCompoundStrip(service: PluginCompoundService, props: ComposerAccessoryProps): Strip | null {
-  const [state, setState] = useState<CeState | null>(null)
-  const [tick, setTick] = useState(0)
   const { cwd, visible, signal, draft } = props
   const session = ceSessionKey(props.session)
   const typing = isCeMessage(draft)
-  useEffect(() => {
-    if (!cwd || !visible || signal.aborted) return
-    let live = true
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const read = (): Promise<void> => service.read(cwd, session, signal)
-      // An unchanged reading keeps its identity, so an idle composer never re-renders.
-      .then(next => {
-        if (!live) return
-        setState(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next)
-        schedule(next.pipeline && next.pipeline.status !== 'done' ? PIPELINE_POLL_MS : next.configured ? ADOPTED_POLL_MS : IDLE_POLL_MS)
-      })
-      .catch(() => { if (live) schedule(IDLE_POLL_MS) })
-    const schedule = (delay: number) => { clearTimeout(timer); timer = setTimeout(() => { void read() }, delay) }
-    void read()
-    return () => { live = false; clearTimeout(timer) }
-  }, [service, cwd, session, visible, signal, tick, typing])
+  const moving = (next: CeState) => next.pipeline != null && next.pipeline.status !== 'done'
+  const { value: state, refresh } = useBackgroundRead(stop => service.read(cwd!, session, stop), {
+    plugin: 'compound-engineering', place: cwd ?? '', key: session, enabled: visible, now: typing, signal,
+    uses: next => next.configured || next.pipeline != null,
+    every: next => next && moving(next) ? PIPELINE_POLL_MS : next?.configured ? ADOPTED_POLL_MS : IDLE_POLL_MS,
+  })
 
   const pipeline = state?.pipeline && state.pipeline.status !== 'done' ? state.pipeline : null
   // Quiet in a repository that has not asked for it.
@@ -50,7 +38,7 @@ export function useCompoundStrip(service: PluginCompoundService, props: Composer
     const actions: StripAction[] = []
     if (action) actions.push({ id: 'approve', label: action.label, run: () => { void composer?.sendDraft(action.command) } })
     if (pipeline.status === 'gate') actions.push({ id: 'revise', label: 'Revise', run: () => fill('/ce /revise ') })
-    actions.push({ id: 'stop', label: 'Stop', run: () => { void service.act(cwd, { action: 'stop', pipeline: pipeline.id }).then(() => setTick(value => value + 1)).catch(() => {}) } }, open)
+    actions.push({ id: 'stop', label: 'Stop', run: () => { void service.act(cwd, { action: 'stop', pipeline: pipeline.id }).then(refresh).catch(() => {}) } }, open)
     return { text: `∞ ${pipelineLine(pipeline)}`, warn: pipeline.status !== 'running', actions, skills }
   }
   return {

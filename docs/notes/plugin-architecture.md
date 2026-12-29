@@ -16,7 +16,8 @@ process and ends with it, in the terminal and in the web server alike. `scripts/
 - **Bun**: a `Worker` is a second JavaScript engine whose heap counts as the app's: 3-4MB each. A skill pack's worker and the activity island's
   were most of what "all plugins on" cost (4-5MB of a 50MB ceiling, and a fifth of the CPU).
 - **Node**: memory a worker thread used is not given back when it ends. The web server settled at 209MB with threads and 78MB with a process (133MB before either).
-- One process holds every service and worker, and ends 15s after the last one is used. While working it is 40-90MB (terminal), 130-180MB (web).
+- One process holds every service and worker. In the terminal it ends ~5s after the last use (3s for the service worker, 2s for the process), on the web 15s.
+  While working it is 25-30MB (terminal, more for a heavy read), 130-180MB (web). **Whatever asks it something every few seconds keeps it alive for good.**
 
 ## Adding a service
 
@@ -30,13 +31,32 @@ process and ends with it, in the terminal and in the web server alike. `scripts/
   (`lib/review/service.ts`). Sending all of it back made garbage of 25MB on every open, and again with each 5s heartbeat.
 - Calls that take a signal queue per method, and one nobody wants any more is dropped (sessions scrolled past). Others run at once.
 - An error keeps its `name`, `message` and `code`. Nothing else survives.
-- What a service remembers between calls is gone 15s after the last one. A cache that must last goes on disk.
+- What a service remembers between calls is gone seconds after the last one. A cache that must last goes on disk.
 - `lib/recentSessions.ts` is the pattern for a service that needs one fact from the app: the app passes in what is running, the process reads the rest.
 
 ## Live services
 
 `LIVE_SERVICES` in `pluginBoundarySmoke.ts` names the ones that stay in the app and why: they start or follow turns, hold a lease, or act on this screen.
 "It was easier" is not a reason. Loading the send path (`sessionBackend.ts`) costs 10-20MB: a list of sessions reads `sessionReads.ts`, in the process.
+
+## Reads nobody asked for: `useBackgroundRead`
+
+A composer strip, a chip or a corner widget is always there, and **each session has a composer of its own, so a strip is mounted again at every step
+down the session list**. Spec Kit and Compound Engineering read on mounting: 42 calls in 20 steps, in a repository that used neither, and the 28MB
+process never ended. With that and the island (below), the process tree settles at 71MB after browsing instead of 100.
+
+| Who wants the answer | Hook | Reads |
+|---|---|---|
+| The person opened a view | `usePolledRead` (`steady.ts`) | at once, then every `every` ms while it is on screen |
+| It is always on screen | `useBackgroundRead` (`lib/plugins/backgroundRead.ts`) | once the selection has stayed 400ms, 1.5s in a repository that does not use the plugin (`uses`) |
+
+`useBackgroundRead` keeps the last answer of each session outside the component, so a strip shows at once when its session comes back, and `now` skips
+the wait when the person asks (typing the plugin's command). Both never overlap a read and render only a different answer.
+
+- `pluginBrowseSmoke.tsx` walks 30 sessions with **every** composer strip in the catalog mounted, and fails if one asks at a step nobody stopped at.
+- `pluginBoundarySmoke.ts` refuses a timer of a plugin's own in React code, `setInterval` or a timeout that reads again. `OWN_TIMERS` is what was there before.
+- **Look before waking the process.** The activity island copied whole transcripts to a worker to learn that they held no background task; it now
+  looks for a report of one first (`hasBackgroundWork`).
 
 ## Screens (terminal)
 

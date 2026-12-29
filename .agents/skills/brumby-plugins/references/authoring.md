@@ -288,6 +288,10 @@ the services you draw: each one is a reason to render. What is left to the plugi
   never `setInterval`. It stops while `enabled` is false (pass `useWindowVisible()` in the
   terminal), never overlaps a slow read, passes an AbortSignal, keeps the last answer when a
   read fails, and renders only when the answer differs. `refresh()` reads again after an action.
+- **Something always on screen (a composer strip, a chip, a widget) reads with `useBackgroundRead`**
+  (`lib/plugins/backgroundRead.ts`), never on mounting: each session mounts it again, so it would read at
+  every step down the session list. Give `uses` so a repository without the plugin is left alone, and
+  `now` for when the person asks. `pluginBrowseSmoke.tsx` covers every strip in the catalog.
 - Hold other re-read data in `useSteadyState`: equal data is no change.
 - Read one part of the app with `useAppValue(app => app.cwd)` (`lib/plugins/useAppValue.ts`),
   never the whole `modAppStore` snapshot, which changes with every selection.

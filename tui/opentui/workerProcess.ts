@@ -7,8 +7,8 @@ import { killProcessTree } from '../../lib/processTree.mjs'
 import { tuiWorkerUrl } from './workerUrl'
 
 export const WORKER_PROCESS = 'BRUMBY_TUI_WORKER_PROCESS'
-/** Starting the process again costs more than keeping it between one poll and the next. */
-const IDLE_MS = 15_000
+/** Its workers each waited out a pause of their own first (lib/idleWorker.ts). The process holds ~20MB with none in it. */
+const IDLE_MS = 2_000
 
 /** The part of `Worker` that a client uses. */
 export type TuiWorker = {
