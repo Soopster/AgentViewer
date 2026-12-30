@@ -6,6 +6,8 @@ import type { SpacesController } from './spacesStore'
 import { overviewRows, workspaceOverview, subscribeWorkspaceOverview, type OverviewNode } from './workspaceOverviewData'
 import { ScrollRows } from './ScrollRows'
 import { fitPath, spacesCount } from '../../lib/spaces/list'
+import { WorkspaceMap } from './WorkspaceMap'
+import { WINDOW_PLACES, type WindowPlace } from './windowPlaces'
 import { sidebarQuietColor } from './app/SidebarChrome'
 import { TextAttributes } from '@opentui/core'
 import { MODAL_CONTENT_Z_INDEX } from './layers'
@@ -13,6 +15,63 @@ import { fitText } from './textLayout'
 import { KeyHints } from './mouseKeys'
 
 type Key = { name: string; sequence: string; ctrl: boolean; shift: boolean }
+/** The workspace the choice is in: its name, where its windows are, and what is said about the one chosen. */
+function OverviewPreview({
+  controller,
+  theme,
+  nodes,
+  row,
+  width,
+  height,
+}: {
+  controller: SpacesController
+  theme: TuiThemePalette
+  nodes: OverviewNode[]
+  row?: OverviewNode
+  width: number
+  height: number
+}) {
+  const space = nodes.find((node) => node.spaceId === row?.spaceId)
+  const workspaceNode =
+    space?.children.find((node) => node.workspaceId === row?.workspaceId) ?? space?.children.find((node) => node.current) ?? space?.children[0]
+  const workspace = controller
+    .getSnapshot()
+    .spaces.find((entry) => entry.id === space?.spaceId)
+    ?.workspaces.find((entry) => entry.id === workspaceNode?.workspaceId)
+  if (!space || !workspaceNode || !workspace) return null
+  const windows = workspaceNode.children.filter((node) => node.target)
+  const titles = new Map(windows.map((node) => [node.target!, node.title]))
+  const places = ((controller.runtime(workspace).values.get(WINDOW_PLACES) ?? []) as WindowPlace[]).filter((place) => titles.has(place.key))
+  // A tab is drawn as the window that holds it.
+  const holder = windows.find((node) => node.target === row?.target || node.children.some((tab) => tab.target === row?.target))
+  const mapHeight = Math.max(6, Math.min(height - 4, Math.round(width * 0.36)))
+  const quiet = sidebarQuietColor(theme)
+  return (
+    <box id="overview-preview" width={width} flexShrink={0} flexDirection="column" overflow="hidden">
+      <text fg={theme.cyan} attributes={TextAttributes.BOLD} height={1} wrapMode="none" selectable={false}>
+        {fitText(`${space.title} / ${workspaceNode.title}`, width)}
+      </text>
+      <text fg={quiet} height={1} wrapMode="none" selectable={false}>
+        {fitText(`${workspaceNode.current ? 'You are here · ' : ''}${workspaceNode.detail}`, width)}
+      </text>
+      {places.length ? (
+        <WorkspaceMap theme={theme} places={places} titles={titles} selected={holder?.target} width={width} height={mapHeight} />
+      ) : (
+        <box height={mapHeight} flexShrink={0} border borderStyle="rounded" borderColor={theme.border} alignItems="center" justifyContent="center">
+          <text fg={quiet} wrapMode="none" selectable={false}>
+            {windows.length ? 'Its layout is shown once you have been there' : 'Nothing open here yet'}
+          </text>
+        </box>
+      )}
+      {row?.target ? (
+        <text fg={theme.muted} wrapMode="word" selectable={false}>
+          {`${row.title} · ${row.detail}`}
+        </text>
+      ) : null}
+    </box>
+  )
+}
+
 const overviewSelectionKey = (node: OverviewNode) => `${node.workspaceId ?? ''}\u0000${node.target ?? ''}`
 export function WorkspaceOverview({
   controller,
@@ -96,11 +155,14 @@ export function WorkspaceOverview({
     live.current = { rows, index }
   }, [rows, index])
   const popWidth = Math.max(16, Math.min(width - 2, 120))
-  const popHeight = Math.max(6, Math.min(height - 2, 38))
+  const popHeight = Math.max(6, Math.min(height - 2, 38, Math.max(rows.length + 6, popWidth >= 96 ? 26 : 14)))
   const capacity = Math.max(1, popHeight - 5)
   const inner = popWidth - 4
+  // With room for it, a map of the workspace the choice is in stands beside the list.
+  const mapped = inner >= 92 && menuStep === 'closed'
+  const listWidth = mapped ? Math.floor(inner * 0.5) : inner
   // Names in one column and what they are in another, so either can be read down the list.
-  const titleWidth = Math.floor(inner * (inner < 70 ? 0.6 : 0.45))
+  const titleWidth = Math.floor(listWidth * (listWidth < 70 ? 0.62 : 0.45))
   const quiet = sidebarQuietColor(theme)
   const toggle = (id: string, close: boolean) =>
     setCollapsed((previous) => {
@@ -365,59 +427,66 @@ export function WorkspaceOverview({
             No matching windows
           </text>
         ) : (
-          <ScrollRows
-            id="overview-list"
-            theme={theme}
-            count={rows.length}
-            index={index}
-            room={capacity}
-            follow={query}
-            renderRow={(position, taken) => {
-              const row = rows[position]!
-              const marked = selectedTargets.has(overviewSelectionKey(row)),
-                on = position === index
-              const isSpace = !row.workspaceId,
-                isWorkspace = Boolean(row.workspaceId) && row.id === `workspace:${row.workspaceId}`
-              const chevron = row.children.length ? (!query && collapsed.has(row.id) ? '▸' : '▾') : isWorkspace || isSpace ? ' ' : '·'
-              return (
-                <box
-                  key={row.id}
-                  id={`overview-node:${row.id}`}
-                  height={1}
-                  flexShrink={0}
-                  flexDirection="row"
-                  backgroundColor={on ? theme.surface3 : undefined}
-                  onMouseDown={(event) => {
-                    if (event.button === 2 && row.target) {
+          <box flexGrow={1} flexShrink={1} flexBasis={0} flexDirection="row" gap={2} overflow="hidden">
+            <ScrollRows
+              id="overview-list"
+              theme={theme}
+              count={rows.length}
+              index={index}
+              room={capacity}
+              follow={query}
+              renderRow={(position, taken) => {
+                const row = rows[position]!
+                const marked = selectedTargets.has(overviewSelectionKey(row)),
+                  on = position === index
+                const isSpace = !row.workspaceId,
+                  isWorkspace = Boolean(row.workspaceId) && row.id === `workspace:${row.workspaceId}`
+                const chevron = row.children.length ? (!query && collapsed.has(row.id) ? '▸' : '▾') : isWorkspace || isSpace ? ' ' : '·'
+                return (
+                  <box
+                    key={row.id}
+                    id={`overview-node:${row.id}`}
+                    height={1}
+                    flexShrink={0}
+                    flexDirection="row"
+                    backgroundColor={on ? theme.surface3 : undefined}
+                    onMouseDown={(event) => {
+                      if (event.button === 2 && row.target) {
+                        event.stopPropagation()
+                        if (row.shelved) onPick(row)
+                        else onMove?.(row)
+                        return
+                      }
+                      if (event.button !== 0) return
                       event.stopPropagation()
-                      if (row.shelved) onPick(row)
-                      else onMove?.(row)
-                      return
-                    }
-                    if (event.button !== 0) return
-                    event.stopPropagation()
-                    if (row.children.length && event.x < Math.floor((width - popWidth) / 2) + 7 + row.depth * 2) toggle(row.id, !collapsed.has(row.id))
-                    else onPick(row)
-                  }}
-                >
-                  <text
-                    fg={marked ? theme.amber : on || isSpace || row.current ? theme.cyan : row.hidden ? quiet : theme.text}
-                    attributes={isSpace || row.current ? TextAttributes.BOLD : TextAttributes.NONE}
-                    wrapMode="none"
-                    selectable={false}
+                      if (row.children.length && event.x < Math.floor((width - popWidth) / 2) + 7 + row.depth * 2) toggle(row.id, !collapsed.has(row.id))
+                      else onPick(row)
+                    }}
                   >
-                    {fitText(`${marked ? '[x]' : '   '}${'  '.repeat(row.depth)}${chevron} ${row.title}`, titleWidth)}
-                  </text>
-                  <text fg={on ? theme.muted : quiet} wrapMode="none" selectable={false}>
-                    {fitText(
-                      ` ${row.current ? 'you are here · ' : ''}${isSpace ? fitPath(row.detail, inner - titleWidth - taken - 1) : row.detail}`,
-                      inner - titleWidth - taken,
-                    )}
-                  </text>
-                </box>
-              )
-            }}
-          />
+                    <text
+                      fg={marked ? theme.amber : on || isSpace || row.current ? theme.cyan : row.hidden ? quiet : theme.text}
+                      attributes={isSpace || row.current ? TextAttributes.BOLD : TextAttributes.NONE}
+                      wrapMode="none"
+                      selectable={false}
+                    >
+                      {fitText(`${marked ? '[x]' : '   '}${'  '.repeat(row.depth)}${chevron} ${row.title}`, titleWidth)}
+                    </text>
+                    <text fg={on ? theme.muted : quiet} wrapMode="none" selectable={false}>
+                      {fitText(
+                        mapped && row.detail === 'window'
+                          ? ''
+                          : ` ${row.current ? (mapped ? 'here · ' : 'you are here · ') : ''}${isSpace ? fitPath(row.detail, listWidth - titleWidth - taken - 1) : row.detail}`,
+                        listWidth - titleWidth - taken,
+                      )}
+                    </text>
+                  </box>
+                )
+              }}
+            />
+            {mapped ? (
+              <OverviewPreview controller={controller} theme={theme} nodes={nodes} row={rows[index]} width={inner - listWidth - 2} height={popHeight - 6} />
+            ) : null}
+          </box>
         )
       ) : (
         <box flexGrow={1} flexDirection="column" paddingY={1}>

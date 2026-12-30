@@ -119,13 +119,79 @@ const manager = (extra: Partial<React.ComponentProps<typeof SpacesManager>> = {}
 )
 try {
   {
+    // A few spaces, as most people have: the window is no bigger than what it holds.
+    const few = new SpacesController(folder('few'))
+    few.addSpace(folder('few'))
+    const [first, second] = few.getSnapshot().spaces
+    const busy = few.addWorkspace(first!.id, 'Release')!
+    few.addWorkspace(first!.id, 'Docs')
+    const held = few.runtime(busy)
+    held.set(
+      'openTabSessions',
+      ['Fix the login page', 'Compare the two parsers', 'Native app rebuild', 'Greeting', 'Upgrade packages'].map((summary, index) => ({
+        sessionId: `few-${index}`,
+        provider: 'claude',
+        cwd: root,
+        summary,
+      })),
+    )
+    held.set('windowOverviewPlaces', [
+      { key: 'claude:few-0', left: 0, top: 0, right: 0.6, bottom: 1 },
+      { key: 'claude:few-1', left: 0.6, top: 0, right: 1, bottom: 0.5 },
+      { key: 'claude:few-2', left: 0.6, top: 0.5, right: 1, bottom: 1 },
+    ])
+    few.activate(first!.id, busy.id)
+    const view = await show(
+      <SpacesManager
+        controller={few}
+        theme={DARK_THEME}
+        width={140}
+        height={40}
+        onClose={() => {}}
+        onKeyHandlerReady={(next) => {
+          handler = next as Handler
+        }}
+      />,
+      140,
+      40,
+    )
+    print('a few, cards', view.screen())
+    assert(view.find('spaces-manager')!.height < 26, 'the window is no taller than its cards need')
+    assert.match(view.screen(), /few 1/, 'two spaces on one folder are told apart')
+    assert.match(view.screen(), /\+2 more/)
+    await view.key('down')
+    await view.key('return')
+    assert.equal(few.activeSpace()!.id, second!.id, 'down goes from the cards to the next space')
+    view.done()
+    few.activate(first!.id, busy.id)
+    const map = await show(
+      <WorkspaceOverview
+        controller={few}
+        theme={DARK_THEME}
+        width={140}
+        height={40}
+        onPick={() => {}}
+        onClose={() => {}}
+        onKeyHandlerReady={(next) => {
+          handler = next
+        }}
+      />,
+      140,
+      40,
+    )
+    print('a few, overview', map.screen())
+    assert(map.find('overview-map'), 'the overview draws where the windows are')
+    map.done()
+  }
+  {
     controller.activate(target.id, review.id)
     const view = await show(manager())
     print('manager', view.screen())
     assert.match(view.screen(), /31 spaces · 33 workspaces/)
     assert(view.find(`spaces-manager:row:${review.id}`), 'it opens showing the workspace you are in, wherever that is in the list')
-    assert.match(view.screen(), /▸ Review.*Fix the login page/, 'a workspace says what it has open')
-    assert(!view.find(`spaces-manager:row:${spaces[0]!.id}`), 'only the rows that fit are drawn')
+    assert.match(view.screen(), /Review · here/)
+    assert.match(view.screen(), /· Fix the login page/, 'a workspace says what it has open')
+    assert(!view.screen().includes('project-01'), 'the first space is out of view')
     await view.wheel('spaces-manager:list', 'up', 60)
     assert(view.find(`spaces-manager:row:${spaces[0]!.id}`), 'the wheel reaches the first space')
     await view.wheel('spaces-manager:list', 'down', 90)
@@ -198,7 +264,7 @@ try {
     )
     print('overview', view.screen())
     assert(view.find(`overview-node:workspace:${review.id}`), 'the overview opens on the workspace you are in')
-    assert.match(view.screen(), /you are here/)
+    assert.match(view.screen(), /You are here/)
     await view.wheel('overview-list', 'up', 120)
     assert(view.find(`overview-node:space:${spaces[0]!.id}`), 'the wheel reaches the first space')
     await view.key('end')

@@ -464,8 +464,13 @@ await settle(200)
 check((runtime.values.get('windowPresentation') as { target?: string } | null)?.target === 'surface:browser', 'growing the terminal cancelled tool-pane zoom')
 await chordKey('p')
 await waitFor('workspace overview for hidden windows', () => setup.captureCharFrame().includes('Workspace overview'))
-const overviewText = setup.captureCharFrame()
-check(overviewText.includes('hidden by zoom') && overviewText.includes('Ctrl+B p to switch target'), 'zoom-hidden window has no accurate overview guidance')
+// Down to the second browser, which the zoom hides: the preview says how to reach it.
+for (let press = 0; press < 2; press++) {
+  await act(async () => {
+    setup.mockInput.pressArrow('down')
+  })
+}
+await waitFor('how to reach the hidden window', () => /hidden by zoom · Ctrl\+B p to switch target/.test(setup.captureCharFrame()))
 await escape()
 await chordKey('m')
 check(runtime.values.get('windowPresentation') == null, 'restoring the layout did not finish zoom')

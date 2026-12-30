@@ -61,4 +61,5 @@ export function workspaceCloseWarnings(name: string, values: Record<string, unkn
 }
 
 /** The manager's footer, in both apps. */
-export const SPACES_MANAGER_HINT = '↑↓ select · Enter open · Ctrl+N workspace · Ctrl+A space · Ctrl+R rename · Ctrl+X close · Ctrl+←/→ reorder · Esc'
+export const SPACES_MANAGER_HINT =
+  'Arrows select · Enter open · Ctrl+N new workspace · Ctrl+A new space · Ctrl+R rename · Ctrl+X close · Ctrl+←/→ reorder · Esc'

@@ -232,7 +232,7 @@ try {
   await page.getByTestId('sidebar-spaces').getByRole('button', { name: /Deep/ }).waitFor()
   // Making a workspace asks for its name, and says what it is called without one.
   await page.keyboard.press('Control+Shift+S')
-  await page.getByTestId('spaces-manager-new-workspace').click()
+  await manager.getByRole('group', { name: /^Deep/ }).getByRole('button', { name: 'New workspace' }).click()
   assert.equal(await page.getByLabel('Name', { exact: true }).getAttribute('placeholder'), 'Leave empty for 2')
   await page.getByLabel('Name', { exact: true }).fill('Spike')
   await shot('new-workspace')
@@ -281,11 +281,11 @@ try {
   await page.keyboard.press('Control+Shift+S')
   await manager.waitFor()
   await shot('manager')
-  assert.ok(await visible('[data-testid="spaces-manager"] .spaces-row[aria-selected="true"]'), 'the manager opens on the workspace you are in')
+  assert.ok(await visible('[data-testid="spaces-manager"] .spaces-card[aria-selected="true"]'), 'the manager opens on the workspace you are in')
   await page.keyboard.press('PageUp')
   await page.keyboard.press('PageUp')
   await page.keyboard.press('PageUp')
-  assert.ok(await visible('[data-testid="spaces-manager"] .spaces-row[aria-selected="true"]'), 'the choice stays in view')
+  assert.ok(await visible('[data-testid="spaces-manager"]  [role="option"][aria-selected="true"]'), 'the choice stays in view')
   // Search finds a session, names its space, and its chip opens it in that workspace.
   await page.getByTestId('spaces-manager-search').fill('Session s3')
   await shot('search')

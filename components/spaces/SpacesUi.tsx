@@ -6,7 +6,18 @@
  * over the same list.
  */
 import { subscribeSessionsRunning } from '@/lib/web/sessionsRunning'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type RefObject,
+} from 'react'
 import { LayoutGrid, MoreHorizontal, Pencil, Plus, X } from 'lucide-react'
 import type { Session } from '@/lib/types'
 import { liveStateKey, liveStatesFromRegistry, type SidebarLiveState } from '@/lib/sessionSidebarModel'
@@ -27,6 +38,10 @@ import type { WebSpace, WebWorkspace, WebWorkspaceTab } from '@/lib/spaces/web'
 import { sessionIdentityKey } from '@/lib/sessionIdentity'
 import { pathBasename } from '@/lib/projectPaths'
 import { fetchJson } from '@/lib/web/batch'
+import { cardStep, type CardDirection } from '@/lib/spaces/cards'
+import { providerBadge } from '@/lib/providerBadge'
+import { LEGACY_SESSION_PROVIDER } from '@/lib/extensions/providers/catalog'
+import { providerChipStyle } from '../session-list/presentation'
 import './spaces.css'
 import type { SpacesModel } from './useSpaces'
 import { useWebViewStyle } from '../message-view/webViewStyle'
@@ -324,6 +339,7 @@ export function SpacesManager({
   request,
   projectDirs,
   badges,
+  live,
   activeTabs,
   onOpenSession,
   onClose,
@@ -333,6 +349,7 @@ export function SpacesManager({
   projectDirs: string[]
   onClose: () => void
   badges?: Map<string, string>
+  live?: Map<string, SidebarLiveState>
   /** The active workspace's tabs, which are newer than what was last saved of them. */
   activeTabs?: WebWorkspaceTab[]
   onOpenSession?: (tab: WebWorkspaceTab, workspaceId: string) => void
@@ -445,9 +462,17 @@ export function SpacesManager({
     setHeldId(activeWorkspaceId)
     inputRef.current?.focus()
   }
-  const step = (delta: number) => {
+  const labels = useMemo(() => spaceLabels(spaces.spaces), [spaces.spaces])
+  const listRef = useRef<HTMLDivElement>(null)
+  const select = (position: number) => {
     setHeldId(null)
-    setCursor(Math.max(0, Math.min(filtered.length - 1, index + delta)))
+    setCursor(Math.max(0, Math.min(filtered.length - 1, position)))
+  }
+  const go = (direction: CardDirection) => {
+    // The page decides how many cards share a line, so it is asked.
+    const grid = listRef.current?.querySelector('.spaces-cards')
+    const columns = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').length : 1
+    select(cardStep(filtered, switchOnly ? 1 : columns, index, direction))
   }
   const onKeyDown = (event: ReactKeyboardEvent) => {
     const key = event.key
@@ -480,13 +505,16 @@ export function SpacesManager({
       onClose()
     } else if (key === 'ArrowDown' && !ctrl) {
       handled()
-      step(1)
+      go('down')
     } else if (key === 'ArrowUp' && !ctrl) {
       handled()
-      step(-1)
+      go('up')
+    } else if ((key === 'ArrowLeft' || key === 'ArrowRight') && !ctrl && !query && !switchOnly) {
+      handled()
+      go(key === 'ArrowLeft' ? 'left' : 'right')
     } else if (key === 'PageDown' || key === 'PageUp') {
       handled()
-      step(key === 'PageDown' ? 10 : -10)
+      select(index + (key === 'PageDown' ? 10 : -10))
     } else if (key === 'Enter' && selected) {
       handled()
       activate(selected)
@@ -535,7 +563,16 @@ export function SpacesManager({
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div role="dialog" aria-modal="true" aria-label={title} data-testid="spaces-manager" data-size={size} className="spaces-dialog" onKeyDown={onKeyDown}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        data-testid="spaces-manager"
+        data-size={size}
+        style={{ '--spaces-columns': Math.min(3, Math.max(2, ...spaces.spaces.map((space) => space.workspaces.length + 1))) } as CSSProperties}
+        className="spaces-dialog"
+        onKeyDown={onKeyDown}
+      >
         <header className="spaces-header">
           <LayoutGrid size={15} aria-hidden />
           <h2>{title}</h2>
@@ -548,13 +585,9 @@ export function SpacesManager({
           ) : null}
           {browsing && !switchOnly ? (
             <>
-              <button type="button" className="spaces-button" data-testid="spaces-manager-new-workspace" onClick={() => newWorkspace()}>
-                <Plus size={13} aria-hidden />
-                Workspace
-              </button>
               <button type="button" className="spaces-button" data-testid="spaces-manager-new-space" onClick={newSpace}>
                 <Plus size={13} aria-hidden />
-                Space
+                New space
               </button>
             </>
           ) : null}
@@ -585,7 +618,7 @@ export function SpacesManager({
                 <select value={edit.id} onChange={(event) => setEdit({ ...edit, id: event.target.value })}>
                   {spaces.spaces.map((space) => (
                     <option key={space.id} value={space.id}>
-                      {space.name}
+                      {labels.get(space.id) ?? space.name}
                     </option>
                   ))}
                 </select>
@@ -651,107 +684,94 @@ export function SpacesManager({
                 setCursor(firstMatch(spacesRows(spaces.spaces, text, switchOnly, contents), text))
               }}
             />
-            <div role="listbox" aria-label={title} className="spaces-list scrollbar-thin">
+            <div ref={listRef} role="listbox" aria-label={title} className="spaces-list scrollbar-thin">
               {filtered.length === 0 && <div className="spaces-note">{switchOnly ? 'No matching Spaces' : 'No matching spaces, workspaces or sessions'}</div>}
               {filtered.map((row, position) => {
-                const { space, workspace } = row
-                const here = workspace ? workspace.id === activeWorkspaceId : space.id === spaces.activeSpace?.id
-                const badge = workspace ? (badges?.get(workspace.id) ?? '') : ''
-                const tabs = workspace ? tabsOf(workspace) : []
-                return (
-                  <div
-                    key={row.id}
-                    ref={position === index ? selectedRowRef : undefined}
-                    role="option"
-                    aria-selected={position === index}
-                    aria-current={here || undefined}
-                    data-testid={`spaces-manager-row:${row.id}`}
-                    className={workspace ? 'spaces-row' : 'spaces-row spaces-row-space'}
-                    onMouseDown={(event) => {
-                      if (event.button === 0 && !(event.target as Element).closest('button')) {
-                        event.preventDefault()
-                        activate(row)
-                      }
-                    }}
-                  >
-                    <span className="spaces-name">
-                      {switchOnly && here ? '✓ ' : ''}
-                      {(workspace ?? space).name}
+                if (row.workspace) return null
+                const { space } = row
+                const here = space.id === spaces.activeSpace?.id
+                const option = (at: number, id: string) => ({
+                  ref: at === index ? selectedRowRef : undefined,
+                  role: 'option',
+                  'aria-selected': at === index,
+                  'data-testid': `spaces-manager-row:${id}`,
+                  onMouseDown: (event: ReactMouseEvent) => {
+                    if (event.button !== 0 || (event.target as Element).closest('button')) return
+                    event.preventDefault()
+                    activate(filtered[at]!)
+                  },
+                })
+                const heading = (
+                  <div {...option(position, space.id)} aria-current={here || undefined} className="spaces-row spaces-row-space">
+                    <span className="spaces-name">{labels.get(space.id) ?? space.name}</span>
+                    <span className="spaces-path" title={space.cwd}>
+                      <bdi>{shortPath(space.cwd)}</bdi>
                     </span>
-                    {badge ? (
-                      <span className="spaces-badge" style={{ color: badgeColor(badge) }} title={badge === '?' ? 'Needs you' : 'Running'}>
-                        {badge}
-                      </span>
-                    ) : null}
-                    {workspace && here ? <span className="spaces-here">you are here</span> : null}
-                    {workspace ? (
-                      <span className="spaces-sessions">
-                        {tabs.length === 0 ? <span className="spaces-note">Empty</span> : null}
-                        {tabs.slice(0, SHOWN_SESSIONS).map((tab) =>
-                          onOpenSession ? (
-                            <button
-                              key={sessionIdentityKey(tab)}
-                              type="button"
-                              className="spaces-session"
-                              title={titleOf(tab)}
-                              onClick={() => {
-                                onOpenSession(tab, workspace.id)
-                                onClose()
-                              }}
-                            >
-                              {titleOf(tab)}
-                            </button>
-                          ) : (
-                            <span key={sessionIdentityKey(tab)} className="spaces-session" title={titleOf(tab)}>
-                              {titleOf(tab)}
-                            </span>
-                          ),
-                        )}
-                        {tabs.length > SHOWN_SESSIONS ? <span className="spaces-note">+{tabs.length - SHOWN_SESSIONS}</span> : null}
-                      </span>
-                    ) : (
-                      <span className="spaces-path" title={space.cwd}>
-                        <bdi>{shortPath(space.cwd)}</bdi>
-                      </span>
-                    )}
-                    {!switchOnly ? (
-                      <span className="spaces-actions">
-                        {!workspace ? (
-                          <button
-                            type="button"
-                            className="spaces-icon"
-                            aria-label={`New workspace in ${space.name}`}
-                            title="New workspace"
-                            onClick={() => newWorkspace(space.id)}
-                          >
-                            <Plus size={14} aria-hidden />
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className="spaces-icon"
-                          aria-label={`Rename ${(workspace ?? space).name}`}
-                          title="Rename"
-                          onClick={() => renameRow(row)}
-                        >
-                          <Pencil size={13} aria-hidden />
-                        </button>
-                        <button
-                          type="button"
-                          className="spaces-icon"
-                          aria-label={`Close ${workspace ? 'workspace' : 'space'} ${(workspace ?? space).name}`}
-                          title="Close"
-                          onClick={() => requestClose(row.id)}
-                        >
-                          <X size={14} aria-hidden />
-                        </button>
-                      </span>
-                    ) : null}
+                    {switchOnly && here ? <span className="spaces-here">Current</span> : null}
+                    {!switchOnly ? <RowActions name={space.name} kind="space" onRename={() => renameRow(row)} onClose={() => requestClose(space.id)} /> : null}
                   </div>
+                )
+                if (switchOnly) return <Fragment key={space.id}>{heading}</Fragment>
+                const end = filtered.findIndex((next, at) => at > position && !next.workspace)
+                return (
+                  <section key={space.id} role="group" aria-label={labels.get(space.id) ?? space.name} className="spaces-section">
+                    {heading}
+                    <div className="spaces-cards">
+                      {filtered.slice(position + 1, end < 0 ? undefined : end).map(({ workspace, id }, offset) => {
+                        const at = position + 1 + offset
+                        const tabs = tabsOf(workspace!)
+                        const current = id === activeWorkspaceId
+                        const badge = badges?.get(id) ?? ''
+                        return (
+                          <div key={id} {...option(at, id)} aria-current={current || undefined} className="spaces-card">
+                            <div className="spaces-card-title">
+                              <span className="spaces-name">{workspace!.name}</span>
+                              {current ? <span className="spaces-here">Here</span> : null}
+                              {badge ? (
+                                <span className="spaces-state" style={{ color: badgeColor(badge) }}>
+                                  {badge === '?' ? 'Needs you' : 'Running'}
+                                </span>
+                              ) : null}
+                              <RowActions name={workspace!.name} kind="workspace" onRename={() => renameRow(filtered[at]!)} onClose={() => requestClose(id)} />
+                            </div>
+                            {tabs.length === 0 ? <span className="spaces-note">Nothing open yet</span> : null}
+                            {tabs.slice(0, SHOWN_SESSIONS).map((tab) => (
+                              <SessionLine
+                                key={sessionIdentityKey(tab)}
+                                tab={tab}
+                                state={live?.get(liveStateKey(tab))}
+                                onOpen={
+                                  onOpenSession &&
+                                  (() => {
+                                    onOpenSession(tab, id)
+                                    onClose()
+                                  })
+                                }
+                              />
+                            ))}
+                            {tabs.length > SHOWN_SESSIONS ? <span className="spaces-more">+{tabs.length - SHOWN_SESSIONS} more</span> : null}
+                          </div>
+                        )
+                      })}
+                      {!query ? (
+                        <button
+                          type="button"
+                          className="spaces-card spaces-card-new"
+                          data-testid={`spaces-manager-new-in:${space.id}`}
+                          onClick={() => newWorkspace(space.id)}
+                        >
+                          <Plus size={15} aria-hidden />
+                          New workspace
+                        </button>
+                      ) : null}
+                    </div>
+                  </section>
                 )
               })}
             </div>
-            <div className="spaces-hint">{switchOnly ? '↑↓ select · Enter switch · Esc close' : SPACES_MANAGER_HINT}</div>
+            <div className="spaces-hint">
+              {switchOnly ? '↑↓ select · Enter switch · Esc close' : 'Arrows select · Enter open · Ctrl+R rename · Ctrl+X close · Ctrl+←/→ reorder · Esc'}
+            </div>
           </>
         )}
         {error || spaces.warning ? (
@@ -761,6 +781,33 @@ export function SpacesManager({
         ) : null}
       </div>
     </div>
+  )
+}
+
+function RowActions({ name, kind, onRename, onClose }: { name: string; kind: 'space' | 'workspace'; onRename: () => void; onClose: () => void }) {
+  return (
+    <span className="spaces-actions">
+      <button type="button" className="spaces-icon" aria-label={`Rename ${name}`} title="Rename" onClick={onRename}>
+        <Pencil size={13} aria-hidden />
+      </button>
+      <button type="button" className="spaces-icon" aria-label={`Close ${kind} ${name}`} title="Close" onClick={onClose}>
+        <X size={14} aria-hidden />
+      </button>
+    </span>
+  )
+}
+
+function SessionLine({ tab, state, onOpen }: { tab: WebWorkspaceTab; state?: SidebarLiveState; onOpen?: () => void }) {
+  const provider = tab.provider ?? LEGACY_SESSION_PROVIDER
+  const said = state === 'needs-input' ? 'Needs you' : state === 'running' ? 'Running' : ''
+  return (
+    <button type="button" className="spaces-session" title={said ? `${titleOf(tab)} · ${said}` : titleOf(tab)} disabled={!onOpen} onClick={onOpen}>
+      <span aria-hidden className="spaces-provider" style={{ color: providerChipStyle(provider).color }}>
+        {providerBadge(provider)}
+      </span>
+      <span className="spaces-session-title">{titleOf(tab)}</span>
+      {said ? <span aria-label={said} className="spaces-dot" style={{ background: badgeColor(state === 'needs-input' ? '?' : '●') }} /> : null}
+    </button>
   )
 }
 

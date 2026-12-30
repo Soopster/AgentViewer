@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { existsSync, statSync } from 'node:fs'
 import { ScrollRows } from './ScrollRows'
 import { fitText } from './textLayout'
-import { workspaceWindowOverview } from './workspaceOverviewData'
+import { workspaceWindowOverview, type OverviewWindow } from './workspaceOverviewData'
 import { completeFolder, expandFolder } from '../../lib/spaces/folders'
 import {
   NEW_SPACE_ID,
@@ -26,6 +26,8 @@ import path from 'node:path'
 import { TextAttributes } from '@opentui/core'
 import type { TuiThemePalette } from '../theme'
 import type { SpacesController, Workspace } from './spacesStore'
+import { WorkspaceCards, cardColumns, cardsHeight, cardsWidth, type CardContents } from './WorkspaceCards'
+import { cardStep } from '../../lib/spaces/cards'
 import { SPACES_MANAGER_HINT, spaceLabels, workspaceCloseWarnings } from '../../lib/spaces/labels'
 import { closeWorkspaceResources, subscribeWorkspaceResources, workspaceResources, workspaceResourceVersion } from './workspaceResources'
 import { useSpacesState, useWorkspaceContext } from './workspaceContext'
@@ -504,12 +506,10 @@ function LauncherRow({
 export { NEW_SPACE_ID }
 
 type Edit = { kind: 'space' | 'workspace' | 'rename'; id?: string; text: string }
-/** What a workspace has open, for its row: `Alpha, Beta, Terminal`. */
-const workspaceContents = (controller: SpacesController, workspace: Workspace) =>
-  workspaceWindowOverview(controller.runtime(workspace))
-    .flatMap((window) => (window.tabs?.length ? window.tabs : [window]))
-    .map((window) => window.title)
-    .join(', ')
+/** What a workspace has open, a tab at a time. */
+const workspaceContents = (controller: SpacesController, workspace: Workspace): OverviewWindow[] =>
+  workspaceWindowOverview(controller.runtime(workspace)).flatMap((window) => (window.tabs?.length ? window.tabs : [window]))
+const titlesOf = (contents: CardContents, workspace: { id: string }) => (contents.get(workspace.id) ?? []).map((window) => window.title).join(', ')
 
 export function SpacesManager({
   controller,
@@ -559,7 +559,7 @@ export function SpacesManager({
     [state.spaces, switchOnly],
   )
   const filtered = useMemo(
-    () => spacesRows(state.spaces, query, switchOnly, (workspace) => contents.get(workspace.id) ?? ''),
+    () => spacesRows(state.spaces, query, switchOnly, (workspace) => titlesOf(contents, workspace)),
     [state.spaces, query, switchOnly, contents],
   )
   const labels = useMemo(() => spaceLabels(state.spaces), [state.spaces])
@@ -667,9 +667,12 @@ export function SpacesManager({
   const newWorkspace = (spaceId = selected?.space.id ?? activeSpace?.id) => {
     if (spaceId) setEdit({ kind: 'workspace', id: spaceId, text: '' })
   }
-  const step = (delta: number) => {
+  // Cards where there is room for them; a small terminal, and the switcher, get one line each.
+  const cards = !switchOnly && width >= 48 && height >= 18
+  const columns = cards ? cardColumns(filtered, Math.min(width, 142) - 6) : 1
+  const select = (position: number) => {
     setHeldId(null)
-    setCursor(Math.max(0, Math.min(filtered.length - 1, index + delta)))
+    setCursor(Math.max(0, Math.min(filtered.length - 1, position)))
   }
   const handle = useCallback(
     (key: Key): boolean => {
@@ -709,11 +712,16 @@ export function SpacesManager({
         return true
       }
       if (key.name === 'down' || key.name === 'up') {
-        step(key.name === 'down' ? 1 : -1)
+        select(cards ? cardStep(filtered, columns, index, key.name) : index + (key.name === 'down' ? 1 : -1))
+        return true
+      }
+      // With a search typed they move its cursor.
+      if (cards && !key.ctrl && !query && (key.name === 'left' || key.name === 'right')) {
+        select(cardStep(filtered, columns, index, key.name))
         return true
       }
       if (key.name === 'pagedown' || key.name === 'pageup') {
-        step(key.name === 'pagedown' ? 10 : -10)
+        select(index + (key.name === 'pagedown' ? 1 : -1) * (cards ? columns * 3 : 10))
         return true
       }
       if (key.name === 'return' && selected) {
@@ -751,16 +759,33 @@ export function SpacesManager({
       }
       return false
     },
-    [edit, confirm, selected, index, filtered.length, state, controller, onClose, onBrowseFolder, switchOnly, manageSpaces, choices, picked, folder],
+    [
+      edit,
+      confirm,
+      selected,
+      index,
+      filtered.length,
+      state,
+      controller,
+      onClose,
+      onBrowseFolder,
+      switchOnly,
+      manageSpaces,
+      choices,
+      picked,
+      folder,
+      cards,
+      columns,
+      query,
+    ],
   )
   useEffect(() => {
     onKeyHandlerReady(handle)
   }, [handle, onKeyHandlerReady])
-  const popWidth = Math.max(24, Math.min(width - 2, switchOnly ? 68 : 104))
-  const popHeight = Math.max(
-    edit && edit.kind !== 'space' ? 6 : 10,
-    Math.min(height - 2, edit && edit.kind !== 'space' ? 6 : switchOnly ? filtered.length + 8 : 34),
-  )
+  const prompt = Boolean(edit && edit.kind !== 'space')
+  const popWidth = Math.max(24, Math.min(width - 2, prompt ? 64 : switchOnly ? 68 : cards && !edit && !confirm ? cardsWidth(columns, width - 6) + 4 : 104))
+  const wanted = prompt ? 6 : edit || confirm ? 26 : switchOnly ? filtered.length + 8 : cards ? Math.max(8, cardsHeight(filtered, columns, contents)) + 8 : 34
+  const popHeight = Math.max(prompt ? 6 : 10, Math.min(height - 2, wanted))
   const inner = popWidth - 4
   const wide = inner >= 56
   // One column for names and one for what is beside them, so both can be read down the list.
@@ -782,7 +807,7 @@ export function SpacesManager({
     const here = workspace ? workspace.id === activeWorkspaceId : space.id === activeSpace?.id
     const badge = workspace ? workspaceBadge(controller, workspace) : ''
     const noteWidth = inner - nameWidth - 3 - taken
-    const note = workspace ? contents.get(workspace.id) || 'empty' : fitPath(space.cwd, noteWidth)
+    const note = workspace ? titlesOf(contents, workspace) || 'empty' : fitPath(space.cwd, noteWidth)
     const mark = switchOnly ? (here ? '✓ ' : '  ') : workspace ? (here ? '  ▸ ' : '    ') : ''
     const name = fitText(`${mark}${workspace ? workspace.name : switchOnly ? (labels.get(space.id) ?? space.name) : space.name}`, nameWidth)
     return (
@@ -810,7 +835,7 @@ export function SpacesManager({
           {name}
         </text>
         <text fg={badgeColor(badge, theme)} wrapMode="none" selectable={false}>{` ${badge || ' '} `}</text>
-        <text fg={workspace && contents.get(workspace.id) ? theme.muted : sidebarQuietColor(theme)} wrapMode="none" selectable={false}>
+        <text fg={workspace && contents.get(workspace.id)?.length ? theme.muted : sidebarQuietColor(theme)} wrapMode="none" selectable={false}>
           {fitText(note, noteWidth)}
         </text>
       </box>
@@ -879,8 +904,7 @@ export function SpacesManager({
               {inner >= 80 ? `   ${spacesCount(state.spaces)}` : ''}
             </text>
             <box flexGrow={1} />
-            <RailButton id="spaces-manager:new-workspace" theme={theme} label=" + Workspace " onPress={() => newWorkspace()} />
-            <RailButton id="spaces-manager:new-space" theme={theme} label=" + Space " onPress={newSpace} />
+            <RailButton id="spaces-manager:new-space" theme={theme} label="+ New space" onPress={newSpace} />
           </>
         ) : null}
       </box>
@@ -944,14 +968,39 @@ export function SpacesManager({
               setHeldId(null)
               setCursor(
                 firstMatch(
-                  spacesRows(state.spaces, text, switchOnly, (workspace) => contents.get(workspace.id) ?? ''),
+                  spacesRows(state.spaces, text, switchOnly, (workspace) => titlesOf(contents, workspace)),
                   text,
                 ),
               )
             }}
             placeholder={switchOnly ? 'Search Spaces…' : 'Search spaces, workspaces or what is open in them…'}
           />
-          {filtered.length ? (
+          {filtered.length && cards ? (
+            <>
+              <box height={1} flexShrink={0} />
+              <WorkspaceCards
+                id="spaces-manager:list"
+                theme={theme}
+                rows={filtered}
+                columns={columns}
+                width={inner}
+                index={index}
+                contents={contents}
+                labels={labels}
+                activeSpaceId={activeSpace?.id}
+                activeWorkspaceId={activeWorkspaceId}
+                badgeOf={(workspace) => {
+                  const mark = workspaceBadge(controller, workspace)
+                  return { mark, color: badgeColor(mark, theme) }
+                }}
+                onPick={(row) => {
+                  controller.activate(row.space.id, row.workspace?.id)
+                  onClose()
+                }}
+                onNew={newWorkspace}
+              />
+            </>
+          ) : filtered.length ? (
             <ScrollRows id="spaces-manager:list" theme={theme} count={filtered.length} index={index} room={popHeight - 6} follow={query} renderRow={row} />
           ) : (
             <text flexGrow={1} fg={theme.dim}>

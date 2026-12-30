@@ -42,6 +42,8 @@ directory; dropping either merge, the value merge, or `checkDisk` was verified t
 
 `lib/spaces/list.ts` decides what the manager lists in both apps (search, the space heading kept above a matching workspace, the row a search lands on, the next workspace number, the order of folder suggestions). Change it there, not in one app.
 
+- **Workspaces are cards in both managers.** `lib/spaces/cards.ts` says which share a line and where an arrow key goes. A first version was a text list: with three workspaces it was a big empty box, titles were cut to slivers, and two spaces on one folder looked the same. Judge a layout with two or three spaces as well as thirty, and size the window to what it holds. The terminal falls back to one line each below 48x18.
+- **The overview's map** (`WorkspaceMap.tsx`) draws where windows are, from `windowOverviewPlaces`: shares of the window area, noted when the overview opens and when a workspace is left. A workspace not visited since launch has none and says so.
 - **Terminal lists use `ScrollRows.tsx`**: one-line rows, only the visible ones mounted. The wheel moves the view and leaves the choice; a key brings the choice back into view. One step off the edge scrolls one row, a jump lands with rows on both sides.
 - **Suggested projects come from the search index** (`lib/spaces/projects.ts`), not from the loaded session list, which can be scoped to one project. It is read only when "New space" opens, because it opens the index. Temporary folders and folders that are gone are left out.
 - **`GET /api/spaces/folders`** completes a path. It has the `write` scope: a read-only device must not list the disk, and `/api/web/batch` refuses it for the same reason.

@@ -6,6 +6,8 @@ import { surfaceTitle, surfaceKindOf, WINDOW_SURFACE_TITLES } from './windowSurf
 import { liveStacks } from './windowTabs'
 import type { WorkspaceRuntime, SpacesController } from './spacesStore'
 import { shortPath } from '../../lib/spaces/list'
+import { spaceLabels } from '../../lib/spaces/labels'
+import { WINDOW_PLACES } from './windowPlaces'
 import type { ShelvedWindow } from './workspaceWindowShelf'
 
 export type OverviewWindow = { key: string; title: string; detail: string; hidden: boolean; badge?: string; tabs?: OverviewWindow[] }
@@ -25,6 +27,7 @@ export type OverviewRow = OverviewNode & { depth: number; parent?: string; match
 
 const OVERVIEW_FIELDS = [
   'windowOverviewWindows',
+  WINDOW_PLACES,
   'windowAttention',
   'windowSurfaceMeta',
   'openTabSessions',
@@ -123,9 +126,10 @@ export function workspaceWindowOverview(runtime: WorkspaceRuntime): OverviewWind
 }
 
 export function workspaceOverview(controller: SpacesController): OverviewNode[] {
+  const labels = spaceLabels(controller.getSnapshot().spaces)
   return controller.getSnapshot().spaces.map((space) => ({
     id: `space:${space.id}`,
-    title: space.name,
+    title: labels.get(space.id) ?? space.name,
     detail: shortPath(space.cwd),
     spaceId: space.id,
     children: space.workspaces.map((workspace) => {

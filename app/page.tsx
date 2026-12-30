@@ -924,6 +924,7 @@ function Brumby() {
                   request={spacesManager}
                   projectDirs={spaceProjectDirs}
                   badges={workspaceBadgeMarks}
+                  live={liveSessionStates}
                   activeTabs={openTabSessions}
                   onOpenSession={openWorkspaceSession}
                   onClose={() => setSpacesManager(null)}

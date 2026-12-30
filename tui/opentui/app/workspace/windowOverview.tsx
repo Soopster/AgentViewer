@@ -4,7 +4,8 @@ import { useCell } from '../../cell'
 import { useWorkspaceRef } from '../../workspaceContext'
 import { surfaceWindowKey } from '../../windowOrder'
 import { FLOATING_PANE_INDEX } from '../layoutConstants'
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
+import { WINDOW_PLACES, type WindowPlace } from '../../windowPlaces'
 import { useStableEvent } from '../../useStableEvent'
 import type { OverviewWindow, OverviewNode } from '../../workspaceOverviewData'
 import { restoreShelvedWorkspaceWindow, shelveWorkspaceWindow, applyWorkspaceWindowAction } from '../../workspaceWindowShelf'
@@ -717,6 +718,37 @@ export function useWindowOverview({
   useEffect(() => {
     workspaceContext.runtime.set('windowOverviewWindows', JSON.parse(overviewSignature))
   }, [workspaceContext.runtime, overviewSignature])
+  // Where each window is, for the overview's map: taken when it opens, and when this workspace is left.
+  const notePlaces = useStableEvent(() => {
+    const area = shell.windowAreaRef.current
+    if (!area?.width || !area.height) return
+    const places = [...new Set([...popoverTabs.map(surfaceWindowKey), ...orderedWindowKeys, ...(floatingKey ? [floatingKey] : [])])].flatMap<WindowPlace>(
+      (key) => {
+        const at = controlWindowIndex(key)
+        const rect = at === undefined ? null : rectOf(at === null ? 'transcript-reader' : at === FLOATING_PANE_INDEX ? 'floating-window' : `split-pane:${at}`)
+        if (!rect?.width || !rect.height) return []
+        const share = (value: number) => Math.max(0, Math.min(1, value))
+        return [
+          {
+            key,
+            left: share((rect.x - area.x) / area.width),
+            top: share((rect.y - area.y) / area.height),
+            right: share((rect.x + rect.width - area.x) / area.width),
+            bottom: share((rect.y + rect.height - area.y) / area.height),
+          },
+        ]
+      },
+    )
+    if (places.length) workspaceContext.runtime.set(WINDOW_PLACES, places)
+  })
+  useEffect(
+    () =>
+      windowSwitcherOpenCell.subscribe(() => {
+        if (windowSwitcherOpenCell.get()) notePlaces()
+      }),
+    [windowSwitcherOpenCell],
+  )
+  useLayoutEffect(() => () => notePlaces(), [])
   const pickOverviewNode = useStableEvent((node: OverviewNode) => {
     setWindowSwitcherOpen(false)
     const space = workspaceContext.controller.getSnapshot().spaces.find((space) => space.id === node.spaceId)
