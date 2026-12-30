@@ -1,0 +1,23 @@
+name: macOS capture
+# On its own because GitHub is often short of Mac runners, and a job that gets none fails the whole run.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - src-tauri/src/capture.m
+      - .github/workflows/macos-capture.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  macos-capture:
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: clang -fobjc-arc -fsyntax-only src-tauri/src/capture.m
