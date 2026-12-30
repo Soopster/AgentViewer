@@ -81,10 +81,10 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
     id: 'earlier-history', added: '2026-12-12', title: 'Read Claude history from before a compaction',
     area: 'Review', command: 'earlier-history',
-    summary: 'Claude sessions normally show only what follows their newest compaction. Load earlier history brings back the conversation before it, one compaction at a time.',
-    tui: ['Click “↑ Load earlier messages” above a compacted transcript, or run “Load earlier history (before compactions)” from the command palette. Each press goes back one compaction and reports how many messages are showing, or that the conversation was never compacted.'],
-    web: ['Press “Load earlier history” at the top of a compacted Claude transcript, and again to go further back.'],
-    notes: ['Claude only; other providers keep their full transcript. Earlier messages are read once per compaction and kept apart from the live window.'],
+    summary: 'Claude sessions normally show only what follows their newest compaction. Load earlier history brings back the conversation before it, one compaction at a time, and puts the parts nearest the end away so memory stays flat.',
+    tui: ['Click “↑ Load earlier messages” above a compacted transcript, or run “Load earlier history (before compactions)” from the command palette. Each press goes back one compaction and reports how many messages are showing, or that the conversation was never compacted. “↓ Load later” beside it brings back what was put away.'],
+    web: ['Press “Load earlier history” at the top of a compacted Claude transcript, and again to go further back. A row marks where later parts were put away; its button brings them back.'],
+    notes: ['Claude only; other providers keep their full transcript. Three parts are held at a time, beside the newest one, which always stays.'],
   },
   {
     id: 'archive-cli-extras', added: '2026-12-12', title: 'Custom pricing, automated-session patterns and agent setup',

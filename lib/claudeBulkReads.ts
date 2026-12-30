@@ -4,7 +4,7 @@
 // engine that has grown to do that once stays large, so the terminal app does these in a helper
 // process that ends (tui/opentui/bulkReadClient.ts). Nothing here keeps state, takes a function or
 // answers with one, so that each can run on either side. Without a runner they run where they are asked.
-import { getSessionMessages, getSubagentMessages, importSessionToStore, type SessionStore } from '@anthropic-ai/claude-agent-sdk'
+import { getSessionMessages, getSubagentMessages, importSessionToStore, type SessionKey, type SessionStore } from '@anthropic-ai/claude-agent-sdk'
 import { claudeBulkReadsHandedOver, runClaudeBulkRead } from './claudeBulkRunner'
 import { claudeSessionOptions } from './claudeSessionFolder'
 
@@ -45,24 +45,35 @@ function shownPart(entry: Entry): Entry | null {
   return rest
 }
 
-/** A session's rows from `back` compactions before the newest one on, as they go by: a long session has dozens, and all of them at once are 85MB. */
-export function compactionsBack(back: number) {
-  const parts: Entry[][] = [[]]
-  let more = false
+/**
+ * The rows between the last two compactions before the row `cursor`, as a session's rows go by: a long one has
+ * dozens of such stretches, and all of them at once are 85MB. The compaction after it is kept too, because
+ * the SDK finds a conversation from its end: `outside` names those rows, to be left out of the answer.
+ * `reports` are the shell edits of the stretch, which would otherwise take a second pass over the file.
+ */
+export function stretchBefore(cursor: string) {
+  let previous: Entry[] = [], current: Entry[] = [], found = false
+  let reports: Entry[] = [], next: Entry[] = []
   return {
     add(whole: Entry) {
+      if (found) return
       const entry = shownPart(whole)
       if (!entry) return
-      if (entry.type === 'system' && entry.subtype === 'compact_boundary' && !entry.isSidechain) {
-        parts.push([])
-        if (parts.length > back + 1) { parts.shift(); more = true }
-      }
-      parts.at(-1)!.push(entry)
+      if (isBoundary(entry)) { previous = current; current = []; reports = next; next = [] }
+      current.push(entry)
+      const report = shellReport(whole)
+      if (report) next.push(report)
+      found = entry.uuid === cursor
     },
-    rows: () => joinCompactions(parts.flat()),
-    more: () => more,
+    found: () => found,
+    reports: () => found ? reports : [],
+    rows: () => found ? joinCompactions([...previous, ...current]) : [],
+    outside: () => new Set(current.map(entry => entry.uuid)),
+    /** The stretch began at a compaction, so there is another before it. */
+    before: () => found && previous[0] && isBoundary(previous[0]) ? String(previous[0].uuid) : undefined,
   }
 }
+const isBoundary = (entry: Entry) => entry.type === 'system' && entry.subtype === 'compact_boundary' && !entry.isSidechain
 
 type Compaction = { preservedMessages?: { uuids?: unknown }; preservedSegment?: unknown }
 
@@ -73,7 +84,7 @@ export function sinceCompaction() {
     add(whole: Entry) {
       const entry = shownPart(whole)
       if (!entry) return
-      if (entry.type === 'system' && entry.subtype === 'compact_boundary' && !entry.isSidechain) {
+      if (isBoundary(entry)) {
         const { preservedMessages, preservedSegment } = (entry.compactMetadata ?? {}) as Compaction
         if (Array.isArray(preservedMessages?.uuids)) {
           const carried = new Set(preservedMessages.uuids)
@@ -111,6 +122,19 @@ async function sessionMessages(target: Target, options: { includeSystemMessages?
   finally { done?.() }
 }
 
+/** `fill`: hands the rows to `kept` where they have not gone by yet, once the SDK names the transcript. */
+export async function earlierStretch(sessionId: string, kept: ReturnType<typeof stretchBefore>, fill?: (key: SessionKey) => Promise<void>) {
+  const load: SessionStore['load'] = async key => {
+    if (key.subpath) return null
+    await fill?.(key)
+    return kept.rows() as never
+  }
+  const read = await getSessionMessages(sessionId, { sessionStore: { append: async () => {}, load } })
+  const outside = kept.outside()
+  const messages = read.filter(message => !outside.has(message.uuid))
+  return { messages, before: kept.before(), reports: kept.reports() }
+}
+
 export const CLAUDE_BULK_READS = {
   messages: (target: Target) => sessionMessages(target, { includeSystemMessages: true }),
 
@@ -136,14 +160,17 @@ export const CLAUDE_BULK_READS = {
     return reports
   },
 
-  async earlier({ back, ...target }: Target & { back: number }) {
-    const kept = compactionsBack(back)
+  async earlier({ before, ...target }: Target & { before: string }) {
+    const kept = stretchBefore(before)
     await importSessionToStore(target.sessionId, {
-      append: async (key, batch) => { if (!key.subpath) for (const entry of batch) kept.add(entry as unknown as Entry) },
+      append: async (key, batch) => {
+        if (!key.subpath) for (const entry of batch) kept.add(entry as unknown as Entry)
+        // The only way to end the SDK's pass, and what is left can be nearly all of the file.
+        if (kept.found()) throw new Error('found')
+      },
       load: async () => null,
-    }, { includeSubagents: false, ...at(target) })
-    const store: SessionStore = { append: async () => {}, load: async () => kept.rows() as never }
-    return { messages: await getSessionMessages(target.sessionId, { sessionStore: store }), more: kept.more() }
+    }, { includeSubagents: false, ...at(target) }).catch(error => { if (!kept.found()) throw error })
+    return earlierStretch(target.sessionId, kept)
   },
 
   async agentCalls(target: Target) { return agentCallsOf(await sessionMessages(target) as Row[]) },

@@ -20,6 +20,7 @@ report theirs beside it (80-95MB at work, none of it held while idle except the 
 - **Mounted elements are native memory** that no heap snapshot shows: `heap -s <pid>` does. Long lists use `WindowedRows`; see `plugin-architecture.md`.
 - **Buffers are freed where they are finished with, not at the next collection** (`transfer(0)`, `SourcePagePool.install`).
 - **A picture is decoded at the size it is shown** (`thumbnail.ts`). `<image>` keeps every pixel it decodes: 8MB for a screenshot, 33MB for a 4K one.
+  They are read one at a time, and not at all once their card is gone: eight at once took the app from 47 to 58MB.
 - **`forceMiniVMMode` is what leaves room** (`TUI_ENGINE_ENV`). It costs ~15ms on a session change.
 - **Bun before 1.4.2 kept ~0.2MB of every worker that ended.** The launcher says so (`oldBunWarning`).
 - **Measured** with `phys_footprint` every 20ms, 290x75, every plugin on, 40 real sessions of up to 23MB. Peaks: 250-400 session switches 45-46MB, 3,000-4,000
@@ -47,8 +48,9 @@ pass its own checks. For a conversation of 269MB that was 413-548MB in the helpe
   `lib/bulkReadServer.ts` (answers). Opening the 8 longest sessions here took the server to 551MB, and earlier history to 956MB; with it 160MB. A first open of one costs ~150ms more, for starting it.
   The runner is on `globalThis`, because Next gives instrumentation and each route their own copy of a module. Without a helper (the Ink app) one costly read is found out by its size and the next ones stream (`claudeTranscriptPass.ts`).
 - The two reads gave the same messages in 263 of 272 cuts over 44 real sessions; in 8 of the others the SDK's own whole read adds a false "Tool call interrupted".
-- "Load earlier history" goes back **one compaction at a time** (`compactionsBack`, `EarlierHistory.more`). It read them all: 85MB of messages for a conversation with 43 of them,
-  against 1.7MB for one. Each press asks for one more and the button stays while there are more; the web route takes `back`. Eight presses into the 269MB session: app 46MB, transcript process 44MB.
+- "Load earlier history" shows **three stretches at a time** (`docs/notes/web.md`, "a sliding view"). All 44 steps into a 276MB session: app 44-50MB, transcript process 29-46MB, 0.1-0.6s a step.
+  One step is one pass that stops at its cursor (`append` throws, the only way to end the SDK's import) and brings the stretch's shell diffs with it. The newest stretch is kept while its revision holds (`newestStretch` in `lib/tui/reads.ts`).
+- **A helper that ends does not want the app's engine settings** (`PASS_ENV` in `bulkReadClient.ts`). They collect for every few MB, and a pass makes hundreds of MB of garbage: 1.1s, three quarters of it collecting. Letting the heap double first: 0.4s, 40MB instead of 35.
 - Measured opening the 12 longest transcripts here (269, 122, 87, 62MB...): app 44MB at most, helper 63MB.
 
 ### The program's icon

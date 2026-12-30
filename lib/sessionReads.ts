@@ -598,13 +598,13 @@ export async function listViewSessionMessages(sessionId: string, params: Message
   return messages
 }
 
-export async function listViewEarlierMessages(sessionId: string, back: number, providerOverride?: AgentProvider): Promise<EarlierHistory> {
+export async function listViewEarlierMessages(sessionId: string, before: string, providerOverride?: AgentProvider): Promise<EarlierHistory> {
   const provider = await resolveProvider(providerOverride)
   return withSessionInstance(provider, sessionId, async () => {
     const adapter = await getSessionAdapter(provider)
-    const { messages, more } = await adapter.readEarlierMessages?.(sessionId, back) ?? { messages: [], more: false }
+    const { messages, before: next } = await adapter.readEarlierMessages?.(sessionId, before) ?? { messages: [] }
     const instanceId = currentProviderInstanceId(provider)
-    return { messages: messages.map(message => messageForProviderInstance(message, instanceId)), more }
+    return { messages: messages.map(message => messageForProviderInstance(message, instanceId)), before: next }
   })
 }
 

@@ -1,4 +1,5 @@
 import { buildDisplayRows, ensureAnsiForTranscript, ensureMermaidForTranscript } from './transcriptDisplay'
+import type { HistoryDirection, HistoryView } from '../../lib/earlierHistory'
 import { compileColdDisplay } from './transcriptCompilerClient'
 import { TranscriptPages, type PageRange, type PageQuery } from './transcriptPages'
 import { blockParsersVersion, patternBlockParser, registerBlockParser } from '../../lib/blockRegistry'
@@ -44,7 +45,7 @@ import {
   readTuiSessionDetailSource,
   readTuiSessionInfo,
   readTuiTranscriptRevision,
-  wantTuiEarlierHistory,
+  moveTuiHistory,
   wantedTuiEarlierHistory,
   readTuiSessionMetadata,
   readTuiSessions,
@@ -156,7 +157,7 @@ type SubagentsRequest = {
 }
 type RetainRequest = { kind: 'retain'; id: number; session: Session; retain: boolean }
 type SubagentTranscriptRequest = { kind: 'subagent-transcript'; id: number; session: Session; agentId: string; density: TuiDensity }
-type EarlierRequest = { kind: 'earlier'; id: number; session: Session; back: number }
+type EarlierRequest = { kind: 'earlier'; id: number; session: Session; direction: HistoryDirection }
 type SessionWindowRequest = { kind: 'session-window'; id: number; sessionId: string; params: MessageListParams; provider: AgentProvider; providerInstanceId?: string }
 type SessionInfoRequest = { kind: 'session-info'; id: number; sessionId: string; provider: AgentProvider; providerInstanceId?: string }
 type WorkerRequest = { kind: 'release-code' } | { kind: 'collect' } | { kind: 'cache-headroom'; bytes: number } | { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: number } & PageQuery) | EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | { kind: 'shell-edit'; note: ShellEditNote } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | WorkingSubagentsRequest | SubagentsRequest | SessionWindowRequest | SessionInfoRequest
@@ -213,7 +214,7 @@ type WorkerResponse = (
   | { id: number; ok: true; subagentCards: TuiTranscriptCard[] }
   | { id: number; ok: true; workingSubagents: StoredSubagent[] }
   | { id: number; ok: true; subagents: Awaited<ReturnType<typeof readTuiSubagentSummaries>> }
-  | { id: number; ok: true; earlierCount: number; more: boolean }
+  | { id: number; ok: true; earlierCount: number; view: HistoryView | undefined }
   | { id: number; ok: true; sessionWindow: SessionMessageWindow }
   | { id: number; ok: true; sessionInfo: SessionInfo | null }
   | { id: number; ok: true; affordances: {
@@ -889,14 +890,8 @@ self.onmessage = async (event) => {
     }
     if (data.kind === 'earlier') {
       pages.clear()
-      const shown = wantedTuiEarlierHistory(data.session)
-      wantTuiEarlierHistory(data.session, { back: data.back })
-      const { earlierCount } = await readTuiSessionDetailSource(data.session).catch(error => {
-        // Left wanted, every later read of this session would fail with it.
-        wantTuiEarlierHistory(data.session, shown)
-        throw error
-      })
-      self.postMessage({ id: data.id, ok: true, earlierCount: earlierCount ?? 0, more: wantedTuiEarlierHistory(data.session)?.more === true })
+      const moved = await moveTuiHistory(data.session, data.direction)
+      self.postMessage({ id: data.id, ok: true, earlierCount: moved?.earlierCount ?? 0, view: moved?.view })
       return
     }
     if (data.kind === 'working-subagents') {

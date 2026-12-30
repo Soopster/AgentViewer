@@ -489,7 +489,7 @@ export function useWindowMoves({ props, shell, selection, interaction, lifecycle
   splitPaneActionsRef.current = {
     close: (paneIndex) => closeSplitPane(paneIndex),
     promote: (session) => { const index = windowItems.findIndex(item => item.kind === 'session' && sessionKey(item.session) === sessionKey(session)); if (index >= 0) later.toggleWindowZoom(index) },
-    loadEarlier: (session) => loadEarlierHistory({ loader, refreshSelectedSessionDetail, selectedSession, sessionDetailMtimeRef, showNotice }, session),
+    loadEarlier: (session, direction) => loadEarlierHistory({ loader, refreshSelectedSessionDetail, selectedSession, sessionDetailMtimeRef, showNotice }, session, direction),
     fullscreen: () => toggleFullscreenMode(),
     sessionMenu: (session, source, point, paneIndex) => openSessionMenu(session, source, point, paneIndex),
   }

@@ -160,9 +160,9 @@ export interface SessionAdapter {
    *  ask. Omitted, or `null` → the provider cannot tell, so the transcript is read. */
   readTranscriptRevision?(sessionId: string): Promise<string | null>
 
-  /** The conversation from `back` compactions before the newest one on. Omitted → empty
+  /** The stretch of the conversation before the compaction that `before` names (lib/earlierHistory.ts). Omitted → empty
    *  list: for the other providers readAllMessages is already all of it. */
-  readEarlierMessages?(sessionId: string, back: number): Promise<EarlierHistory>
+  readEarlierMessages?(sessionId: string, before: string): Promise<EarlierHistory>
 
   /** Transcript of one spawned subagent. Omitted → empty list: a provider
    *  without subagents has none, which is a real answer. */

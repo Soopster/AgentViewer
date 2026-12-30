@@ -11,7 +11,8 @@ import { createProcessEntry } from './processEntry'
 /** Starting the process takes ~150ms, which a shorter transcript does not need. */
 const FROM_BYTES = 12_000_000
 
-const startProcess = createProcessEntry(() => new Worker(new URL('./bulkReadWorker.ts', import.meta.url)), ['--max-semi-space-size=2'])
+// V8 lets the garbage of a pass over a long file pile up: 300MB for one of 270MB, and 140 when it collects sooner, for a tenth of a second.
+const startProcess = createProcessEntry(() => new Worker(new URL('./bulkReadWorker.ts', import.meta.url)), ['--max-semi-space-size=2', '--heap-growing-percent=10', '--expose-gc'])
 const queue = createBulkReadQueue<{ name: string; input: unknown }>(({ reply, exit }) => {
   const early: BulkReadRequest[] = []
   let child: ChildProcess | undefined, stopped = false

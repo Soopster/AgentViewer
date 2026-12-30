@@ -1,5 +1,6 @@
 import { blockParsersVersion, findPluginBlockRegions, type PluginBlock } from './blockRegistry'
 import type { PluginToolCard } from './types'
+import { isStoppedTurnResult } from './stoppedTurn'
 import { findCoordinatorRegions, type CoordinatorMailMessage, type CoordinatorTranscriptRegion } from './coordinatorTranscript'
 import type {
   AgentProvider,
@@ -309,6 +310,7 @@ function toSystemPayload(msg: SessionMessage): SystemMessagePayload | null {
 const HIDDEN_PLUMBING_SUBTYPES = new Set(['init', 'status', 'thinking_tokens'])
 
 function isHiddenPlumbingMessage(payload: SystemMessagePayload): boolean {
+  if (isStoppedTurnResult(payload)) return true
   if (HIDDEN_PLUMBING_SUBTYPES.has(payload.subtype)) return true
   // SessionStart hooks fire on every resume but the CLI only fires them once
   // per process. Suppress them so re-sends don't litter the transcript.
@@ -331,6 +333,16 @@ function isHiddenPlumbingMessage(payload: SystemMessagePayload): boolean {
     if (keys.length === 0) return true
   }
   return false
+}
+
+/** Claude records a stop as a message in the user's place. Nobody wrote it, so it is not drawn as a prompt. */
+function stoppedTurnPayload(msg: SessionMessage): SystemMessagePayload | null {
+  if (msg.type !== 'user') return null
+  const blocks = toBlocks(msg)
+  const only = blocks.length === 1 && blocks[0]?.type === 'text' ? (blocks[0] as TextBlock).text.trim() : ''
+  return /^\[Request interrupted by user[^\]]*\]$/.test(only)
+    ? { type: 'system', subtype: 'informational', level: 'notice', content: 'You stopped this turn' }
+    : null
 }
 
 function messageUsage(msg: SessionMessage): ApiMessage['usage'] | undefined {
@@ -401,7 +413,7 @@ export function buildThreadedMessages(messages: SessionMessage[]): ThreadedMessa
     if (plumbingUuids.has(msg.uuid)) continue
     if (retractedUuids.has(msg.uuid)) continue
 
-    const systemPayload = toSystemPayload(msg)
+    const systemPayload = toSystemPayload(msg) ?? stoppedTurnPayload(msg)
     if (systemPayload) {
       if (isHiddenPlumbingMessage(systemPayload)) continue
       out.push({

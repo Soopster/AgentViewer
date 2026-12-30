@@ -363,8 +363,8 @@ export const claudeAdapter: SessionAdapter = {
     return withProviderProcessEnvironment(() => readClaudeTranscriptRevision(sessionId))
   },
 
-  async readEarlierMessages(sessionId, back) {
-    return withProviderProcessEnvironment(() => readClaudeEarlierHistory(sessionId, back))
+  async readEarlierMessages(sessionId, before) {
+    return withProviderProcessEnvironment(() => readClaudeEarlierHistory(sessionId, before))
   },
 
   async readSubagentMessages(sessionId, agentId) {

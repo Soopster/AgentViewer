@@ -36,8 +36,23 @@ export function makeThumbnail(request: ThumbnailRequest): Thumbnail {
   } finally { image.dispose() }
 }
 
-/** The caller disposes it. Rejects for a picture that cannot be read. */
-export async function loadThumbnail(sources: string[], index: number, size: Size, options: Owner = {}): Promise<NativeImage> {
+let lastPicture: Promise<unknown> = Promise.resolve()
+
+/**
+ * The caller disposes it. Rejects for a picture that cannot be read; undefined when `wanted` says no once its turn comes.
+ * One at a time: a stretch of screenshots mounts eight cards at once, and reading and decoding them together took the app from 47 to 58MB.
+ */
+export function loadThumbnail(sources: string[], index: number, size: Size, options: Owner = {}, wanted = () => true): Promise<NativeImage | undefined> {
+  const made = lastPicture.then(async () => {
+    // Decoding holds the thread, so what is typed or drawn meanwhile goes first.
+    await new Promise(resolve => setTimeout(resolve, 0))
+    return wanted() ? readThumbnail(sources, index, size, options) : undefined
+  })
+  lastPicture = made.catch(() => {})
+  return made
+}
+
+async function readThumbnail(sources: string[], index: number, size: Size, options: Owner): Promise<NativeImage> {
   const shown = (made: Thumbnail) => NativeImage.fromRgba(made.data, made.width, made.height, made.width * 4, options)
   const place = imagePlace(sources, index)
   if (place && place.part.size > READ_HERE_BYTES) {

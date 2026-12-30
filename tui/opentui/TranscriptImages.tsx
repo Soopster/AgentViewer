@@ -21,7 +21,7 @@ function TranscriptImage({ sources, index, width, muted }: { sources: string[]; 
     // Drawn as coloured blocks, a cell shows two pixels by four at the most.
     const graphics = !renderer.capabilities || resolveImageRenderProtocol('auto', renderer.capabilities, Boolean(resolution)) !== 'blocks'
     const size = graphics ? { width: Math.ceil(COLUMNS * cell.width), height: Math.ceil(ROWS * cell.height) } : { width: COLUMNS * 2, height: ROWS * 4 }
-    void loadThumbnail(sources, index, size, { owner: renderer.nativeScene.resourceContext }).then(loaded => { if (wanted) setImage(loaded); else loaded.dispose() }, () => { if (wanted) setImage('failed') })
+    void loadThumbnail(sources, index, size, { owner: renderer.nativeScene.resourceContext }, () => wanted).then(loaded => { if (wanted) setImage(loaded); else loaded?.dispose() }, () => { if (wanted) setImage('failed') })
     return () => { wanted = false }
   }, [sources, index, renderer])
   useEffect(() => () => { if (image && image !== 'failed') image.dispose() }, [image])

@@ -1,5 +1,6 @@
 'use client'
 
+import { hasReasoningContent } from '@/lib/reasoningDisplay'
 import { labelPromptImages } from '@/lib/promptAttachments'
 import { useCodeSeen } from '@/lib/comprehension/useCodeSeen'
 import { useWebViewStyle } from './message-view/webViewStyle'
@@ -451,6 +452,8 @@ const mdComponents: Components = {
       <img
         src={typeof src === 'string' ? src : ''}
         alt={alt ?? ''}
+        loading="lazy"
+        decoding="async"
         style={{ maxWidth: '100%', maxHeight: 480, display: 'block', borderRadius: 6, border: '1px solid var(--border)' }}
       />
     </span>
@@ -4223,6 +4226,8 @@ function DataImageBlock({ src, mediaType }: { src: string; mediaType: string }) 
       <img
         src={src}
         alt=""
+        loading="lazy"
+        decoding="async"
         style={{ maxWidth: '100%', maxHeight: 480, display: 'block', borderRadius: 6, border: '1px solid var(--border)' }}
       />
       <div style={{ marginTop: 4, fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-3)' }}>
@@ -4310,6 +4315,7 @@ function RenderThinking({ block }: { block: ThinkingBlock }) {
       {open && <MarkdownBody text={[block.thinking, block.reasoningText].filter(Boolean).join('\n\n')} />}
     </div>
   }
+  if (!hasReasoningContent(block)) return null
   // A wrapper the shown view can hide or restyle (app/view-style.css).
   return <div className="brumby-thinking">{block.reasoning ? <ThinkingSummary block={block} /> : <LegacyThinking block={block} />}</div>
 }

@@ -150,13 +150,15 @@ export function scrollTopBeforeClamp(node: { scrollTop: number; scrollHeight: nu
 /**
  * The place to keep in view after the rows themselves changed: a row above it may now be another height
  * without having been measured. That is the row at the top edge or, when `changed` says that one is
- * about to grow or shrink itself, the next. Null when nothing from there on is left.
+ * about to grow or shrink itself, the next. A row that gave way to others (the one that stands for parts of a
+ * conversation put away) leaves the first of those at the edge. Null when nothing from there on is left.
  */
 export function heldTimelineScrollAnchor<Row extends TimelineLayoutRow>(
   before: { rows: readonly Row[]; layout: TimelineRowLayout },
   after: TimelineRowLayout,
   { top, height }: { top: number; height: number },
   changed: (row: Row, index: number) => boolean,
+  keyAt: (index: number) => string,
 ): TimelineScrollAnchor | null {
   const { rows, layout } = before
   const edge = findTimelineScrollAnchor(rows, layout, top)
@@ -170,6 +172,10 @@ export function heldTimelineScrollAnchor<Row extends TimelineLayoutRow>(
     return null
   }
   const held = at(edge.index)
+  const above = edge.index > 0 ? after.indexByKey.get(rows[edge.index - 1]!.key) : undefined
+  if (above !== undefined && held && held.key !== edge.key && held.index > above + 1) {
+    return { index: above + 1, key: keyAt(above + 1), offset: 0 }
+  }
   if (!held || edge.offset <= 0 || !changed(rows[edge.index]!, held.index)) return held
   const next = edge.index + 1
   return next < rows.length && layout.tops[next]! < top + height ? at(next) ?? held : held

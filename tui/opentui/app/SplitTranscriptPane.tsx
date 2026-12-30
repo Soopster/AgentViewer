@@ -67,10 +67,11 @@ import { sessionKey } from './sessionList'
 import { transcriptAccent, mixHexColor, diffHoverBackground, turnSummaryMouseProps, streamLandmarkText, streamCompletedTurnHint } from './transcriptStyle'
 import { readerRowCard, findReaderCard, findToolRow, paintReaderHover } from './readerRows'
 import { isFinalReply, groupStreamToolCards, agentToolCardsFor, stickyPromptText, lightweightTranscriptRows, visibleCardsForTranscriptView, resolveExpandedCardKeys, cardFoldsByDefault, scrollbackParkedCursorKey } from './transcriptRows'
-import { type ReaderScrollFixup, type ReaderWindowGauge, type ReaderWindowOutput, type TranscriptWindowInputs, useReaderWindowSliding, TranscriptWindowBody } from './TranscriptWindowBody'
+import { cardRevealTop, type ReaderScrollFixup, type ReaderWindowGauge, type ReaderWindowOutput, type TranscriptWindowInputs, useReaderWindowSliding, TranscriptWindowBody } from './TranscriptWindowBody'
 import { SectionFrame } from './borders'
 import { EarlierHistoryStrip } from './EarlierHistoryStrip'
-import { hasUnloadedEarlierHistory } from '../../../lib/tui/reads'
+import { HISTORY_GAP, type HistoryDirection } from '../../../lib/earlierHistory'
+import { hasUnloadedEarlierHistory, wantedTuiEarlierHistory } from '../../../lib/tui/reads'
 import { rawDocument } from '../rawTranscript'
 
 // A side-panel surface, or a popover broken out into a window (popoverWindows.ts).
@@ -350,7 +351,7 @@ export type SplitTranscriptPaneProps = {
   /** The title bar's ⊞ layout: the window layout menu. */
   onOpenLayout: () => void
   /** Loads what a compaction dropped; settles when it is shown or has failed. */
-  onLoadEarlier: (session: Session) => Promise<void>
+  onLoadEarlier: (session: Session, direction?: HistoryDirection) => Promise<void>
   onContextMenu: (session: Session, source: 'pane', point: { x: number; y: number }, paneIndex: number) => void
   stickyHeaders: boolean
   /** Lightweight windows: the current view drawn the old pane's way (see `lightView`). */
@@ -937,10 +938,22 @@ export function SplitTranscriptPaneInner({
     // A cursor the scroll parked must not be revealed: that undoes the scroll.
     if (cursorKey === scrollbackSyncedCursorKeyRef.current) return
     let timer: ReturnType<typeof setTimeout> | null = null
-    const scroll = () => { unsubscribe(); scrollRef.current?.scrollChildIntoView(`card:${cursorKey}`) }
+    const reveal = () => {
+      // A pending correction moves the scroll at the next layout, and the rows are not where they will be.
+      const pending = scrollFixupRef.current
+      const sb = scrollRef.current
+      if (!sb || (pending && pending.kind !== 'slide')) return false
+      const top = cardRevealTop(sb, cursorKey)
+      if (top !== null && top !== sb.scrollTop) sb.scrollTo(top)
+      return true
+    }
+    const scroll = () => {
+      unsubscribe()
+      if (!reveal()) timer = setTimeout(scroll, 16)
+    }
     const afterLayout = () => { if (timer) clearTimeout(timer); timer = setTimeout(scroll, 0) }
     const unsubscribe = subscribeTranscriptEvent(paneRenderer.root, LayoutEvents.LAYOUT_CHANGED, afterLayout)
-    scrollRef.current?.scrollChildIntoView(`card:${cursorKey}`)
+    reveal()
     timer = setTimeout(scroll, 50)
     return () => { unsubscribe(); if (timer) clearTimeout(timer) }
   }, [visible, cursorKey, allPaneCards, paneRenderer, followTail])
@@ -1233,11 +1246,19 @@ export function SplitTranscriptPaneInner({
   const subagentRows = subagents.length ? 1 : 0
   const [earlierLoading, setEarlierLoading] = useState(false)
   const earlierSource = persistedPaneDetail && rawDocument(persistedPaneDetail)
-  const earlierRows = useMemo(() => range?.earlierHidden || (earlierSource && hasUnloadedEarlierHistory(session, () => earlierSource.compacted)),
-    [range, earlierSource, session, earlierLoading]) || earlierLoading ? 1 : 0
-  const loadEarlierMessages = useStableEvent(() => {
+  const canLoadEarlier = useMemo(() => range?.earlierHidden || (earlierSource && hasUnloadedEarlierHistory(session, () => earlierSource.compacted)),
+    [range, earlierSource, session, earlierLoading])
+  const laterParts = useMemo(() => wantedTuiEarlierHistory(session)?.from ?? 0, [session, range, persistedPaneDetail, earlierLoading])
+  const earlierRows = canLoadEarlier || laterParts || earlierLoading ? 1 : 0
+  const gapLeft = useRef<{ gap: string; above: string } | null>(null)
+  const moveHistory = useStableEvent((direction: HistoryDirection) => {
+    // From the row that stands for what was put away, reading goes on with what takes its place.
+    const gap = direction === 'later' ? allPaneCards.findIndex(card => card.key.startsWith(`${HISTORY_GAP}:`)) : -1
+    const row = gap > 0 ? scrollRef.current && findReaderCard(scrollRef.current.content, `card:${allPaneCards[gap]!.key}`) : undefined
+    const view = scrollRef.current?.viewport
+    gapLeft.current = row && view && row.y < view.y + view.height && row.y + row.height > view.y ? { gap: allPaneCards[gap]!.key, above: allPaneCards[gap - 1]!.key } : null
     setEarlierLoading(true)
-    void onLoadEarlier(session).finally(() => setEarlierLoading(false))
+    void onLoadEarlier(session, direction).finally(() => setEarlierLoading(false))
   })
   const bodyRows = Math.max(calculateSplitPaneBodyRows(height + 2 - frameExtent, statusRowCount) - headerRows - footerRows - stripRows - navigationRows - subagentRows - earlierRows, 1)
   const windowGaugeRef = useRef<ReaderWindowGauge>({ start: 0, end: 0, total: 0, settled: true })
@@ -1306,6 +1327,13 @@ export function SplitTranscriptPaneInner({
     cards: allPaneCards, cursorKey, cursorIndex, followTail, setFollowTail, active: visible, holdRef: restoreHold,
     scrollbackSyncedKeyRef: paneScrollbackLike ? scrollbackSyncedCursorKeyRef : undefined,
   })
+  useEffect(() => {
+    const left = gapLeft.current
+    if (!left || firstCardIndex(allPaneCards, left.gap) >= 0) return
+    gapLeft.current = null
+    const next = allPaneCards[firstCardIndex(allPaneCards, left.above) + 1]
+    if (next) navigationHandle.current?.jumpToKey(next.key, false)
+  }, [allPaneCards])
   const jumpToMarker = useStableEvent((cardKey: string) => { onActivate(paneIndex); navigationHandle.current?.jumpToKey(cardKey, false) })
   const jumpToPrompt = useStableEvent((cardKey: string) => {
     jumpToMarker(cardKey)
@@ -1446,7 +1474,7 @@ export function SplitTranscriptPaneInner({
       {navigationRows ? <PromptNavigation cards={navigationCards} currentKey={navigationKey} following={followTail} width={innerWidth} reserveRight={frameless ? FULLSCREEN_EXIT_WIDTH : 0} theme={theme} onOutline={openOutline}
         onJump={jumpToPrompt}
         onLatest={() => { onActivate(paneIndex); navigationHandle.current?.cursorToEdge('last') }} /> : null}
-      {earlierRows ? <EarlierHistoryStrip width={innerWidth} theme={theme} loading={earlierLoading} onLoad={loadEarlierMessages} /> : null}
+      {earlierRows ? <EarlierHistoryStrip width={innerWidth} theme={theme} loading={earlierLoading} earlier={!!canLoadEarlier} laterParts={laterParts} onMove={moveHistory} /> : null}
       {subagentRows ? <SubagentStrip entries={subagents} width={innerWidth} theme={theme} onOpen={openStripEntry} glyphs={viewSpec.subagentGlyphs} iconSet={viewSpec.transcriptIconSet ?? viewSpec.iconSet} /> : null}
       <box flexGrow={1} paddingX={1} overflow="hidden">
         {status === 'error' ? (

@@ -68,6 +68,7 @@ const elsewhere = await thumbnailElsewhere({ bytes: png, width: 800, height: 240
 assert.deepEqual([elsewhere?.width, elsewhere?.height, elsewhere?.data.byteLength], [427, 240, 427 * 240 * 4])
 if (process.platform !== 'win32') assert.ok(helpers(), 'it was decoded here')
 const shown = await loadThumbnail([`data:image/png;base64,${png.toString('base64')}`], 0, { width: 800, height: 240 })
+assert.ok(shown)
 assert.deepEqual([shown.width, shown.height], [427, 240])
 shown.dispose()
 await assert.rejects(loadThumbnail([`data:image/png;base64,${Buffer.from('not a picture').toString('base64')}`], 0, { width: 8, height: 8 }))

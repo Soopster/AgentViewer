@@ -3,7 +3,9 @@ import { sessionIdentityKey } from '@/lib/sessionIdentity'
 import type { Session, SessionMessage } from '@/lib/types'
 import { MESSAGE_POLL_BACKFILL, openMessageStreamEarly, type MessageStreamPayload } from './messageStream'
 import { fetchEarlierTranscript, fetchSessionTranscript, pollSessionTranscript } from './transcriptApi'
-import { compactionSummary, withEarlierHistory } from '@/lib/earlierHistory'
+import { compactionSummary, followCompaction, hasEarlier, learnHistory, moveHistory, withHistory, type EarlierHistoryControl, type HistoryDirection, type HistoryView } from '@/lib/earlierHistory'
+
+type History = { key: string; view?: HistoryView; parts: Record<string, SessionMessage[]>; loading?: HistoryDirection; error?: string }
 import { applySessionTranscriptWindow, emptySessionTranscript, type SessionTranscriptWindow } from './sessionTranscriptWindow'
 import { useSessionMessageStream } from './useSessionMessageStream'
 
@@ -171,37 +173,41 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
     }
   }, [session, failedLoad, load])
 
-  // Kept apart from the live window, whose offsets count from the last
-  // compaction. Another compaction changes the summary and drops it.
-  const [earlier, setEarlier] = useState<{ key: string; summary: string; back: number; loading: boolean; more?: boolean; messages?: SessionMessage[]; error?: string } | null>(null)
+  // Kept apart from the live window, whose offsets count from the last compaction, and a few stretches at a
+  // time (lib/earlierHistory.ts), so that going back through a session of any length holds no more.
+  const [history, setHistory] = useState<History | null>(null)
   const claude = (session?.provider ?? 'claude') === 'claude'
   const summary = useMemo(
     () => ownsSelection && claude ? compactionSummary(window.messages)?.uuid : undefined,
     [ownsSelection, claude, window.messages],
   )
-  const current = earlier && summary && earlier.key === selectedKey && earlier.summary === summary ? earlier : null
+  const held = history && summary && history.key === selectedKey ? history : null
+  const view = useMemo(() => held?.view && summary ? followCompaction(held.view, summary) : undefined, [held?.view, summary])
   const messages = useMemo(() => !ownsSelection ? NO_MESSAGES
-    : current?.messages ? withEarlierHistory(current.messages, window.messages) : window.messages,
-  [ownsSelection, current?.messages, window.messages])
-  const loadEarlier = useCallback(async () => {
-    if (!session || !selectedKey || !summary) return
-    const key = selectedKey
-    // One compaction further back each time.
-    const shown = current ?? { key, summary, back: 0 }, back = shown.back + 1
-    setEarlier({ ...shown, loading: true, error: undefined })
-    const settle = (next: { back: number; more?: boolean; messages?: SessionMessage[]; error?: string }) =>
-      setEarlier(entry => entry?.key === key && entry.summary === summary ? { ...entry, ...next, loading: false } : entry)
+    : view && held ? withHistory(view, cursor => held.parts[cursor], window.messages) : window.messages,
+  [ownsSelection, view, held?.parts, window.messages])
+  const move = useCallback(async (direction: HistoryDirection) => {
+    if (!session || !selectedKey || !summary || held?.loading) return
+    const next = moveHistory(view, summary, direction)
+    if (!next) return
+    const key = selectedKey, index = direction === 'later' ? next.from : next.to, cursor = next.cursors[index]!
+    setHistory({ key, parts: held?.parts ?? {}, view, loading: direction })
+    const settle = (change: Partial<History>) => setHistory(entry => entry?.key === key ? { ...entry, ...change, loading: undefined } : entry)
     try {
-      settle({ back, ...await fetchEarlierTranscript(session, back, new AbortController().signal) })
+      const { messages, before } = await fetchEarlierTranscript(session, cursor)
+      const parts: History['parts'] = { [cursor]: messages }
+      for (const shown of next.cursors.slice(next.from, next.to + 1)) parts[shown] ??= held?.parts[shown] ?? []
+      settle({ parts, view: learnHistory(next, index, before), error: undefined })
     } catch (error) {
-      settle({ back: back - 1, error: error instanceof Error ? error.message : String(error) })
+      settle({ error: error instanceof Error ? error.message : String(error) })
     }
-  }, [session, selectedKey, summary, current])
+  }, [session, selectedKey, summary, held, view])
+  const earlierHistory = useMemo<EarlierHistoryControl | undefined>(() => !summary ? undefined : {
+    earlier: view ? hasEarlier(view) : true, later: Boolean(view?.from), loading: held?.loading, error: held?.error, move,
+  }, [summary, view, held?.loading, held?.error, move])
 
   return {
-    earlierHistory: summary && (!current?.messages || current.more)
-      ? { load: loadEarlier, loading: current?.loading ?? false, error: current?.error }
-      : undefined,
+    earlierHistory,
     messages,
     loading: Boolean(selectedKey) && (!ownsSelection || loading),
     error: ownsSelection ? failedLoad?.message : undefined,

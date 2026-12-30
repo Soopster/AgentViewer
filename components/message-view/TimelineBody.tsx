@@ -1,4 +1,6 @@
 import { WaitingForAgents } from './SubagentRoster'
+import { HistoryButton } from './HistoryGap'
+import type { EarlierHistoryControl } from '@/lib/earlierHistory'
 import { GithubRepoProvider } from '../github/repoContext'
 import type { Session } from '../../lib/types'
 import { findStickyPromptIndex, getVirtualTimelineWindow, resolveTimelineRenderedHeight, type TimelineRowLayout } from '@/lib/timelineVirtualizer'
@@ -49,7 +51,7 @@ type TimelineBodyProps = {
   loading: boolean
   transcriptError?: string
   onRetryTranscript?: () => void
-  earlierHistory?: { load: () => void; loading: boolean; error?: string }
+  earlierHistory?: EarlierHistoryControl
   handleVisualizerSelectMessage: (messageId: string) => void
   hasLiveTimeline: boolean
   transcriptSearch: string
@@ -444,11 +446,9 @@ export function TimelineBody(props: TimelineBodyProps) {
             No messages match the current filter.
           </div>
         )}
-        {!loading && hasTranscriptTimeline && earlierHistory && (
+        {!loading && hasTranscriptTimeline && earlierHistory && (earlierHistory.earlier || earlierHistory.error) && (
           <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, marginBottom: 16, fontSize: 12 }}>
-            <Button variant="outline" size="sm" disabled={earlierHistory.loading} onClick={earlierHistory.load}>
-              {earlierHistory.loading ? 'Loading earlier history…' : 'Load earlier history'}
-            </Button>
+            {earlierHistory.earlier && <HistoryButton history={earlierHistory} direction="earlier" />}
             {earlierHistory.error && <span role="alert" style={{ color: 'var(--red)' }}>{earlierHistory.error}</span>}
           </div>
         )}

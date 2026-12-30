@@ -1,10 +1,10 @@
-import type { EarlierWanted } from '../../lib/tui/reads'
+import type { HistoryView } from '../../lib/earlierHistory'
 import { fileURLToPath } from 'node:url'
 import { readPluginSettings, type PluginSettings } from '../../lib/plugins/enablement'
 import { isRemoteAttached } from '../../lib/tui/remote'
 import type { CompiledDisplay, PageQuery } from './transcriptPages'
 
-export type CompileRequest = { earlier: EarlierWanted | undefined; settings: PluginSettings; query: PageQuery }
+export type CompileRequest = { earlier: HistoryView | undefined; settings: PluginSettings; query: PageQuery }
 type Child = { send(value: CompileRequest): void; kill(): void }
 type Options = {
   env: NodeJS.ProcessEnv; stdin: 'ignore'; stdout: 'ignore'; stderr: 'ignore'
@@ -26,7 +26,7 @@ function stop() {
   complete?.()
 }
 
-export async function compileColdDisplay(query: PageQuery, signal: AbortSignal, earlier: EarlierWanted | undefined) {
+export async function compileColdDisplay(query: PageQuery, signal: AbortSignal, earlier: HistoryView | undefined) {
   if (complete || !runtime || query.count === 'all' || !isRemoteAttached() || process.env.BRUMBY_TUI_INGEST === '0'
     || !import.meta.url.startsWith('file:') || /\$bunfs|~BUN/.test(import.meta.url)) return
   signal.throwIfAborted()

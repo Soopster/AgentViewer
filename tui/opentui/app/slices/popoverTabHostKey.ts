@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { HistoryDirection } from '../../../../lib/earlierHistory'
 import { useCell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
 import type { RefObject } from 'react'
@@ -50,7 +51,7 @@ export function usePopoverTabHostKeyGroup(ctx: UsePopoverTabHostKeyGroupContext)
   const splitPaneActions = useMemo(() => ({
     close: (paneIndex: number) => splitPaneActionsRef.current.close(paneIndex),
     promote: (session: Session) => splitPaneActionsRef.current.promote(session),
-    loadEarlier: (session: Session) => splitPaneActionsRef.current.loadEarlier(session),
+    loadEarlier: (session: Session, direction?: HistoryDirection) => splitPaneActionsRef.current.loadEarlier(session, direction),
     openLayout: () => setWindowPickerOpen(true),
     fullscreen: () => splitPaneActionsRef.current.fullscreen(),
     /** A right-click on a rail row, a tab or a pane title. */

@@ -1,5 +1,6 @@
 import type { ProjectFeed, ProjectFeedCursor } from '@/lib/projectFeedLimits'
 import { SESSION_INITIAL_TAIL_LIMIT } from '@/lib/sessionMessageWindow'
+import type { EarlierHistory } from '@/lib/earlierHistory'
 import { readJsonResponse } from '@/lib/httpResponse'
 import type { ProviderSelection, Session, SessionMessage } from '@/lib/types'
 import { MESSAGE_STREAM_LIMIT, type MessageStreamPayload } from './messageStream'
@@ -28,14 +29,14 @@ export async function fetchSessionTranscript(session: Session, targetMessageId: 
   }
 }
 
-export async function fetchEarlierTranscript(session: Session, back: number, signal: AbortSignal) {
+export async function fetchEarlierTranscript(session: Session, before: string): Promise<EarlierHistory> {
   const response = await fetch(withProviderQuery(
-    `/api/sessions/${encodeURIComponent(session.sessionId)}/messages/earlier`,
+    `/api/sessions/${encodeURIComponent(session.sessionId)}/messages/earlier?media=ref&before=${encodeURIComponent(before)}`,
     session.provider, session.providerInstanceId,
-  ) + (session.provider || session.providerInstanceId ? '&' : '?') + `media=ref&back=${back}`, { signal })
+  ))
   const data = await readJsonResponse(response)
   if (data.error) throw new Error(data.error)
-  return { messages: (data.messages ?? []) as SessionMessage[], more: data.more === true }
+  return { messages: (data.messages ?? []) as SessionMessage[], before: typeof data.before === 'string' ? data.before : undefined }
 }
 
 export async function pollSessionTranscript(session: Session, offset: number, expectUuid: string | undefined, signal: AbortSignal) {

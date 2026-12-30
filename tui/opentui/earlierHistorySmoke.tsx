@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { buildThreadedMessages } from '../../lib/threading'
 import { formatTranscriptCards } from '../format'
+import type { HistoryView } from '../../lib/earlierHistory'
 import type { Session, SessionMessage } from '../../lib/types'
 import { wantTuiEarlierHistory } from '../../lib/tui/reads'
 import { buildDisplayRows } from './transcriptDisplay'
@@ -25,6 +26,7 @@ const tail = [
   row('p', 'user', 'NEWEST PROMPT'), row('r', 'assistant', 'newest reply'),
 ]
 let loaded = false
+let view: HistoryView = { cursors: ['s'], from: 0, to: 0 }
 
 // An unfocused window reads pages, not the transcript, so the pages have to say it.
 const page = async (messages: SessionMessage[], provider: Session['provider'], count: number | 'all') => {
@@ -55,16 +57,17 @@ mock.module('./sessionDetailWorkerClient', () => ({ ...client,
   warmTranscriptAsync: async () => {},
 }))
 const threading = await import('./threadingWorkerClient')
-const asked: string[] = []
+const asked: string[] = [], directions: string[] = []
 let failing = true
 mock.module('./threadingWorkerClient', () => ({ ...threading,
-  loadTuiEarlierHistoryAsync: async (target: Session) => {
+  loadTuiEarlierHistoryAsync: async (target: Session, direction = 'earlier') => {
+    directions.push(direction)
     asked.push(target.sessionId)
     if (failing) throw new Error('store unreadable')
     await new Promise(resolve => setTimeout(resolve, 400))
-    wantTuiEarlierHistory(target, { back: 1, more: false })
+    wantTuiEarlierHistory(target, view)
     loaded = true
-    return { added: earlier.length, more: false }
+    return { added: earlier.length, view }
   },
 }))
 const metadata = await import('./metadataWorkerClient')
@@ -112,12 +115,29 @@ assert(frame().includes('Load earlier messages'), frame())
 failing = false
 await press()
 await settle(150)
-assert(frame().includes('Loading earlier messages…'), `nothing says it is loading:\n${frame()}`)
+assert(frame().includes('Loading…'), `nothing says it is loading:\n${frame()}`)
 await settle(1800)
 assert.equal(asked.length, 2, 'the click did not ask for the history')
 assert(frame().includes('OLDEST PROMPT'), `the earlier history did not appear:\n${frame()}`)
 assert(frame().includes('NEWEST PROMPT'), 'the newest prompt went away')
 assert(!setup.renderer.root.findDescendantById('earlier-history-strip'), 'the strip stayed after everything was loaded')
+
+// Far enough back, the parts nearest the end are put away; the same strip brings them back.
+view = { cursors: ['s', 'b', 'c', 'd'], from: 1, to: 3 }
+await act(async () => { setup.mockInput.pressKey('?') })
+await settle(300)
+for (const letter of 'Load earlier') await act(async () => { setup.mockInput.pressKey(letter) })
+await settle(300)
+await act(async () => { setup.mockInput.pressEnter() })
+await settle(1500)
+assert(frame().includes('↓ Load later (1 put away)'), `nothing says a later part was put away:\n${frame()}`)
+assert(!frame().includes('Load earlier messages'), 'the start of the conversation offered more')
+const forward = setup.renderer.root.findDescendantById('later-history-load')!
+view = { cursors: ['s', 'b', 'c', 'd'], from: 0, to: 2 }
+await act(async () => { await setup.mockMouse.click(forward.x + 3, forward.y) })
+await settle(1500)
+assert.equal(directions.at(-1), 'later')
+assert(frame().includes('Load earlier messages') && !frame().includes('Load later'), frame())
 if (process.env.SHOW) console.log(frame())
 await act(async () => { setup.renderer.destroy() })
 console.log('earlierHistorySmoke: OK')

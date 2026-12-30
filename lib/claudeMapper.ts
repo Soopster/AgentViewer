@@ -12,6 +12,7 @@ import { attachMcpResultSidecar, mcpResourceLinks } from './mcpArtifacts'
 import { recordRawFrame } from './rawFrames'
 import { claudeStartupFailureHint } from './claudeSdkFeatures'
 import { attachAskUserResultSidecar } from './askUserAnswers'
+import { isStoppedTurnResult } from './stoppedTurn'
 import { lostWritesText } from './claudeSystemNotices'
 
 function asObject(value: unknown): Record<string, unknown> {
@@ -453,6 +454,7 @@ export function normalizeClaudeStreamThreadedMessage(value: unknown): ThreadedMe
   const normalized = normalizeClaudeStreamMessage(value)
   if (!normalized || normalized.type !== 'system') return null
   const payload = normalized.message as SystemMessagePayload
+  if (isStoppedTurnResult(payload)) return null
 
   return {
     role: 'system',

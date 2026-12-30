@@ -94,6 +94,7 @@ export const COMMANDS: PaletteCommand[] = [
   { id: 'rename', label: 'Rename session', key: '⌃R', category: 'Session' },
   { id: 'cli', label: 'Copy CLI resume command', key: '', category: 'Session' },
   { id: 'earlier-history', label: 'Load earlier history (before compactions)', key: '', category: 'Transcript' },
+  { id: 'later-history', label: 'Load later history (put away while going back)', key: '', category: 'Transcript' },
   { id: 'transcript-pager', label: 'Open transcript in pager/editor', key: '⌃K v', category: 'Transcript' },
   // Feature plugins contribute their own entries (lib/plugins/catalog.ts).
   ...listPluginCommands('tui').map((command) => ({ id: command.id, label: command.label, key: command.tuiKeyLabel ?? '', category: command.category })),

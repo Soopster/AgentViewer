@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import type { HistoryDirection } from '../../../../lib/earlierHistory'
 import type { TranscriptDiffSource } from '../transcriptDiffState'
 import { type Cell, drawn, type ReadableCell } from '../../cell'
 import type { LiveSubagentSession } from '../../../../lib/subagentActivity'
@@ -241,7 +242,7 @@ export type RenderSplitPaneContext = {
   hasLiveText: boolean
   composerActivitySessionKey: string | null
   focusSplitPane: (paneIndex: number) => void
-  splitPaneActions: { close: (paneIndex: number) => void; promote: (session: Session) => void; loadEarlier: (session: Session) => Promise<void>; openLayout: () => void; fullscreen: () => void; sessionMenu: (session: Session, source: 'rail' | 'tab' | 'pane', point: MenuPoint, paneIndex?: number) => void; }
+  splitPaneActions: { close: (paneIndex: number) => void; promote: (session: Session) => void; loadEarlier: (session: Session, direction?: HistoryDirection) => Promise<void>; openLayout: () => void; fullscreen: () => void; sessionMenu: (session: Session, source: 'rail' | 'tab' | 'pane', point: MenuPoint, paneIndex?: number) => void; }
   stickyHeaders: boolean
   lightweightWindows: boolean
   noteTranscriptLinkPress: (event: MouseEvent) => void

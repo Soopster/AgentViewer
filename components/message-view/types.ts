@@ -1,4 +1,5 @@
 'use client'
+import type { EarlierHistoryControl } from '@/lib/earlierHistory'
 import type { LiveRowSource } from './liveContent'
 import type { SessionDeleteCallback } from '@/components/session-catalog/actions'
 import type { ProtocolAgent } from '../../lib/agentProtocol'
@@ -14,7 +15,7 @@ export type Props = {
   loading: boolean
   transcriptError?: string
   onRetryTranscript?: () => void
-  earlierHistory?: { load: () => void; loading: boolean; error?: string }
+  earlierHistory?: EarlierHistoryControl
   session: Session | null
   targetMessageId?: string | null
   targetMessageRequestId?: number

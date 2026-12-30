@@ -157,9 +157,16 @@ offsets count from the compaction. A resync replaces the web's transcript with a
 The TUI has the same through a strip above a compacted transcript ("↑ Load earlier messages", `EarlierHistoryStrip.tsx`) and the palette
 ("Load earlier history"), both running `app/actions/earlierHistory.ts` (`tui/opentui/earlierHistorySmoke.tsx`). It is opt-in on purpose.
 An unfocused window reads pages rather than the transcript, so `PageRange.earlierHidden` tells it to draw the strip.
-`loadTuiEarlierHistoryAsync` tells the worker and the main isolate (`wantTuiEarlierHistory` in `lib/tui/reads.ts`),
-which then put the history in front of the tail for that session, read once per compaction. The command must
+It is a **sliding view** (`HistoryView` in `lib/earlierHistory.ts`, shared by both apps): each step reads one stretch between two compactions, named by the summary that
+follows it (`before`), and only `STRETCHES_SHOWN` are held. The parts nearest the end are put away, a `history_gap` row stands for them, and "Load later" brings them back.
+Reading everything from there to now took the web's responses from 0.9 to 4.6MB and the tab from 250 to 490MB in eight steps. Three things to keep:
+- **Pictures are kept for their route** (`lib/web/transcriptImages.ts`, 24MB, a minute), the newest part's too. Each is asked for by address as its row shows, and finding one again is a pass over the whole file: 69 passes in one walk.
+- **The reader's place**: `heldTimelineScrollAnchor` (web) and `readerCardsMoved` (terminal, whose mounted window is held by position) keep the row at the top edge. When that row is the gap, what took its place goes there.
+- Do not measure a tab through Playwright: its recording of responses stays in the tab's memory and reads as a leak (565MB against 210). Drive it over plain CDP without `Network.enable`.
+The command must
 `loader.invalidate` before it refreshes, or the cached detail is shown again and nothing changes.
+
+**A diff's cache key comes from its patch** (`lib/patchFiles.ts`). Constant prefixes (`web-diff`) let one edit's card be drawn with another's highlighted lines (`markRow: an empty row has no text to mark`). `scripts/patchFilesSmoke.ts`.
 
 **A page asked for in the server's first moments is sent round again.** Next opens its port before `instrumentation.ts` has installed the peer guard, so the first
 request carries no mark and was refused with 403 (5 of 8 starts, asking at once as the desktop app does). `proxy.ts` answers an unmarked page GET with a redirect to itself; an unmarked API call is still refused.

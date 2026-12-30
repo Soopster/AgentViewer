@@ -157,6 +157,15 @@ function withClaudeRuntimeSuffix(text: string, payload: SystemMessagePayload): s
   return suffix ? `${text} · ${suffix}` : text
 }
 
+function informationalLines(payload: SystemMessagePayload, cut: boolean): TuiTranscriptCardLine[] {
+  const text = typeof payload.content === 'string' && payload.content.trim()
+    ? payload.content.replace(/\s+/g, ' ').trim()
+    : 'informational'
+  const stopped = payload.prevent_continuation === true ? ' · stopped' : ''
+  const kind = payload.level === 'warning' ? 'result_error' : payload.level === 'suggestion' ? 'result_ok' : 'system'
+  return [line(`${cut ? truncateLine(text) : text}${stopped}`, kind)]
+}
+
 function claudeRuntimeDetailCardLines(payload: SystemMessagePayload): TuiTranscriptCardLine[] {
   return formatClaudeRuntimeDetailLines(payload).map((entry) => {
     if (!entry.trim()) return line('', 'dim')
@@ -708,15 +717,8 @@ function formatBlockContent(block: ThreadedBlock, activeForms?: TaskActiveForms,
         const trigger = typeof block.payload.trigger === 'string' ? block.payload.trigger.replace(/_/g, ' ') : ''
         return [line(`conversation reset${trigger ? ` (${trigger})` : ''}${next ? ` → ${next.slice(0, 8)}` : ''}`, 'system')]
       }
-      if (block.subtype === 'informational') {
-        const text = typeof block.payload.content === 'string' && block.payload.content.trim()
-          ? block.payload.content.replace(/\s+/g, ' ').trim()
-          : 'informational'
-        const stopped = block.payload.prevent_continuation === true ? ' · stopped' : ''
-        const kind = block.payload.level === 'warning' ? 'result_error'
-          : block.payload.level === 'suggestion' ? 'result_ok'
-          : 'system'
-        return [line(`${truncateLine(text)}${stopped}`, kind)]
+      if (block.subtype === 'informational' || block.subtype === 'history_gap') {
+        return informationalLines(block.payload, true)
       }
       if (block.subtype === 'session_writes_lost') return [line(truncateLine(lostWritesText(block.payload)), 'result_error')]
       if (block.subtype === 'compact_boundary') return [line(withClaudeRuntimeSuffix(compactionText(block.payload), block.payload), 'system')]
@@ -1705,6 +1707,7 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
           ...(explanation ? [line(`  ${truncateLine(explanation)}`, 'dim')] : []),
         ]
       }
+      if (block.subtype === 'informational' || block.subtype === 'history_gap') return informationalLines(block.payload, false)
       if (block.subtype === 'session_writes_lost') return [line(lostWritesText(block.payload), 'result_error')]
       if (block.subtype === 'compact_boundary') {
         return [line(compactionText(block.payload), 'system'), ...claudeRuntimeDetailCardLines(block.payload)]

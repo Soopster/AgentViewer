@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { EditProvider, FileDiff, MultiFileDiff } from '@pierre/diffs/react'
 import { Editor, type EditorFactory } from '@pierre/diffs/edit'
-import { UnresolvedFile as UnresolvedFileClass, parsePatchFiles, type DiffLineAnnotation, type FileDiffContentsLoader, type FileDiffMetadata, type FileDiffOptions, type SelectedLineRange } from '@pierre/diffs'
+import { UnresolvedFile as UnresolvedFileClass, type DiffLineAnnotation, type FileDiffContentsLoader, type FileDiffMetadata, type FileDiffOptions, type SelectedLineRange } from '@pierre/diffs'
+import { patchFiles } from '@/lib/patchFiles'
 import { createFileTreeIconResolver, getBuiltInSpriteSheet, prepareFileTreeInput } from '@pierre/trees'
 import { DiffWorkerPool } from '@/components/DiffWorkerPool'
 import { EDITABLE_DIFF_HIGHLIGHTER_OPTIONS } from '@/components/pierreDiffWorker'
@@ -391,7 +392,7 @@ function ReviewRevealMarker({ token, onReveal }: { token: string; onReveal?: (to
 function parsePatchDiffFiles(patch: string): FileDiffMetadata[] {
   if (!patch.trim()) return []
   try {
-    const files = parsePatchFiles(patch, { cacheKeyPrefix: 'web-diff' }).flatMap((entry) => entry.files)
+    const files = patchFiles(patch)
     if (files.length <= 1) return files
 
     const prepared = prepareFileTreeInput(files.map((file) => displayPath(file)), {

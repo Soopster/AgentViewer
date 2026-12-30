@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from 'react'
 
+import { HISTORY_GAP } from '@/lib/earlierHistory'
+import { HistoryGap } from '../message-view/HistoryGap'
 import { McpArtifactLinks } from '../McpArtifacts'
 import { mcpResourceLinks } from '@/lib/mcpArtifacts'
 
@@ -18,6 +20,7 @@ const TONE_BORDER = { info: 'var(--border-2)', success: 'var(--green, #3fb950)',
 export function ClaudeSystemCard({ block }: { block: ClaudeSystemBlock }) {
   const card = (block.payload as { pluginCard?: PluginToolCard }).pluginCard
   const [native, setNative] = useState(false)
+  if (block.subtype === HISTORY_GAP) return <HistoryGap text={String((block.payload as { content?: unknown }).content ?? '')} />
   if (!card) return <ClaudeSystemCardBody block={block} />
   return (
     <div data-plugin-system-card={card.pluginId}>

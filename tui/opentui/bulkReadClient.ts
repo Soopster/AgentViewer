@@ -24,9 +24,16 @@ function command(): string[] {
   return [process.execPath, 'run', fileURLToPath(new URL('./bulkReadProcess.ts', import.meta.url))]
 }
 
+/**
+ * The app's engine settings keep a process that lives for hours small, by collecting for every few MB. A pass over a
+ * long transcript makes hundreds of MB of garbage, and spent three quarters of its time on that: 1.1s for one of
+ * 276MB. Letting the heap double first takes 0.4s and 40MB instead of 35, in a process that then ends.
+ */
+const PASS_ENV = { BUN_JSC_miniVMHeapGrowthFactor: '2', BUN_JSC_numberOfGCMarkers: '4' }
+
 const queue = createBulkReadQueue<HelperJob>(({ reply, exit }) => {
   const child = runtime!.spawn(command(), {
-    env: { ...process.env, [BULK_READ_HELPER]: '1' }, stdin: 'ignore', stdout: 'ignore', stderr: 'ignore', serialization: 'advanced',
+    env: { ...process.env, ...PASS_ENV, [BULK_READ_HELPER]: '1' }, stdin: 'ignore', stdout: 'ignore', stderr: 'ignore', serialization: 'advanced',
     ipc: reply, onExit: exit,
   })
   child.unref()

@@ -437,32 +437,32 @@ function projectTranscriptCards(cards: TuiTranscriptCard[], spec: ViewSpec): Tui
       return { ...card, lines, expandedLines: lines, compactSummary: text, markdownContent: undefined }
     }) : shown
   const merged = mergeSubagentCards(imported)
-  // Agents view drops the empty assistant shells a tool-only message leaves
-  // behind (a header and a "No visible content" row each) before grouping, so
-  // the tool calls either side of one merge into a single group.
+  // The empty assistant shells a tool-only message leaves behind (a header and a "No visible content" row each), and
+  // Claude's thoughts without text, a quarter of a long transcript's cards. They go before grouping, so the tool calls
+  // either side of one merge into a single group.
+  const visible = merged.filter(card => !isStreamGhostCard(card))
   if (spec.flow === 'stream' && spec.commandDigest) {
-    return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => compactActivityKind(card) !== null)
+    return groupToolCards(visible, card => compactActivityKind(card) !== null)
   }
   if (spec.flow === 'stream' && spec.toolRows === 'command-previews') {
-    return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => commandExplorations(card).length > 0)
+    return groupToolCards(visible, card => commandExplorations(card).length > 0)
   }
   if (spec.groupActivity || (spec.flow === 'stream' && spec.toolRows === 'compact-counts')) {
-    if (!spec.groupActivity) return merged.filter(card => !isStreamGhostCard(card))
-    return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => compactActivityKind(card, spec.toolRows === 'compact-counts', spec.foldSteps) !== null)
+    if (!spec.groupActivity) return visible
+    return groupToolCards(visible, card => compactActivityKind(card, spec.toolRows === 'compact-counts', spec.foldSteps) !== null)
   }
   if (spec.flow === 'stream' && spec.toolRows === 'tree-previews') {
-    return groupToolCards(merged.filter(card => !isStreamGhostCard(card)), card => card.category === 'technical' && !isThinkingOnlyCard(card))
+    return groupToolCards(visible, card => card.category === 'technical' && !isThinkingOnlyCard(card))
   }
-  if (spec.toolGrouping === 'agents') return groupAgentsToolCards(merged.filter(card => !isStreamGhostCard(card)))
-  // Ghosts go first: an empty assistant shell between two tool calls would
-  // otherwise split them into two groups.
+  if (spec.toolGrouping === 'agents') return groupAgentsToolCards(visible)
   if (spec.toolGrouping === 'stream') {
-    const visible = merged.filter(card => !isStreamGhostCard(card))
     return spec.toolRows === 'activity-log'
       ? groupToolCards(visible, canSummarizeActivity)
       : groupStreamToolCards(visible)
   }
-  return merged
+  // Cards also show what a stream row has no room for.
+  return merged.filter(card => !isStreamGhostCard(card) || hasCardImages(card) || card.pending || card.asyncQuestions?.length
+    || (spec.thinking === 'duration' && isThinkingOnlyCard(card)))
 }
 
 function hasActivityLogHeader(card: TuiTranscriptCard): boolean {

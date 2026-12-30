@@ -15,14 +15,14 @@ registerHostCommand(['turn-outline'], (ctx) => {
     if (!openSelectedWindowOutline()) ctx.setError('No transcript window to outline')
 })
 
-registerHostCommand(['earlier-history'], (ctx, _id, locals) => {
+registerHostCommand(['earlier-history', 'later-history'], (ctx, id, locals) => {
     const { closeCommandPalette, loader, refreshSelectedSessionDetail, selectedSession, sessionDetailMtimeRef, showNotice } = ctx
     const session = locals.focusedSession ?? selectedSession
     closeCommandPalette()
     if (!session || session.isPending) { showNotice('info', 'Select a session first'); return }
     if ((session.provider ?? 'claude') !== 'claude') { showNotice('info', 'Only Claude sessions drop earlier history when they compact'); return }
-    showNotice('info', 'Loading earlier history…')
-    void loadEarlierHistory({ loader, refreshSelectedSessionDetail, selectedSession, sessionDetailMtimeRef, showNotice }, session)
+    showNotice('info', 'Loading history…')
+    void loadEarlierHistory({ loader, refreshSelectedSessionDetail, selectedSession, sessionDetailMtimeRef, showNotice }, session, id === 'later-history' ? 'later' : 'earlier')
 })
 
 registerHostCommand(['transcript-pager'], (ctx, id, locals) => {

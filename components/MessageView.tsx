@@ -141,6 +141,7 @@ import { WEB_TOOLBAR_PLUGIN_COMMANDS, DiffReviewMode, compactNativeSelectClassNa
 import { webSchedules } from './shell/schedulesService'
 import { ComposerShell } from './message-view/ComposerShell'
 import { CollapsedComposerBar } from './message-view/CollapsedComposerBar'
+import { HistoryContext } from './message-view/HistoryGap'
 import { TimelineBody } from './message-view/TimelineBody'
 import { TranscriptFilterToggle } from './message-view/TranscriptFilterToggle'
 import { SessionPrBar } from './github/SessionPrBar'
@@ -1777,7 +1778,7 @@ function MessageViewInner({
     }
     const top = scrollTopBeforeClamp(node, scrollTopAtRender)
     const anchor = heldTimelineScrollAnchor(before, rowLayout, { top, height: node.clientHeight },
-      (row, index) => row.message !== renderedTimelineRows[index]?.message)
+      (row, index) => row.message !== renderedTimelineRows[index]?.message, index => renderedTimelineRows[index]!.key)
     if (!anchor) return
     // The row across the top edge is measured after this, and then moves what is above it.
     resizingAboveRef.current = anchor.offset < 0 ? { key: renderedTimelineRows[anchor.index - 1]?.key, until: performance.now() + 1000 } : null
@@ -2239,6 +2240,7 @@ function MessageViewInner({
       )}
 
       {/* ── Timeline feed + optional right-rail task panel ── */}
+      <HistoryContext.Provider value={earlierHistory}>
       <TimelineBody
         filtersOpen={filtersOpen}
         setFiltersOpen={setFiltersOpen}
@@ -2303,6 +2305,7 @@ function MessageViewInner({
         scrollTimelineToBottom={scrollTimelineToBottom}
         readerAccessories={<ReaderPluginHost key={readerOwner} binding={readerPlugins} sessionKey={readerOwner} services={sessionPluginServices} visible={!maximized} />}
       />
+      </HistoryContext.Provider>
 
       {!maximized && !isProject && session && (
         <SessionPrBar

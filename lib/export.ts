@@ -1,7 +1,8 @@
 import type { PluginBlock } from './blockRegistry'
 import { registerExportBlock, registerExportToolCard, resolveExportBlock, resolveExportToolCard } from './exportRegistry'
 import { marked, Renderer } from 'marked'
-import { parseDiffFromFile, parsePatchFiles, type FileDiffMetadata } from '@pierre/diffs'
+import { parseDiffFromFile, type FileDiffMetadata } from '@pierre/diffs'
+import { patchFiles } from './patchFiles'
 import type { Session, SessionMessage, ToolResultBlock, ImageBlock } from './types'
 import { buildThreadedMessages } from './threading'
 import { getAssistantLabel } from './provider'
@@ -98,7 +99,7 @@ function renderDiffView(oldStr: string, newStr: string): string {
 
 function renderPatchDiffView(patch: string): string {
   try {
-    const files = parsePatchFiles(patch, { cacheKeyPrefix: 'export' }).flatMap((entry) => entry.files)
+    const files = patchFiles(patch)
     if (files.length > 0) return files.map(renderFileDiffMetadata).join('')
   } catch {
     // Fall through to escaped plain text for malformed or non-unified snippets.

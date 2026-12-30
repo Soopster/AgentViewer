@@ -1,3 +1,4 @@
+import { hasReasoningContent } from '@/lib/reasoningDisplay'
 import type { SessionMessage } from '../../../lib/types'
 import { useWebViewStyle } from '../webViewStyle'
 import { transcriptContentKind } from '../../../lib/transcriptVisibility'
@@ -67,10 +68,13 @@ export function useTimelineRowsGroup(ctx: UseTimelineRowsGroupContext) {
         streamMessageHasContent(row.message) || (thinking === 'duration' && row.message.blocks.some(block => block.type === 'thinking')) || (noticeMarkers && transcriptContentKind(row.message) === 'notification'))
       return timingBeforeReply ? decorateStreamTurnLandmarks(visible, !showLiveTimelineOverlay, true) : visible
     }
+    // Claude sends some thoughts without their text, a quarter of a long transcript's rows. Only a view of how long it thought has something to say about one.
+    const written = thinking === 'duration' ? transcriptTimelineRows : transcriptTimelineRows.filter(row =>
+      !row.message.blocks.length || row.message.blocks.some(block => block.type !== 'thinking' || hasReasoningContent(block)))
     if ((ctx.groupActivity || toolGrouping === 'stream') && !targetMessageId && !bookmarksOnly && !normalizedTranscriptSearch && !transcriptFilters.length) {
-      return groupAgentsToolRows(transcriptTimelineRows, ctx.groupActivity ? foldSteps ? 'steps' : 'successfulOnly' : 'agents')
+      return groupAgentsToolRows(written, ctx.groupActivity ? foldSteps ? 'steps' : 'successfulOnly' : 'agents')
     }
-    return transcriptTimelineRows
+    return written
   }, [foldSteps, thinking, toolGrouping, toolRows, noticeMarkers, commandDigest, timingBeforeReply, showLiveTimelineOverlay, transcriptTimelineRows, viewMode, ctx.groupActivity, targetMessageId, bookmarksOnly, normalizedTranscriptSearch, transcriptFilters.length])
   const hasTranscriptFocus = transcriptFilters.length > 0 || transcriptSearch.trim().length > 0 || bookmarksOnly
   const visualizerRows = useMemo<MessageVisualizerRow[]>(

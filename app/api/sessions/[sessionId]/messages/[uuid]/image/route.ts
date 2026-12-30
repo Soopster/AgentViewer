@@ -2,7 +2,17 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isAgentProvider } from '@/lib/provider'
 import { withProviderRequest } from '@/lib/providerRequest'
 import { listViewEarlierMessages, listViewSessionMessages } from '@/lib/sessionBackend'
-import { imageKey, messageImages } from '@/lib/web/wireMessages'
+import { transcriptImage } from '@/lib/web/transcriptImages'
+
+const notFound = () => NextResponse.json({ error: 'Image not found' }, { status: 404 })
+const imageResponse = (bytes: Buffer<ArrayBuffer>, mediaType: string) => new Response(bytes, {
+  headers: {
+    'Content-Type': mediaType,
+    // The address names the bytes, so they never change under it.
+    'Cache-Control': 'private, max-age=31536000, immutable',
+    'X-Content-Type-Options': 'nosniff',
+  },
+})
 
 /** One image of one message, which the transcript names instead of carrying. */
 export async function GET(
@@ -16,30 +26,14 @@ export async function GET(
   const key = searchParams.get('v')
 
   try {
-    const messages = await withProviderRequest(request, provider, undefined, async () => {
-      const current = await listViewSessionMessages(sessionId, { limit: 100_000, offset: 0 }, provider)
-      if (current.some(message => message.uuid === uuid)) return current
-      // One from before a compaction, usually not long before.
-      for (let back = 1; ; back *= 4) {
-        const { messages, more } = await listViewEarlierMessages(sessionId, back, provider)
-        if (!more || messages.some(message => message.uuid === uuid)) return messages
-      }
-    })
-    for (const message of messages) {
-      if (message.uuid !== uuid) continue
-      const image = messageImages((message.message as { content?: unknown } | undefined)?.content)
-        .find(candidate => imageKey(candidate.data) === key)
-      if (!image) continue
-      return new Response(Buffer.from(image.data, 'base64'), {
-        headers: {
-          'Content-Type': image.mediaType,
-          // The address names the bytes, so they never change under it.
-          'Cache-Control': 'private, max-age=31536000, immutable',
-          'X-Content-Type-Options': 'nosniff',
-        },
-      })
-    }
-    return NextResponse.json({ error: 'Image not found' }, { status: 404 })
+    // One from before a compaction names the stretch it is in, as the read that sent it did.
+    const before = searchParams.get('before')
+    if (!key) return notFound()
+    const image = await withProviderRequest(request, provider, undefined, () =>
+      transcriptImage(sessionId, uuid, key, before, async () => before
+        ? (await listViewEarlierMessages(sessionId, before, provider)).messages
+        : listViewSessionMessages(sessionId, { limit: 100_000, offset: 0 }, provider)))
+    return image ? imageResponse(image.bytes, image.mediaType) : notFound()
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 })
   }

@@ -18,7 +18,7 @@
 
 import type { LiveSubagent } from '../subagentActivity'
 import type { SessionMessageWindow } from '../adapters/types'
-import { compactionSummary, withEarlierHistory, type EarlierHistory } from '../earlierHistory'
+import { compactionSummary, followCompaction, hasEarlier, learnHistory, moveHistory, withHistory, type EarlierHistory, type HistoryDirection, type HistoryView } from '../earlierHistory'
 import {
   getClaudeSubagentSummaries,
   listViewEarlierMessages,
@@ -91,16 +91,17 @@ export function noteTuiSessionInstance(session: Pick<Session, 'sessionId' | 'pro
 // Sessions whose transcript is shown with what compaction replaced. Each isolate
 // that reads a transcript asks for it separately, so the main isolate's
 // reconcile against persisted rows counts the same messages the reader shows.
-// `back`: how many compactions before the newest one. `more`: whether an older one was left out, once that is known.
-export type EarlierWanted = { back: number; more?: boolean }
-const earlierHistoryWanted = new Map<string, EarlierWanted>()
-const earlierHistoryRead = new Map<string, EarlierHistory & { summary: string; back: number }>()
-const EARLIER_HISTORY_KEPT = 4
+const earlierHistoryWanted = new Map<string, HistoryView>()
+/** What was read of each session, by cursor: only the stretches its view shows. */
+const earlierHistoryRead = new Map<string, Map<string, EarlierHistory>>()
+const EARLIER_HISTORY_KEPT = 2
+/** The newest stretch of the session last gone back through: a step does not change it, and in a long file it takes longest to read. */
+let newestStretch: { key: string; revision: string; window: SessionMessageWindow } | undefined
 const earlierKey = (session: Pick<Session, 'sessionId' | 'provider' | 'providerInstanceId'>) =>
   `${session.provider ?? 'claude'}:${session.providerInstanceId ?? ''}:${session.sessionId}`
 
-export const wantedTuiEarlierHistory = (session: Session): EarlierWanted | undefined => earlierHistoryWanted.get(earlierKey(session))
-export function wantTuiEarlierHistory(session: Session, wanted: EarlierWanted | undefined): void {
+export const wantedTuiEarlierHistory = (session: Session): HistoryView | undefined => earlierHistoryWanted.get(earlierKey(session))
+export function wantTuiEarlierHistory(session: Session, wanted: HistoryView | undefined): void {
   if (wanted) earlierHistoryWanted.set(earlierKey(session), wanted)
   else { earlierHistoryWanted.delete(earlierKey(session)); earlierHistoryRead.delete(earlierKey(session)) }
 }
@@ -109,38 +110,69 @@ export function wantTuiEarlierHistory(session: Session, wanted: EarlierWanted | 
 export function hasUnloadedEarlierHistory(session: Session, compacted: () => boolean): boolean {
   if ((session.provider ?? 'claude') !== 'claude') return false
   const wanted = wantedTuiEarlierHistory(session)
-  return wanted ? wanted.more === true : compacted()
+  return wanted ? hasEarlier(wanted) : compacted()
 }
 
-async function readEarlierMessages(session: Session, back: number): Promise<EarlierHistory> {
+async function readEarlierMessages(session: Session, before: string): Promise<EarlierHistory> {
   if (isRemoteAttached()) {
-    const target = new URLSearchParams({ back: String(back) })
+    const target = new URLSearchParams({ before })
     if (session.provider) target.set('provider', session.provider)
     if (session.providerInstanceId) target.set('providerInstanceId', session.providerInstanceId)
     return remoteJson<EarlierHistory>(encodeSessionPath(session.sessionId, `/messages/earlier?${target}`))
   }
   noteTuiSessionInstance(session)
-  return listViewEarlierMessages(session.sessionId, back, session.provider)
+  return listViewEarlierMessages(session.sessionId, before, session.provider)
 }
 
-/** The tail with everything before the newest compaction put in front of it. */
-async function withTuiEarlierHistory(session: Session, tail: SessionMessage[]): Promise<{ messages: SessionMessage[]; earlierCount: number }> {
+/** Reads what `view` shows and is not held, and holds nothing else. What came before a compaction does not change. */
+async function readHistoryView(session: Session, view: HistoryView): Promise<{ view: HistoryView; parts: Map<string, EarlierHistory> }> {
   const key = earlierKey(session)
-  const summary = compactionSummary(tail)?.uuid
-  const wanted = earlierHistoryWanted.get(key)
-  if (!summary || !wanted) return { messages: tail, earlierCount: 0 }
-  // What came before a compaction does not change, so it is read once per
-  // compaction; the poll that follows only re-reads the tail.
-  let read = earlierHistoryRead.get(key)
-  if (read?.summary !== summary || read.back !== wanted.back) {
-    read = { summary, back: wanted.back, ...await readEarlierMessages(session, wanted.back) }
-    earlierHistoryRead.delete(key)
-    earlierHistoryRead.set(key, read)
-    while (earlierHistoryRead.size > EARLIER_HISTORY_KEPT) earlierHistoryRead.delete(earlierHistoryRead.keys().next().value!)
+  const held = earlierHistoryRead.get(key)
+  const parts = new Map<string, EarlierHistory>()
+  for (let index = view.from; index <= view.to; index++) {
+    const cursor = view.cursors[index]!
+    const part = held?.get(cursor) ?? await readEarlierMessages(session, cursor)
+    parts.set(cursor, part)
+    view = learnHistory(view, index, part.before)
   }
-  wanted.more = read.more === true
-  const messages = withEarlierHistory(read.messages, tail)
-  return { messages, earlierCount: messages.length - tail.length }
+  earlierHistoryRead.delete(key)
+  earlierHistoryRead.set(key, parts)
+  while (earlierHistoryRead.size > EARLIER_HISTORY_KEPT) earlierHistoryRead.delete(earlierHistoryRead.keys().next().value!)
+  return { view, parts }
+}
+
+/** Moves what is shown of a session one stretch. Answers the view it left, or undefined where there is nothing that way. */
+export async function moveTuiHistory(session: Session, direction: HistoryDirection): Promise<{ view: HistoryView; earlierCount: number } | undefined> {
+  const shown = wantedTuiEarlierHistory(session)
+  const summary = shown?.cursors[0] ?? compactionSummary(isRemoteAttached()
+    ? (await readTuiSessionDetailSource(session)).rawMessages : (await readNewestStretch(session)).messages)?.uuid
+  const next = summary && moveHistory(shown, summary, direction)
+  if (!next) return undefined
+  const { view, parts } = await readHistoryView(session, next)
+  wantTuiEarlierHistory(session, view)
+  return { view, earlierCount: [...parts.values()].reduce((count, part) => count + part.messages.length, 0) }
+}
+
+async function readNewestStretch(session: Session): Promise<SessionMessageWindow> {
+  noteTuiSessionInstance(session)
+  const key = earlierKey(session)
+  // Asked before the read: a turn that writes in between makes the next read look again.
+  const revision = await readViewTranscriptRevision(session.sessionId, session.provider ?? 'claude', session.providerInstanceId).catch(() => null)
+  if (revision && newestStretch?.key === key && newestStretch.revision === revision) return newestStretch.window
+  const window = await listViewSessionMessageWindow(session.sessionId, { limit: Number.MAX_SAFE_INTEGER, offset: 0 }, session.provider, session.providerInstanceId)
+  newestStretch = revision && !window.provisional ? { key, revision, window } : undefined
+  return window
+}
+
+/** The tail with the stretches this session shows put in front of it. */
+async function withTuiEarlierHistory(session: Session, tail: SessionMessage[]): Promise<SessionMessage[]> {
+  const summary = compactionSummary(tail)?.uuid
+  const wanted = wantedTuiEarlierHistory(session)
+  if (!summary || !wanted) return tail
+  const { view, parts } = await readHistoryView(session, followCompaction(wanted, summary))
+  // A move made meanwhile has the last word.
+  if (wantedTuiEarlierHistory(session) === wanted) earlierHistoryWanted.set(earlierKey(session), view)
+  return withHistory(view, cursor => parts.get(cursor)?.messages, tail)
 }
 
 // Held alongside a delivery token, never alongside another copy of the messages.
@@ -230,7 +262,6 @@ type DetailSource = {
   rawMessages: SessionMessage[]
   externalWriter?: boolean
   provisional?: boolean
-  earlierCount?: number
 }
 /**
  * Claude reports no model for a session, but its transcript names the model behind every reply.
@@ -274,14 +305,14 @@ export async function readTuiSessionDetailSource(session: Session, mode?: number
     ])
     if (!windowResult) return { info: withTranscriptModel(infoResult.info, poll?.raw), rawMessages: null, externalWriter: poll?.validation?.externalWriter }
     const { window, validation } = windowResult
-    const { messages, earlierCount } = await withTuiEarlierHistory(session, window.messages)
-    return { info: withTranscriptModel(infoResult.info, messages), rawMessages: messages, externalWriter: window.externalWriter, earlierCount,
+    const messages = await withTuiEarlierHistory(session, window.messages)
+    return { info: withTranscriptModel(infoResult.info, messages), rawMessages: messages, externalWriter: window.externalWriter,
       validation: earlierHistoryWanted.has(earlierKey(session)) ? undefined : validation }
   }
   noteTuiSessionInstance(session)
   const [info, window] = await Promise.all([
     readViewSessionInfo(session.sessionId, session.provider, session.providerInstanceId),
-    listViewSessionMessageWindow(
+    !tailLimit && wantedTuiEarlierHistory(session) ? readNewestStretch(session) : listViewSessionMessageWindow(
       session.sessionId,
       // The local adapter already reads all messages. Take one consistent
       // snapshot instead of re-reading the provider for every page.
@@ -290,13 +321,12 @@ export async function readTuiSessionDetailSource(session: Session, mode?: number
     ),
   ])
 
-  const { messages, earlierCount } = await withTuiEarlierHistory(session, window.messages)
+  const messages = await withTuiEarlierHistory(session, window.messages)
   return {
     info: withTranscriptModel(info, messages),
     rawMessages: messages,
     externalWriter: window.externalWriter,
     provisional: window.provisional,
-    earlierCount,
   }
 }
 

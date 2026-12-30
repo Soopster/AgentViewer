@@ -13,6 +13,7 @@ import { RowHeightIndex } from '../rowHeightIndex'
 import { stepReaderWindow, type ReaderWindow, type ReaderWindowStore } from '../readerWindowStore'
 import { useRenderer } from '@opentui/react'
 import { type TuiTranscriptCard } from '../../format'
+import { firstCardIndex } from './transcriptIndex'
 import { type TuiTranscriptView } from '../../theme'
 import { useWindowVisible } from '../windowActivity'
 import { TranscriptViewportContext, TranscriptBlockRestoreContext, type TranscriptBlockRestore } from '../VirtualTranscriptRows'
@@ -136,6 +137,39 @@ export type ReaderWindowSlidingOptions = {
   onRead?: () => void
   /** The cursor the window last recentered for. A restore sets it, so the restored cursor is not a move. */
   recenterKeyRef?: React.MutableRefObject<string | null>
+}
+
+/**
+ * Where to scroll to show a card, by scrollChildIntoView's rule against the last layout. That call itself is held until
+ * the next layout and applied there, on top of the correction for rows added above in the same pass.
+ */
+export function cardRevealTop(sb: ScrollBoxRenderable, cardKey: string): number | null {
+  const el = findReaderCard(sb.content, `card:${cardKey}`)
+  const offset = el ? readerLayoutOffset(el, sb.content) : null
+  const height = el && readReaderLayout(el)?.height
+  if (offset === null || !height) return null
+  const { scrollTop } = sb
+  const rows = sb.viewport.height
+  const startsAbove = offset < scrollTop
+  if (startsAbove === offset + height > scrollTop + rows) return scrollTop
+  return startsAbove === height < rows ? offset : offset + height - rows
+}
+
+/** How many places the cards on screen moved when the transcript was replaced: the first of them that is still in it says. */
+function readerCardsMoved(sb: ScrollBoxRenderable | null, start: number, cards: TuiTranscriptCard[]): number {
+  if (!sb) return 0
+  const contentY = sb.content.y
+  let index = start - 1
+  for (const row of sb.content.getChildren() as Renderable[]) {
+    const key = readerRowKey(row)
+    if (!key) continue
+    index++
+    if (row.y - contentY + row.height <= sb.scrollTop) continue
+    if (cards[index]?.key === key) return 0
+    const now = firstCardIndex(cards, key)
+    if (now >= 0) return now - index
+  }
+  return 0
 }
 
 // The mounted card window of one transcript window: it follows the tail,
@@ -283,19 +317,9 @@ export function useReaderWindowSliding({
         if (offset === null) return
         nextTop = scrollTop + offset - fixup.prevOffset
       } else {
-        const el = findReaderCard(content, `card:${fixup.cardKey}`)
-        const offset = el ? readerLayoutOffset(el, content) : null
-        if (!el || offset === null) return
-        // scrollChildIntoView's rule, against the layout Yoga just produced.
-        const layout = readReaderLayout(el)
-        if (!layout) return
-        const height = layout.height
-        const viewportRows = sb.viewport.height
-        const startsAbove = offset < scrollTop
-        const endsBelow = offset + height > scrollTop + viewportRows
-        if (startsAbove !== endsBelow) {
-          nextTop = startsAbove === height < viewportRows ? offset : offset + height - viewportRows
-        }
+        const revealed = cardRevealTop(sb, fixup.cardKey)
+        if (revealed === null) return
+        nextTop = revealed
       }
       // Native scrollbars derive their extent from the current layout.
       sb.scrollTo(Math.max(0, nextTop))
@@ -351,7 +375,17 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
     [turnRunning, viewSpec.toolRows, visibleTranscriptCards],
   )
   const { windowStore } = inputs
-  const readerWindowStart = useSyncExternalStore(windowStore.subscribe, windowStore.get, windowStore.get)
+  const storedWindowStart = useSyncExternalStore(windowStore.subscribe, windowStore.get, windowStore.get)
+  // What the last commit mounted, and for which session. Read during render to
+  // decide how far this commit may move: it only changes at a commit, so a
+  // render repeated without one derives the same window.
+  const committedWindowRef = useRef<{ sessionKey: string | null; window: ReaderWindow; cards: TuiTranscriptCard[] } | null>(null)
+  // The window is held by position, and loading or putting away earlier history moves every position in it.
+  const committed = committedWindowRef.current
+  const moved = committed && committed.sessionKey === sessionKey && committed.cards !== visibleTranscriptCards && !followTail
+    ? readerCardsMoved(transcriptScrollRef.current, committed.window.start, visibleTranscriptCards) : 0
+  const committedWindow = moved ? { ...committed!, window: { start: Math.max(0, committed!.window.start + moved), end: Math.max(0, committed!.window.end + moved) } } : committed
+  const readerWindowStart = moved && storedWindowStart !== null ? Math.max(0, storedWindowStart + moved) : storedWindowStart
   // Six viewport heights give wheel flings room to advance before a slide.
   // Source estimates are cheap; native layout refines only the mounted rows.
   // A card-count cap still protects pathological runs of one-line cards.
@@ -415,11 +449,6 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   const { targetWindow, waitingForPage } = residentWindow(
     rowIndex, READER_CARD_WINDOW, rowBudget, followTail, readerWindowStart, resident,
   )
-  // What the last commit mounted, and for which session. Read during render to
-  // decide how far this commit may move: it only changes at a commit, so a
-  // render repeated without one derives the same window.
-  const committedWindowRef = useRef<{ sessionKey: string | null; window: ReaderWindow } | null>(null)
-  const committedWindow = committedWindowRef.current
   const windowFocus = followTail ? totalTranscriptCards - 1 : cursorIndex >= 0 ? cursorIndex : targetWindow.start + (READER_CARD_WINDOW >> 1)
   // Another session's cards (a tab switch, an open) are mounted from a seed of
   // READER_OPEN_WINDOW around the focus and grown to the full window by the
@@ -990,8 +1019,10 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // row mounted in both windows that reaches the viewport — and record where
   // it sat. Its renderable still holds the old layout: no frame has run.
   useLayoutEffect(() => {
-    const prev = committedWindowRef.current
-    committedWindowRef.current = { sessionKey, window: { start: transcriptRenderStart, end: transcriptRenderEnd } }
+    const prev = committedWindow
+    committedWindowRef.current = { sessionKey, window: { start: transcriptRenderStart, end: transcriptRenderEnd }, cards: visibleTranscriptCards }
+    if (moved) windowStore.prime(readerWindowStart)
+    else if (prev?.sessionKey === sessionKey && prev.window.start === transcriptRenderStart && prev.window.end === transcriptRenderEnd) return
     const fixup = readerScrollFixupRef.current
     if (fixup?.kind === 'cursor') {
       fixup.committed = true
@@ -1021,7 +1052,7 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
       if (row.y - contentY + row.height > scrollTop) break
     }
     if (anchor) readerScrollFixupRef.current = { kind: 'anchor', el: anchor, prevOffset: anchor.y - contentY }
-  }, [sessionKey, transcriptRenderStart, transcriptRenderEnd])
+  }, [sessionKey, transcriptRenderStart, transcriptRenderEnd, visibleTranscriptCards])
   // Leaving the preview anywhere but the bottom expands every card at once, and
   // the ones above the viewport grow under it. Anchor the first row reaching the
   // viewport, as a slide does; the root's layout pass applies it in the frame

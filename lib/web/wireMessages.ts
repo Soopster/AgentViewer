@@ -71,7 +71,7 @@ export function slimForWire(message: SessionMessage, media?: { sessionId: string
 export function wireMedia(sessionId: string, params: URLSearchParams) {
   if (params.get('media') !== 'ref') return undefined
   const query = new URLSearchParams()
-  for (const key of ['provider', 'providerInstanceId']) {
+  for (const key of ['provider', 'providerInstanceId', 'before']) {
     const value = params.get(key)
     if (value) query.set(key, value)
   }
