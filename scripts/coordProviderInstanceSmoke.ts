@@ -150,7 +150,8 @@ try {
   assert.strictEqual(concurrent[0], concurrent[2])
   assert.equal(concurrent[0]!.models[0]!.value, 'claude-work-model')
   assert.equal(concurrent[1]!.models[0]!.value, 'claude-lab-model')
-  assert.deepEqual(catalogs, ['claude-work', 'claude-lab'])
+  // Read at once, so either may be first.
+  assert.deepEqual([...catalogs].sort(), ['claude-lab', 'claude-work'])
   const publicCatalog = await coord.readExternalCoordinatorCapabilities(identity)
   assert.equal(publicCatalog.providerInstanceId, 'codex-work')
   assert.equal((await coord.readExternalCoordinatorCapabilities(identity, undefined, 'claude-work')).provider, 'claude')

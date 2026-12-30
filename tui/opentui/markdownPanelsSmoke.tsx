@@ -18,7 +18,7 @@ const WIDE =
   '| Claude | sessions through its SDK | `resume` with the folder | in its own store |\n| Codex | threads from the app server | a cached thread | |'
 const WIDTH = 60
 
-async function draw(content: string, code: ViewSpec['codeBlocks'], tables: ViewSpec['tableLayout'], structured = false, steps = [content]) {
+async function draw(content: string, code: ViewSpec['codeBlocks'], tables: ViewSpec['tableLayout'], structured = false, steps = [content], until = '') {
   setMarkdownPanels(code, tables, DARK_THEME)
   let show: (value: string) => void = () => {}
   function Body() {
@@ -49,7 +49,9 @@ async function draw(content: string, code: ViewSpec['codeBlocks'], tables: ViewS
   try {
     for (const step of steps) {
       act(() => show(step))
-      for (let turn = 0; turn < 6; turn++)
+      // Code is drawn once a worker has coloured it, which takes longer on a busy machine.
+      const waits = () => step === steps.at(-1) && !setup.captureCharFrame().includes(until)
+      for (let turn = 0; turn < 6 || (turn < 300 && waits()); turn++)
         await act(async () => {
           await new Promise((done) => setTimeout(done, 15))
           await setup.flush()
@@ -69,7 +71,7 @@ async function draw(content: string, code: ViewSpec['codeBlocks'], tables: ViewS
 for (const structured of [false, true]) {
   const path = structured ? 'large document' : 'short reply'
   assert.ok(!(await draw(CODE, 'plain', 'grid', structured)).some((line) => line.trim() === 'ts'), `${path}: plain code has no header`)
-  const card = await draw(CODE, 'card', 'grid', structured)
+  const card = await draw(CODE, 'card', 'grid', structured, [CODE], 'answer = 42')
   assert.deepEqual(card.slice(0, 2), [' ts', ' const answer = 42'], `${path}: code under its language`)
   assert.ok(
     (await draw(NARROW, 'plain', 'auto', structured)).some((line) => /│/.test(line)),
@@ -86,7 +88,7 @@ for (const structured of [false, true]) {
   assert.match((await draw(NARROW, 'plain', 'records', structured))[0]!, /^ File +a\.ts$/, `${path}: records stacks every table`)
 }
 
-const streamed = await draw(CODE, 'card', 'auto', false, ['```ts\ncon', '```ts\nconst answer', `${CODE}\n\nDone.`])
+const streamed = await draw(CODE, 'card', 'auto', false, ['```ts\ncon', '```ts\nconst answer', `${CODE}\n\nDone.`], 'answer = 42')
 assert.deepEqual(streamed.filter(Boolean), [' ts', ' const answer = 42', 'Done.'], 'a streamed block grows inside one panel')
 console.log('Markdown panels passed: code cards, records and grids on both paths, and while streaming')
 process.exit(0)

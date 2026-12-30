@@ -3,8 +3,11 @@
 // same padding and truncation rules or it will not line up with the rest.
 
 const runtime = globalThis as typeof globalThis & { Bun: { stringWidth(text: string): number } }
-/** Where the characters that take two columns are (Chinese, Japanese, Korean, emoji). Other text is as wide as it is long. */
-const MAYBE_WIDE = /[\u1100-\u115f\u231a-\u2b55\u2e80-\uffff]/
+/**
+ * Where the characters are that do not take one column: two (Chinese, Japanese, Korean, emoji), or none, such as an
+ * accent written after its letter, which is how macOS spells file names. Other text is as wide as it is long.
+ */
+const MAYBE_WIDE = /[\u007f-\u009f\u00ad\u0300-\u036f\u0483-\u0489\u0591-\u1fff\u200b-\u200f\u2028-\u202e\u2060-\u206f\u20d0-\u20ff\u231a-\u2b55\u2c00-\uffff]/
 const graphemes = new Intl.Segmenter()
 /** The columns `value` takes on the screen. */
 export const textWidth = (value: string): number => (MAYBE_WIDE.test(value) ? runtime.Bun.stringWidth(value) : value.length)

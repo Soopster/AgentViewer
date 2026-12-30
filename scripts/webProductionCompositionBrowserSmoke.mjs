@@ -152,6 +152,8 @@ try {
     }
     if (pathname === '/api/bridge-messages') return route.fulfill({ json: { messages: [] } })
     if (pathname === '/api/agent-protocol/attention') return route.fulfill({ json: { attention: [] } })
+    // Without an answer the app keeps its own sidebar; a wrong one leaves it empty.
+    if (pathname === '/api/sidebar-preferences') return route.fulfill({ status: 404, json: {} })
     return route.fulfill({ json: { sessions: [], models: [], commands: [], permissions: [], subagents: [], tools: [], activities: [] } })
   })
   const base = `http://127.0.0.1:${port}`
@@ -174,7 +176,7 @@ try {
   await page.getByRole('button', { name: 'Send Message', exact: true }).click()
   await page.getByText('Started a new turn for Alpha production fixture.', { exact: true }).waitFor()
   assert.equal(new URL(page.url()).searchParams.get('to'), 'beta-name')
-  await page.getByRole('tab', { name: 'Session Runs', exact: true }).click()
+  await page.getByRole('tab', { name: 'Runs', exact: true }).click()
   await page.getByRole('heading', { name: 'Run Dashboard', exact: true }).waitFor()
   await alphaRow.click()
   await page.getByText('Production fixture prompt', { exact: true }).waitFor()

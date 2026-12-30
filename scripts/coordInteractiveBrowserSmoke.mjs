@@ -121,6 +121,8 @@ try {
     const url = new URL(route.request().url())
     if (url.origin !== origin) return route.abort()
     if (!url.pathname.startsWith('/api/')) return route.continue()
+    // Without an answer the app keeps its own sidebar; a wrong one leaves it empty.
+    if (['/api/sidebar-preferences', '/api/web/startup', '/api/spaces', '/api/plugins'].includes(url.pathname)) return route.fulfill({ status: 404, json: {} })
     let data = {}
     if (url.pathname === '/api/agent-protocol/attention') {
       // Herdr marks every pane in its sidebar; this is the session list's copy.
@@ -274,25 +276,24 @@ try {
       const sessionId = url.pathname.split('/')[3]
       data = { messages: transcript(sessionId), offset: 0, total: 1 }
     } else if (url.pathname.endsWith('/running')) {
-      data = {
-        running: url.pathname.includes(worker.sessionId),
-        pendingPermissions:
-          url.pathname.includes(worker.sessionId) && permissionPending
-            ? [
-                {
-                  type: 'codex_approval',
-                  event: {
-                    type: 'approval.requested',
-                    requestId: approvalId,
-                    threadId: worker.sessionId,
-                    method: 'item/commandExecution/requestApproval',
-                    params: { command: 'cat alpha.txt', cwd: lead.cwd, reason: 'Read requested code' },
-                  },
-                },
-              ]
-            : [],
-        pendingPrompts: [],
-      }
+      const pendingPermissions = permissionPending
+        ? [
+            {
+              type: 'codex_approval',
+              event: {
+                type: 'approval.requested',
+                requestId: approvalId,
+                threadId: worker.sessionId,
+                method: 'item/commandExecution/requestApproval',
+                params: { command: 'cat alpha.txt', cwd: lead.cwd, reason: 'Read requested code' },
+              },
+            },
+          ]
+        : []
+      const live = { sessionId: worker.sessionId, provider: 'codex', running: true, pendingPermissions, pendingPrompts: [] }
+      // One list for every session says which of them to ask about.
+      if (url.pathname === '/api/sessions/running') data = { running: enabled ? [live] : [], waiting: [], attention: [], subagents: [] }
+      else data = url.pathname.includes(worker.sessionId) ? live : { running: false, pendingPermissions: [], pendingPrompts: [] }
     } else if (url.pathname.endsWith('/actions')) {
       actions.push(route.request().postDataJSON())
       permissionPending = false
@@ -324,7 +325,9 @@ try {
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(origin, { waitUntil: 'domcontentloaded' })
-  await page.locator(`[data-session-key="codex:${lead.sessionId}"]`).click({ timeout: 60000 })
+  // A session that leads a team is listed under its run, folded.
+  await page.getByText('Coordinator runs').click()
+  await page.locator(`[data-session-key="codex:${lead.sessionId}"]`).click({ timeout: 20000 })
   const dock = page.locator('.brumby-web-composer-card').first()
   const chatTab = dock.getByRole('tab', { name: 'Chat', exact: true })
   const teamTab = dock.getByRole('tab', { name: /^Teammates/ })
@@ -365,7 +368,8 @@ try {
   } else {
     // The session list says which conversation needs you, without opening it.
     const sidebarBadge = page.locator('.brumby-session-row span', { hasText: /^! 1$/ }).first()
-    await sidebarBadge.waitFor({ timeout: 15000 })
+    // Asked for every 40 seconds while there is nothing to say.
+    await sidebarBadge.waitFor({ timeout: 45000 })
     assert.match((await sidebarBadge.getAttribute('title')) ?? '', /need you/)
     await chatTab.click()
     await dock.getByLabel('1 need attention', { exact: true }).waitFor()
@@ -376,12 +380,16 @@ try {
     const panelBounds = await panel.boundingBox()
     assert.ok(panelBounds.x >= cardBounds.x && panelBounds.y >= cardBounds.y)
     assert.ok(panelBounds.y + panelBounds.height <= cardBounds.y + cardBounds.height + 1)
+    await panel.getByText('Team settings', { exact: true }).click()
     await page.getByLabel('Continue when teammates respond').check()
     assert.ok(actions.some((action) => action.action === 'settings' && action.autoContinue === true))
     await page.getByRole('button', { name: 'Inspect and answer', exact: true }).click()
     const inspector = page.getByRole('region', { name: 'reviewer conversation', exact: true })
     await inspector.getByText('Reviewer transcript: inspected the requested files.').first().waitFor({ timeout: 60000 })
-    await inspector.getByRole('button', { name: 'Allow', exact: true }).click()
+    await inspector
+      .getByRole('button', { name: /^(Allow|Approve)( once)?$/ })
+      .first()
+      .click({ timeout: 12000 })
     assert.equal(permissionPending, false)
     await page.getByRole('button', { name: 'Close teammate', exact: true }).click()
     assert.equal(await composer.innerText(), 'Preserve this lead draft while inspecting reviewer')

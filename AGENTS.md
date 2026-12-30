@@ -47,6 +47,8 @@ bun run verify                 # after every change: types, lint, unused code an
 bun run smokes <text>          # only the smokes with that in their path, while you work on one area
 bun run smokes                 # every quick smoke (minutes): only for a change that touches everything, such as a dependency or the runner
 bun run smokes:slow            # the long ones
+bun run smokes:browser         # the web app in Chrome, on the last `bun run build`
+bun run break <file>           # makes small mistakes in copies of a file and lists those no test notices
 ```
 
 - **Do not run whole bundles after an ordinary change**: `verify` is enough, and CI runs both on every push. Look at CI after pushing.

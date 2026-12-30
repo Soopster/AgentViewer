@@ -69,7 +69,8 @@ try {
   } while (diffs(owed) === calls && calls < 30)
   assert.deepEqual([diffs(owed), owed.provisional], [calls - 1, true], 'the newest diff waits, and says so')
   assert.equal(loader.peek(session, 'balanced', true)?.revision, undefined, 'a window asks again for a session that has not changed')
-  const deadline = Date.now() + 20_000
+  // Where one lookup takes over 100ms, the next one waits a minute (LONG_WAIT_MS).
+  const deadline = Date.now() + 90_000
   let detail = owed
   while (detail.provisional && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 100))

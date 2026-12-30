@@ -71,9 +71,10 @@ const output = {
   text: formatTranscriptExpandedText(messages),
 }
 // What a reader must be able to find in each of them.
-for (const text of ['Blocked task', 'review failed', 'Please review', 'Review required']) assert.ok(output.text.includes(text), `the plain text lost "${text}"`)
+for (const text of ['Blocked task', 'invalid task', 'review failed', 'Please review', 'Review required'])
+  assert.ok(output.text.includes(text), `the plain text lost "${text}"`)
 const opened = JSON.stringify(output.expanded)
-for (const text of ['✗ ERROR', 'new.ts', 'review started']) assert.ok(opened.includes(text), `an opened message lost "${text}"`)
+for (const text of ['✗ invalid task', 'new.ts', 'review started']) assert.ok(opened.includes(text), `an opened message lost "${text}"`)
 for (const cards of output.cards) assert.equal(cards.length, messages.length, 'every message has a card at every density')
 assert.equal(output.expanded.filter(Boolean).length, messages.length, 'every message opens')
 assert.ok(output.lines.length > output.cards[0]!.length)

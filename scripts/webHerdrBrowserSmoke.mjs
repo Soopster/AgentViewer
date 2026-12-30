@@ -30,6 +30,12 @@ try {
     let pendingPreview
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
+    // The plugin is off until someone turns it on.
+    await page.route('**/api/plugins', async (route) => {
+      const settings = await (await route.fetch()).json()
+      await route.fulfill({ json: { ...settings, disabled: settings.disabled.filter((id) => id !== 'herdr'), enabledOptIns: ['herdr'] } })
+    })
+    await page.route('**/api/web/startup*', (route) => route.fulfill({ status: 404, json: {} }))
     await page.route('**/api/plugins/herdr', async (route) => {
       const input = route.request().postDataJSON()
       let data

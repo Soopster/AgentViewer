@@ -229,6 +229,7 @@ import {
   type InteractiveAttentionSummary,
 } from './coordinatorLedger'
 import { COORDINATOR_START_STALL_MS } from './coordinatorInteractiveState'
+import { lockPathsOverlap, normalizeLockPath } from './coordinatorLockPaths'
 import { isAgentProvider } from './provider'
 import { createWorktreeTask, findRepoRoot, findWorktreeTaskForCwd, removeWorktreeTask, type WorktreeTask } from './worktreeTasks'
 import type { AgentProvider } from './types'
@@ -6346,40 +6347,6 @@ export async function saveExternalProtocolPlaybook(
 
 // ---------------------------------------------------------------------------
 // Locks
-
-function normalizeLockPath(input: string): string {
-  const trimmed = input.trim()
-  if (!trimmed || trimmed === '.') return '**'
-  const normalized = trimmed
-    .replace(/\\/g, '/')
-    .replace(/^\.?\//, '')
-    .replace(/\/+/g, '/')
-  return normalized || '**'
-}
-
-function pathHasGlob(value: string): boolean {
-  return value.includes('*') || value.includes('?') || value.includes('[')
-}
-
-function globPrefix(value: string): string {
-  const idx = value.search(/[*?[]/)
-  const prefix = idx === -1 ? value : value.slice(0, idx)
-  return prefix.replace(/\/+$/, '')
-}
-
-function lockPathsOverlap(aRaw: string, bRaw: string): boolean {
-  const a = normalizeLockPath(aRaw)
-  const b = normalizeLockPath(bRaw)
-  if (a === '**' || b === '**') return true
-  if (a === b) return true
-  if (!pathHasGlob(a) && !pathHasGlob(b)) {
-    return a.startsWith(`${b}/`) || b.startsWith(`${a}/`)
-  }
-  const ap = globPrefix(a)
-  const bp = globPrefix(b)
-  if (!ap || !bp) return true
-  return ap === bp || ap.startsWith(`${bp}/`) || bp.startsWith(`${ap}/`)
-}
 
 function writeLocksConflict(existing: ProtocolLock, requestedPath: string, requesterAgentId: string): boolean {
   if (existing.agentId === requesterAgentId) return false

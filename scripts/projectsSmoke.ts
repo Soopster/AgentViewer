@@ -455,6 +455,8 @@ assert.deepEqual(
   for (const place of [other, stranger]) {
     mkdirSync(place)
     git(place, 'init', '-q', '-b', 'main')
+    git(place, 'config', 'user.email', 'smoke@example.com')
+    git(place, 'config', 'user.name', 'smoke')
     writeFileSync(path.join(place, 'o.txt'), 'o\n')
     git(place, 'add', '.')
     git(place, 'commit', '-qm', 'o')

@@ -168,6 +168,17 @@ function groupTaskListItems(tasks: TaskItem[], completedSet: Set<string>): Array
   return TASK_LIST_GROUP_ORDER.map((group) => ({ group, tasks: grouped[group] })).filter((entry) => entry.tasks.length > 0)
 }
 
+/** A failed task tool with what it said went wrong, in full once opened. */
+function failure(raw: string | null, expanded: boolean): TuiTranscriptCardLine[] {
+  const said = (raw ?? '')
+    .replace(/<\/?tool_use_error>/g, '')
+    .split('\n')
+    .map((text) => text.trim())
+    .filter(Boolean)
+  if (!said.length) return [line('✗ ERROR', 'result_error')]
+  return (expanded ? said : said.slice(0, 1)).map((text, index) => line(`${index ? '  ' : '✗ '}${truncateLine(text)}`, 'result_error'))
+}
+
 export function formatTaskTool(thread: ToolThread, expanded: boolean, activeForms?: TaskActiveForms, taskRegistry?: TaskRegistry): TuiTranscriptCardLine[] {
   const name = thread.toolUse.name
   const input = thread.toolUse.input as TaskToolInput
@@ -187,7 +198,7 @@ export function formatTaskTool(thread: ToolThread, expanded: boolean, activeForm
       lines.push(line(`active: ${truncateLine(input.activeForm.trim())}`, 'dim'))
     }
     if (result) {
-      lines.push(line(isError ? '✗ ERROR' : '✓ created', isError ? 'result_error' : 'result_ok'))
+      lines.push(...(isError ? failure(raw, expanded) : [line('✓ created', 'result_ok')]))
     }
     return lines
   }
@@ -216,7 +227,7 @@ export function formatTaskTool(thread: ToolThread, expanded: boolean, activeForm
     if (updateOut?.error) {
       lines.push(line(`✗ ${truncateLine(updateOut.error)}`, 'result_error'))
     } else if (result && isError) {
-      lines.push(line('✗ ERROR', 'result_error'))
+      lines.push(...failure(raw, expanded))
     }
     return lines
   }
@@ -226,7 +237,7 @@ export function formatTaskTool(thread: ToolThread, expanded: boolean, activeForm
     const id = rawId ? `#${rawId}` : ''
     const lines: TuiTranscriptCardLine[] = [line(`tool TaskGet ${id}`.trim(), 'tool')]
     if (isError) {
-      lines.push(line('✗ ERROR', 'result_error'))
+      lines.push(...failure(raw, expanded))
       return lines
     }
     const getOut = parseTaskResultJson(raw) as TaskGetResult | null
@@ -253,9 +264,9 @@ export function formatTaskTool(thread: ToolThread, expanded: boolean, activeForm
   if (name === 'TaskList') {
     const tasks = parseTaskListPayload(raw)
     const count = tasks?.length ?? 0
-    const lines: TuiTranscriptCardLine[] = [line(`tool TaskList: ${count} task${count === 1 ? '' : 's'}`, 'tool')]
+    const lines: TuiTranscriptCardLine[] = [line(isError ? 'tool TaskList' : `tool TaskList: ${count} task${count === 1 ? '' : 's'}`, 'tool')]
     if (isError) {
-      lines.push(line('✗ ERROR', 'result_error'))
+      lines.push(...failure(raw, expanded))
       return lines
     }
     if (tasks && tasks.length > 0) {
@@ -307,7 +318,7 @@ export function formatTaskTool(thread: ToolThread, expanded: boolean, activeForm
     const id = rawId ? `#${rawId}` : ''
     const lines: TuiTranscriptCardLine[] = [line(`tool TaskStop ${id}`.trim(), 'tool')]
     if (result) {
-      lines.push(line(isError ? '✗ ERROR' : '✓ stopped', isError ? 'result_error' : 'result_ok'))
+      lines.push(...(isError ? failure(raw, expanded) : [line('✓ stopped', 'result_ok')]))
     }
     return lines
   }
