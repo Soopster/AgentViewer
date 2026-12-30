@@ -132,6 +132,8 @@ entry and five of Next's files are changed to look there first. `BRUMBY_WEB_PROG
 - **The build starts the program and keeps it only if it answers rightly**: a page, a local request, a refusal to another site and to a stranger, and an answer from a helper.
   Next goes on *without* `proxy.ts` when it cannot find it, so never drop the refusals. After a Next update, read the build's last line: it says when no program was made.
 - Pages and routes each have their own copy of the page loader. With only one changed, every route worked and every page failed.
+- **The built server keeps its data in the folder it is started from** (`BRUMBY_LAUNCH_DIR`, set by `bin/brumby.mjs`), as the terminal app does. Next's `server.js` goes to its own folder, so `bun run start` had
+  its own spaces in `.next/standalone/.brumby-data` and every build erased them. Brumby's own files are found through `appRoot()` (`lib/appRoot.ts`), never `process.cwd()`. The desktop app sets no launch folder.
 - It is compiled from a copy that is then deleted: Bun does not start a worker from a file on disk that was also compiled in.
 - `process.execPath` is set to Bun first thing, or each script the server or an SDK starts would be a second web server.
 - **Nothing of the web app needs Node.** Checked by putting a `node` first on PATH that logs who calls it: over every route the only callers were the user's

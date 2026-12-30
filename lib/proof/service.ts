@@ -2,12 +2,13 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { appRoot } from '../appRoot'
 import type { ProofService } from '../plugins/proof'
 function invoke<T>(action: string, payload: object, signal?: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
     const compiled = import.meta.url.includes('$bunfs') || import.meta.url.includes('~BUN')
     const source = path.join(path.dirname(fileURLToPath(import.meta.url)), 'rpc.mjs')
-    const worker = !compiled && existsSync(source) ? source : path.join(/* turbopackIgnore: true */ process.cwd(), 'lib/proof/rpc.mjs')
+    const worker = !compiled && existsSync(source) ? source : path.join(/* turbopackIgnore: true */ appRoot(), 'lib/proof/rpc.mjs')
     const child = execFile(
       compiled ? 'bun' : process.execPath,
       [worker, action],

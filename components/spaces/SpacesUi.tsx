@@ -824,7 +824,20 @@ function RowActions({ name, kind, onRename, onClose }: { name: string; kind: 'sp
   )
 }
 
-export function SessionLine({ tab, state, onOpen, chosen }: { tab: WebWorkspaceTab; state?: SidebarLiveState; onOpen?: () => void; chosen?: boolean }) {
+export function SessionLine({
+  tab,
+  state,
+  asked,
+  onOpen,
+  chosen,
+}: {
+  tab: WebWorkspaceTab
+  state?: SidebarLiveState
+  /** What it was first asked, on a line under its title. */
+  asked?: string
+  onOpen?: () => void
+  chosen?: boolean
+}) {
   const provider = tab.provider ?? LEGACY_SESSION_PROVIDER
   const said = state === 'needs-input' ? 'Needs you' : state === 'running' ? 'Running' : ''
   return (
@@ -839,7 +852,10 @@ export function SessionLine({ tab, state, onOpen, chosen }: { tab: WebWorkspaceT
       <span aria-hidden className="spaces-provider" style={{ color: providerChipStyle(provider).color }}>
         {providerBadge(provider)}
       </span>
-      <span className="spaces-session-title">{titleOf(tab)}</span>
+      <span className="spaces-session-text">
+        <span className="spaces-session-title">{titleOf(tab)}</span>
+        {asked ? <span className="spaces-session-asked">{asked}</span> : null}
+      </span>
       {said ? <span aria-label={said} className="spaces-dot" style={{ background: badgeColor(state === 'needs-input' ? '?' : '●') }} /> : null}
     </button>
   )

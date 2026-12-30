@@ -66,7 +66,7 @@ try {
     response.end(
       file
         ? await readFile(file).catch(() => '')
-        : `<!doctype html><style>:root{--bg:#101014;--surface:#17171c;--surface-2:#1f1f26;--surface-3:#2a2a33;--border:#2c2c35;--border-2:#3a3a45;--text:#eee;--text-2:#bbb;--text-3:#888;--cyan:#5cc8d8;--amber:#e0a040;--red:#e06060;--green:#60c080}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui}button,input{font:inherit}${css}</style><div id="root"></div><script type="module" src="/fixture.js"></script>`,
+        : `<!doctype html><style>*{scrollbar-color:#888 transparent}:root{--bg:#101014;--surface:#17171c;--surface-2:#1f1f26;--surface-3:#2a2a33;--border:#2c2c35;--border-2:#3a3a45;--text:#eee;--text-2:#bbb;--text-3:#888;--cyan:#5cc8d8;--amber:#e0a040;--red:#e06060;--green:#60c080}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui}button,input{font:inherit}${css}</style><div id="root"></div><script type="module" src="/fixture.js"></script>`,
     )
   })
   await new Promise<void>((resolve, reject) => {
@@ -75,7 +75,11 @@ try {
   })
   const address = server.address() as { port: number }
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
+  browser = await chromium.launch({
+    headless: true,
+    ignoreDefaultArgs: ['--hide-scrollbars'],
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined),
+  })
   const page: Page = await browser.newPage({ viewport: { width: 1200, height: 800 } })
   await page.addInitScript(() => localStorage.setItem('brumby:omniBarLayout', JSON.stringify([{ id: 'spaces', enabled: true }])))
   const errors: string[] = []
@@ -255,15 +259,24 @@ try {
   const file = path.join(project, '.brumby-data', 'spaces.json')
   const state = JSON.parse(readFileSync(file, 'utf8'))
   const other = state.spaces.find((space: { cwd: string }) => space.cwd.endsWith('other')).workspaces[0]
-  const terminal = Array.from({ length: 6 }, (_, at) => ({ sessionId: `t${at + 1}`, provider: 'codex', summary: `Terminal t${at + 1}` }))
+  const terminal = Array.from({ length: 6 }, (_, at) => ({
+    sessionId: `t${at + 1}`,
+    provider: 'codex',
+    summary: `Terminal t${at + 1}`,
+    firstPrompt: `First asked t${at + 1}`,
+  }))
   other.values = { ...other.values, openTabSessions: terminal }
   writeFileSync(file, JSON.stringify(state))
   await page.reload()
   await page.getByTestId('workspace-overview').click()
   const elsewhere = overview.getByRole('option').filter({ hasText: 'other' })
   await elsewhere.getByText('in the terminal app').waitFor()
-  assert.equal(await elsewhere.locator('.spaces-session').count(), 3)
+  assert.equal(await elsewhere.locator('.spaces-session').count(), 5)
   assert.match((await elsewhere.locator('.overview-front').textContent()) ?? '', /Terminal t1/, 'what it reads there is in front')
+  assert.deepEqual(
+    await elsewhere.locator('.spaces-session-asked').allTextContents(),
+    [2, 3, 4, 5, 6].map((at) => `First asked t${at}`),
+  )
   await shot('overview-terminal')
   await page.setViewportSize({ width: 390, height: 780 })
   await shot('overview-phone')
@@ -272,8 +285,10 @@ try {
   const line = async (name: string) => (await overview.getByRole('button', { name, exact: true }).boundingBox())!.y
   assert.ok(Math.abs((await line('Close')) - (await line('New workspace'))) < 12, 'the buttons share a line')
   await page.setViewportSize({ width: 1280, height: 720 })
-  await elsewhere.getByRole('button', { name: '+2 more' }).click()
-  assert.equal(await elsewhere.locator('.spaces-session').count(), 5, 'the rest are one press away')
+  const listBar = await elsewhere
+    .locator('.overview-sessions')
+    .evaluate((list) => [list.scrollHeight > list.clientHeight, (list as HTMLElement).offsetWidth - list.clientWidth])
+  assert.deepEqual(listBar, [true, 6], 'a list that is too long scrolls, with a bar to show it')
   await elsewhere.locator('.spaces-session').filter({ hasText: 'Terminal t5' }).click()
   await overview.waitFor({ state: 'detached' })
   await shows('t5', 'codex:t5')

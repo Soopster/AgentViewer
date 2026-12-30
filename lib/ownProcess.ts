@@ -6,6 +6,7 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import os from 'node:os'
 import { join } from 'node:path'
+import { appRoot } from './appRoot'
 import { TUI_ALLOCATOR_ENV } from './tuiAllocatorEnv.mjs'
 
 /** Only the web server answers other people's requests on the thread this work would take. */
@@ -17,7 +18,7 @@ export const worksInOwnProcess = () => process.env.NEXT_RUNTIME === 'nodejs'
  */
 export function runReportProcess(args: string[], onLine: (value: Record<string, unknown>) => void): Promise<boolean> {
   // `bun run dev` starts Next itself, in the checkout.
-  const entry = process.env.BRUMBY_BIN || join(/* turbopackIgnore: true */ process.cwd(), 'bin', 'brumby.mjs')
+  const entry = process.env.BRUMBY_BIN || join(/* turbopackIgnore: true */ appRoot(), 'bin', 'brumby.mjs')
   if (!existsSync(/* turbopackIgnore: true */ entry)) return Promise.resolve(false)
   return new Promise((resolve) => {
     const env: NodeJS.ProcessEnv = { ...process.env, ...TUI_ALLOCATOR_ENV }

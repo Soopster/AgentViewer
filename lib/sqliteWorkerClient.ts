@@ -8,6 +8,7 @@
 // State lives on globalThis because Next runs route handlers and instrumentation
 // in separate module instances; one worker per process is plenty.
 import path from 'node:path'
+import { appRoot } from './appRoot'
 import type { Worker as NodeWorker } from 'node:worker_threads'
 
 type Row = Record<string, unknown>
@@ -49,7 +50,7 @@ async function ensureWorker(dbFile: string): Promise<NodeWorker | null> {
     // eval-dynamic-import for the same reason as node:sqlite: avoid Turbopack
     // externalizing the node: builtin into a broken require shim inside ESM.
     const { Worker } = (await (0, eval)('import("node:worker_threads")')) as typeof import('node:worker_threads')
-    const workerPath = path.join(/* turbopackIgnore: true */ process.cwd(), 'lib', 'sqliteReadWorker.mjs')
+    const workerPath = path.join(/* turbopackIgnore: true */ appRoot(), 'lib', 'sqliteReadWorker.mjs')
     const worker = new Worker(workerPath, { workerData: { dbFile } })
 
     worker.on('message', (msg: { id: number; rows?: Row[]; error?: string }) => {

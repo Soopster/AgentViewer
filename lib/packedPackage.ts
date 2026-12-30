@@ -4,6 +4,7 @@ import { createReadStream, createWriteStream, existsSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
+import { appRoot } from './appRoot'
 import zlib from 'node:zlib'
 
 export const PACKED = 'packed.json'
@@ -23,7 +24,7 @@ async function unpack(from: string, to: string): Promise<void> {
 }
 
 /** Where the unpacked package is, or null for one that is not packed. */
-export async function unpackedPackage(name: string, root = process.cwd()): Promise<string | null> {
+export async function unpackedPackage(name: string, root = appRoot()): Promise<string | null> {
   const from = path.join(/* turbopackIgnore: true */ root, 'node_modules', name)
   const about = await readFile(path.join(/* turbopackIgnore: true */ from, PACKED), 'utf8').catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null

@@ -4,6 +4,8 @@
 // can give them. What such a read ended with is kept here under the transcript's revision, in memory
 // for the sessions in use and on disk for the rest. Off unless startup names the build that maps the
 // messages (instrumentation.ts), because code that is being edited would make the kept rows wrong.
+import { appRoot } from './appRoot'
+import path from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { readPreparedTranscript, writePreparedTranscript } from './preparedTranscripts'
 import type { SessionMessage } from './types'
@@ -31,7 +33,7 @@ export function enablePreparedWindows(build: string | null): void {
 /** Production only: a build's id stands for the code that mapped the rows. */
 export async function startPreparedWindows(): Promise<void> {
   if (process.env.NODE_ENV !== 'production' || process.env.BRUMBY_PREPARED_TRANSCRIPTS === '0') return
-  enablePreparedWindows((await readFile(/* turbopackIgnore: true */ '.next/BUILD_ID', 'utf8')).trim() || null)
+  enablePreparedWindows((await readFile(path.join(/* turbopackIgnore: true */ appRoot(), '.next/BUILD_ID'), 'utf8')).trim() || null)
 }
 export const preparedWindowsEnabled = () => state.build !== null
 

@@ -2,7 +2,7 @@
 // linked directory outside the bundle. No live application data is touched.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -41,6 +41,7 @@ try {
   fixture(join(root, 'public/.env'))
   fixture(join(root, 'public/.ssh/id_rsa'))
   fixture(join(bundle, 'node_modules/sdk/index.js'))
+  writeFileSync(join(bundle, 'server.js'), 'process.chdir(__dirname)\n')
   mkdirSync(join(bundle, '.next/node_modules'), { recursive: true })
   symlinkSync('../../node_modules/sdk', join(bundle, '.next/node_modules/sdk-hash'), 'dir')
   fixture(join(root, '.next/static/chunks/page.js'))
@@ -49,6 +50,8 @@ try {
   symlinkSync(join(root, 'outside'), join(root, 'public/linked'), 'junction')
   execFileSync(process.execPath, [script], { cwd: root })
   execFileSync(process.execPath, [script], { cwd: root })
+  assert.equal(readFileSync(join(bundle, 'server.js'), 'utf8').match(/process\.chdir\(/g).length, 1)
+  assert.match(readFileSync(join(bundle, 'server.js'), 'utf8'), /chdir\(process\.env\.BRUMBY_LAUNCH_DIR/, 'data is kept where the server is started')
   for (const name of excluded) assert.ok(!existsSync(join(bundle, name)), name)
   assert.ok(existsSync(join(bundle, '.next/static/chunks/page.js')))
   assert.ok(existsSync(join(root, 'outside/.git/config')))

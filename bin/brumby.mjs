@@ -75,6 +75,8 @@ process.env.BRUMBY_SPEC_KIT_DIR ||= fileURLToPath(new URL('../plugins/spec-kit',
 process.env.BRUMBY_CE_DIR ||= fileURLToPath(new URL('../plugins/compound-engineering', import.meta.url))
 // How an agent's shell reaches this copy's CLI (Beads priming names it).
 process.env.BRUMBY_BIN ||= fileURLToPath(import.meta.url)
+// Always this copy's, whatever started it (lib/appRoot.ts).
+process.env.BRUMBY_ROOT = fileURLToPath(new URL('..', import.meta.url))
 process.env.BRUMBY_COORD_SKILL_PATH ||= fileURLToPath(new URL('../.agents/skills/coordinate-agents/SKILL.md', import.meta.url))
 
 const args = process.argv.slice(2)
@@ -762,7 +764,8 @@ Run \`brumby coord <subcommand> --help\` for subcommand-specific options.`)
 
   if (production && existsSync(standaloneServer)) {
     serverArgs = [standaloneServer, ...forwarded]
-    Object.assign(env, { PORT: webPort, HOSTNAME: hostname })
+    // It keeps its data where it was started, as the terminal app does, and not in the build, which the next one replaces.
+    Object.assign(env, { PORT: webPort, HOSTNAME: hostname, BRUMBY_LAUNCH_DIR: process.cwd() })
   } else {
     const nextBin = fileURLToPath(new URL('../node_modules/next/dist/bin/next', import.meta.url))
     serverArgs = [nextBin, production ? 'start' : 'dev', '--hostname', hostname, '--port', webPort, ...forwarded]

@@ -11,16 +11,13 @@ import { LEGACY_SESSION_PROVIDER } from '@/lib/extensions/providers/catalog'
 import { brumbySessionKey } from '@/components/brumby-navigation/model'
 import { sessionIdentityKey } from '@/lib/sessionIdentity'
 import { pathBasename } from '@/lib/projectPaths'
-import { overviewColumns, firstAsked, overviewStep, shownAround, tileHeading, type CardDirection } from '@/lib/spaces/cards'
+import { overviewColumns, firstAsked, overviewStep, tileHeading, type CardDirection } from '@/lib/spaces/cards'
 import { spaceLabels } from '@/lib/spaces/labels'
 import { NEW_SPACE_ID, newWorkspaceIn, shortPath, spacesCount, spacesRows } from '@/lib/spaces/list'
 import type { WebSpace, WebWorkspace, WebWorkspaceTab } from '@/lib/spaces/web'
 import { providerChipStyle, providerLabel } from '../session-list/presentation'
 import { SessionLine, badgeColor, titleOf, type SpacesManagerRequest } from './SpacesUi'
 import type { SpacesModel } from './useSpaces'
-
-/** Tabs a tile lists under the one in front before it says how many more there are. */
-const LISTED = 4
 
 type Tile = {
   space: WebSpace
@@ -56,8 +53,6 @@ export function WorkspaceOverview({
   const [query, setQuery] = useState('')
   /** Unmoved, the choice is where you are, or what a search found. */
   const [cursor, setCursor] = useState<number | null>(null)
-  /** Workspaces whose whole list is shown. */
-  const [whole, setWhole] = useState<ReadonlySet<string>>(new Set())
   const inputRef = useRef<HTMLInputElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const activeId = spaces.activeWorkspace?.id ?? null
@@ -103,7 +98,9 @@ export function WorkspaceOverview({
   }
   useEffect(() => {
     gridRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
-  }, [chosen?.tile.workspace.id])
+    // Its list may scroll too.
+    gridRef.current?.querySelector('[data-chosen]')?.scrollIntoView({ block: 'nearest' })
+  }, [chosen?.tile.workspace.id, chosen?.tab])
 
   const open = (tile: Tile, tab: WebWorkspaceTab | null) => {
     if (tab) onOpenSession(tab, tile.workspace.id)
@@ -208,8 +205,6 @@ export function WorkspaceOverview({
               const said = states.includes('needs-input') ? 'Needs you' : states.includes('running') ? 'Running' : ''
               const heading = tileHeading(labels.get(space.id) ?? space.name, workspace.name, space.workspaces.length, spaces.spaces.length)
               const list = [...others, ...terminal]
-              const over = list.length > LISTED && !whole.has(workspace.id)
-              const shown = over ? shownAround(list, LISTED - 1, on && chosen.tab ? list.indexOf(chosen.tab) : -1) : list
               return (
                 <div
                   key={workspace.id}
@@ -268,18 +263,23 @@ export function WorkspaceOverview({
                   ) : (
                     <div className="overview-empty">{project ? `Project ${project}` : others.length ? 'No session in front' : 'Nothing open'}</div>
                   )}
-                  {shown.map((tab, at) => (
-                    <Fragment key={sessionIdentityKey(tab)}>
-                      {!borrowed && terminal.includes(tab) && !terminal.includes(shown[at - 1]!) ? (
-                        <span className="overview-label">In the terminal app</span>
-                      ) : null}
-                      <SessionLine tab={tab} state={live?.get(liveStateKey(tab))} chosen={on && chosen.tab === tab} onOpen={() => open(tile, tab)} />
-                    </Fragment>
-                  ))}
-                  {over ? (
-                    <button type="button" className="spaces-more overview-more" onClick={() => setWhole((ids) => new Set(ids).add(workspace.id))}>
-                      +{list.length - shown.length} more
-                    </button>
+                  {list.length ? (
+                    <div className="overview-sessions">
+                      {list.map((tab, at) => (
+                        <Fragment key={sessionIdentityKey(tab)}>
+                          {!borrowed && terminal.includes(tab) && !terminal.includes(list[at - 1]!) ? (
+                            <span className="overview-label">In the terminal app</span>
+                          ) : null}
+                          <SessionLine
+                            tab={tab}
+                            asked={firstAsked(tab.firstPrompt, titleOf(tab), 44)}
+                            state={live?.get(liveStateKey(tab))}
+                            chosen={on && chosen.tab === tab}
+                            onOpen={() => open(tile, tab)}
+                          />
+                        </Fragment>
+                      ))}
+                    </div>
                   ) : null}
                 </div>
               )

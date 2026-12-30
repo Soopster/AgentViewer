@@ -156,6 +156,7 @@ try {
         provider: 'claude',
         cwd: root,
         summary,
+        firstPrompt: `First asked about ${summary.toLowerCase()}`,
       })),
     )
     held.set('windowStacks', [['claude:few-0', 'claude:few-3']])
@@ -218,12 +219,14 @@ try {
     assert(map.find(`overview-node:${busy.id}:tab:claude:few-3`), 'the tab behind it is listed')
     assert.match(map.screen(), /Nothing open here · 2 on the web/)
     assert.match(map.screen(), /1 needs you/)
+    assert.match(map.screen(), /First asked about upgrade packages/, 'a listed session says what it was asked')
     // Down goes through a workspace's windows and on to the workspace below, left and right to its neighbours.
     const said = () =>
       map
         .screen()
         .split('\n')
         .find((line) => / · (CLAUDE|empty|\d+ windows?)/.test(line) && !line.includes('┃')) ?? ''
+    assert(!map.find(`overview-tabs:${busy.id}:window:claude:few-0:bar`), 'one tab needs no scroll bar')
     await map.key('down')
     assert.match(said(), /Fix the login page/)
     for (let press = 0; press < 4; press++) await map.key('down')
@@ -242,6 +245,35 @@ try {
     assert.match(said(), /Greeting/, 'a search is on the window it found')
     assert(!map.find(`overview-node:workspace:${second!.workspaces[0]!.id}`), 'and leaves the other workspaces out')
     map.done()
+    // A window with more tabs than fit scrolls them, and so does the list of those not on the screen.
+    held.set('windowStacks', [['claude:few-0', ...Array.from({ length: 20 }, (_, index) => `claude:tab-${index}`)]])
+    held.set('openTabSessions', [
+      ...(held.get('openTabSessions', [] as unknown[], true) as unknown[]),
+      ...Array.from({ length: 20 }, (_, index) => ({ sessionId: `tab-${index}`, provider: 'claude', cwd: root, summary: `Tab ${index}` })),
+      ...Array.from({ length: 9 }, (_, index) => ({ sessionId: `more-${index}`, provider: 'claude', cwd: root, summary: `More ${index}` })),
+    ])
+    const full = await show(
+      <WorkspaceOverview
+        controller={few}
+        theme={DARK_THEME}
+        width={140}
+        height={40}
+        onPick={() => {}}
+        onClose={() => {}}
+        onKeyHandlerReady={(next) => {
+          handler = next
+        }}
+      />,
+      140,
+      40,
+    )
+    print('full windows, overview', full.screen())
+    assert(full.find(`overview-tabs:${busy.id}:window:claude:few-0:bar`), 'a window full of tabs has a scroll bar')
+    assert(full.find(`overview-listed:${busy.id}:bar`), 'and so has a long list of windows')
+    assert.doesNotMatch(full.screen(), /Tab 19/)
+    for (let press = 0; press < 21; press++) await full.key('down')
+    assert.match(full.screen(), /Tab 19/, 'the arrows scroll to the last tab')
+    full.done()
   }
   {
     controller.activate(target.id, review.id)

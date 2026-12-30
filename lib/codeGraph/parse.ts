@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
+import { appRoot } from '../appRoot'
 import type { CodeGraphLanguage } from './types'
 
 type TsParser = import('web-tree-sitter').Parser
@@ -14,7 +15,7 @@ export type TsNode = import('web-tree-sitter').Node
 // under the working directory (the Next server, where `outputFileTracingIncludes` carries them).
 const ASSETS_RELATIVE = ['..', '..', 'tui', 'tree-sitter-assets']
 const assetsDirectory = () => {
-  const candidates = [path.join(/* turbopackIgnore: true */ process.cwd(), 'tui/tree-sitter-assets')]
+  const candidates = [path.join(/* turbopackIgnore: true */ appRoot(), 'tui/tree-sitter-assets')]
   try {
     candidates.unshift(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ...ASSETS_RELATIVE))
   } catch {

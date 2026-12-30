@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { appRoot } from '../appRoot'
 import { archiveDirectory } from '../archive/store'
 import type { PanelModule, PanelRow } from './types'
 
@@ -13,7 +14,7 @@ const run = promisify(execFile)
 
 export const about: PanelModule = {
   async read() {
-    const root = process.env.BRUMBY_ROOT ?? process.cwd()
+    const root = appRoot()
     const pkg = await readFile(path.join(root, 'package.json'), 'utf8')
       .then((text) => JSON.parse(text) as { name?: string; version?: string })
       .catch(() => null)

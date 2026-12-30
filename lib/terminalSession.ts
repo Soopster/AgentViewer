@@ -13,6 +13,7 @@
 // binary shipped as a Tauri sidecar — passed in via `BRUMBY_TUI_BIN` by
 // `lib.rs` in packaged desktop builds.
 
+import { appRoot } from './appRoot'
 import { killProcessTree } from './processTree.mjs'
 import type { ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -53,7 +54,7 @@ function resolvePayload(): { exec: string; args: string[] } {
   }
   return {
     exec: 'bun',
-    args: ['run', path.join(/* turbopackIgnore: true */ process.cwd(), 'tui', 'opentui', 'main.tsx')],
+    args: ['run', path.join(/* turbopackIgnore: true */ appRoot(), 'tui', 'opentui', 'main.tsx')],
   }
 }
 

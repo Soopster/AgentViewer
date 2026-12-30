@@ -52,6 +52,7 @@ directory; dropping either merge, the value merge, or `checkDisk` was verified t
   - A tile that needs you has an amber edge, and the header says how many do. E (terminal) and … (web) open the manager on that workspace.
   - A tile whose windows would be under 20 columns stacks them (`stackedPlaces`) with the provider on the title's line: three columns of 11 characters said nothing. On the web, a workspace used only in the terminal shows that app's session in front.
   - `fitText` counts columns, not characters, so a Chinese title or an emoji does not push the rest of its row along. Use `textWidth` beside it, not `.length`.
+  - A listed session has a dim line under its title with what it was first asked (`firstAsked`), left out where a terminal tile has no room. A list that is too long scrolls inside its tile with its own bar.
 - **Terminal lists use `ScrollRows.tsx`**: one-line rows, only the visible ones mounted. The wheel moves the view and leaves the choice; a key brings the choice back into view. One step off the edge scrolls one row, a jump lands with rows on both sides.
 - **Suggested projects come from the search index** (`lib/spaces/projects.ts`), not from the loaded session list, which can be scoped to one project. It is read only when "New space" opens, because it opens the index. Temporary folders and folders that are gone are left out.
 - **`GET /api/spaces/folders`** completes a path. It has the `write` scope: a read-only device must not list the disk, and `/api/web/batch` refuses it for the same reason.

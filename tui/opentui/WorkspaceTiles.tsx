@@ -4,8 +4,9 @@ import { TextAttributes, type MouseEvent, type ScrollBoxRenderable } from '@open
 import type { TuiThemePalette } from '../theme'
 import { sessionProviderLabel } from './app/pickers'
 import { sidebarQuietColor } from './app/SidebarChrome'
-import { firstAsked, overviewColumns, shownAround, tileHeading } from '../../lib/spaces/cards'
+import { firstAsked, overviewColumns, tileHeading } from '../../lib/spaces/cards'
 import { mixHexColor } from './app/transcriptStyle'
+import { ScrollRows } from './ScrollRows'
 import type { SpacesController } from './spacesStore'
 import { fitText, textWidth } from './textLayout'
 import { stackedPlaces, windowPlaces, type WindowPlace } from './windowPlaces'
@@ -16,7 +17,7 @@ const MIN_TILE = 36
 /** A window narrower than this cannot show what it is, so a tile with one stacks its windows instead. */
 const READABLE = 20
 const MAX_TILE = 72
-/** Lines a tile gives to windows that are not on the screen: hidden, too many to fit, or shelved. */
+/** How many windows that are not on the screen (hidden, too many to fit, or shelved) a tile shows at once. */
 const LISTED = 4
 /** A tile's own lines: its border and its name. */
 const FRAME = 3
@@ -90,12 +91,18 @@ export function tileHeights(tiles: readonly Tile[], columns: number, width: numb
   const lines = linesOf(tiles, columns)
   const full = Math.max(1, lines.filter((line) => lineHeight(line, 0) === 0).length)
   const listed = Math.min(LISTED, Math.max(0, ...tiles.map((tile) => tile.listed.length)))
-  const best = FRAME + listed + Math.max(SMALLEST_MAP + 1, Math.min(14, Math.round(width * 0.24)))
+  const asked = Math.max(0, ...tiles.map((tile) => Math.min(LISTED, tile.listed.filter((row) => askedOf(row, width)).length)))
+  const best = FRAME + listed + asked + Math.max(SMALLEST_MAP + 1, Math.min(14, Math.round(width * 0.24)))
   const share = Math.floor((room - (lines.length - full) * EMPTY) / full)
-  const tile = Math.max(FRAME + listed + SMALLEST_MAP, Math.min(best, share))
+  // What was asked is worth scrolling for, as long as a tile still fits on the screen.
+  const least = FRAME + listed + SMALLEST_MAP
+  const tile = Math.max(least + asked <= room ? least + asked : least, Math.min(best, share))
   const total = lines.reduce((sum, line) => sum + lineHeight(line, tile), 0)
   return { tile, total, scrolls: total > room }
 }
+
+/** What a listed session was first asked, for the line under its title. */
+const askedOf = (row: OverviewNode, width: number) => firstAsked(row.session?.firstPrompt, row.title, width - 18)
 
 type Press = (row: OverviewNode, event: MouseEvent) => void
 const markColor = (mark: string, theme: TuiThemePalette) => (mark === '!' ? theme.red : mark === '?' ? theme.amber : theme.green)
@@ -184,7 +191,15 @@ const WorkspaceTile = memo(function WorkspaceTile({
     ? stackedPlaces(tile.places, (key) => 2 + Math.min(2, node.children.find((child) => child.target === key)?.children.length ?? 0))
     : tile.places
   const listLines = Math.min(LISTED, listed.length)
-  const mapHeight = height - FRAME - listLines
+  // The windows keep their room; what the others were asked is shown where there is more.
+  const asked = Math.min(LISTED, listed.filter((row) => askedOf(row, inner)).length)
+  const previews = height - FRAME - listLines - asked >= SMALLEST_MAP
+  const listHeight = listLines + (previews ? asked : 0)
+  const mapHeight = height - FRAME - listHeight
+  const lines = listed.flatMap((row) => {
+    const question = previews ? askedOf(row, inner) : ''
+    return [{ row, question: '' }, ...(question ? [{ row, question }] : [])]
+  })
   const matched = new Set(tile.rows.map((row) => row.id))
   const line = (row: OverviewNode, lineWidth: number, extra: Partial<Parameters<typeof Line>[0]> = {}): ReactNode => (
     <Line
@@ -201,8 +216,6 @@ const WorkspaceTile = memo(function WorkspaceTile({
       {...extra}
     />
   )
-  const chosenListed = listed.findIndex((row) => row.id === chosen?.id)
-  const over = listed.length > LISTED
   const mark = node.title.slice(0, Math.max(0, node.title.length - (node.name?.length ?? 0))).trim()
   const state = node.current ? 'here' : mark === '?' ? 'needs you' : mark === '●' ? 'new reply' : ''
   const { heading } = tile
@@ -267,7 +280,9 @@ const WorkspaceTile = memo(function WorkspaceTile({
           // Stacked, who runs it goes at the end of its title's line.
           const own = about && !stacked && tall > 1 + tabs.length
           const room = tall - 1 - (own ? 1 : 0)
-          const spare = room - tabs.length
+          // The rest of a long list of tabs is scrolled to, so what the one in front was asked keeps some lines.
+          const tabRoom = Math.min(tabs.length, room >= 6 ? room - 3 : room)
+          const spare = room - tabRoom
           const question = firstAsked(window.session?.firstPrompt, window.title, wide - 2 - (stacked ? about.length + 2 : 0))
           return (
             <box
@@ -295,22 +310,48 @@ const WorkspaceTile = memo(function WorkspaceTile({
                   </text>
                 </box>
               ) : null}
-              {shownAround(
-                tabs,
-                room,
-                tabs.findIndex((tab) => tab.id === chosen?.id),
-              ).map((tab) => line(tab, wide, { about: 'tab' }))}
+              {tabRoom > 0 ? (
+                <ScrollRows
+                  id={`overview-tabs:${window.id}`}
+                  theme={theme}
+                  count={tabs.length}
+                  index={tabs.findIndex((tab) => tab.id === chosen?.id)}
+                  room={tabRoom}
+                  height={tabRoom}
+                  renderRow={(at, taken) => line(tabs[at]!, wide - taken, { about: 'tab' })}
+                />
+              ) : null}
             </box>
           )
         })}
       </box>
-      {shownAround(listed, over ? LISTED - 1 : LISTED, chosenListed).map((row) =>
-        line(row, inner, { about: row.shelved ? 'shelved' : [windowAbout(row), row.hidden ? 'hidden' : ''].filter(Boolean).join(' · ') }),
-      )}
-      {over ? (
-        <text fg={quiet} height={1} flexShrink={0} wrapMode="none" selectable={false}>
-          {` +${listed.length - LISTED + 1} more`}
-        </text>
+      {lines.length ? (
+        <ScrollRows
+          id={`overview-listed:${tile.id}`}
+          theme={theme}
+          count={lines.length}
+          index={lines.findIndex(({ row }) => row.id === chosen?.id)}
+          room={listHeight}
+          height={listHeight}
+          renderRow={(at, taken) => {
+            const { row, question } = lines[at]!
+            if (!question)
+              return line(row, inner - taken, { about: row.shelved ? 'shelved' : [windowAbout(row), row.hidden ? 'hidden' : ''].filter(Boolean).join(' · ') })
+            return (
+              <text
+                key={`${row.id}:asked`}
+                fg={quiet}
+                height={1}
+                flexShrink={0}
+                wrapMode="none"
+                selectable={false}
+                onMouseDown={(event) => onPress(row, event)}
+              >
+                {` ${fitText(question, inner - taken - 2)}`}
+              </text>
+            )
+          }}
+        />
       ) : null}
     </box>
   )

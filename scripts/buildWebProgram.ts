@@ -5,7 +5,20 @@
 // places in Next that load one look in that list first. The build is no worse off without the program:
 // bin/web-program.mjs then runs server.js. It is kept only if it answers as the server must.
 import { spawn } from 'node:child_process'
-import { chmodSync, constants, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  constants,
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+  realpathSync,
+} from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -84,7 +97,9 @@ if (bun) process.execPath = bun
 delete process.env.BRUMBY_BUN
 delete process.env.BRUMBY_WEB_ROOT
 process.env.NODE_ENV = 'production'
-process.chdir(dir)
+if (process.env.BRUMBY_LAUNCH_DIR) process.env.BRUMBY_ROOT = dir
+process.chdir(process.env.BRUMBY_LAUNCH_DIR || dir)
+delete process.env.BRUMBY_LAUNCH_DIR
 globalThis.__brumbyRoot = dir
 // The build's own names for packages are beside its files.
 const chunks = path.join(dir, '.next/server/chunks')
@@ -163,6 +178,7 @@ const freePort = () =>
 async function check(program: string, settings: Record<string, string>, args: string[] = [], files = standalone): Promise<void> {
   const folder = mkdtempSync(path.join(tmpdir(), 'brumby-web-'))
   for (const name of readdirSync(files)) if (!name.startsWith('.brumby')) symlinkSync(path.join(files, name), path.join(folder, name))
+  const launched = realpathSync(mkdtempSync(path.join(tmpdir(), 'brumby-launch-')))
   const port = await freePort()
   let said = ''
   const child = spawn(program, args, {
@@ -172,6 +188,7 @@ async function check(program: string, settings: Record<string, string>, args: st
     env: {
       ...withTuiAllocatorEnv(process.env, settings),
       BRUMBY_WEB_ROOT: folder,
+      BRUMBY_LAUNCH_DIR: launched,
       BRUMBY_BUN: process.execPath,
       BRUMBY_SCHEDULES: '0',
       BRUMBY_DISABLE_SESSION_INDEX: '1',
@@ -203,6 +220,8 @@ async function check(program: string, settings: Record<string, string>, args: st
     // Answered by a helper process, which is started from a file of the build.
     const helped = await fetch(`http://127.0.0.1:${port}/api/sessions/none/provenance?provider=claude`)
     if (!helped.ok) throw new Error(`its helpers do not start: ${await helped.text()}`)
+    const { spaces } = (await (await fetch(`http://127.0.0.1:${port}/api/spaces`)).json()) as { spaces: Array<{ cwd: string }> }
+    if (spaces[0]?.cwd !== launched) throw new Error(`its data is for ${spaces[0]?.cwd}, not the folder it was started in`)
     for (const [who, got, wanted] of answers) if (got !== wanted) throw new Error(`it answered ${who} with ${got}, not ${wanted}`)
   } catch (error) {
     throw new Error(`${error instanceof Error ? error.message : error}\n${said.slice(-2000)}`)
@@ -211,6 +230,7 @@ async function check(program: string, settings: Record<string, string>, args: st
     killProcessTree(child, 'SIGKILL')
     await ended
     rmSync(folder, { recursive: true, force: true })
+    rmSync(launched, { recursive: true, force: true })
   }
 }
 
