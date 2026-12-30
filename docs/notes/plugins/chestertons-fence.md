@@ -18,4 +18,4 @@ them and the prompt behind them, from the provenance index. On by default: it ma
 - Lines under 8 characters or without an alphanumeric (`}`, `return`) are not reasons. What has been shown is
   process-local memory (`__brumbyFenceMemory`, bounded), so a restart may show a reason again.
 
-`npm run fence:smoke` (a real index; seven mutations verified to fail it). Not verified live with a real agent.
+`bun run fence:smoke` (a real index; seven mutations verified to fail it). Not verified live with a real agent.

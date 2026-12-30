@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * ACP (Agent Client Protocol) stdio entrypoint — the ACP counterpart to
  * bin/brumby-ahp.ts. Unlike AHP (TCP/WebSocket by default, stdio as a

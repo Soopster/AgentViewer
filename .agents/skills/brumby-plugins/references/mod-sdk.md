@@ -28,7 +28,7 @@ export default {
       options: [{ value: 'fast', label: 'Fast' }, { value: 'careful', label: 'Careful' }] },
     { type: 'progress', label: 'Build', value: 3, max: 4 },
     { type: 'table', columns: ['Job', 'Status'], rows: [['build', 'running']] },
-    { type: 'code', text: 'npm run build', language: 'sh' },
+    { type: 'code', text: 'bun run build', language: 'sh' },
   ] }) },
   actions: { echo: ({ item }) => ({ notice: { kind: 'info', text: item ?? '' } }) },
 }
@@ -134,8 +134,8 @@ choices, then invokes server logic; it does not synthesize native UI events.
 Disabling aborts pending work, rejects late results and calls `deactivate` once.
 Real focus, keyboard, layout and provider behavior require application checks.
 
-Verification: `npm run mods:sdk:smoke`, `npm run mods:sdk:tui:smoke`,
-`npm run mods:sdk:web:smoke`, plus both application typechecks. Renderer smokes
+Verification: `bun run mods:sdk:smoke`, `bun run mods:sdk:tui:smoke`,
+`bun run mods:sdk:web:smoke`, plus both application typechecks. Renderer smokes
 use local fixtures, not live providers. See [contributions](mod-contributions.md) for panel/widget declarations. Provider
 execution interception, remote marketplaces, persistent mod state and a virtual
 clock remain separate framework work.

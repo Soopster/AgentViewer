@@ -149,9 +149,9 @@ output, and allocator arenas.
 - **Measure physical footprint, not RSS** — except when chasing churn, where RSS is the point
   (above). RSS counts the resident slice of Bun's own ~2GB binary,
   which is shared and file-backed; it swamps the app's real cost and swings 100MB between identical
-  runs. `npm run tui:memrun` reports `vmmap`'s physical footprint, sampled throughout the run
+  runs. `bun run tui:memrun` reports `vmmap`'s physical footprint, sampled throughout the run
   (a single reading lands wherever the collector happened to leave the heap and varies ~2x).
-  `npm run tui:memperf` reports the same split under the test renderer, plus per-isolate JS heap;
+  `bun run tui:memperf` reports the same split under the test renderer, plus per-isolate JS heap;
   `BRUMBY_TUI_MEM=1` turns on `tui/opentui/workerHeapProbe.ts`, which is the only way to
   attribute memory to a specific VM.
 - **The scenario decides what you measure.** Sidebar navigation alone never fetches session
@@ -213,13 +213,13 @@ output, and allocator arenas.
   275-281 → 211-221MB, browse 242-251 → 187-192MB, git 270-285 → 214-225MB, settled 259-267 →
   211-215MB, and the analytics-close spike (290MB) gone.
 - **Freed memory the allocators keep is the largest cost, and only the launcher can stop it** (`lib/tuiAllocatorEnv.mjs`). Both
-  settings are read when the process starts, so every launcher sets them (`bin/brumby.mjs`, which `npm run tui` goes through, and
+  settings are read when the process starts, so every launcher sets them (`bin/brumby.mjs`, which `bun run tui` goes through, and
   `lib/terminalSession.ts`) and `main.tsx` then drops them, so shells and agents keep the user's environment.
   `MIMALLOC_PURGE_DELAY=0`: Bun's allocator returns freed pages at once (settled 174-184 → 131-136MB when it was added).
   `MallocLargeCache=0`: macOS keeps freed large blocks mapped for good, and reading one big transcript left 50MB there
   (`vmmap -summary`, "Malloc Large (empty)"). Footprint after visiting eight workspaces of four tabs, four pairs: 196-217 → 157-170MB; eight
   tabs in one: 199 → 139MB, peak 244 → 184MB; CPU unchanged. Collecting, `malloc_zone_pressure_relief` and mimalloc's other options free none of it.
-  The variable is undocumented; a macOS that drops it just ignores it. `npm run tui:dev` runs without either. `inheritedIdentitySmoke.ts`.
+  The variable is undocumented; a macOS that drops it just ignores it. `bun run tui:dev` runs without either. `inheritedIdentitySmoke.ts`.
 - **The TUI runs a bundle built from this checkout** (`scripts/buildTuiBundle.ts`, chosen by `tuiEntrypoint` in `bin/tui-bundle.mjs`),
   only while every input file is unchanged; otherwise it is built again first. The bundle is what makes a revision of the
   code nameable, which the kept transcripts below need. It is one program with bytecode in it, so a launch parses nothing: first
@@ -273,7 +273,7 @@ output, and allocator arenas.
   defaulting the spawn in `bin/brumby.mjs` to `NODE_ENV=production` did buy that back
   (~27MB peak / ~60MB settled, plus the churn). It also broke running the TUI, because `NODE_ENV`
   is not a React flag: every other module the app and its dependencies load reads it too. It has
-  been removed from both `bin/brumby.mjs` and `npm run tui`. **React's production build is
+  been removed from both `bin/brumby.mjs` and `bun run tui`. **React's production build is
   now reclaimed by a mechanism scoped to React alone:** `tui/opentui/reactProduction.ts` is a Bun
   runtime plugin that rewrites only the `react`, `react-reconciler` and `scheduler` entry shims to
   their production builds, and maps `jsxDEV` (which Bun emits, and React's production dev-runtime

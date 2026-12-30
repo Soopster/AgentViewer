@@ -65,6 +65,6 @@ assert(
   /^dropTuiAllocatorEnv\(\)/m.test(readFileSync(new URL('../tui/opentui/main.tsx', import.meta.url), 'utf8')),
   'the TUI keeps its allocator settings for what it starts',
 )
-assert(!/main\.tsx/.test(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts.tui), 'npm run tui bypasses the launcher')
+assert(!/main\.tsx/.test(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts.tui), 'bun run tui bypasses the launcher')
 
 console.log('inherited identity smoke passed')

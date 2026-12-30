@@ -34,5 +34,5 @@ Nothing is new in the index, and it makes no model calls.
 - Sonnet 5 had no price entry and fell to the bare `/sonnet/` rule, which has no cache rates, so every cache read was
   priced as full input (10x). It is now priced as Sonnet 4.
 
-`npm run linecost:smoke`: a real index and repository (eight mutations verified to fail it), plus the TUI view.
+`bun run linecost:smoke`: a real index and repository (eight mutations verified to fail it), plus the TUI view.
 Checked live against this repository's index, re-synced in a copy. Not verified: the web view in a browser.

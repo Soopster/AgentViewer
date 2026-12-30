@@ -24,6 +24,6 @@ controlled by the fixture; the checks do not prove native fullscreen behavior in
 every browser or live Coordinator behavior.
 
 ```sh
-node scripts/webShellLifecycleBrowserSmoke.mjs
-npx tsc --noEmit
+bun scripts/webShellLifecycleBrowserSmoke.mjs
+bun check
 ```

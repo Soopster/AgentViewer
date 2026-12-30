@@ -30,6 +30,6 @@ A native, dependency-aware issue tracker per repository, modelled on gastownhall
   second wave stalled. A CLI `dispatch` refuses approvals nobody can answer, notes it on the issue, and exits.
   A CLI `coordinate` stays running until stopped.
 
-`npm run beads:smoke`. Checked live (Dec 2026): CLI, TUI and Web views, real Claude and Codex turns (briefing, claim,
+`bun run beads:smoke`. Checked live (Dec 2026): CLI, TUI and Web views, real Claude and Codex turns (briefing, claim,
 one follow-up; re-briefing after `/compact` on Claude), dispatch, a two-wave team, external MCP tools and a `gh:pr` gate
 against public pull requests. The team lead turn and the dispatch exit have no smoke.

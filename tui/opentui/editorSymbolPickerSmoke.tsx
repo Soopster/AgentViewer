@@ -35,7 +35,7 @@ try {
 
   await writeFile(
     fakeLspPath,
-    String.raw`#!/usr/bin/env node
+    String.raw`#!/usr/bin/env bun
 let input = Buffer.alloc(0)
 let documentUri = ''
 function send(message) {

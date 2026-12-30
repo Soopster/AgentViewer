@@ -42,7 +42,7 @@ share `lib/github/*`; the TUI reaches it through `lib/tui/github.ts` (attached â
   yet edit PR reviewers/labels (API supports it); no opt-in notification toasts; `dailySummaryReader` keeps its own
   injectable `gh` runner.
 
-`npm run github:smoke` (fake `gh` on PATH; guards verified by mutation) and `tui/opentui/githubPopoverSmoke.tsx`.
+`bun run github:smoke` (fake `gh` on PATH; guards verified by mutation) and `tui/opentui/githubPopoverSmoke.tsx`.
 
 ## GitHub in the transcript and on the session
 

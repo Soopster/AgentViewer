@@ -9,7 +9,7 @@ import { dropTuiAllocatorEnv } from '../../lib/tuiAllocatorEnv.mjs'
 import { applyPluginSettings } from '../../lib/plugins/enablement'
 import { readPluginSettingsFile } from '../../lib/plugins/settingsFile'
 
-// `npm run tui:dev` bypasses bin/brumby.mjs, so this entry scrubs too.
+// `bun run tui:dev` bypasses bin/brumby.mjs, so this entry scrubs too.
 scrubInheritedAgentIdentity()
 dropTuiAllocatorEnv()
 applyPluginSettings(readPluginSettingsFile())

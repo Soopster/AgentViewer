@@ -153,7 +153,7 @@ export class CoordinatorAhpClient {
       }
     }
     throw new Error(
-      `Cannot reach the Brumby AHP host at ${this.url}. Start one in the background with \`npx @soopster/brumby daemon start\` (or \`npx @soopster/brumby web\` in its own terminal)` +
+      `Cannot reach the Brumby AHP host at ${this.url}. Start one in the background with \`bunx @soopster/brumby daemon start\` (or \`bunx @soopster/brumby web\` in its own terminal)` +
         ` or set BRUMBY_COORD_TRANSPORT=http for the legacy transport.` +
         (lastError instanceof Error ? ` ${lastError.message}` : ''),
     )

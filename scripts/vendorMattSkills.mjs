@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Copies mattpocock/skills (MIT) into plugins/matt-skills/vendor: the skills its own plugin manifest ships,
 // without its buckets, so each is vendor/skills/<name>. File contents are not changed.
 // Rerun against a fresh clone to update: node scripts/vendorMattSkills.mjs <path-to-clone>

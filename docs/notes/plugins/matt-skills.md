@@ -15,4 +15,4 @@ It shares `lib/skillPacks/` (library lookup and command parsing) with pstack.
 - The panel shows repository setup and the skills (⏎ puts the command in the composer), and installs `matt-code-review`
   as a Coordinator playbook. Skills are a read-only root in Skills Manager and the Skill picker.
 
-`npm run matt-skills:smoke`. Not verified live: a real provider following `/matt`, and the Web panel in a browser.
+`bun run matt-skills:smoke`. Not verified live: a real provider following `/matt`, and the Web panel in a browser.

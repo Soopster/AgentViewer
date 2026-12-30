@@ -11,7 +11,7 @@ parent's thread is what 0.157 actually sends; the child's `thread/started` sourc
 `collabAgentToolCall`'s receivers are also read) and a turn claims approvals from any thread
 `threadDescendsFrom` its own. The OpenCode harness has the same rule for child sessions (see
 above). `scripts/codexThreadParentsSmoke.ts` pins the parentage records;
-`npm run codex:subagent:live` drives a real sub-agent through an approval end to end.
+`bun run codex:subagent:live` drives a real sub-agent through an approval end to end.
 
 ## Codex reads must not hold threads loaded
 
@@ -50,7 +50,7 @@ from *holding* a thread:
   isolate and lists in the worker. Before this, opening a Codex session made it read as active a
   minute ago. `codexResumeTouchSmoke.ts`; verified live against codex-cli.)
 
-`npm run codex:resume:live` asks the app-server itself (`thread/unsubscribe` answers `unsubscribed`
+`bun run codex:resume:live` asks the app-server itself (`thread/unsubscribe` answers `unsubscribed`
 only for a subscribed thread); four mutations were verified to fail it.
 
 ## Codex polls read the thread index

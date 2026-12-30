@@ -13,7 +13,7 @@ export type AgentBlameSetup = {
   notes: string[]
 }
 
-const COMMAND = ['npx', '-y', '@soopster/brumby', 'lsp']
+const COMMAND = ['bunx', '@soopster/brumby', 'lsp']
 
 export const AGENT_BLAME_COMMAND = COMMAND.join(' ')
 
@@ -42,8 +42,8 @@ export const AGENT_BLAME_SETUPS: readonly AgentBlameSetup[] = [
     file: '~/.config/helix/languages.toml',
     snippet: [
       '[language-server.agent-blame]',
-      'command = "npx"',
-      'args = ["-y", "@soopster/brumby", "lsp"]',
+      'command = "bunx"',
+      'args = ["@soopster/brumby", "lsp"]',
       '',
       '[[language]]',
       'name = "typescript"',
@@ -82,7 +82,7 @@ export const AGENT_BLAME_SETUPS: readonly AgentBlameSetup[] = [
     id: 'vscode',
     editor: 'VS Code, Cursor, Windsurf',
     file: 'a terminal',
-    snippet: ['npx -y @soopster/brumby lsp install code', '# or: … lsp install cursor   … lsp install windsurf'].join('\n'),
+    snippet: ['bunx @soopster/brumby lsp install code', '# or: … lsp install cursor   … lsp install windsurf'].join('\n'),
     notes: [
       "Installs the Agent blame extension with the editor's own command-line tool, then reload the window.",
       'Hovers and code lenses both show. Settings are under "Agent blame".',

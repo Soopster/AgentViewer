@@ -57,7 +57,7 @@
   and the listing CLI runs with `strictMcpConfig` and no servers (the list is identical). The file replaced a
   warm CLI the web server held from boot (~45MB) so its first reader need not wait. Plugin hooks still run on that
   start — skipping them would mean skipping settings, which can change the list.
-  `npm run claude:models:live` counts processes; three mutations were verified to fail it.
+  `bun run claude:models:live` counts processes; three mutations were verified to fail it.
 - **Spawning resumes, and resuming rewrites the transcript** — identical bytes, new mtime, which is what `listSessions` reports as `lastModified`. Since the pool is prewarmed when a session is *selected*, merely navigating to one would jump it to the top of every list ordered by last activity. Read-only control queries dodge this with `persistSession: false` (`lib/sdkControlQuery.ts`); a pool entry cannot, because the turn it is warmed for must persist. `lib/claudeResumeTouch.ts` instead records the touch during prewarm and subtracts it in the Claude adapter's `listSessions`/`readSessionInfo`. The override is pinned to the exact post-resume mtime *and* file size, so any real write drops it on the next read — it can only hide a timestamp we caused. Codex's `thread/resume` was once checked to leave `updatedAt` alone; on codex-cli 0.157 it bumps it (see `provider-codex.md`).
 
 **Long transcripts**: ask for messages through `lib/claudeBulkReads.ts` only. The SDK can hold the whole file (tui-memory.md, "Transcripts of any length").

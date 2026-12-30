@@ -30,5 +30,5 @@ in its own worktree. See `docs/projects.md`. It does not sync with claude.ai.
 - Restarting a thread keeps its worktree, `previous` (read once as a handover) and `replaced` (still counted in Usage).
 - Schedules are held by id, with no `source`: `syncDeclaredSchedules` deletes sources no manifest declares.
 
-`npm run projects:smoke` (real repository, a fake runner, three competing processes; its guards were checked by mutation) and
-`npm run projects:live [claude|codex]` (real agents). Not verified: landing a real pull request, a real usage-limit reset.
+`bun run projects:smoke` (real repository, a fake runner, three competing processes; its guards were checked by mutation) and
+`bun run projects:live [claude|codex]` (real agents). Not verified: landing a real pull request, a real usage-limit reset.

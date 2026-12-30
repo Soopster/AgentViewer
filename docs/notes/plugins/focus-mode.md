@@ -11,4 +11,4 @@ A new path that skips it interrupts a focus block. **Urgent is never offered to 
 nothing even before it is settled, and a digest from before launch is never replayed. Web teammate desktop alerts pass the
 gate too (`CoordinatorConversation`), and held session alerts carry their session so ⏎ opens it. ⌃K z (`hint: false`).
 
-`npm run focus:smoke` (four mutations verified: warnings held, urgent notice held, launch replay, extend dropping held items).
+`bun run focus:smoke` (four mutations verified: warnings held, urgent notice held, launch replay, extend dropping held items).

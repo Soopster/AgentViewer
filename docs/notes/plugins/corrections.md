@@ -24,6 +24,6 @@ Rules learned from the times a person pushed back on an agent, on any provider, 
 - **The panel pins its selection to the rule acted on**: the list re-sorts by health, and an implicit first-row
   selection made the next key act on a different rule (`correctionsViewSmoke`).
 
-`npm run corrections:smoke`. Four mutations verified (two-session activation, per-session dedupe, recurrence
+`bun run corrections:smoke`. Four mutations verified (two-session activation, per-session dedupe, recurrence
 attribution, index cursor). Not verified live: a real learning run's precision on a large corpus, and the web panel
 in a browser.

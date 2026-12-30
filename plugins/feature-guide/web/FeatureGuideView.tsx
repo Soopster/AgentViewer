@@ -242,7 +242,7 @@ export function FeatureGuideView({ docked, onClose, entries }: { docked: boolean
           <p style={{ fontSize: 14, lineHeight: 1.6, margin: '14px 0 0' }}>{entry.summary}</p>
           {entry.web.length === 0 ? (
             <p style={{ fontSize: 13, color: 'var(--text-2)', marginTop: 16 }}>
-              This one is in the terminal app only (<code>npx @soopster/brumby</code>).
+              This one is in the terminal app only (<code>bunx @soopster/brumby</code>).
             </p>
           ) : (
             <Steps title="How to use it here" items={entry.web} />

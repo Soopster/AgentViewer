@@ -22,6 +22,6 @@ a live session without bringing one up to find out.
   tool lists and the permission/agent mode are runtime state with no journal
   equivalent, and both are reached by an explicit user action rather than by
   selecting a session.
-- Guarded by `npm run copilot:sdk:smoke`, which asserts no read leaves a runtime
+- Guarded by `bun run copilot:sdk:smoke`, which asserts no read leaves a runtime
   behind and that the journal maps to the same transcript as the activating
   reader (verified to fail when the persisted path is disabled).

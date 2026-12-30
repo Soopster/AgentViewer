@@ -26,7 +26,7 @@ const admin = fileURLToPath(new URL('../bin/brumby-coord-admin.mjs', import.meta
 const fakeCli = path.join(root, 'codex.mjs')
 await writeFile(
   fakeCli,
-  `#!/usr/bin/env node
+  `#!/usr/bin/env bun
 import { readFileSync, writeFileSync } from 'node:fs'
 const record = JSON.parse(readFileSync(process.env.WORKER_RECORD_FILE, 'utf8'))
 if (record.activity?.state !== 'working') throw new Error('Active provider turn was not reported as working')

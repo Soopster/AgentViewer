@@ -35,11 +35,11 @@ an already-completed request ignores its abort signal. A previous request's
 Focused checks:
 
 ```sh
-node --import tsx scripts/webTranscriptDataSmoke.ts
-node --import tsx scripts/webSessionMessageStreamSmoke.ts
-node scripts/webSessionMessageStreamBrowserSmoke.mjs
-node scripts/webTranscriptDataBrowserSmoke.mjs
-npx tsc --noEmit
+bun scripts/webTranscriptDataSmoke.ts
+bun scripts/webSessionMessageStreamSmoke.ts
+bun scripts/webSessionMessageStreamBrowserSmoke.mjs
+bun scripts/webTranscriptDataBrowserSmoke.mjs
+bun check
 ```
 
 Browser fixtures run the real hooks in React StrictMode with mocked transports;

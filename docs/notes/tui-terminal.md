@@ -38,7 +38,7 @@ by lockfile), `docker compose logs -f` and Procfile entries. Suggestions are lis
 - **Processes live in `processStore.ts`, not in the view.** Closing the panel or switching its tab
   must not kill a dev server; the TUI exiting does (`process.once('exit')`).
 - **Each process is its own group, and stop signals the group** (`detached` + `kill(-pid)`, SIGKILL
-  after 3s). `npm run dev` is three processes deep; signalling the shell left the server on its port.
+  after 3s). `bun run dev` is three processes deep; signalling the shell left the server on its port.
 - **Output is notified at most every 100ms, and lines are copied per notification, not per chunk.**
   Only the pane subscribes — never the root. ANSI is stripped and a `\r` keeps the line's last state.
 - **A scrolled-back log is anchored to an absolute line** (dropped lines counted), so arriving

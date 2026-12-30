@@ -8,22 +8,22 @@ platforms = ["linux", "macos"]
 [[actions]]
 id = "overview"
 title = "Brumby"
-command = ["node", "launcher.mjs", "open", "overview"]
+command = ["bun", "launcher.mjs", "open", "overview"]
 
 [[actions]]
 id = "conversation"
 title = "Inspect conversation in Brumby"
 contexts = ["pane"]
-command = ["node", "launcher.mjs", "open", "conversation"]
+command = ["bun", "launcher.mjs", "open", "conversation"]
 
 [[actions]]
 id = "team"
 title = "Open team in Brumby"
 contexts = ["pane"]
-command = ["node", "launcher.mjs", "open", "team"]
+command = ["bun", "launcher.mjs", "open", "team"]
 
 [[panes]]
 id = "brumby"
 title = "Brumby"
 placement = "overlay"
-command = ["node", "launcher.mjs", "view"]
+command = ["bun", "launcher.mjs", "view"]

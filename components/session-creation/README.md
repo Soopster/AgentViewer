@@ -22,11 +22,11 @@ request, fences its result, and releases the startup receipt immediately. Aborti
 HTTP does not imply that a provider-side session was undone.
 
 ```sh
-node scripts/webSessionCreationBrowserSmoke.mjs
-node scripts/webBrumbyNavigationBrowserSmoke.mjs
-npx tsc --noEmit
-npm run build
-node scripts/webProductionCompositionBrowserSmoke.mjs
+bun scripts/webSessionCreationBrowserSmoke.mjs
+bun scripts/webBrumbyNavigationBrowserSmoke.mjs
+bun check
+bun run build
+bun scripts/webProductionCompositionBrowserSmoke.mjs
 ```
 
 The focused Chrome check uses real hooks under StrictMode with mocked HTTP. The

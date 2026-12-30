@@ -82,7 +82,7 @@ const activeDeletedReadyFile = path.join(testDir, 'active-deleted-ready.txt')
 const activeDeletedMarkerFile = path.join(testDir, 'active-deleted-marker.txt')
 await writeFile(
   fakeCodex,
-  `#!/usr/bin/env node
+  `#!/usr/bin/env bun
 import { writeFileSync } from 'node:fs'
 writeFileSync(process.env.CODEX_ARGS_FILE, JSON.stringify(process.argv.slice(2)))
 if (process.env.CODEX_ENV_FILE) writeFileSync(process.env.CODEX_ENV_FILE, JSON.stringify(process.env))
@@ -93,14 +93,14 @@ console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_messag
 await chmod(fakeCodex, 0o700)
 await writeFile(
   failingCodex,
-  `#!/usr/bin/env node
+  `#!/usr/bin/env bun
 process.exit(1)
 `,
 )
 await chmod(failingCodex, 0o700)
 await writeFile(
   rateLimitedCodex,
-  `#!/usr/bin/env node
+  `#!/usr/bin/env bun
 console.error('429 rate limit exceeded; quota window exhausted')
 process.exit(1)
 `,
@@ -108,7 +108,7 @@ process.exit(1)
 await chmod(rateLimitedCodex, 0o700)
 await writeFile(
   zeroExitErrorPi,
-  `#!/usr/bin/env node
+  `#!/usr/bin/env bun
 process.stdout.write(JSON.stringify({
   type: 'turn_end',
   message: { stopReason: 'error', errorMessage: 'Your credit balance is too low to access the API.' },
@@ -119,7 +119,7 @@ process.exit(0)
 await chmod(zeroExitErrorPi, 0o700)
 await writeFile(
   continuationCodex,
-  `#!/usr/bin/env node
+  `#!/usr/bin/env bun
 import { readFileSync, writeFileSync } from 'node:fs'
 let count = 0
 try { count = Number(readFileSync(process.env.CONTINUATION_COUNT_FILE, 'utf8')) || 0 } catch {}
@@ -132,7 +132,7 @@ console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_messag
 await chmod(continuationCodex, 0o700)
 await writeFile(
   shutdownCodex,
-  `#!/usr/bin/env node
+  `#!/usr/bin/env bun
 import { writeFileSync } from 'node:fs'
 writeFileSync(process.env.SHUTDOWN_READY_FILE, String(process.pid))
 console.log(JSON.stringify({ type: 'thread.started', thread_id: '019-worker-shutdown-durable' }))
@@ -145,7 +145,7 @@ setInterval(() => {}, 1_000)
 await chmod(shutdownCodex, 0o700)
 await writeFile(
   oversizedCodex,
-  `#!/usr/bin/env node
+  `#!/usr/bin/env bun
 console.log(JSON.stringify({ type: 'thread.started', thread_id: '019-worker-after-oversized-frame' }))
 process.stdout.write('x'.repeat(12_000))
 await new Promise((resolve) => setTimeout(resolve, 50))
@@ -155,7 +155,7 @@ process.stdout.write(JSON.stringify({ thread_id: 'poisoned-session-from-discarde
 await chmod(oversizedCodex, 0o700)
 await writeFile(
   slowVersionCli,
-  `#!/usr/bin/env node
+  `#!/usr/bin/env bun
 process.on('SIGTERM', () => {})
 setTimeout(() => process.exit(0), 1_200)
 `,
@@ -533,7 +533,7 @@ await new Promise((resolve, reject) => {
     const argsFile = `${fakeOpenCode}.args.json`
     await writeFile(
       fakeOpenCode,
-      `#!/usr/bin/env node
+      `#!/usr/bin/env bun
 import { writeFileSync, readFileSync } from 'node:fs'
 if (process.argv[2] === '--version') { console.log(${JSON.stringify(version)}); process.exit(0) }
 writeFileSync(${JSON.stringify(argsFile)}, JSON.stringify({ argv: process.argv.slice(2), config: JSON.parse(readFileSync(process.env.OPENCODE_CONFIG, 'utf8')) }))

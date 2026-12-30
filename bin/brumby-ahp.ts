@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 import { createServer, type Socket } from 'node:net'
 import { CoordinatorAhpHost, type CoordinatorAhpConnection } from '../lib/ahpHost'

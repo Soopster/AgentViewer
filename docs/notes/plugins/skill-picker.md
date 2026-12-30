@@ -25,4 +25,4 @@
 - Inserted skills appear as removable composer chips. The ordinary `/` menu marks skills where the provider flags its built-ins,
   and `/skill <search>` opens the picker with that query.
 
-`npm run skillpicker:smoke` and `tui/opentui/skillPickerSmoke.tsx`.
+`bun run skillpicker:smoke` and `tui/opentui/skillPickerSmoke.tsx`.

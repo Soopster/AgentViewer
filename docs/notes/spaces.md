@@ -34,7 +34,7 @@
 - A workspace the Web closes while it is active in a TUI moves that TUI to its neighbour and stops
   the workspace's terminals.
 
-`npm run spaces:smoke`: `scripts/spacesSharedSmoke.ts` (a real controller and the route on one
+`bun run spaces:smoke`: `scripts/spacesSharedSmoke.ts` (a real controller and the route on one
 directory; dropping either merge, the value merge, or `checkDisk` was verified to fail it) and
 `scripts/webSpacesBrowserSmoke.ts` (Chrome over the real route; dropping the restore fails it).
 

@@ -59,7 +59,7 @@ leaves it, down to the end resumes. What listens to the timeline is keyed on its
 session is known. **A switch is one commit**: selection and transcript change in the same transition, and the transcript
 carries its owner. Values given to every plugin view keep their identity (`useSteadyValue`), or each scroll step renders the
 open panel. A view transition photographs the whole page, so do not use one for a small element.
-`WEB_COMPOSER_ORIGIN=<server> npm run composer:web:smoke`.
+`WEB_COMPOSER_ORIGIN=<server> bun run composer:web:smoke`.
 
 **A view that follows the end draws the rows at the end of the current layout, never those at the last committed position** (`TimelineBody`).
 A diff settling from 1,813 to 1,684px recalibrated every unmeasured row and moved the page 7,500px, past the overscan: the rows on screen were
@@ -93,7 +93,7 @@ messages and the shell diffs come from one pass (`lib/claudeTranscriptPass.ts`).
 **That stream is opened by the press, not by the effect that reads it** (`openMessageStreamEarly` in `messageStream.ts`). An effect runs only after
 the page has been drawn for the new selection, which put 21-48ms before the request on every open. The reader takes the connection over
 with what it already said; one nobody takes is closed. Click to content on a first visit: 85ms originally, 72 without this, 43 with it.
-`webSessionMessageStreamSmoke.ts`. `npm run build` copies `static` and `public` beside the standalone server (`scripts/finishStandaloneBuild.mjs`);
+`webSessionMessageStreamSmoke.ts`. `bun run build` copies `static` and `public` beside the standalone server (`scripts/finishStandaloneBuild.mjs`);
 without them `--production` and the daemon serve a page with no scripts.
 
 **Looking at a session must not start a provider CLI.** `readKnownSlashCommands` answers from what is known, and the whole list is read when the
@@ -126,7 +126,7 @@ allocator settings. `lib/web/idleCollect.ts` collects once the server goes quiet
 - The engine settings made one long transcript read four times as long. The helper that does those gets only the allocator settings.
 - Bun runs a linked main file from where the link points, so the desktop app copies `server.js` into its server folder and links the rest.
 
-**A production build also compiles that server ahead of time** (`scripts/buildWebProgram.ts`, run last by `npm run build`; `.next/standalone/brumby-web`, 244MB). Over 24 first
+**A production build also compiles that server ahead of time** (`scripts/buildWebProgram.ts`, run last by `bun run build`; `.next/standalone/brumby-web`, 244MB). Over 24 first
 visits: 0.4s of CPU against 0.9, 47MB against 61, ready in 0.1s against 0.5. Next loads its page files by path, which no compiler can follow, so they are all listed in the
 entry and five of Next's files are changed to look there first. `BRUMBY_WEB_PROGRAM=0` runs `server.js` instead, and so does everything when there is no program.
 - **The build starts the program and keeps it only if it answers rightly**: a page, a local request, a refusal to another site and to a stranger, and an answer from a helper.
@@ -136,8 +136,7 @@ entry and five of Next's files are changed to look there first. `BRUMBY_WEB_PROG
 - `process.execPath` is set to Bun first thing, or each script the server or an SDK starts would be a second web server.
 - **Nothing of the web app needs Node.** Checked by putting a `node` first on PATH that logs who calls it: over every route the only callers were the user's
   own Claude hooks and MCP servers. In development Turbopack starts `node` for PostCSS
-  and loaders unless `turbopackPluginRuntimeStrategy` is `workerThreads`, which also saves ~200MB. Not `bun --bun` there: every agent and terminal would get Bun as its `node`. Commands an agent is told to run come from `launcherCommand` (`lib/launcherCommand.ts`), never a written-out `node`. Node is
-  still there for the published `npx` launcher, which hands over to Bun, and for `--legacy`.
+  and loaders unless `turbopackPluginRuntimeStrategy` is `workerThreads`, which also saves ~200MB. Not `bun --bun` there: every agent and terminal would get Bun as its `node`. Commands an agent is told to run come from `launcherCommand` (`lib/launcherCommand.ts`), never a written-out `node`.
 
 **A browser on this machine is sent uncompressed responses** (`lib/peerGuard.ts` drops its `Accept-Encoding`): gzip there costs CPU and saves nothing.
 Remote and forwarded callers still get it; a plain SSH port forward looks local, so use `ssh -C`.
@@ -229,7 +228,7 @@ saving growing with the document is the point.
 
 ## Stack notes
 
-- Tailwind v4 + shadcn UI (`components/ui/`); `components.json` is the registry config — use `npx shadcn add <component>` rather than hand-writing.
+- Tailwind v4 + shadcn UI (`components/ui/`); `components.json` is the registry config — use `bunx shadcn add <component>` rather than hand-writing.
 - React 19 with View Transitions (stable `ViewTransition` from `'react'`, used directly in `components/RouteTransition.tsx`/`TabBar.tsx`/`app/page.tsx` — no `next.config.ts` flag needed as of Next 16.3, which dropped `experimental.viewTransition`).
 - Fonts: Oxanium (display), IBM Plex Sans (body), IBM Plex Mono (code), self-hosted from `app/fonts/`
   under their own family names (`@font-face` at the top of `globals.css`, Google's subsets and
@@ -243,11 +242,11 @@ saving growing with the document is the point.
 ## Browser preview (`lib/browser/preview.ts`, `plugins/browser`)
 
 A shared preview's agent endpoint also offers `tools` and `call`: the tools the page registers through WebMCP (`page.webmcp`,
-Playwright 1.64+, `--enable-features=WebMCP`). Answers are cut at 16,000 characters and say so. `npm run browser:smoke`.
+Playwright 1.64+, `--enable-features=WebMCP`). Answers are cut at 16,000 characters and say so. `bun run browser:smoke`.
 
 ## Startup size budget
 
-`npm run startup:budget` (after `npm run build`; CI job `startup-size`) fails when a page's startup JavaScript, script count or CSS passes its budget in `scripts/startupBudget.mjs`. It reads each page's client reference manifest, so it counts what the HTML names and not what a `dynamic()` import fetches later. The home page was 630 KB gzipped in 26 files on 2026-12-28. When it fails, look for a static import that only one view needs before raising the number.
+`bun run startup:budget` (after `bun run build`; CI job `startup-size`) fails when a page's startup JavaScript, script count or CSS passes its budget in `scripts/startupBudget.mjs`. It reads each page's client reference manifest, so it counts what the HTML names and not what a `dynamic()` import fetches later. The home page was 630 KB gzipped in 26 files on 2026-12-28. When it fails, look for a static import that only one view needs before raising the number.
 
 ## Colours in the web editor
 

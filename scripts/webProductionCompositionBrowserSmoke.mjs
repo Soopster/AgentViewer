@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { chromium } from 'playwright-core'
 
-// Requires npm run build. Exercise the actual Next.js routes and application
+// Requires bun run build. Exercise the actual Next.js routes and application
 // composition while intercepting every API call before it reaches a provider.
 const reservation = createServer()
 await new Promise((resolve, reject) => {

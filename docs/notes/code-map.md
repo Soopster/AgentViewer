@@ -12,7 +12,6 @@ A handful of files dominate the codebase. **Don't `Read` these without `offset`/
 | `components/MessageView.tsx` | ~2480 | Web timeline root: `MessageViewInner` wires state hooks, the virtual-scroll handlers (`handleTimelineScroll`, row measurement — kept inline, they run per scroll event) and the JSX shell. The rest lives in `components/message-view/` (below) |
 | `components/message-view/*` | ~9,000 total | Extracted from MessageView.tsx: `types.ts`, `constants.ts`, `liveStream.ts`, `heightEstimate.ts`, `timelineRows.ts`, row/card components (`TimelineMessageRow`, `VirtualTimelineRow`, `PlanApprovalCard`, `AskUserQuestionPicker`), the big JSX blocks (`ComposerShell`, `TimelineBody`, `MessageViewTopBar`), `actions/` (`sendMessage`, composer, permissions, session actions), `effects/`, and `slices/` (hook groups). Same context-object pattern and pitfalls as `tui/opentui/app/` |
 | `components/MessageItem.tsx` | ~6750 | Renderer for every threaded block — all tool cards (bash/edit/read/grep/glob/agent/etc.) live here |
-| `tui/App.tsx` | ~2450 | Legacy Ink TUI root |
 | `lib/extensions/providers/claude/runtime.ts` | ~2230 | Claude send path (pool turns, actions, fork/rewind); codex/copilot/opencode/pi runtimes sit beside it |
 | `components/SessionList.tsx` | ~2330 | Sidebar: project grouping, search, tag filters, collapsible groups |
 | `lib/sessionPersistence.ts` | ~1570 | SQLite mirror of sessions+messages; powers `/api/session-index/*` search/rebuild/stats |

@@ -27,8 +27,8 @@ The browser check mounts the real provider and catalog hooks under StrictMode
 with HTTP responses that deliberately ignore cancellation:
 
 ```sh
-node scripts/webProviderSelectionBrowserSmoke.mjs
-npx tsc --noEmit
+bun scripts/webProviderSelectionBrowserSmoke.mjs
+bun check
 ```
 
 It covers restoration replay, query identity, scope independence, discovery after

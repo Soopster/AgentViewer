@@ -13,7 +13,7 @@ const args = new Map(
 if (rawArgs.includes('--help')) {
   console.log(
     [
-      'Usage: npm run composer:benchmark:compare -- \\',
+      'Usage: bun run composer:benchmark:compare -- \\',
       '  --brumby=/tmp/brumby.jsonl --native=/tmp/native.jsonl',
       '',
       'Default parity limits:',

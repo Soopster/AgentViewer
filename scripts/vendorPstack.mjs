@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Copies pstack (MIT, https://github.com/cursor/plugins/tree/main/pstack) into plugins/pstack/vendor.
 // Rerun against a fresh clone to update: node scripts/vendorPstack.mjs <path-to-cursor-plugins-clone>
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'

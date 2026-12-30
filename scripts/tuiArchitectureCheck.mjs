@@ -8,7 +8,7 @@ import path from 'node:path'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const args = process.argv.slice(2)
 if (args.length && (args.length !== 2 || args[0] !== '--report')) {
-  console.error('Usage: npm run tui:architecture:check -- [--report path.json]')
+  console.error('Usage: bun run tui:architecture:check -- [--report path.json]')
   process.exit(1)
 }
 const configuredLimit = process.env.TUI_ARCHITECTURE_P95_MS

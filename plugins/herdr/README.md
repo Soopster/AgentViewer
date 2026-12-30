@@ -2,7 +2,7 @@
 
 The companion connects live local and named Herdr TUI sessions to Brumby's transcript reader, Git review, and Coordinator. It supports Herdr 0.9.5 or later on macOS and Linux.
 
-1. Put `node`, `herdr`, `bun`, and `brumby` on the PATH used by Herdr.
+1. Put `herdr`, `bun`, and `brumby` on the PATH used by Herdr.
 2. In Brumby, enable **Herdr** in **Plugins**. Enable **Coordination** and **Git** to use their surfaces.
 3. From the Brumby checkout or its installed package, run `herdr plugin link /absolute/path/to/plugins/herdr`.
 4. In Herdr's action palette, choose **Brumby**, **Inspect conversation in Brumby**, or **Open team in Brumby**. From Brumby, run **Open Herdr agents**.

@@ -17,7 +17,7 @@ await writeFile(mode, 'hang')
 const provider = path.join(root, 'provider.mjs')
 await writeFile(
   provider,
-  `#!/usr/bin/env node
+  `#!/usr/bin/env bun
 import { readFileSync, writeFileSync } from 'node:fs'
 const count = ${JSON.stringify(count)}
 writeFileSync(count, String(Number(readFileSync(count, 'utf8')) + 1))

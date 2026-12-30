@@ -1,4 +1,4 @@
-// Run with node --import tsx scripts/webPreferenceReads.mjs
+// Run with bun scripts/webPreferenceReads.mjs
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { syncBuiltinESMExports } from 'node:module'

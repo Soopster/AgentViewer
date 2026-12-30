@@ -14,7 +14,7 @@ process.env.BRUMBY_COORD_HOME = path.join(root, 'registry')
 const cli = path.join(root, 'codex.mjs')
 await writeFile(
   cli,
-  `#!/usr/bin/env node
+  `#!/usr/bin/env bun
 import { existsSync, writeFileSync } from 'node:fs'
 writeFileSync(process.env.PROVIDER_STARTED, String(process.pid))
 while (!existsSync(process.env.PROVIDER_RELEASE)) await new Promise(resolve => setTimeout(resolve, 50))

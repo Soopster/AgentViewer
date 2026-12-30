@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Copies EveryInc/compound-engineering-plugin (MIT) skills into plugins/compound-engineering/vendor,
 // without their scripts: what Brumby needs of those is lib/compound. File contents are not
 // changed. Rerun against a fresh clone to update: node scripts/vendorCompoundEngineering.mjs <clone>

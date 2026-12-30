@@ -16,4 +16,4 @@ Not shipped: `setup-pstack` (replaced by the panel's model roles), `make-bot-ui`
 - The skills are a read-only, copy-only root in Skills Manager and the Skill picker. Copying one skill alone breaks
   its `../<name>/` references. `arena` and `interrogate` also install as Coordinator playbooks (`lib/pstack/playbooks.ts`).
 
-`npm run pstack:smoke`. Not verified live: a real provider following `/pstack`, and the Web panel in a browser.
+`bun run pstack:smoke`. Not verified live: a real provider following `/pstack`, and the Web panel in a browser.

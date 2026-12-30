@@ -1,5 +1,5 @@
 // Real agents: a coordinator starts a Claude and a Codex thread, both report back, and it sums up.
-// Uses a little model usage. `npm run projects:live [claude|codex]`
+// Uses a little model usage. `bun run projects:live [claude|codex]`
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'

@@ -30,7 +30,7 @@ try {
   // and no ghost standing — which is where indenting has to work.
   await writeFile(
     serverPath,
-    String.raw`#!/usr/bin/env node
+    String.raw`#!/usr/bin/env bun
 let input = Buffer.alloc(0)
 function send(m) { const b = JSON.stringify(m); process.stdout.write('Content-Length: ' + Buffer.byteLength(b) + '\r\n\r\n' + b) }
 process.stdin.on('data', (chunk) => {

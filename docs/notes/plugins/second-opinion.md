@@ -25,7 +25,7 @@ A session-pinned panel lists that session's turns; `s` (web: All turns) widens i
 - **Auto-review is per repository and off by default** (it spends model usage); the `afterTurn` hook reviews the session's newest
   checkpoint in the background and posts a brumby-attention note for bug/risk findings. Reviewing by hand takes two presses.
 
-`npm run secondopinion:smoke` (real repository and checkpoints, fake `codex` on PATH; excerpt filter, empty cwd, fallback and
+`bun run secondopinion:smoke` (real repository and checkpoints, fake `codex` on PATH; excerpt filter, empty cwd, fallback and
 the two-press confirm, ⇧U placement and the checkpoint exclusions verified by mutation). Checked live: Claude and Codex
 reviews; the panel and ⇧U in the real TUI (PTY); the web panel and a review run from it (headless Chrome over CDP — load the
 dev server as `localhost`: it refuses its own scripts to `127.0.0.1`); auto-review firing on a real Claude turn.

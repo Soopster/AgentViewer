@@ -22,7 +22,7 @@ function parentAlive(pid: number): boolean {
 }
 
 /** No-op unless BRUMBY_PARENT_PID is set (only true when spawned by
- *  the desktop shell) — a plain `npm run dev`/CLI session never sets it. */
+ *  the desktop shell) — a plain `bun run dev`/CLI session never sets it. */
 export function startParentWatchdog(label: string): void {
   const raw = process.env.BRUMBY_PARENT_PID
   if (!raw) return

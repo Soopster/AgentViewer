@@ -1,5 +1,5 @@
 // Fresh-process host for the real route handlers used by the live smoke.
-// Start: node --import tsx scripts/coordInteractiveLiveServer.ts
+// Start: bun scripts/coordInteractiveLiveServer.ts
 // Then: COORD_SMOKE_ORIGIN=http://127.0.0.1:3218 COORD_SMOKE_PROVIDER=claude
 //       COORD_LIVE_ROUNDS=3 node scripts/coordInteractiveLiveSmoke.mjs
 // Set COORD_LIVE_PLAN_APPROVAL=1 on the host to test plan gates.

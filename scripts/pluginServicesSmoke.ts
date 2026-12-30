@@ -85,16 +85,11 @@ const { pluginService } = await import('../tui/opentui/pluginServices')
 assert(await pluginService('mattSkills').readMattSkills(process.cwd()))
 await assert.rejects(pluginService('panels').act({ panel: 'language', action: 'nope' } as never), /Unknown action/)
 
-// The web's, as a process of its own, under both runtimes: the server is Node, and a smoke that imports a route is Bun.
+// The web's, as a process of its own, as the server calls it.
 // The timer is the server: the process does not keep its caller alive.
 const webCall =
   "setTimeout(() => {}, 25_000); import('./lib/plugins/services/web').then(async ({ pluginService }) => { const answer = await pluginService('mattSkills').readMattSkills(process.cwd()); console.log(answer ? 'answered' : 'nothing'); process.exit(0) })"
-for (const [program, args] of [
-  ['bun', ['-e', webCall]],
-  ['node', ['--import', 'tsx', '-e', webCall]],
-] as const) {
-  const { stdout, stderr } = spawnSync(program, args, { encoding: 'utf8', timeout: 30_000 })
-  assert.match(stdout, /answered/, `${program}: ${stderr}`)
-}
+const { stdout, stderr } = spawnSync(process.execPath, ['-e', webCall], { encoding: 'utf8', timeout: 30_000 })
+assert.match(stdout, /answered/, stderr)
 console.log('plugin services: PASS')
 process.exit(0)

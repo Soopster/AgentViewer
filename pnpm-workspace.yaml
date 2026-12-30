@@ -1,20 +1,16 @@
 minimumReleaseAge: 10080
 trustPolicy: no-downgrade
-# pnpm resolves these vulnerable transitive versions independently of npm and
-# Bun. Replace only the affected versions so upstream upgrades supersede the
-# overrides naturally once their dependency ranges move forward.
+# The same as "overrides" in package.json, which pnpm does not read.
 overrides:
-  'body-parser@2.2.2': 2.3.0
-  'brace-expansion@5.0.6': 5.0.9
-  'fast-uri@3.1.2': 3.1.5
-  'hono@4.12.25': 4.13.1
-  'ip-address@10.2.0': 10.4.0
-  'js-yaml@3.14.2': 3.15.1
-  'js-yaml@4.2.0': 4.3.1
-  'nanoid@3.3.16': 3.3.18
-  'protobufjs@7.6.4': 7.6.5
-  'shell-quote@1.8.4': 1.10.0
-  'undici@7.28.0': 7.29.0
+  'postcss': '^8.5.35'
+  'ws': '^8.23.0'
+  'protobufjs': '^8.8.1'
+  'cross-spawn': '^7.1.2'
+  'zod': '^4.6.7'
+  'minimatch': '^11.0.12'
+  'toml': '^4.3.0'
+  'effect': '^4.1.0'
+  'semver@^7': '^7.8.6'
 # A takeover is by definition a recent publish — minimumReleaseAge (7d) and
 # no-downgrade still screen everything new. Packages that have sat unchanged
 # in the registry for 6+ months keep tripping no-downgrade only because they
@@ -90,6 +86,9 @@ allowBuilds:
   protobufjs: set this to true or false
   sharp: set this to true or false
 minimumReleaseAgeExclude:
+  # 2026-12-30: fixes GHSA-p9q2-3w37-w9wr, which every version past 7 days has. The second is what it needs.
+  - 'minimatch@11.0.25'
+  - '@isaacs/nonrecursive-glob-match@1.1.13'
   # 2026-12-28 update-all: exact releases adopted inside the 7-day quarantine.
   # Drop an entry once its version is past 7 days.
   - '@agentclientprotocol/sdk@2.16.1'

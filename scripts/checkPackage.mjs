@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process'
-import { lstatSync, readdirSync } from 'node:fs'
+import { closeSync, lstatSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { checkTree, privatePath } from './packageSafety.mjs'
 
 if (process.argv[2] === 'desktop') {
@@ -11,12 +13,21 @@ if (process.argv[2] === 'desktop') {
   checkTree('src-tauri/resources/next-standalone')
   console.log('Desktop resources passed packaging checks')
 } else {
-  // Inspect npm's actual selection, including any nested ignore rules.
+  // Inspect npm's actual selection, including any nested ignore rules. The package is published with npm:
+  // `bun pm pack` leaves out files under a dot folder even where "files" names them.
   // Disable lifecycle hooks on the inner invocation to prevent recursion.
-  const options = { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }
-  const [pack] = JSON.parse(
-    execFileSync(process.execPath, [process.env.npm_execpath, 'pack', '--dry-run', '--ignore-scripts', '--json', '--offline', '--no-update-notifier'], options),
-  )
+  // Its answer goes to a file: Bun gives a child a socket on Linux, and npm exits before a long answer is through it.
+  const directory = mkdtempSync(join(tmpdir(), 'check-package-'))
+  const answer = join(directory, 'pack.json')
+  const output = openSync(answer, 'w')
+  let pack
+  try {
+    execFileSync('npm', ['pack', '--dry-run', '--ignore-scripts', '--json', '--offline', '--no-update-notifier'], { stdio: ['ignore', output, 'inherit'] })
+    ;[pack] = JSON.parse(readFileSync(answer, 'utf8'))
+  } finally {
+    closeSync(output)
+    rmSync(directory, { recursive: true, force: true })
+  }
   const files = new Set(pack.files.map((entry) => entry.path))
   const required = ['app/.well-known/agent-card.json/route.ts', 'channels/.mcp.json', '.agents/skills/coordinate-agents/SKILL.md', 'bin/brumby.mjs']
   for (const path of required) {

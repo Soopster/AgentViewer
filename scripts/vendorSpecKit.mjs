@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Copies github/spec-kit (MIT) command prompts and artifact templates into plugins/spec-kit/vendor.
 // File contents are not changed. Rerun against a fresh clone to update: node scripts/vendorSpecKit.mjs <clone>
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'

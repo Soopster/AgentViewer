@@ -24,7 +24,7 @@ const fakeCodex = path.join(testCwd, 'fake-codex.mjs')
 
 await writeFile(
   fakeCodex,
-  `#!/usr/bin/env node
+  `#!/usr/bin/env bun
 console.log(JSON.stringify({ type: 'thread.started', thread_id: '019-ahp-worker-smoke' }))
 console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'bounded AHP tick complete' } }))
 `,

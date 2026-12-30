@@ -2,7 +2,7 @@
 // provider streaming at STREAM_DELTAS_PER_SEC, and reports process CPU, root renders and
 // React render time per second of streaming, for each kind of delta a provider sends.
 //
-//   npm run tui:streamperf
+//   bun run tui:streamperf
 //   STREAM_DEBUG_FRAMES=1   what asked for each frame, and whether it changed anything
 //   STREAM_KIND=quiet|text|subagent|tool-input|tools   one kind (default: each in its own process)
 //   STREAM_REACT_DEV=1   React's development build, for its render times and INPUT_COUNT_RENDERS=1.

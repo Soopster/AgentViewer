@@ -1,5 +1,5 @@
 // Compiles the production web server ahead of time into one program: half the CPU and three quarters of the memory of
-// the same files run by Bun, and ready in a quarter of the time (docs/notes/web.md). The last step of `npm run build`.
+// the same files run by Bun, and ready in a quarter of the time (docs/notes/web.md). The last step of `bun run build`.
 //
 // Next loads each page's files by path while it runs, which nothing can compile. So they are listed here, and the few
 // places in Next that load one look in that list first. The build is no worse off without the program:

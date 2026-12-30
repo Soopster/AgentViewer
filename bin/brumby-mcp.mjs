@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 import { CLIENT_CAPABILITIES_META_KEY, McpServer, ProtocolError, ProtocolErrorCode } from '@modelcontextprotocol/server'
 import { SkillsExtension, memorySkillFiles } from '@modelcontextprotocol/server/ext/skills'
@@ -79,7 +79,7 @@ const baseUrl = normalizeBaseUrl(process.env.BRUMBY_MCP_URL ?? process.env.BRUMB
 // to MCP servers, so an OpenCode teammate launched there joined with *that*
 // project as its checkout and wrote its files into the wrong repository
 // (measured). So it is trusted only when the nearest agent CLI above this
-// process is Claude Code — `npx @soopster/brumby mcp` puts npx and the launcher in
+// process is Claude Code — `bunx @soopster/brumby mcp` puts npx and the launcher in
 // between, so the direct parent is not enough.
 const bridgeCwd = (process.env.CLAUDE_PROJECT_DIR?.trim() && nearestAgentAncestor() === 'claude' ? process.env.CLAUDE_PROJECT_DIR.trim() : '') || process.cwd()
 
@@ -556,7 +556,7 @@ async function requestJson(path, init, timeoutMs = 10_000) {
       throw new Error(`Brumby did not respond at ${baseUrl}`)
     }
     if (error instanceof TypeError) {
-      throw new Error(`Cannot reach Brumby at ${baseUrl}. Start \`npx @soopster/brumby web\` first.`)
+      throw new Error(`Cannot reach Brumby at ${baseUrl}. Start \`bunx @soopster/brumby web\` first.`)
     }
     throw error
   } finally {

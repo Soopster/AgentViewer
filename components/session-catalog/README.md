@@ -42,10 +42,10 @@ unrelated transcript actions.
 Checks:
 
 ```sh
-node --import tsx scripts/webSessionCatalogSmoke.ts
-node --import tsx scripts/webSessionIdentityActionsSmoke.ts
-node scripts/webSessionCatalogBrowserSmoke.mjs
-npx tsc --noEmit
+bun scripts/webSessionCatalogSmoke.ts
+bun scripts/webSessionIdentityActionsSmoke.ts
+bun scripts/webSessionCatalogBrowserSmoke.mjs
+bun check
 ```
 
 The Chrome fixture runs real hooks under StrictMode with mocked HTTP responses,
@@ -58,5 +58,5 @@ must retain their own selected row and close target even when native session IDs
 match. Domain mutation matching still uses the canonical session identity helper.
 
 ```sh
-node --import tsx scripts/webSessionSelectionSmoke.tsx
+bun scripts/webSessionSelectionSmoke.tsx
 ```

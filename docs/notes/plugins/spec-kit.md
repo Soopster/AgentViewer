@@ -15,4 +15,4 @@ extension templates, workflow YAML.
 - **A team run has one writer of `tasks.md`**: the final lead task (`team.ts`).
 - The transcript card (`lib/specKit/block.ts`) is declared by the manifest and also registered in `threadingWorker.ts`, which holds no catalog.
 
-`npm run spec-kit:smoke`. Not verified live: a real provider following `/speckit`, and a launched team.
+`bun run spec-kit:smoke`. Not verified live: a real provider following `/speckit`, and a launched team.

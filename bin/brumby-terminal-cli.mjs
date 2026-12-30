@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 // `brumby terminal <verb>` — the terminals a running TUI holds, from a shell.
 //

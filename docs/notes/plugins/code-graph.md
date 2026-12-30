@@ -42,7 +42,7 @@ C#, Python, Go and Rust; grammar wasm is the vendored `tui/tree-sitter-assets/`.
   `code_graph_changes` (the current `git diff`'s innermost touched symbols, what they reach at 2 hops by scope-resolved links only, and which test files
   reach them; the ref is validated, never a flag). Not taken from Graphify: LLM labels, document/PDF/audio nodes, hooks that deny Read/Grep.
 
-`npm run codegraph:smoke` (a real git repo in six languages and a real SQLite index; three mutations verified: alias re-resolution, the explore budget,
+`bun run codegraph:smoke` (a real git repo in six languages and a real SQLite index; three mutations verified: alias re-resolution, the explore budget,
 overload arity, plus the language-family filter), `scripts/codeGraphToolsSmoke.ts` and `tui/opentui/codeGraphViewSmoke.tsx`. Checked live on this repo
 (3.8k files, 18s cold, ~150ms idle). Not verified: a real Claude/Codex turn using the tools, C# on a large real project, the Web view in a browser, and
 the provenance join against a populated index.

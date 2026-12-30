@@ -21,7 +21,7 @@ the HTTP method.** The method is a proxy for intent and gets it wrong both ways:
 /api/sessions/project/messages` is a pure read (so a read-only phone could not load the project
 feed), and `GET /api/remote-access` returns the live pairing token (so a read-only device could mint
 itself a full-scope credential). Anything undeclared is `write`, so a new route fails closed, and
-`npm run routes:smoke` asserts every route file and every method it exports appears in the table —
+`bun run routes:smoke` asserts every route file and every method it exports appears in the table —
 the same anti-drift pairing as `CAPABILITY_METHODS` in `lib/adapters/registry.ts`. Where patterns
 overlap (`/api/sessions/running` vs `/api/sessions/[sessionId]`), the one with more literal segments
 wins.

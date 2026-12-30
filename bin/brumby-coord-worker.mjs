@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 import { killProcessTree } from '../lib/processTree.mjs'
 import { spawn, spawnSync } from 'node:child_process'

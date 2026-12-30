@@ -26,5 +26,5 @@ on the web; `agentMemory`, which is on when the field is missing).
 - The injected block and the tags are drawn as cards through the manifest's `blocks`. The recalled block comes first
   and swallows the protocol text inside it.
 
-`npm run project-memory:smoke` covers all of this against a real git repository and worktree. Dropping the
+`bun run project-memory:smoke` covers all of this against a real git repository and worktree. Dropping the
 per-session dedupe, dropping the person-note guard, and keying on cwd were each verified to fail it.

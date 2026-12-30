@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Assembles the resources a packaged Tauri desktop build needs:
 //   - a pruned Next.js standalone server (from `next build`'s
 //     `output: 'standalone'`, plus the static/public assets it doesn't
@@ -10,7 +10,7 @@
 //
 // scripts/desktopResources.ts keeps all of it small.
 //
-// Run via `npm run desktop:prepare` (also wired into `desktop:build`).
+// Run via `bun run desktop:prepare` (also wired into `desktop:build`).
 // Idempotent: safe to re-run, always rebuilds from the current .next output.
 
 import { WEB_PROGRAM, WEB_PROGRAM_SETTINGS } from '../bin/web-program.mjs'
@@ -52,7 +52,7 @@ function rustcHostTriple() {
 
 async function main() {
   if (!existsSync(standaloneDir)) {
-    throw new Error(`${standaloneDir} not found — run \`npm run build\` first (requires output: 'standalone' in next.config.ts).`)
+    throw new Error(`${standaloneDir} not found — run \`bun run build\` first (requires output: 'standalone' in next.config.ts).`)
   }
 
   console.log('[prepare-desktop] assembling Next.js standalone resources...')

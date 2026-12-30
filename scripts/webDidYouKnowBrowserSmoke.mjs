@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { chromium } from 'playwright-core'
 
-// Requires npm run build. Exercise the production shell with synthetic transcripts and model responses.
+// Requires bun run build. Exercise the production shell with synthetic transcripts and model responses.
 const reservation = createServer()
 await new Promise((resolve, reject) => {
   reservation.once('error', reject)

@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "identifier": "com.soopster.brumby.desktop",
   "build": {
-    "beforeBundleCommand": "node scripts/checkPackage.mjs desktop",
+    "beforeBundleCommand": "bun scripts/checkPackage.mjs desktop",
     "frontendDist": "../src-tauri-ui"
   },
   "app": {

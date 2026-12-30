@@ -99,7 +99,7 @@ aligned across renderers while using their native controls.
   together, or be headless.
 - To add an agent backend without touching the checkout, write a provider
   mod (a mod with a `provider` export). Full SDK integrations use
-  `lib/extensions/providers/` (`npm run providers:scaffold`), a separate
+  `lib/extensions/providers/` (`bun run providers:scaffold`), a separate
   contract. Do not import provider runtimes into feature plugins.
 
 Read [references/extension-points.md](references/extension-points.md) for the
@@ -126,7 +126,7 @@ screen draws, not what the store holds. In the terminal, start workers with
 `startWorker` and draw any list that can be long with `WindowedRows`, both from
 the shell SDK. A service stays in the app only when it shares live state with a
 running turn. Read `docs/notes/plugin-architecture.md` first;
-`npm run plugins:smoke` enforces it.
+`bun run plugins:smoke` enforces it.
 
 Manifests are metadata only. Lazy entries perform no work at import time.
 Capture immutable targets before asynchronous work, including provider instance
@@ -162,8 +162,8 @@ seconds and become stale after fifteen; unknown focus is null. Inspection does
 not run mods, load providers or resume sessions. The plugin managers show the
 same bounded diagnostics.
 
-For this host contract, run `npm run mods:smoke` and
-`node scripts/webModAppBrowserSmoke.mjs` alongside relevant plugin smokes and
+For this host contract, run `bun run mods:smoke` and
+`bun scripts/webModAppBrowserSmoke.mjs` alongside relevant plugin smokes and
 both typechecks. Full API details and a worked example live in
 `docs/mod-app-services.md` and `docs/examples/mods/live-sessions/` in a checkout.
 

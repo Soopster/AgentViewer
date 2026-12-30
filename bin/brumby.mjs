@@ -1,7 +1,7 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 import { killProcessTree } from '../lib/processTree.mjs'
-import { spawn, spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { accessSync, constants as fsConstants, existsSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,6 +9,26 @@ import { CALLER_PROVIDER_ENV, callerAgentProvider, scrubInheritedAgentIdentity }
 import { withTuiAllocatorEnv } from '../lib/tuiAllocatorEnv.mjs'
 import { noteBundleUse, tuiCommand, tuiEngineEnv, tuiEntrypoint, workingEngineEnv } from './tui-bundle.mjs'
 import { webProgram } from './web-program.mjs'
+
+// Started by Node, as hooks and MCP entries written by earlier versions do, it hands over to Bun.
+if (!process.versions.bun) {
+  const bun = resolveBunLauncher()
+  if (!bun.command) {
+    failMissingBun()
+    process.exit(1)
+  }
+  const handedOver = [...bun.args, fileURLToPath(import.meta.url), ...process.argv.slice(2)]
+  become(bun.command, handedOver, process.env)
+  const child = spawn(bun.command, handedOver, { stdio: 'inherit' })
+  child.on('error', () => {
+    failMissingBun()
+    process.exit(1)
+  })
+  child.on('exit', (code) => process.exit(code ?? 1))
+  forwardSignals(child)
+  await new Promise(() => {})
+}
+const BUN = { command: process.execPath, args: [] }
 
 // Mirrors COORD_CLI_VERBS in brumby-coord-cli.mjs (coordCliSmoke pins it):
 // importing that module here would load the tool contract on every launch.
@@ -63,7 +83,6 @@ const command = args[0]
 function parseArgs(rawArgs) {
   const forwarded = []
   let port
-  let legacy = false
   let attach
   let identity
   let ahpPort
@@ -75,11 +94,6 @@ function parseArgs(rawArgs) {
 
   for (let i = 0; i < rawArgs.length; i += 1) {
     const arg = rawArgs[i]
-
-    if (arg === '--legacy' || arg === '-l') {
-      legacy = true
-      continue
-    }
 
     if (arg === '--no-ahp') {
       noAhp = true
@@ -187,7 +201,7 @@ function parseArgs(rawArgs) {
     forwarded.push(arg)
   }
 
-  return { forwarded, port, legacy, attach, identity, ahpPort, noAhp, production, host, scope, app }
+  return { forwarded, port, attach, identity, ahpPort, noAhp, production, host, scope, app }
 }
 
 // HTTPS terminators such as Tailscale Serve connect over loopback.
@@ -204,7 +218,7 @@ function normalizeAttachUrl(attach) {
 }
 
 function printUsage() {
-  console.log(`Usage: npx @soopster/brumby [web] [options]
+  console.log(`Usage: bunx @soopster/brumby [web] [options]
 
 Modes:
   (default)  Launch the OpenTUI terminal app via Bun
@@ -252,7 +266,6 @@ Modes:
   coord logs    Read or follow a registered worker log
 
 Options:
-  -l, --legacy         Launch the legacy Ink terminal app
   -p, --port <port>    Use a custom port in web mode
   --ahp-port <port>    AHP WebSocket port in web mode (default: web port + 1)
   --no-ahp             Disable the default AHP Coordinator sidecar
@@ -290,8 +303,8 @@ Watching another machine's teams (the Coordinator rail lists them):
   brumby machines remove build-box
 
 CLI MCP:
-  claude mcp add brumby -- npx -y @soopster/brumby mcp --attach 3000
-  codex mcp add brumby --env BRUMBY_ATTACH=http://127.0.0.1:3000 -- npx -y @soopster/brumby mcp
+  claude mcp add brumby -- bunx @soopster/brumby mcp --attach 3000
+  codex mcp add brumby --env BRUMBY_ATTACH=http://127.0.0.1:3000 -- bunx @soopster/brumby mcp
 
 AHP host:
   brumby ahp
@@ -443,12 +456,19 @@ function become(command, commandArgs, env) {
 }
 
 /** What to say when this Bun cannot run the web server, which reads its databases through `node:sqlite`. */
-function oldWebBun({ command, args }) {
-  const { stdout } = spawnSync(command, [...args, '--version'], { encoding: 'utf8', timeout: 10_000 })
-  const [major, minor] = (stdout ?? '').trim().split('.').map(Number)
-  return major > 1 || (major === 1 && minor >= 5)
-    ? undefined
-    : `The web app needs Bun 1.5 or later, and this is ${stdout?.trim() || 'not one that runs'}. Run: bun upgrade`
+function oldWebBun() {
+  const [major, minor] = process.versions.bun.split('.').map(Number)
+  return major > 1 || (major === 1 && minor >= 5) ? undefined : `The web app needs Bun 1.5 or later, and this is ${process.versions.bun}. Run: bun upgrade`
+}
+
+/** Runs one of the scripts beside this one. */
+function runScript(file, scriptArgs, env = process.env) {
+  const child = spawn(process.execPath, [fileURLToPath(new URL(file, import.meta.url)), ...scriptArgs], { stdio: 'inherit', env })
+  child.on('error', (error) => {
+    throw error
+  })
+  forwardSignals(child)
+  trackExit(child)
 }
 
 function failMissingBun() {
@@ -615,191 +635,41 @@ if (command === '-h' || command === '--help' || command === 'help') {
 } else if (command === 'machines') {
   await runMachinesCommand(args.slice(1))
 } else if (command === 'review') {
-  const entrypoint = fileURLToPath(new URL('./brumby-review.ts', import.meta.url))
-  const child = spawn(process.execPath, ['--import', 'tsx', entrypoint, ...args.slice(1)], { stdio: 'inherit', env: process.env })
-  child.on('error', (error) => {
-    throw error
-  })
-  forwardSignals(child)
-  trackExit(child)
+  runScript('./brumby-review.ts', args.slice(1))
 } else if (command === 'mcp') {
   const { attach, identity } = parseArgs(args.slice(1))
-  const entrypoint = fileURLToPath(new URL('./brumby-mcp.mjs', import.meta.url))
   const attachUrl = normalizeAttachUrl(attach)
-  const child = spawn(process.execPath, [entrypoint], {
-    stdio: 'inherit',
-    env: {
-      ...process.env,
-      ...(attachUrl ? { BRUMBY_ATTACH: attachUrl } : {}),
-      ...(identity ? { BRUMBY_COORD_IDENTITY_FILE: path.resolve(identity) } : {}),
-      ...(inheritedProjectDir ? { CLAUDE_PROJECT_DIR: inheritedProjectDir } : {}),
-    },
+  runScript('./brumby-mcp.mjs', [], {
+    ...process.env,
+    ...(attachUrl ? { BRUMBY_ATTACH: attachUrl } : {}),
+    ...(identity ? { BRUMBY_COORD_IDENTITY_FILE: path.resolve(identity) } : {}),
+    ...(inheritedProjectDir ? { CLAUDE_PROJECT_DIR: inheritedProjectDir } : {}),
   })
-
-  child.on('error', (error) => {
-    throw error
-  })
-
-  forwardSignals(child)
-  trackExit(child)
 } else if (command === 'ahp') {
-  const entrypoint = fileURLToPath(new URL('./brumby-ahp.ts', import.meta.url))
-  const bunLauncher = resolveBunLauncher()
-  if (!bunLauncher.command) {
-    failMissingBun()
-  } else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', entrypoint, ...args.slice(1)], {
-      stdio: 'inherit',
-    })
-    child.on('error', (error) => {
-      if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
-        failMissingBun()
-        return
-      }
-      throw error
-    })
-    forwardSignals(child)
-    trackExit(child)
-  }
+  runScript('./brumby-ahp.ts', args.slice(1))
 } else if (command === 'acp') {
-  const entrypoint = fileURLToPath(new URL('./brumby-acp.ts', import.meta.url))
-  const bunLauncher = resolveBunLauncher()
-  if (!bunLauncher.command) {
-    failMissingBun()
-  } else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', entrypoint, ...args.slice(1)], {
-      stdio: 'inherit',
-    })
-    child.on('error', (error) => {
-      if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
-        failMissingBun()
-        return
-      }
-      throw error
-    })
-    forwardSignals(child)
-    trackExit(child)
-  }
+  runScript('./brumby-acp.ts', args.slice(1))
 } else if (command === 'coord' && args[1] === 'worker') {
-  const entrypoint = fileURLToPath(new URL('./brumby-coord-worker.mjs', import.meta.url))
-  const child = spawn(process.execPath, [entrypoint, ...args.slice(2)], { stdio: 'inherit' })
-  child.on('error', (error) => {
-    throw error
-  })
-  forwardSignals(child)
-  trackExit(child)
+  runScript('./brumby-coord-worker.mjs', args.slice(2))
 } else if (command === 'coord' && ['doctor', 'workers', 'restart', 'logs'].includes(args[1])) {
-  const entrypoint = fileURLToPath(new URL('./brumby-coord-admin.mjs', import.meta.url))
-  const child = spawn(process.execPath, [entrypoint, ...args.slice(1)], { stdio: 'inherit' })
-  child.on('error', (error) => {
-    throw error
-  })
-  forwardSignals(child)
-  trackExit(child)
+  runScript('./brumby-coord-admin.mjs', args.slice(1))
 } else if (command === 'coord' && COORD_CLI_VERBS.includes(args[1])) {
-  const entrypoint = fileURLToPath(new URL('./brumby-coord-cli.mjs', import.meta.url))
-  const child = spawn(process.execPath, [entrypoint, ...args.slice(1)], {
-    stdio: 'inherit',
-    env: callerProvider ? { ...process.env, [CALLER_PROVIDER_ENV]: callerProvider } : process.env,
-  })
-  child.on('error', (error) => {
-    throw error
-  })
-  forwardSignals(child)
-  trackExit(child)
+  runScript('./brumby-coord-cli.mjs', args.slice(1), callerProvider ? { ...process.env, [CALLER_PROVIDER_ENV]: callerProvider } : process.env)
 } else if (command === 'mods' && ['inspect', 'install', 'update', 'remove', 'rollback', 'list'].includes(args[1])) {
-  const bunLauncher = resolveBunLauncher()
-  if (!bunLauncher.command) failMissingBun()
-  else {
-    const child = spawn(
-      bunLauncher.command,
-      [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-mod-packages.ts', import.meta.url)), ...args.slice(1)],
-      { stdio: 'inherit' },
-    )
-    child.on('error', (error) => {
-      throw error
-    })
-    forwardSignals(child)
-    trackExit(child)
-  }
+  runScript('./brumby-mod-packages.ts', args.slice(1))
 } else if (command === 'ce') {
-  const bunLauncher = resolveBunLauncher()
-  if (!bunLauncher.command) failMissingBun()
-  else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-ce.ts', import.meta.url)), ...args.slice(1)], {
-      stdio: 'inherit',
-    })
-    child.on('error', (error) => {
-      throw error
-    })
-    forwardSignals(child)
-    trackExit(child)
-  }
+  runScript('./brumby-ce.ts', args.slice(1))
 } else if (command === 'advisor') {
-  const bunLauncher = resolveBunLauncher()
-  if (!bunLauncher.command) failMissingBun()
-  else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-advisor.ts', import.meta.url)), ...args.slice(1)], {
-      stdio: 'inherit',
-    })
-    child.on('error', (error) => {
-      throw error
-    })
-    forwardSignals(child)
-    trackExit(child)
-  }
+  runScript('./brumby-advisor.ts', args.slice(1))
 } else if (command === 'beads') {
-  const bunLauncher = resolveBunLauncher()
-  if (!bunLauncher.command) failMissingBun()
-  else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-beads.ts', import.meta.url)), ...args.slice(1)], {
-      stdio: 'inherit',
-    })
-    child.on('error', (error) => {
-      throw error
-    })
-    forwardSignals(child)
-    trackExit(child)
-  }
+  runScript('./brumby-beads.ts', args.slice(1))
 } else if (command === 'project') {
-  const bunLauncher = resolveBunLauncher()
-  if (!bunLauncher.command) failMissingBun()
-  else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-project.ts', import.meta.url)), ...args.slice(1)], {
-      stdio: 'inherit',
-    })
-    child.on('error', (error) => {
-      throw error
-    })
-    forwardSignals(child)
-    trackExit(child)
-  }
+  runScript('./brumby-project.ts', args.slice(1))
 } else if (command === 'chrome') {
-  const bunLauncher = resolveBunLauncher()
-  if (!bunLauncher.command) failMissingBun()
-  else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-chrome.ts', import.meta.url)), ...args.slice(1)], {
-      stdio: 'inherit',
-    })
-    child.on('error', (error) => {
-      throw error
-    })
-    forwardSignals(child)
-    trackExit(child)
-  }
+  runScript('./brumby-chrome.ts', args.slice(1))
 } else if (command === 'report') {
-  const bunLauncher = resolveBunLauncher()
-  if (!bunLauncher.command) failMissingBun()
-  else {
-    const reportArgs = [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-report.ts', import.meta.url)), ...args.slice(1)]
-    become(bunLauncher.command, reportArgs, process.env)
-    const child = spawn(bunLauncher.command, reportArgs, { stdio: 'inherit' })
-    child.on('error', (error) => {
-      throw error
-    })
-    forwardSignals(child)
-    trackExit(child)
-  }
+  become(process.execPath, [fileURLToPath(new URL('./brumby-report.ts', import.meta.url)), ...args.slice(1)], process.env)
+  runScript('./brumby-report.ts', args.slice(1))
 } else if (
   [
     'import',
@@ -822,123 +692,33 @@ if (command === '-h' || command === '--help' || command === 'help') {
     'pricing',
   ].includes(command)
 ) {
-  const bunLauncher = resolveBunLauncher()
-  if (!bunLauncher.command) failMissingBun()
-  else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-tools.ts', import.meta.url)), ...args], {
-      stdio: 'inherit',
-    })
-    child.on('error', (error) => {
-      throw error
-    })
-    forwardSignals(child)
-    trackExit(child)
-  }
+  runScript('./brumby-tools.ts', args)
 } else if (command === 'why') {
-  const bunLauncher = resolveBunLauncher()
-  if (!bunLauncher.command) failMissingBun()
-  else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-why.ts', import.meta.url)), ...args.slice(1)], {
-      stdio: 'inherit',
-      env: { ...process.env, BRUMBY_CALLER_CWD: process.env.BRUMBY_CALLER_CWD || process.cwd() },
-    })
-    child.on('error', (error) => {
-      throw error
-    })
-    forwardSignals(child)
-    trackExit(child)
-  }
+  runScript('./brumby-why.ts', args.slice(1), { ...process.env, BRUMBY_CALLER_CWD: process.env.BRUMBY_CALLER_CWD || process.cwd() })
 } else if (command === 'git-hook') {
   const { runGitHookCli } = await import('./brumby-git-hook.mjs')
   process.exitCode = runGitHookCli(args.slice(1))
 } else if (command === 'graph') {
-  const bunLauncher = resolveBunLauncher()
-  if (!bunLauncher.command) failMissingBun()
-  else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-graph-cli.ts', import.meta.url)), ...args.slice(1)], {
-      stdio: 'inherit',
-    })
-    child.on('error', (error) => {
-      throw error
-    })
-    forwardSignals(child)
-    trackExit(child)
-  }
+  runScript('./brumby-graph-cli.ts', args.slice(1))
 } else if (command === 'cards') {
-  const bunLauncher = resolveBunLauncher()
-  if (!bunLauncher.command) failMissingBun()
-  else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-cards.ts', import.meta.url)), ...args.slice(1)], {
-      stdio: 'inherit',
-    })
-    child.on('error', (error) => {
-      throw error
-    })
-    forwardSignals(child)
-    trackExit(child)
-  }
-} else if (command === 'mods' && ['create', 'configure', 'test', 'check', 'reload'].includes(args[1])) {
-  const bunLauncher = resolveBunLauncher()
-  if (!bunLauncher.command) failMissingBun()
-  else {
-    const child = spawn(
-      bunLauncher.command,
-      [
-        ...bunLauncher.args,
-        'run',
-        fileURLToPath(new URL(args[1] === 'check' ? './brumby-mod-check.ts' : './brumby-mod-tools.ts', import.meta.url)),
-        ...args.slice(args[1] === 'check' ? 2 : 1),
-      ],
-      { stdio: 'inherit' },
-    )
-    child.on('error', (error) => {
-      throw error
-    })
-    forwardSignals(child)
-    trackExit(child)
-  }
+  runScript('./brumby-cards.ts', args.slice(1))
+} else if (command === 'mods' && args[1] === 'check') {
+  runScript('./brumby-mod-check.ts', args.slice(2))
+} else if (command === 'mods' && ['create', 'configure', 'test', 'reload'].includes(args[1])) {
+  runScript('./brumby-mod-tools.ts', args.slice(1))
 } else if (command === 'mods' || command === 'app') {
-  const entrypoint = fileURLToPath(new URL('./brumby-inspect.mjs', import.meta.url))
-  const child = spawn(process.execPath, [entrypoint, ...args], { stdio: 'inherit' })
-  child.on('error', (error) => {
-    throw error
-  })
-  forwardSignals(child)
-  trackExit(child)
+  runScript('./brumby-inspect.mjs', args)
 } else if (command === 'lsp') {
   // Agent blame for any editor: a stdio language server over a running daemon;
   // `lsp install <editor>` puts the VS Code-family extension that runs it in place.
-  const entrypoint = fileURLToPath(new URL(args[1] === 'install' ? './brumby-lsp-install.mjs' : './brumby-lsp.mjs', import.meta.url))
-  const child = spawn(process.execPath, [entrypoint, ...args.slice(args[1] === 'install' ? 2 : 1)], { stdio: 'inherit' })
-  child.on('error', (error) => {
-    throw error
-  })
-  forwardSignals(child)
-  trackExit(child)
+  if (args[1] === 'install') runScript('./brumby-lsp-install.mjs', args.slice(2))
+  else runScript('./brumby-lsp.mjs', args.slice(1))
 } else if (command === 'session' && (args[1] === undefined || args[1] === '--help' || SESSION_CLI_VERBS.includes(args[1]))) {
-  const entrypoint = fileURLToPath(new URL('./brumby-session-cli.mjs', import.meta.url))
-  const child = spawn(process.execPath, [entrypoint, ...args.slice(1)], { stdio: 'inherit' })
-  child.on('error', (error) => {
-    throw error
-  })
-  forwardSignals(child)
-  trackExit(child)
+  runScript('./brumby-session-cli.mjs', args.slice(1))
 } else if (command === 'schedule' && (args[1] === undefined || args[1] === '--help' || SCHEDULE_CLI_VERBS.includes(args[1]))) {
-  const entrypoint = fileURLToPath(new URL('./brumby-schedule-cli.mjs', import.meta.url))
-  const child = spawn(process.execPath, [entrypoint, ...args.slice(1)], { stdio: 'inherit' })
-  child.on('error', (error) => {
-    throw error
-  })
-  forwardSignals(child)
-  trackExit(child)
+  runScript('./brumby-schedule-cli.mjs', args.slice(1))
 } else if (command === 'terminal' && (args[1] === undefined || args[1] === '--help' || TERMINAL_CLI_VERBS.includes(args[1]))) {
-  const entrypoint = fileURLToPath(new URL('./brumby-terminal-cli.mjs', import.meta.url))
-  const child = spawn(process.execPath, [entrypoint, ...args.slice(1)], { stdio: 'inherit' })
-  child.on('error', (error) => {
-    throw error
-  })
-  forwardSignals(child)
-  trackExit(child)
+  runScript('./brumby-terminal-cli.mjs', args.slice(1))
 } else if (command === 'coord') {
   const sub = args[1]
   if (sub && sub !== '-h' && sub !== '--help') {
@@ -962,83 +742,53 @@ Script a run from a shell (JSON out; \`brumby coord run --help\` for all verbs):
 
 Run \`brumby coord <subcommand> --help\` for subcommand-specific options.`)
 } else if (command === 'web') {
-  const { forwarded, port, legacy, ahpPort, noAhp, production, host } = parseArgs(args.slice(1))
-  if (legacy) {
-    const entrypoint = fileURLToPath(new URL('../tui/main.tsx', import.meta.url))
-    const child = spawn(process.execPath, ['--import', 'tsx', entrypoint, ...forwarded], {
-      stdio: 'inherit',
-    })
-
-    child.on('error', (error) => {
-      throw error
-    })
-
-    forwardSignals(child)
-    trackExit(child)
-  } else {
-    // A packaged app (e.g. the Tauri desktop shell) ships `next build`'s
-    // pruned `output: 'standalone'` tree instead of a full node_modules/next
-    // install — run its self-contained server.js directly rather than
-    // through the `next` CLI, which standalone builds don't include.
-    const standaloneServer = fileURLToPath(new URL('../.next/standalone/server.js', import.meta.url))
-    const webPort = String(port || process.env.PORT || 3000)
-    const hostname = resolveWebHostname(host)
-    const bunLauncher = resolveBunLauncher()
-    const outdated = bunLauncher.command ? oldWebBun(bunLauncher) : undefined
-    if (!bunLauncher.command || outdated) {
-      if (outdated) console.error(outdated)
-      else failMissingBun()
-      process.exit(1)
-    }
-    const program = production ? webProgram(path.dirname(standaloneServer)) : null
-    // Compiling pages is what the development server does, and the engine settings are for doing little of that.
-    const env = withTuiAllocatorEnv(process.env, program ? program.engine : production ? workingEngineEnv(bunLauncher) : {})
-    let serverArgs
-
-    if (production && existsSync(standaloneServer)) {
-      serverArgs = [standaloneServer, ...forwarded]
-      Object.assign(env, { PORT: webPort, HOSTNAME: hostname })
-    } else {
-      const nextBin = fileURLToPath(new URL('../node_modules/next/dist/bin/next', import.meta.url))
-      serverArgs = [nextBin, production ? 'start' : 'dev', '--hostname', hostname, '--port', webPort, ...forwarded]
-    }
-
-    if (!noAhp && process.env.BRUMBY_COORD_TRANSPORT?.trim().toLowerCase() !== 'http') {
-      const resolvedAhpPort = Number(ahpPort || process.env.BRUMBY_AHP_PORT || Number(webPort) + 1)
-      if (!Number.isSafeInteger(resolvedAhpPort) || resolvedAhpPort < 1 || resolvedAhpPort > 65535) {
-        throw new Error(`Invalid AHP port: ${ahpPort || process.env.BRUMBY_AHP_PORT}`)
-      }
-      // The server opens this port and starts the sidecar for its first client (lib/ahpSidecar.ts).
-      env.BRUMBY_AHP_ON_DEMAND = JSON.stringify({
-        command: bunLauncher.command,
-        args: [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-ahp.ts', import.meta.url))],
-        cwd: process.cwd(),
-        port: resolvedAhpPort,
-      })
-    }
-
-    // The program finds Bun by itself where it takes a shell to run it.
-    if (program && !bunLauncher.args.length) env.BRUMBY_BUN = bunLauncher.command
-    const [webCommand, webArgs] = program ? [program.command, forwarded] : [bunLauncher.command, [...bunLauncher.args, ...serverArgs]]
-    become(webCommand, webArgs, env)
-    const child = spawn(webCommand, webArgs, { stdio: 'inherit', env })
-    child.on('error', (error) => {
-      throw error
-    })
-    forwardSignals(child)
-    trackExit(child)
+  const { forwarded, port, ahpPort, noAhp, production, host } = parseArgs(args.slice(1))
+  // A packaged app (e.g. the Tauri desktop shell) ships `next build`'s
+  // pruned `output: 'standalone'` tree instead of a full node_modules/next
+  // install — run its self-contained server.js directly rather than
+  // through the `next` CLI, which standalone builds don't include.
+  const standaloneServer = fileURLToPath(new URL('../.next/standalone/server.js', import.meta.url))
+  const webPort = String(port || process.env.PORT || 3000)
+  const hostname = resolveWebHostname(host)
+  const outdated = oldWebBun()
+  if (outdated) {
+    console.error(outdated)
+    process.exit(1)
   }
-} else if (args.includes('--legacy') || args.includes('-l')) {
-  const { forwarded } = parseArgs(args)
-  const entrypoint = fileURLToPath(new URL('../tui/main.tsx', import.meta.url))
-  const child = spawn(process.execPath, ['--import', 'tsx', entrypoint, ...forwarded], {
-    stdio: 'inherit',
-  })
+  const program = production ? webProgram(path.dirname(standaloneServer)) : null
+  // Compiling pages is what the development server does, and the engine settings are for doing little of that.
+  const env = withTuiAllocatorEnv(process.env, program ? program.engine : production ? workingEngineEnv(BUN) : {})
+  let serverArgs
 
+  if (production && existsSync(standaloneServer)) {
+    serverArgs = [standaloneServer, ...forwarded]
+    Object.assign(env, { PORT: webPort, HOSTNAME: hostname })
+  } else {
+    const nextBin = fileURLToPath(new URL('../node_modules/next/dist/bin/next', import.meta.url))
+    serverArgs = [nextBin, production ? 'start' : 'dev', '--hostname', hostname, '--port', webPort, ...forwarded]
+  }
+
+  if (!noAhp && process.env.BRUMBY_COORD_TRANSPORT?.trim().toLowerCase() !== 'http') {
+    const resolvedAhpPort = Number(ahpPort || process.env.BRUMBY_AHP_PORT || Number(webPort) + 1)
+    if (!Number.isSafeInteger(resolvedAhpPort) || resolvedAhpPort < 1 || resolvedAhpPort > 65535) {
+      throw new Error(`Invalid AHP port: ${ahpPort || process.env.BRUMBY_AHP_PORT}`)
+    }
+    // The server opens this port and starts the sidecar for its first client (lib/ahpSidecar.ts).
+    env.BRUMBY_AHP_ON_DEMAND = JSON.stringify({
+      command: process.execPath,
+      args: ['run', fileURLToPath(new URL('./brumby-ahp.ts', import.meta.url))],
+      cwd: process.cwd(),
+      port: resolvedAhpPort,
+    })
+  }
+
+  if (program) env.BRUMBY_BUN = process.execPath
+  const [webCommand, webArgs] = program ? [program.command, forwarded] : [process.execPath, serverArgs]
+  become(webCommand, webArgs, env)
+  const child = spawn(webCommand, webArgs, { stdio: 'inherit', env })
   child.on('error', (error) => {
     throw error
   })
-
   forwardSignals(child)
   trackExit(child)
 } else {
@@ -1057,40 +807,30 @@ Run \`brumby coord <subcommand> --help\` for subcommand-specific options.`)
       process.exit(1)
     }
   }
-  const bunLauncher = resolveBunLauncher()
-  if (!bunLauncher.command) {
-    failMissingBun()
-  } else {
-    const attachUrl = normalizeAttachUrl(attach)
-    // NODE_ENV is deliberately left as the caller set it. Defaulting it to
-    // 'production' here bought React's production build (its development build
-    // allocates an Error per JSX element for owner stacks — ~6,000 per session
-    // opened) but broke running the TUI, because NODE_ENV reaches far more than
-    // React: everything else the app and its dependencies load reads it too.
-    const entrypoint = tuiEntrypoint(bunLauncher)
-    const tuiEnv = withTuiAllocatorEnv(process.env, tuiEngineEnv(entrypoint, bunLauncher))
-    if (attachUrl) tuiEnv.BRUMBY_ATTACH = attachUrl
-    if (args.includes('--no-mouse')) tuiEnv.BRUMBY_DISABLE_MOUSE = '1'
-    if (args.includes('--full-repaint')) tuiEnv.BRUMBY_FULL_REPAINT = '1'
-    const tui = tuiCommand(entrypoint, bunLauncher, forwarded)
-    noteBundleUse(entrypoint, process.pid)
-    become(tui.command, tui.args, tuiEnv)
-    const child = spawn(tui.command, tui.args, {
-      stdio: 'inherit',
-      env: tuiEnv,
-    })
-    noteBundleUse(entrypoint, child.pid)
+  const attachUrl = normalizeAttachUrl(attach)
+  // NODE_ENV is deliberately left as the caller set it. Defaulting it to
+  // 'production' here bought React's production build (its development build
+  // allocates an Error per JSX element for owner stacks — ~6,000 per session
+  // opened) but broke running the TUI, because NODE_ENV reaches far more than
+  // React: everything else the app and its dependencies load reads it too.
+  const entrypoint = tuiEntrypoint(BUN)
+  const tuiEnv = withTuiAllocatorEnv(process.env, tuiEngineEnv(entrypoint, BUN))
+  if (attachUrl) tuiEnv.BRUMBY_ATTACH = attachUrl
+  if (args.includes('--no-mouse')) tuiEnv.BRUMBY_DISABLE_MOUSE = '1'
+  if (args.includes('--full-repaint')) tuiEnv.BRUMBY_FULL_REPAINT = '1'
+  const tui = tuiCommand(entrypoint, BUN, forwarded)
+  noteBundleUse(entrypoint, process.pid)
+  become(tui.command, tui.args, tuiEnv)
+  const child = spawn(tui.command, tui.args, {
+    stdio: 'inherit',
+    env: tuiEnv,
+  })
+  noteBundleUse(entrypoint, child.pid)
 
-    child.on('error', (error) => {
-      if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
-        failMissingBun()
-        return
-      }
+  child.on('error', (error) => {
+    throw error
+  })
 
-      throw error
-    })
-
-    forwardSignals(child)
-    trackExit(child)
-  }
+  forwardSignals(child)
+  trackExit(child)
 }

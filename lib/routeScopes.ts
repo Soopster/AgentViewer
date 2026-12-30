@@ -18,7 +18,7 @@
 //
 //   1. **Anything undeclared is `write`.** A new route is locked to full scope
 //      until someone decides otherwise, so forgetting an entry fails closed.
-//   2. **`npm run routes:smoke` asserts every route file and every method it
+//   2. **`bun run routes:smoke` asserts every route file and every method it
 //      exports appears below**, so a route cannot be added without that
 //      decision being made explicitly.
 

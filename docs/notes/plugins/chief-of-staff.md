@@ -26,5 +26,5 @@ repo root → session), else creates one, ships assets, and calls `configureInte
   (`setCosReport`, capped, never replaced by an empty reply); the panel shows 12 lines and says how many more are in the chat.
 - State reaches the panel through the `chief-of-staff` service (in-process, or `/api/chief-of-staff` attached/web): needs-you first, workstreams, rules, report.
 
-`npm run chiefofstaff:smoke` and `tui/opentui/chiefOfStaffViewSmoke.tsx`. Not verified live: a real `/cos` delegation to a teammate and a real
+`bun run chiefofstaff:smoke` and `tui/opentui/chiefOfStaffViewSmoke.tsx`. Not verified live: a real `/cos` delegation to a teammate and a real
 Edit denial. Not checked by mutation: the new smokes.

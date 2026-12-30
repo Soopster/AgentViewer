@@ -6,22 +6,22 @@ It runs as:
 
 - a **terminal app** (OpenTUI, the default `brumby` command)
 - a **web app** (Next.js, `brumby web`), usable from a paired phone or second browser
-- an optional **desktop shell** (Tauri, `npm run desktop:dev`) around the web app
+- an optional **desktop shell** (Tauri, `bun run desktop:dev`) around the web app
 - a native **phone app** (Nitro UI, [`mobile/`](mobile/README.md)) paired with your computer; new, and built from source for now
 
 They all share the same backend. Sessions are always read and driven through each provider's own SDK, CLI or protocol; Brumby never parses provider transcripts itself, and keeps its own state (tags, titles, inbox, search index, layouts) under `.brumby-data/`. It is built for one developer's machine, not hosted multi-user use.
 
 ## Quick start
 
-Needs [Bun](https://bun.sh) 1.5 or later, which runs both apps, and Node 22.5 or later for `npm` and some commands.
+Needs [Bun](https://bun.sh) 1.5 or later, which runs everything here. Node is not needed.
 
 ```bash
-npm install
-npm run tui        # terminal app
-npm run dev        # web app on http://localhost:3000
+bun install
+bun run tui        # terminal app
+bun run dev        # web app on http://localhost:3000
 ```
 
-The commands below use `brumby`. Run `npm link` in a checkout to put it on your `PATH`. From a published package the same entry points are `npx @soopster/brumby` (terminal), `npx @soopster/brumby web` (web daemon) and `npx @soopster/brumby --legacy` (the older Ink terminal UI).
+The commands below use `brumby`. Run `bun link` in a checkout to put it on your `PATH`. From a published package the same entry points are `bunx @soopster/brumby` (terminal) and `bunx @soopster/brumby web` (web daemon).
 
 To keep agent turns running after the terminal closes, host them in a background daemon and attach to it:
 
@@ -148,11 +148,11 @@ The UI is capability-driven: an operation a provider cannot do is hidden or disa
            lib/sessionPersistence.ts (SQLite index) · plugins/* (features)
 ```
 
-- **Providers are extensions** under `lib/extensions/providers/<id>/`: a manifest (capabilities, composer), an adapter for reads (list, transcript, models, diagnostics…) and a runtime for sends (turns, fork, rewind, interrupt). Every provider produces the same `SessionMessage` shape, and `lib/adapters/registry.ts` checks at load time that declared capabilities and implemented methods agree. Scaffold a new one with `npm run providers:scaffold -- <id> "<Name>"` ([docs/provider-extensions.md](docs/provider-extensions.md)).
+- **Providers are extensions** under `lib/extensions/providers/<id>/`: a manifest (capabilities, composer), an adapter for reads (list, transcript, models, diagnostics…) and a runtime for sends (turns, fork, rewind, interrupt). Every provider produces the same `SessionMessage` shape, and `lib/adapters/registry.ts` checks at load time that declared capabilities and implemented methods agree. Scaffold a new one with `bun run providers:scaffold -- <id> "<Name>"` ([docs/provider-extensions.md](docs/provider-extensions.md)).
 - **The read path never loads the send path.** Browsing sessions does not start provider runtimes, and provider SDKs load only when that provider is used. This keeps the terminal app's memory and startup cost low.
 - **Session identity is provider + provider instance + session id**, because native ids overlap across runtimes and accounts.
 - **Features are plugins** under `plugins/<id>/`: a metadata-only manifest plus a web view and/or a terminal view that reach the host only through the shell SDK. Plugins contribute surfaces (panel, window, overlay), commands, composer accessories and before-turn hooks; the host owns layout, focus and session identity. Start with the [plugin authoring skill](.agents/skills/brumby-plugins/SKILL.md); [docs/plugin-shell-audit.md](docs/plugin-shell-audit.md) records what has migrated.
-- **The terminal app** (`tui/opentui/`) runs under Bun, keeps heavy work (threading, formatting, metadata) in a worker isolate, and renders a bounded window of transcript cards so cost does not grow with conversation length. `tui/` still holds the legacy Ink UI.
+- **The terminal app** (`tui/opentui/`) runs under Bun, keeps heavy work (threading, formatting, metadata) in a worker isolate, and renders a bounded window of transcript cards so cost does not grow with conversation length.
 - **Protocols**: an MCP server for Claude/Codex/other CLIs (`brumby mcp`), the Microsoft Agent Host Protocol for Coordinator runs (`brumby ahp`), an optional A2A 1.0 facade, and an ACP agent endpoint so editors such as Zed can drive any provider through Brumby (`brumby acp`).
 
 ### Local mods
@@ -293,14 +293,14 @@ Start LM Studio's local server and select `lmstudio`. Set `LMSTUDIO_BASE_URL` if
 
 The Coordinator runs teams of agents across providers on one SQLite-backed ledger: a lead plans and delegates, teammates claim tasks, and everyone talks through a durable mailbox.
 
-**From the apps**: press `⌃K t` in the terminal app (or open the Teammates panel on the web) to make the current chat a lead, `⌃⇧N` to launch a coordinated workflow, and `⌃⇧A` for the Agent Operations board. Teammates work in isolated git worktrees by default; plan approval, completion gates (e.g. `npx tsc --noEmit`) and teammate count are set when the run starts.
+**From the apps**: press `⌃K t` in the terminal app (or open the Teammates panel on the web) to make the current chat a lead, `⌃⇧N` to launch a coordinated workflow, and `⌃⇧A` for the Agent Operations board. Teammates work in isolated git worktrees by default; plan approval, completion gates (e.g. `bun check`) and teammate count are set when the run starts.
 
 **From other CLIs** over MCP. Start the daemon, then register the bridge:
 
 ```bash
-npx @soopster/brumby web --port 3000
-claude mcp add brumby -- npx -y @soopster/brumby mcp --attach 3000
-codex mcp add brumby --env BRUMBY_ATTACH=http://127.0.0.1:3000 -- npx -y @soopster/brumby mcp
+bunx @soopster/brumby web --port 3000
+claude mcp add brumby -- bunx @soopster/brumby mcp --attach 3000
+codex mcp add brumby --env BRUMBY_ATTACH=http://127.0.0.1:3000 -- bunx @soopster/brumby mcp
 ```
 
 The CLI then gets session tools (`search_sessions`, `list_sessions`, `message_session`, `get_session_transcript`, `set_bookmark`, `post_attention`), review tools (`review_read`, `review_apply`, `review_reload`) and the `coord_*` tool set. One client calls `coord_create_run`, others `coord_join_run`; identities are kept in mode-0600 files and never shown to the model. Leads assign work with `coord_delegate`. The bridge speaks MCP `2026-07-28` (and older initialize-based clients) and supports MCP Apps (a run dashboard), Skills over MCP, resource subscriptions for push updates, progress, and experimental Tasks for long waits.
@@ -319,7 +319,7 @@ brumby coord workers | logs <name> -f | restart <name> | doctor
 **Other transports**: Coordinator traffic uses a persistent AHP WebSocket on the web port plus one (`--ahp-port`, `BRUMBY_AHP_PORT`, `--no-ahp`); `brumby ahp [--listen|--ws host:port]` serves the Agent Host Protocol standalone ([docs/ahp-coordinator.md](docs/ahp-coordinator.md)). An A2A 1.0 facade is off by default:
 
 ```bash
-BRUMBY_A2A_ENABLED=1 BRUMBY_A2A_TOKEN='long-random-token' npm run dev
+BRUMBY_A2A_ENABLED=1 BRUMBY_A2A_TOKEN='long-random-token' bun run dev
 ```
 
 It advertises `/.well-known/agent-card.json`, serves JSON-RPC at `/api/a2a` (bearer auth, `A2A-Version: 1.0`), and works on existing runs only — it never creates runs or launches processes.
@@ -330,7 +330,7 @@ Workflow guidance for agents lives in the bundled skill, [`.agents/skills/coordi
 
 | Command | Purpose |
 |---|---|
-| `brumby` | Terminal app (`--attach <port>`, `--daemon`, `--no-mouse`, `--full-repaint`, `--legacy`) |
+| `brumby` | Terminal app (`--attach <port>`, `--daemon`, `--no-mouse`, `--full-repaint`) |
 | `brumby web` | Web app and daemon (`--port`, `--host`, `--production`, `--ahp-port`, `--no-ahp`) |
 | `brumby daemon status\|start\|stop` | Manage a background daemon |
 | `brumby pair [--scope read-only] [--app]` | Pair a phone or browser via QR code; `--app` opens the [phone app](mobile/README.md) |
@@ -399,39 +399,38 @@ POST /api/session-index/rebuild
 
 Desktop builds require Rust 1.92 or later. The Security workflow runs npm and Cargo audits, CodeQL and pull request dependency review. Dependabot groups weekly updates. Check all three JavaScript lockfiles together when reviewing dependency changes.
 
-Run `npm run regression` for synthetic provider event and transcript replay, process-exit recovery, route permissions, plugin boundaries and local Chrome integration tests. The focused commands are `npm run provider:replay`, `npm run recovery:smoke` and `npm run browser:smoke`. The GitHub Actions regression workflow also checks Web and OpenTUI types and macOS capture syntax. Provider fixtures use no live accounts.
+Run `bun run regression` for synthetic provider event and transcript replay, process-exit recovery, route permissions, plugin boundaries and local Chrome integration tests. The focused commands are `bun run provider:replay`, `bun run recovery:smoke` and `bun run browser:smoke`. The GitHub Actions regression workflow also checks Web and OpenTUI types and macOS capture syntax. Provider fixtures use no live accounts.
 
 ```bash
-npm run dev          # Next.js dev server
-npm run build        # production build (npm start serves it)
-npm run tui          # OpenTUI app; tui:dev watches
-npm run tui:ink      # legacy Ink app
-npm run desktop:dev  # Tauri desktop shell
+bun run dev          # Next.js dev server
+bun run build        # production build (bun run start serves it)
+bun run tui          # OpenTUI app; tui:dev watches
+bun run desktop:dev  # Tauri desktop shell
 ```
 
 There is no unit-test runner; verification is type-checking plus smoke suites:
 
 ```bash
-npm run check               # web and shared code
-npm run tui:check           # OpenTUI
-npm run composer:smoke      # fast, no network
-npm run security:smoke      # pairing, remote scopes, plugin permissions and native guards
-npm run routes:smoke        # remote-access scope table covers every route
-npm run adapters:smoke      # every provider's read path against your local sessions
-npm run mobile:smoke        # phone app's network code
-npm run plugins:smoke       # plugin boundaries
-npm run mods:sdk:smoke      # mod SDK, configuration, scaffolding and author fixtures
-npm run mods:sdk:tui:smoke  # portable controls and settings with native input
-npm run mods:sdk:web:smoke  # browser interactions with real mod server actions
-npm run mods:smoke          # mod app services, inspection routes and OpenTUI rendering
-npm run tui:smoke           # terminal app (slow)
+bun run check               # web and shared code
+bun run tui:check           # OpenTUI
+bun run composer:smoke      # fast, no network
+bun run security:smoke      # pairing, remote scopes, plugin permissions and native guards
+bun run routes:smoke        # remote-access scope table covers every route
+bun run adapters:smoke      # every provider's read path against your local sessions
+bun run mobile:smoke        # phone app's network code
+bun run plugins:smoke       # plugin boundaries
+bun run mods:sdk:smoke      # mod SDK, configuration, scaffolding and author fixtures
+bun run mods:sdk:tui:smoke  # portable controls and settings with native input
+bun run mods:sdk:web:smoke  # browser interactions with real mod server actions
+bun run mods:smoke          # mod app services, inspection routes and OpenTUI rendering
+bun run tui:smoke           # terminal app (slow)
 ```
 
 Performance and memory harnesses for the terminal app include `tui:navperf`, `tui:inputperf`, `tui:editortypingperf`, `tui:memrun` and `tui:memphases`. Contributor guidance, including the load-bearing design rules, is in [CLAUDE.md](CLAUDE.md), with a design note per area in [docs/notes](docs/notes).
 
 ### Packaging checks
 
-Run `npm run prepack` to check npm's file selection and `npm run security:smoke` to test nested workspace folders, static assets and symlinks. Use `npm run build` to assemble the standalone distribution. Raw Next output can contain local files until the final packaging step runs. For desktop releases, run `npm run desktop:build` from a clean checkout; `npm run desktop:build -- --bundles app` skips the disk image. The staged server is checked before it is bundled.
+Run `bun run prepack` to check npm's file selection and `bun run security:smoke` to test nested workspace folders, static assets and symlinks. Use `bun run build` to assemble the standalone distribution. Raw Next output can contain local files until the final packaging step runs. For desktop releases, run `bun run desktop:build` from a clean checkout; `bun run desktop:build -- --bundles app` skips the disk image. The staged server is checked before it is bundled.
 
 Distribute only freshly built artifacts. Running a server creates local data inside its working directory. On macOS and Linux the desktop app keeps its data in the user's application data folder instead. Avoid repackaging a previously launched app or an old Cargo target directory.
 

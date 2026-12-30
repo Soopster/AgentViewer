@@ -103,12 +103,12 @@ adopted into a different connection's cache.
 
 ## Focused verification
 
-Run `npx tsc --noEmit`, `npm run tui:check` and `git diff --check`.
+Run `bun check`, `bun run tui:check` and `git diff --check`.
 Run the Bun smokes for row heights, cache budgets, transcript broker, Markdown
 queue/parity, window activity, virtual rows, live tail, tab reader position,
 window parity and large diff/Markdown rendering after touching these contracts.
 
-`npm run tui:architecture:check` runs both typechecks and the focused contract
+`bun run tui:architecture:check` runs both typechecks and the focused contract
 suite sequentially, with each native scene in its own process. Large diff and
 Markdown cases must keep fewer than 700 native nodes mounted at the top,
 middle and tail while retaining their full scroll extent. The 3,000-line code
@@ -118,11 +118,11 @@ Hidden-window cases require
 zero transcript refreshes/subscriptions and zero Git review polls/heartbeats.
 The shell case covers 80, 120 and 200 columns plus a long draft at 100x24.
 
-Use `npm run tui:architecture:check -- --report /tmp/tui-architecture.json`
+Use `bun run tui:architecture:check -- --report /tmp/tui-architecture.json`
 to retain a machine-readable receipt with source revision, dirty status,
 Bun version, check outcomes and renderer metrics. By default, timing is reported
 without a machine-dependent pass/fail threshold. On an otherwise idle benchmark
-machine, `TUI_ARCHITECTURE_P95_MS=8.33 npm run tui:architecture:check` additionally
+machine, `TUI_ARCHITECTURE_P95_MS=8.33 bun run tui:architecture:check` additionally
 requires all large-content cases to stay within that renderer-loop p95 budget.
 This includes initial mount and viewport-change frames; it is not a sustained
 scrolling or physical terminal paint benchmark. Do not run concurrent benchmarks

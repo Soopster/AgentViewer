@@ -2,7 +2,7 @@
 
 A native app on **Nitro UI 0.6.1** (Margelo; React, no React Native), modelled on t3code's `apps/mobile-nitro`. It has its own `package.json` and `bun.lock` and is outside the root's tsconfig, lint and npm package. It needs no server route of its own.
 
-- `src/api/`: links, HTTP, event streams, transcript windows, turns, rows. **No Nitro import**, so `npm run mobile:smoke` runs it under Bun.
+- `src/api/`: links, HTTP, event streams, transcript windows, turns, rows. **No Nitro import**, so `bun run mobile:smoke` runs it under Bun.
 - `src/state/`: paired computers (one JSON value in the Keychain / Keystore), the activity stream, one transcript.
 - `src/screens/`, `src/ui/`: what is drawn.
 - `Modules/AppPlatform`: the one native module: secure storage and opened links on both systems (`AppPlatform`); on iPhone also `QrScannerView` and `PhoneServices` (alerts, photos, recording, dictation, vibration, keep awake). `phone` in `src/state/phone.ts` is `null` where `PhoneServices` does not exist, and the rows that need it are hidden.
@@ -72,7 +72,7 @@ The web icon's prompt mark, redrawn as vectors. iOS: `ios/NitroUI/AppIcon.icon` 
 - Floating controls use `Glass` (`src/ui/Glass.tsx`): Liquid Glass on iOS 26 and later, a plain surface with a rim elsewhere.
 - Icons are SVGs in `src/assets/icons`, black shapes that `Icon` tints. Adding one needs a native rebuild.
 - `TextInput` has no text colour. `Appearance.setColorScheme` switches it and the glass natively, but only while the app runs, so `applyScheme` sets it at each start and a view with its own colours sets it while open.
-- Every shipped theme is on the phone. `npm run mobile:themes` writes `src/ui/palettes.ts` from all theme packs, and `mobile:smoke` fails when it is out of date or a theme lacks contrast. Run it after any theme change. Colours mixed in CSS (`color-mix`) fall back to the theme's terminal palette. Themes from a person's own mods are not on the phone.
+- Every shipped theme is on the phone. `bun run mobile:themes` writes `src/ui/palettes.ts` from all theme packs, and `mobile:smoke` fails when it is out of date or a theme lacks contrast. Run it after any theme change. Colours mixed in CSS (`color-mix`) fall back to the theme's terminal palette. Themes from a person's own mods are not on the phone.
 - A `List` row is drawn through a portal, so React context (`ViewTheme`) reaches it.
 - A `ScrollView` scrolls sideways when its layout is a row and its content is wider than it.
 

@@ -18,4 +18,4 @@ directories**, and never edited; harness differences live in `adapter.md`. No Py
   STRATEGY.md, CONCEPTS.md, CODING_STANDARDS.md (`lib/skillPacks/artifacts.ts`, shared with Spec Kit).
 - The transcript card (`lib/compound/block.ts`) is declared by the manifest and registered in `threadingWorker.ts`.
 
-`npm run compound:smoke`.
+`bun run compound:smoke`.

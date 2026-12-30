@@ -97,7 +97,7 @@ function spawnWebDaemon(port) {
   // checkout an old `.next` silently served the previous build.
   const built = buildIsCurrent()
   if (!built && existsSync(fileURLToPath(new URL('../.next/BUILD_ID', import.meta.url)))) {
-    console.error('The production build is older than the source; starting the dev server instead (run `npm run build` to use the build).')
+    console.error('The production build is older than the source; starting the dev server instead (run `bun run build` to use the build).')
   }
   const log = openSync(daemonLogPath(port), 'a')
   // The daemon hosts the work itself; an attach target inherited from this

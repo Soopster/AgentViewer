@@ -41,7 +41,7 @@ and the SSE pumps stay untouched — they all key on v1 event and part shapes.
   session: under the chat's id OpenCode answers `PermissionNotFoundError` and the turn stays
   waiting. Before this, the ask reached no surface and the turn hung "working" with nothing to
   answer (verified live on 2.0.8; herdr tracks OpenCode's session family the same way, #4357).
-  `opencodeSubagentRequestsSmoke.ts` pins it hermetically, `npm run opencode:subagent:live`
+  `opencodeSubagentRequestsSmoke.ts` pins it hermetically, `bun run opencode:subagent:live`
   end to end.
 - **A user `!command` has no execution edge in v2.** It runs outside any execution and queues
   its output for the model's next turn, so no idle arrived and the send stream hung until its
@@ -59,7 +59,7 @@ and the SSE pumps stay untouched — they all key on v1 event and part shapes.
   The choice is made from `opencode --version` because the config is an environment variable on
   the spawn, decided before the server exists to ask.
 
-`npm run opencode:harness:smoke` ends with `scripts/opencode2CompatSmoke.ts`, which pins the tool
+`bun run opencode:harness:smoke` ends with `scripts/opencode2CompatSmoke.ts`, which pins the tool
 normalization, the id agreement, the delta channels, the failure ordering and the form/question
 round trip against fixtures recorded from a real 2.0.8 server. Seven mutations were verified to
 fail it; every one of those defects renders as plausible output rather than an error.

@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // `brumby lsp`: agent blame in any editor. A stdio language server that
 // answers hovers and code lenses with which agent session wrote a line, the
 // prompt behind it, and what the file cost — read from a running Brumby

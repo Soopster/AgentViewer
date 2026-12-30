@@ -16,7 +16,7 @@ export const worksInOwnProcess = () => process.env.NEXT_RUNTIME === 'nodejs'
  * false where it could not, and the caller does the work itself.
  */
 export function runReportProcess(args: string[], onLine: (value: Record<string, unknown>) => void): Promise<boolean> {
-  // `npm run dev` starts Next itself, in the checkout.
+  // `bun run dev` starts Next itself, in the checkout.
   const entry = process.env.BRUMBY_BIN || join(/* turbopackIgnore: true */ process.cwd(), 'bin', 'brumby.mjs')
   if (!existsSync(/* turbopackIgnore: true */ entry)) return Promise.resolve(false)
   return new Promise((resolve) => {

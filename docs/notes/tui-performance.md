@@ -74,7 +74,7 @@
   density, not by how many are mounted. (Scrubbing once unmounted the transcript while the selection ran
   ahead of the open session; since every window became a transcript window nothing does, and
   `sidebar-scroll` measures what scrubbing costs now.)
-- **Measure with `npm run tui:inputperf`** (`tui/opentui/inputPerf.tsx`) for anything that changes what
+- **Measure with `bun run tui:inputperf`** (`tui/opentui/inputPerf.tsx`) for anything that changes what
   the reader mounts or how a keystroke renders. It drives each navigation surface at key-repeat speed
   and reports the app's own frame canary: commits, how many blew the 60fps budget, and the worst one.
   Each scenario runs in its **own process** — a scenario that leaves the app in an unexpected mode
@@ -103,7 +103,7 @@
   every `LIVE_SETTLE_MS`, for search, the outline and copy. Held in root state, each flush re-rendered the whole
   workspace, and subagent text and tool input were not batched at all. **Do not put streamed text back in root
   state or pass it down as a prop.** A structural change still commits through a functional updater, so a removal
-  queued in a transition stays with the persisted reply that replaces it. `npm run tui:streamperf` at 100 deltas/s,
+  queued in a transition stays with the persisted reply that replaces it. `bun run tui:streamperf` at 100 deltas/s,
   root renders per second: reply 83 → 8, subagent 101 → 0.6, tool input 200 → 8; CPU ms/s 622 → 515, 505 → 236,
   773 → 527. `liveTurnSmoke.tsx` pins it.
 - **A growing reply is drawn by the saved reply's own view** (`card.streaming` → `<markdown streaming>`), never as lines with its code blocks listed below
@@ -359,13 +359,13 @@
   something always on screen uses `useBackgroundRead` (plugin-architecture.md); `pluginBoundarySmoke.ts` refuses a timer of a plugin's own, and `steadySmoke.tsx` mounts the real hosts.
   The shell overview is `useSteadyValue`, so the bar renders for a difference in it, not for each thing it is made from.
   `INPUT_COUNT_RENDERS=1` now says which renders changed nothing on screen, `INPUT_OPEN=git,editor` measures with those windows open,
-  and `npm run tui:surfaceperf 0 1` reports what each surface costs at rest.
+  and `bun run tui:surfaceperf 0 1` reports what each surface costs at rest.
 - **`tui:inputperf`'s frame time leaves out `yieldFrame`.** OpenTUI's loop yields after each frame callback and React
   commits land there, so every commit was also counted as a slow frame: tab-switch read 41-48 frames over budget
   and has 3-4. Frame numbers recorded before December 22, 2026 carry that error; commit numbers do not.
 - **`tui:inputperf` samples the scene with `lastSceneTimeMs`**, not by wrapping `root.render`: 0.6
   removed the JS paint pass, and every scenario had been exiting before measuring anything.
-- **Measure with `npm run tui:navperf`** (`tui/opentui/navPerf.tsx`) before changing any of this. It
+- **Measure with `bun run tui:navperf`** (`tui/opentui/navPerf.tsx`) before changing any of this. It
   mounts the real root against your local sessions and reports the metrics logger's `nav.*` rollup:
   `select-to-open` (debounce), `open-to-detail` (worker read), `detail-to-paint`, and
   `select-to-paint` — the number the user feels. It lists every project; scoped to its scratch folder it had one session and reported `n=1`. `NAV_PATTERN=down|pingpong|scrub|tabs` covers

@@ -31,9 +31,7 @@
  * ticks — so a fresh session per tick is correct, just not context-cache
  * efficient. Wiring `session/load` is a follow-up if that cost matters.
  *
- * This module is plain ESM (no TypeScript) because brumby-coord-worker.mjs
- * runs under vanilla `node`, with no tsx/bun loader — see how it's spawned
- * in bin/brumby.mjs (`spawn(process.execPath, [entrypoint, ...])`).
+ * Used by brumby-coord-worker.mjs.
  */
 import { killProcessTree } from '../lib/processTree.mjs'
 import { spawn } from 'node:child_process'
@@ -42,8 +40,7 @@ import { client, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk
 
 export { parseAcpCommand } from '../lib/acpCommand.mjs'
 
-// This runs under vanilla `node` (see module doc above) so it can't import
-// lib/acpAgentSpawn.ts directly — re-declared here in plain ESM, kept in
+// Declared again here rather than imported from lib/acpAgentSpawn.ts, and kept in
 // sync by hand. Any change to the provider set or env var names must be
 // mirrored in lib/acpAgentSpawn.ts (used by lib/acpClientPool.ts).
 

@@ -38,7 +38,7 @@ async function read(response: Response, onFrame: (frame: SseFrame) => void = () 
   mkdirSync(bin)
   writeFileSync(
     path.join(bin, 'codex'),
-    `#!/usr/bin/env node
+    `#!/usr/bin/env bun
 if (!process.argv.includes('app-server')) { console.log('codex-cli 0.158.0'); process.exit(0) }
 const send = message => process.stdout.write(JSON.stringify(message) + '\\n')
 const threadId = 'thread-1', turnId = 'turn-1'

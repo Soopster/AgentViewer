@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 import { killProcessTree } from '../lib/processTree.mjs'
 import { launchDetachedWorker } from './brumby-coord-detached.mjs'

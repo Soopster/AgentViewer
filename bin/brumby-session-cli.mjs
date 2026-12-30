@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 // `brumby session <verb>` — ordinary chats for a shell script or another agent.
 //

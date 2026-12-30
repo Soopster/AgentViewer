@@ -2,7 +2,7 @@
 // through the stdio MCP bridge, claim a task, do it and complete it — with no
 // `provider` argument, so the roster must still name each one correctly.
 //
-//   COORD_LIVE_ORIGIN=http://127.0.0.1:3000 COORD_LIVE_AGENTS=codex,copilot,opencode npm run coord:agents:live
+//   COORD_LIVE_ORIGIN=http://127.0.0.1:3000 COORD_LIVE_AGENTS=codex,copilot,opencode bun run coord:agents:live
 //
 // Spends a few cents of model usage per agent. Each agent writes down any tool
 // result it found confusing; anything but NONE fails the check, because

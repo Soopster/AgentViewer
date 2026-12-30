@@ -5,8 +5,8 @@
 // records this copy's server, and the command falls back in order.
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { createRequire, Module } from 'node:module'
+import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -142,16 +142,16 @@ function fakeVscode(settings) {
 const require = createRequire(import.meta.url)
 const extensionPath = fileURLToPath(new URL('../editors/vscode-agent-blame/extension.js', import.meta.url))
 function loadExtension(api) {
-  const original = Module._load
-  Module._load = function (request, ...rest) {
-    return request === 'vscode' ? api.module : original.call(this, request, ...rest)
-  }
-  try {
-    delete require.cache[extensionPath]
-    return require(extensionPath)
-  } finally {
-    Module._load = original
-  }
+  const module = { exports: {} }
+  const load = (name) => (name === 'vscode' ? api.module : require(name))
+  new Function('require', 'module', 'exports', '__dirname', '__filename', readFileSync(extensionPath, 'utf8'))(
+    load,
+    module,
+    module.exports,
+    path.dirname(extensionPath),
+    extensionPath,
+  )
+  return module.exports
 }
 const serverScript = fileURLToPath(new URL('../bin/brumby-lsp.mjs', import.meta.url))
 const extensionDir = mkdtempSync(path.join(os.tmpdir(), 'agent-blame-ext-'))
@@ -242,7 +242,7 @@ assert.deepEqual(serverCommand({ get: () => ['my-lsp', '--x'] }, extensionDir), 
 assert.deepEqual(serverCommand({ get: () => [] }, extensionDir), [process.execPath, serverScript])
 const savedPath = process.env.PATH
 process.env.PATH = ''
-assert.deepEqual(serverCommand({ get: () => [] }, os.tmpdir()), ['npx', '-y', '@soopster/brumby', 'lsp'])
+assert.deepEqual(serverCommand({ get: () => [] }, os.tmpdir()), ['bunx', '@soopster/brumby', 'lsp'])
 process.env.PATH = savedPath
 
 // ── The .vsix ────────────────────────────────────────────────────────────────

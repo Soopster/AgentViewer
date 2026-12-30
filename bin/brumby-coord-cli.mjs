@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 // `brumby coord <verb>` — the Coordinator for a shell script or CI job.
 //

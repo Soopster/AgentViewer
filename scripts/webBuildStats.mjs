@@ -18,7 +18,7 @@ for (const match of html.matchAll(/<script\b[^>]*>/g)) {
     gzipBytes: gzipSync(data).length,
   })
 }
-if (scripts.size === 0) throw new Error('No initial scripts found; run npm run build first')
+if (scripts.size === 0) throw new Error('No initial scripts found; run bun run build first')
 const rows = [...scripts.values()].sort((a, b) => b.bytes - a.bytes)
 const modern = rows.filter((row) => !row.legacyOnly)
 console.log(

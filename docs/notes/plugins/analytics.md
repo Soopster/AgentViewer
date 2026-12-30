@@ -23,4 +23,4 @@ AgentsView's cross-session reports, built here over providers' SDK reads. `scann
 - `brumby report <usage|dashboard|activity|quality|edits|secrets|session|insight|scan|statusline|export>` needs no daemon.
 - Not taken from AgentsView: PG/ClickHouse sync and its transcript-file parsers (providers are read only through SDKs).
 
-`npm run archive:smoke`.
+`bun run archive:smoke`.

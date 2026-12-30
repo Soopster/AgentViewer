@@ -29,11 +29,11 @@ The web renderer's existing row/tab key format is preserved. Domain mutation
 matching uses `sessionIdentityKey`; these are separate contracts.
 
 ```sh
-node --import tsx scripts/webBrumbyNavigationSmoke.ts
-node scripts/webBrumbyNavigationBrowserSmoke.mjs
-npx tsc --noEmit
-npm run build
-node scripts/webProductionCompositionBrowserSmoke.mjs
+bun scripts/webBrumbyNavigationSmoke.ts
+bun scripts/webBrumbyNavigationBrowserSmoke.mjs
+bun check
+bun run build
+bun scripts/webProductionCompositionBrowserSmoke.mjs
 ```
 
 The focused Chrome fixture checks rendered content under StrictMode, including

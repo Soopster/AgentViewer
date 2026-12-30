@@ -7,7 +7,7 @@
 //      isTransientSendError, so a hang on a real machine surfaces as a
 //      silent client-side retry (per lib/transientError.ts) instead of a
 //      permanently wedged composer.
-// Run: npx tsx scripts/reliabilityTimeoutSmoke.ts
+// Run: bun scripts/reliabilityTimeoutSmoke.ts
 import { withTimeout } from '../lib/sessionBackend'
 import { EXPLICIT_MODEL_STARTUP_TIMEOUT_MS, providerStartupTimeoutMs } from '../lib/providerWarmup'
 import { isTransientSendError } from '../lib/transientError'

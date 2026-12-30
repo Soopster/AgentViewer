@@ -18,6 +18,6 @@ phone on the same daemon see each other. Sessions are keyed by `sessionIdentityK
 - The service lives in `lib/multiplayer/client.*.ts`, and the shell service files re-export it, because an
   application module cannot receive plugin services.
 
-`npm run multiplayer:smoke`: the real store and routes, two clients and a watcher (six mutations verified), plus the
+`bun run multiplayer:smoke`: the real store and routes, two clients and a watcher (six mutations verified), plus the
 TUI panel. Checked in headless Chrome: the panel opens, and the tab's presence reaches the file. Not verified: two
 people on two machines, and anchoring a comment to a message (the API takes `messageUuid`; neither UI sets it yet).

@@ -2,3 +2,7 @@
 printWidth = 160
 semi = false
 singleQuote = true
+
+# Seven days, as in .npmrc and pnpm-workspace.yaml. With different rules the lockfiles drift apart.
+[install]
+minimumReleaseAge = 604800

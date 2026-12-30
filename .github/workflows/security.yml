@@ -27,17 +27,19 @@ jobs:
         with:
           fail-on-severity: moderate
 
-  npm-audit:
+  package-audit:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 26
-      - run: npm audit --audit-level=moderate
+          bun-version: 1.5.0
+      - run: bun audit --audit-level=moderate
+      # People install from either lockfile, and npm is on the runner already.
+      - run: npm audit --audit-level=moderate --package-lock-only
 
   rust-audit:
     runs-on: ubuntu-24.04

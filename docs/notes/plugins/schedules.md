@@ -25,5 +25,5 @@ Recurring prompts: a trigger (own 5-field cron with time zone, or `every <n><m|h
   is listed in `lib/schedules/pluginCommands.ts` (server work, loaded when it fires); any other records a failed run
   saying so. A corner widget (`plugins/schedules/{tui,web}/widget.tsx`) shows the next enabled run.
 
-`npm run schedules:smoke` (cron, engine incl. a real second process contending for the lease, declared, slash, CLI) and
+`bun run schedules:smoke` (cron, engine incl. a real second process contending for the lease, declared, slash, CLI) and
 `tui/opentui/schedulesViewSmoke.tsx`. Not verified live: a real turn fired by the daemon, and mutation checks on the new smokes.

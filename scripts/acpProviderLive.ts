@@ -2,7 +2,7 @@
 // hand-written one. Not part of any suite: it needs an installed, signed-in
 // agent and spends a model turn or two.
 //
-//   ACP_LIVE_COMMAND="opencode acp" ACP_LIVE_MODEL=opencode/big-pickle npm run acp:live
+//   ACP_LIVE_COMMAND="opencode acp" ACP_LIVE_MODEL=opencode/big-pickle bun run acp:live
 //
 // It runs a plain turn, lists the agent's saved sessions, then staffs the agent
 // as a teammate and waits for it to reach the Coordinator through the MCP

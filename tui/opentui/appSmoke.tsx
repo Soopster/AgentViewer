@@ -3,7 +3,7 @@
 // the boot effects settle (theme/provider/session load, running-registry
 // poll), and asserts a frame actually rendered. Catches runtime wiring errors
 // that the component-level smokes and tsc can't — it exercises the same code
-// path `npm run tui` boots, minus the terminal.
+// path `bun run tui` boots, minus the terminal.
 import React from 'react'
 import { testRender, act } from './testRender'
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync, realpathSync } from 'fs'

@@ -74,7 +74,7 @@ Copy `plugins/themes-brand/manifest.ts`: `id: 'themes-<name>'`, `group: 'Themes'
 renderers its themes cover. Add one import and one array entry in
 `lib/plugins/catalog.ts`. No loaders, unions, `globals.css` or `tui/theme.ts`
 edits are needed anywhere. `themeMenu: '<Name>'` gives the pack a category of its own in the
-menus. After any theme change run `npm run mobile:themes`, which updates the phone app.
+menus. After any theme change run `bun run mobile:themes`, which updates the phone app.
 
 ## Quality bar
 
@@ -86,14 +86,14 @@ menus. After any theme change run `npm run mobile:themes`, which updates the pho
 
 ## Verify
 
-1. `npm run check` and `npm run tui:check`.
+1. `bun run check` and `bun run tui:check`.
 2. `bun run scripts/themeRegistrySmoke.ts` (registry, mod parser, menu order,
    pack toggling). For a mod: `brumby mods check <path> --json`.
-3. Web: run `npm run dev`, pick the theme in the theme menu, and look at the
+3. Web: run `bun run dev`, pick the theme in the theme menu, and look at the
    transcript, a diff, a tool card and a native `<select>`. Reload to confirm it
    paints on the first frame. Disable its pack and confirm the app falls back to
    the default without errors.
-4. TUI: `npm run tui`, open the theme menu, check it is in the right group, and
+4. TUI: `bun run tui`, open the theme menu, check it is in the right group, and
    look at a transcript with a diff and a permission card. A stored theme whose
    plugin is off must fall back to light and return when the plugin is back.
 5. Report which of these you actually ran; a typecheck does not show a theme.

@@ -1,5 +1,5 @@
-#!/usr/bin/env node
-// Updates the terminal app's syntax grammars: `npm run grammars:update [-- name…]`.
+#!/usr/bin/env bun
+// Updates the terminal app's syntax grammars: `bun run grammars:update [-- name…]`.
 //
 // nvim-treesitter pins a revision of every grammar and keeps a colour query that matches it. A grammar
 // and a query from different places name different nodes, and then the whole language has no colour. This

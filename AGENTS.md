@@ -15,25 +15,23 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Commands
 
 ```bash
-npm install                    # install dependencies (uses both npm and bun.lock; bun is required for the OpenTUI runtime)
-npm run dev                    # Next.js dev server (http://localhost:3000)
-npm run build                  # production Next.js build
-npm run start                  # serve production build
-npm run tui                    # primary OpenTUI terminal app (requires Bun on PATH)
-npm run tui:dev                # OpenTUI with --watch
-npm run tui:check              # type-check OpenTUI surface (`bun check` with tsconfig.opentui.json)
-npm run tui:ink                # legacy Ink TUI
+bun install                    # install dependencies (Bun 1.5 or later runs everything here)
+bun run dev                    # Next.js dev server (http://localhost:3000)
+bun run build                  # production Next.js build
+bun run start                  # serve production build
+bun run tui                    # primary OpenTUI terminal app (requires Bun on PATH)
+bun run tui:dev                # OpenTUI with --watch
+bun run tui:check              # type-check OpenTUI surface (`bun check` with tsconfig.opentui.json)
 ```
 
-Three lockfiles coexist: `package-lock.json` (npm, primary), `bun.lock` (Bun, used by `npm run tui`), and `pnpm-lock.yaml` (pnpm, optional). `pnpm-workspace.yaml` only declares pnpm `allowBuilds` policy — this is **not** a workspace/monorepo. Keep all three lockfiles in sync when bumping dependencies.
+Three lockfiles coexist: `bun.lock` (the one used here and in CI), `package-lock.json` and `pnpm-lock.yaml` (for people who install with those). `pnpm-workspace.yaml` holds pnpm's policy and overrides — this is **not** a workspace/monorepo. **After changing any dependency run `bun run lockfiles:sync`**: npm resolves and the other two take its versions over, so all three hold the same packages. `bun run lockfiles` checks that, and CI runs it. All three refuse a release under 7 days old (`.npmrc`, `bunfig.toml`, `pnpm-workspace.yaml`); keep those the same, since a different rule is what made them drift.
 
 There is no test runner and no lint script. Type-checking is the verification step:
 
-- Web/Next.js: `npm run check` (uses `tsconfig.json`)
-- OpenTUI: `npm run tui:check` (uses `tsconfig.opentui.json` with `jsxImportSource: "@opentui/react"`)
-- Legacy Ink TUI: `tsconfig.tui.json` covers `tui/**` + `lib/**`
+- Web/Next.js: `bun run check` (uses `tsconfig.json`)
+- OpenTUI: `bun run tui:check` (uses `tsconfig.opentui.json` with `jsxImportSource: "@opentui/react"`)
 
-`bin/brumby.mjs` is the published `npx @soopster/brumby` entrypoint — it dispatches to OpenTUI (default), `web` (Next.js), or `--legacy` (Ink). Adding flags or modes belongs here.
+`bin/brumby.mjs` is the published `bunx @soopster/brumby` entrypoint — it dispatches to OpenTUI (default), or `web` (Next.js). Adding flags or modes belongs here.
 
 ## Architecture
 
@@ -134,7 +132,7 @@ The only trigger is `onTurnSettled` in `lib/sessionRuntime.ts`, fired by
 any other hook races a live turn. A user interrupt pauses a live goal in
 `interruptViewSession` (covers web and both TUIs).
 
-Verification: `npm run goals:smoke` (the route) and `sessionGoalSmoke.tsx`
+Verification: `bun run goals:smoke` (the route) and `sessionGoalSmoke.tsx`
 (pure rules, store round trip, strip and dialog rendering).
 
 ### Persistent search index
@@ -160,7 +158,6 @@ The host ships only `dark`, `light` (and the TUI's `terminal-palette`); every ot
 The TUI is mid-migration from Ink to OpenTUI. Both share the `lib/tui/service.ts` reader and `tui/format.ts` card formatters; they diverge only in the renderer.
 
 - **OpenTUI** (`tui/opentui/`, primary): `@opentui/react`. Entry `tui/opentui/main.tsx` runs under Bun. Uses `@jsxImportSource @opentui/react`. Background work (analytics, threading, metadata, session detail) is offloaded to worker files in `tui/opentui/*Worker.ts` with matching `*WorkerClient.ts` wrappers — keep that split when adding heavy computation.
-- **Ink** (`tui/App.tsx`, legacy): React for terminal via `node --import tsx`. Shipped with `--legacy` flag.
 
 Both TUIs depend on the same `lib/` provider layer — changes to `sessionBackend.ts`, mappers, or `threading.ts` affect web and TUI alike.
 
@@ -178,7 +175,7 @@ Both TUIs depend on the same `lib/` provider layer — changes to `sessionBacken
 
 ### Stack notes
 
-- Tailwind v4 + shadcn UI (`components/ui/`); `components.json` is the registry config — use `npx shadcn add <component>` rather than hand-writing.
+- Tailwind v4 + shadcn UI (`components/ui/`); `components.json` is the registry config — use `bunx shadcn add <component>` rather than hand-writing.
 - React 19 with View Transitions (`experimental.viewTransition: true` in `next.config.ts`).
 - Fonts: Oxanium (display), IBM Plex Sans (body), IBM Plex Mono (code).
 - TypeScript path alias: `@/*` → repo root.
@@ -192,7 +189,6 @@ A handful of files dominate the codebase. **Don't `Read` these without `offset`/
 | `tui/opentui/App.tsx` | ~4570 | OpenTUI root; entire reader, composer, key handling, `cardDisplayData` memo, scrollbox layout |
 | `components/MessageView.tsx` | ~4220 | Web virtual-scroll timeline, top bar, session controls, `VirtualTimelineRow`, `handleTimelineRowMeasure` |
 | `components/MessageItem.tsx` | ~3240 | Renderer for every threaded block — all tool cards (bash/edit/read/grep/glob/agent/etc.) live here |
-| `tui/App.tsx` | ~2450 | Legacy Ink TUI root |
 | `lib/sessionBackend.ts` | ~2430 | Per-provider switch for every backend op (list/get/messages/diagnostics/fork/rewind/models/send) |
 | `components/SessionList.tsx` | ~2050 | Sidebar: project grouping, search, tag filters, collapsible groups |
 | `lib/sessionPersistence.ts` | ~1570 | SQLite mirror of sessions+messages; powers `/api/session-index/*` search/rebuild/stats |
@@ -227,7 +223,7 @@ Concrete recipes for typical asks. Each lists every file you usually need to tou
 - **Touch persistent search behavior** → `lib/sessionPersistence.ts` (SQL + aggregation), then the routes under `app/api/session-index/`. Don't import `node:sqlite` statically — use the existing `(0, eval)('import("node:sqlite")')` indirection.
 - **Add an OpenTUI feature keybinding or modal** → its plugin manifest and TUI surface adapter. Core input precedence stays in `tui/opentui/App.tsx`; heavy work stays in workers, outside the render thread.
 
-Verification after a change: `npm run check` (web) and/or `npm run tui:check` (OpenTUI). There is no test runner.
+Verification after a change: `bun run check` (web) and/or `bun run tui:check` (OpenTUI). There is no test runner.
 
 <!-- BEGIN:nextjs-agent-upgrade -->
 

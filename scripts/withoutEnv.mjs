@@ -1,8 +1,8 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Cross-platform stand-in for `env -u NAME ... <command>`: strips the named
 // variables from the environment and runs the rest of the argv.
 //
-//   node ./scripts/withoutEnv.mjs FOO BAR -- npm run something
+//   bun ./scripts/withoutEnv.mjs FOO BAR -- bun run something
 import { spawn } from 'node:child_process'
 
 const argv = process.argv.slice(2)

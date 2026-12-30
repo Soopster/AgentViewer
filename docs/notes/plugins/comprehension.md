@@ -36,5 +36,5 @@ re-indenting a line keeps it seen, and rewriting it makes it unseen again.
   recorded is not appended again. Re-reading its own append is harmless, because remembering is idempotent.
   Headless browser checks count as reading, so clear the store after one.
 
-`npm run comprehension:smoke` (a real index, a second process writing the store; seven mutations verified, plus
+`bun run comprehension:smoke` (a real index, a second process writing the store; seven mutations verified, plus
 the TUI view, the diff row rules and `diffSeenViewSmoke.tsx`, which scrolls a real `StackDiffView`: five more). Not verified: a person's real reading over a day, and the web view in a browser.

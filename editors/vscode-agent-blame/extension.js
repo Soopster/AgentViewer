@@ -11,7 +11,7 @@ const vscode = require('vscode')
 
 const MAX_RESTARTS = 3
 
-/** The command that starts the server, in order: setting, the install's own copy, PATH, npx. */
+/** The command that starts the server, in order: setting, the install's own copy, PATH, bunx. */
 function serverCommand(config, extensionDir) {
   const configured = config.get('serverCommand')
   if (Array.isArray(configured) && configured.length > 0) return configured
@@ -24,7 +24,7 @@ function serverCommand(config, extensionDir) {
   const onPath = (process.env.PATH || '')
     .split(path.delimiter)
     .some((dir) => dir && fs.existsSync(path.join(dir, process.platform === 'win32' ? 'brumby.cmd' : 'brumby')))
-  return onPath ? ['brumby', 'lsp'] : ['npx', '-y', '@soopster/brumby', 'lsp']
+  return onPath ? ['brumby', 'lsp'] : ['bunx', '@soopster/brumby', 'lsp']
 }
 
 /** One language server process and the requests in flight to it. */

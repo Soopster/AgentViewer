@@ -24,7 +24,7 @@ plugin back on never replays a send or toggles a route by itself.
 Verification:
 
 - `bun scripts/pluginBridgeCommandSmoke.ts` checks the shared command handlers.
-- `node scripts/webBridgePluginBrowserSmoke.mjs` renders the actual plugin host
+- `bun scripts/webBridgePluginBrowserSmoke.mjs` renders the actual plugin host
   and views against a controlled transport. It checks presentation leases,
   relocation state, provider-instance changes, pending-send cleanup, routing
   survival, permission responses and structured diff comments. The low-level

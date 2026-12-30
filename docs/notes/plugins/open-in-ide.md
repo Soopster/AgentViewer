@@ -18,7 +18,7 @@ The palette's "Open files in…" picks the editor, and the choice is saved as `i
 - **`POST /api/ide` `open` refuses any caller that is not a page served to this machine.** It needs a local `Origin` (a browser always
   sends one on a POST) as well as local trust, because a paired phone must not open windows on the desktop.
 
-`npm run ide:smoke` covers argv per editor, validation, a real detached launch, both renderers' routes, the fallback and the origin guard
+`bun run ide:smoke` covers argv per editor, validation, a real detached launch, both renderers' routes, the fallback and the origin guard
 in `ideLaunchSmoke.ts`, and runs a real App click in `ideOpenSmoke.tsx`. Mutation-checked: dropping `-g`, dropping `+N`, dropping the
 origin guard, dropping the fallback, and removing the TUI hook. Checked live: VS Code on macOS opened the repo window at the line. Not
 verified: the web ↗ button in a real browser.

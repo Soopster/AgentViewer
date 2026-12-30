@@ -1,5 +1,5 @@
 // Opt-in live fixture: one pinned teammate completes two ordered tasks with a Codex lead.
-// Run with: node --import tsx scripts/coordManagedWorkflowLive.ts
+// Run with: bun scripts/coordManagedWorkflowLive.ts
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'

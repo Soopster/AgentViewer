@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import { readAppInspections } from '../lib/plugins/appInspection.mjs'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'

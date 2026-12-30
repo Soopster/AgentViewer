@@ -4,7 +4,7 @@
 
 `plugins/editor/tui/EditorPopover.tsx` (the editor plugin; its `editor*.ts` modules sit beside it) is a real editor, so it is held to an editor's
 defining property: **a keystroke costs the same in a 20,000-line file as in a
-200-line one.** Measure with `npm run tui:editortypingperf`
+200-line one.** Measure with `bun run tui:editortypingperf`
 (`tui/opentui/editorTypingPerf.tsx`), which types into the real popover at
 key-repeat speed and reports **`cpu/key`** — process CPU per keystroke across
 every thread. A React Profiler cannot see this work: the highlighter runs on

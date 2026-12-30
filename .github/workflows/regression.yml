@@ -15,42 +15,35 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26
-          cache: npm
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run knip
-      - run: npm run check
-      - run: npm run tui:check
-      - run: npm run prepack
-      - run: npm run security:smoke
+      - run: bun install --frozen-lockfile
+      - run: bun run lockfiles
+      - run: bun run lint
+      - run: bun run knip
+      - run: bun run check
+      - run: bun run tui:check
+      - run: bun run prepack
+      - run: bun run security:smoke
       - name: Run regressions with the runner's Chrome
         run: |
           chrome="$(command -v google-chrome)"
           export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$chrome"
-          npm run mods:reload:web:smoke
-          npm run regression
+          bun run mods:reload:web:smoke
+          bun run regression
 
   startup-size:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 26
-          cache: npm
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
-      - run: npm ci
+      - run: bun install --frozen-lockfile
       - run: bun --bun next build
-      - run: npm run startup:budget
+      - run: bun run startup:budget
 
   macos-capture:
     runs-on: macos-15

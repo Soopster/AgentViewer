@@ -90,14 +90,14 @@ network access.
   metadata round trip, slot ownership/order, disablement and invalid declarations.
 - `bun tui/opentui/modContributionsSmoke.tsx`: native panel adapter, three widget
   hosts, one poller, disable/re-enable and stale-read removal.
-- `node --import tsx scripts/webModContributionsSmoke.mjs`: browser panel adapter
+- `bun scripts/webModContributionsSmoke.mjs`: browser panel adapter
   without overlay chrome, named widget hosts, one poller and disable/re-enable.
 
 Renderer checks use local fixtures. They do not exercise live provider turns or
 claim full browser/terminal shell focus behavior merely from a typecheck.
 
 Reload integration also has a focused browser check:
-`node --import tsx scripts/webModReloadSmoke.mjs`. It runs the actual Web
+`bun scripts/webModReloadSmoke.mjs`. It runs the actual Web
 inspection publisher and manifest revision handshake, applies refreshed manifests
 through `applyWebLocalPlugins`, and uses real HTTP view adapters and blob-loaded
 component modules in React StrictMode. It verifies command removal/replacement,

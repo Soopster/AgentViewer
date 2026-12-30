@@ -183,7 +183,7 @@ assert.deepEqual(newAlerts(before, now, 'all'), [
 ])
 assert.deepEqual(readAlertId(alertId('mac', 'claude:1')), { machine: 'mac', key: 'claude:1' })
 assert.equal(readAlertId('x'), null)
-assert.equal(readFileSync(PALETTES_FILE, 'utf8'), palettesSource(), 'run npm run mobile:themes')
+assert.equal(readFileSync(PALETTES_FILE, 'utf8'), palettesSource(), 'run: bun run mobile:themes')
 
 // Contrast: 4.5:1 for text, 3:1 for shapes (WCAG AA, as Apple's Accessibility Inspector checks)
 const contrast = (a: string, b: string) => contrastRatio(parseHexColor(a)!, parseHexColor(b)!)

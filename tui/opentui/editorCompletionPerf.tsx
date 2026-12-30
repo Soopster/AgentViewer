@@ -39,7 +39,7 @@ async function settle(setup: Awaited<ReturnType<typeof testRender>>, durationMs:
 try {
   await writeFile(
     serverPath,
-    String.raw`#!/usr/bin/env node
+    String.raw`#!/usr/bin/env bun
 let input = Buffer.alloc(0)
 let documentText = ''
 function send(message) {

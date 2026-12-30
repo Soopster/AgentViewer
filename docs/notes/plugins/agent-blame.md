@@ -24,7 +24,7 @@ would spawn a process per mouse move. Hover markdown is untrusted (`isTrusted = 
 - Prompt excerpts drop harness markup (`<local-command-stdout>`). The plugin is the per-editor setup guide
   (`lib/agentBlame/setups.ts`). VS Code-family editors need an extension, which is not shipped, and the guide says so.
 
-`npm run agentblame:smoke`: the real launcher against a stand-in daemon (three mutations verified), and the
+`bun run agentblame:smoke`: the real launcher against a stand-in daemon (three mutations verified), and the
 extension against a stand-in `vscode` module and the real server (`vscodeAgentBlameSmoke.mjs`, nine mutations).
 The .vsix was installed by real VS Code into a scratch extensions directory; hovers inside a running VS Code were not checked. It was also
 checked live against the dev server, and was not tried inside a real editor.

@@ -65,7 +65,7 @@ which is why `acp` joins Claude and Codex as a provider that may have more than 
 `acpProviderSmoke.ts` runs a hand-written agent through a turn, a model change, two instances,
 per-instance listing and routing, a teammate staffed from a named instance that reads the board as
 itself, and one that ignores its MCP server and asks before each shell call; 24 mutations were
-verified to fail it. `npm run acp:live` does the same against a real agent (`ACP_LIVE_COMMAND`,
+verified to fail it. `bun run acp:live` does the same against a real agent (`ACP_LIVE_COMMAND`,
 `ACP_LIVE_MODEL`) and passes against `opencode acp` 2.0.8, `claude-agent-acp` and `copilot --acp`,
 with no approval reaching a person in any of the three. It leaves its sessions in the agent's store.
 

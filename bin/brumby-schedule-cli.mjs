@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 // `brumby schedule <verb>` — recurring prompts, from a shell or another agent.
 //

@@ -85,7 +85,7 @@ settings any view can use, so a custom view can rebuild it. `mobile/src/api/look
   The Tasks rail opens by itself only in windows wider than 820px; below that it covered the transcript.
 
 Checks: `markdownPanelsSmoke.tsx` and `phoneViewSmoke.tsx` (in `tui:surfaces:smoke`; `PHONE_VIEW_FRAME=<file>` writes the frame as HTML), and
-`WEB_PHONE_SMOKE=1 node scripts/webQuietSmoke.mjs` against a running server. `scrollbackTranscriptSmoke` finds Stream by counting menu rows, so a new
+`WEB_PHONE_SMOKE=1 bun scripts/webQuietSmoke.mjs` against a running server. `scrollbackTranscriptSmoke` finds Stream by counting menu rows, so a new
 built-in between them changes its count.
 
 ## The web and the TUI share views and sidebar rules

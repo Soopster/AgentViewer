@@ -171,7 +171,7 @@ that was working.
 `<cwd>/.agents/skills/coordinate-agents/SKILL.md` "if it exists" and forbade looking elsewhere, so
 in any other project a coordinated agent ran on the preamble alone. `bin/brumby.mjs` exports
 `BRUMBY_COORD_SKILL_PATH` (the shipped copy) and `skillGroundingLine` / the worker's
-`tickPrompt` name it as the fallback. Launched outside the bin entrypoint (`npm run dev`) the
+`tickPrompt` name it as the fallback. Launched outside the bin entrypoint (`bun run dev`) the
 variable is unset and the line is as before.
 
 ## Teams outlive the window, and a script can drive a run
@@ -224,7 +224,7 @@ CLI is the API.
   which the launcher hands on as `BRUMBY_CALLER_PROVIDER` before scrubbing them. The CLI binds
   the directory a command was *typed in*, not `--cwd`, and a `join` never takes a directory bound to
   another participant of the same run.
-- **`npm run coord:agents:live` is the agent-experience check** (`scripts/coordRealAgentsLive.mjs`):
+- **`bun run coord:agents:live` is the agent-experience check** (`scripts/coordRealAgentsLive.mjs`):
   real Codex, Copilot and OpenCode CLIs join a run through the stdio bridge, claim, work and
   complete with no `provider` argument, and each must end by saying no tool result confused it.
   It spends a little model usage per agent; `COORD_LIVE_AGENTS` narrows it. With
@@ -313,7 +313,7 @@ What an engineer running several agents needs to see before it goes wrong.
 
 ## Long and wide runs: what is bounded, and how to check
 
-`npm run coord:scalebench` (`TASKS=300 EVENTS=6000`) reports per-call cost on a big run; it found the
+`bun run coord:scalebench` (`TASKS=300 EVENTS=6000`) reports per-call cost on a big run; it found the
 costs below, and each now has a smoke (`coordEventCostSmoke.ts`, `inboxBoundSmoke.ts`).
 
 - **An event costs the same on any run.** `appendProtocolEvent` rebuilt the run artifacts (every task

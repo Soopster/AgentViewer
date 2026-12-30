@@ -24,7 +24,7 @@ const args = new Map(
 if (process.argv.includes('--help')) {
   console.log(
     [
-      'Usage: BRUMBY_ALLOW_LIVE_BENCHMARK=1 npm run composer:benchmark -- \\',
+      'Usage: BRUMBY_ALLOW_LIVE_BENCHMARK=1 bun run composer:benchmark -- \\',
       '  --base-url=http://127.0.0.1:3000 --runs=3 --claude=<session-id> [--codex=<session-id> ...]',
       '',
       'The default synthetic prompt is: Reply with exactly OK. Do not inspect files or use tools.',

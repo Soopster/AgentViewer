@@ -8,7 +8,6 @@
       { "files": ["tui/opentui/App.tsx"], "rules": ["react-doctor/effect-needs-cleanup", "react-doctor/no-loading-flag-reset-outside-finally", "react-doctor/no-set-state-after-await-in-effect"] },
       { "files": ["tui/**"], "rules": ["react-doctor/no-placeholder-only-field"] },
       { "files": ["app/page.tsx"], "rules": ["react-doctor/no-side-effect-in-state-updater-function", "react-doctor/no-loading-flag-reset-outside-finally"] },
-      { "files": ["tui/App.tsx"], "rules": ["react-doctor/no-loading-flag-reset-outside-finally"] },
       { "files": ["bin/brumby-mcp.mjs", "channels/brumby-channel.ts"], "rules": ["react-doctor/mcp-tool-capability-risk"] },
       { "files": ["bin/brumby.mjs", "lib/checkpoints.ts"], "rules": ["react-doctor/local-rpc-native-bridge-risk"] },
       { "files": ["lib/opencodePlugin/brumbyCoordinator.mjs"], "rules": ["react-doctor/agent-tool-capability-risk"] },

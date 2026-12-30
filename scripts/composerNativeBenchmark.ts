@@ -25,7 +25,7 @@ const args = new Map(
 if (rawArgs.includes('--help')) {
   console.log(
     [
-      'Usage: BRUMBY_ALLOW_LIVE_BENCHMARK=1 npm run composer:benchmark:native -- \\',
+      'Usage: BRUMBY_ALLOW_LIVE_BENCHMARK=1 bun run composer:benchmark:native -- \\',
       '  --runs=3 --cwd=/tmp --claude=<session-id> [--codex=<session-id> ...]',
       '',
       'Runs the same synthetic no-tools prompt through installed native CLIs.',

@@ -23,11 +23,11 @@ composing slots does not defeat the panel's dynamic import. Presentation helpers
 also stay separate from component exports for Fast Refresh.
 
 ```sh
-node scripts/webShellCompositionBrowserSmoke.mjs
-node --import tsx scripts/webSidebarBoundariesSmoke.tsx
-npx tsc --noEmit
-npm run build
-node scripts/webProductionCompositionBrowserSmoke.mjs
+bun scripts/webShellCompositionBrowserSmoke.mjs
+bun scripts/webSidebarBoundariesSmoke.tsx
+bun check
+bun run build
+bun scripts/webProductionCompositionBrowserSmoke.mjs
 ```
 
 The focused Chrome fixture checks dashboard activation and keyboard navigation,

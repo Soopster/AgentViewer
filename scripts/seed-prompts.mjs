@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Seeds a few example prompts into .brumby-data/prompts/ so the prompt
 // library has something to show on a fresh checkout. Skips entirely if any
 // prompt files already exist — never overwrites user-authored prompts.

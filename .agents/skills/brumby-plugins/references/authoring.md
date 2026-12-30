@@ -105,7 +105,7 @@ binding while an active composer receives a typed R normally.
 Run `bun scripts/pluginCommandSmoke.ts`. The browser command smoke renders the
 real MessageView in StrictMode and defers a command import across account
 navigation; the TUI plugin suite verifies the real app shortcut and input
-precedence. `npm run plugins:contributor:smoke` now adds both a panel and a
+precedence. `bun run plugins:contributor:smoke` now adds both a panel and a
 headless action in an isolated copy without changing either root.
 
 ## Shared behavior
@@ -202,7 +202,7 @@ Keep per-session commands in their session/composer host and repository
 commands in their repository host.
 
 Run `bun scripts/pluginApplicationSmoke.ts` for lifecycle, capability, failure,
-coalescing and provider-instance checks. `npm run plugins:web:smoke` includes
+coalescing and provider-instance checks. `bun run plugins:web:smoke` includes
 the browser observer adapter; the plugin suite includes a real TUI App alert
 without opening its settings view. Browser desktop delivery uses a mocked
 notification sink, so do not claim native OS delivery has been tested.
@@ -227,14 +227,14 @@ Server behavior entries are loaded only by their server registration list.
 Run from the checkout:
 
 ```sh
-npx tsc --noEmit
-npm run tui:check
-npm run plugins:smoke
+bun check
+bun run tui:check
+bun run plugins:smoke
 ```
 
-For a new surface, `npm run plugins:contributor:smoke` demonstrates that a
+For a new surface, `bun run plugins:contributor:smoke` demonstrates that a
 fixture adds only its package, manifest and loaders and compiles both apps.
-For the real Prompt library migration, `npm run plugins:web:smoke` exercises
+For the real Prompt library migration, `bun run plugins:web:smoke` exercises
 the browser host, while the plugin suite exercises the real TUI App.
 For behavior changes, run `bun scripts/pluginBehaviorSmoke.ts` and the relevant
 send/composer smoke. Exercise hook order, block, failure, cancellation,
@@ -271,7 +271,7 @@ provides `sendDraft(text)` through the normal send path; it rejects stale owner
 lifetimes. Never import a provider SDK or retain a root setter.
 
 Run `bun scripts/pluginComposerSmoke.ts`, the real TUI plugin-host smoke and
-`node scripts/webComposerPluginBrowserSmoke.mjs`. The browser check uses real
+`bun scripts/webComposerPluginBrowserSmoke.mjs`. The browser check uses real
 MessageView with mocked goal/send endpoints; it does not verify a live provider.
 The contributor smoke adds a composer accessory using package files and static
 registration lists only, then typechecks both applications.
@@ -300,7 +300,7 @@ the services you draw: each one is a reason to render. What is left to the plugi
 - A clock or a moving marker writes its own cells (`ClockCells`, `AnimatedCells`).
 
 `scripts/pluginBoundarySmoke.ts` refuses a new timer, a whole-snapshot subscription, or a
-host that skips `steady`. `npm run tui:surfaceperf 0 1` opens every surface in turn and reports
+host that skips `steady`. `bun run tui:surfaceperf 0 1` opens every surface in turn and reports
 its commits, CPU and idle renders a second (`SURFACES=<id>` for one): a surface at rest should
 be close to the `(nothing open)` line.
 
@@ -318,7 +318,7 @@ Preserve loaded scoped state across placement changes. Abort pending work on
 unmount, new open requests or disable, and guard state updates after awaits;
 some native SDK reads cannot actually be cancelled. Do not turn a relocated
 view into automatic provider activation. The real Web diagnostics interaction
-check is `node scripts/webDiagnosticsPluginBrowserSmoke.mjs`.
+check is `bun scripts/webDiagnosticsPluginBrowserSmoke.mjs`.
 
 ## Dashboard pages and standalone routes
 
@@ -352,7 +352,7 @@ Never automatically replay a send on re-enable.
 
 Run `bun scripts/pluginDashboardSmoke.ts`,
 `bun scripts/pluginMessagingIntegrationSmoke.ts` and
-`node scripts/webMessagingWorkspaceBrowserSmoke.mjs`. The contributor smoke
+`bun scripts/webMessagingWorkspaceBrowserSmoke.mjs`. The contributor smoke
 adds a dashboard using its package and static registration only, then compiles
 both complete roots. Actual renderer checks cover placement state, commands,
 disable/re-enable and stale deliveries; backend integration uses mocked SDK
@@ -381,7 +381,7 @@ the qualified target for stop/read requests and pass the presentation signal.
 A project reader can provide jump-only controls; render it read-only. Do not
 assume every placement supplies native stop/output services.
 
-Run reader/domain smokes and `node scripts/webTaskPluginBrowserSmoke.mjs`.
+Run reader/domain smokes and `bun scripts/webTaskPluginBrowserSmoke.mjs`.
 The contributor smoke adds a reader using only package files, catalog and lazy
 registration, then typechecks both apps. Its registration probe does not prove
 browser effect behavior; the task browser check exercises that with MessageView.
@@ -651,8 +651,8 @@ older publication revisions so late requests cannot replace newer state.
 connected renderer does not claim focus/layout state. `--instance <id>` selects
 one exact instance; a missing explicit ID exits 1.
 
-Run `npm run mods:smoke` for contract, CLI, route and rendered OpenTUI checks,
-`node scripts/webModAppBrowserSmoke.mjs` for rendered Web behavior, and relevant
+Run `bun run mods:smoke` for contract, CLI, route and rendered OpenTUI checks,
+`bun scripts/webModAppBrowserSmoke.mjs` for rendered Web behavior, and relevant
 plugin smokes plus both typechecks. Report initial-render, browser-fixture,
 real-app and live-provider validation separately. The full guide is
 `docs/mod-app-services.md` in a checkout.
@@ -682,7 +682,7 @@ removes the instance. `scripts/modProviderSmoke.ts` is the worked example.
 
 An SDK-backed provider that needs native capabilities (fork, rewind,
 permissions, tool streaming) is still a bundled extension:
-`npm run providers:scaffold -- <id> "<Name>"`.
+`bun run providers:scaffold -- <id> "<Name>"`.
 
 ### SDK, portable controls and configuration
 

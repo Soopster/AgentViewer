@@ -29,7 +29,7 @@ StrictMode with mocked discovery/delivery responses:
 
 ```sh
 node scripts/webMessagingWorkspaceBrowserSmoke.mjs
-node --import tsx scripts/crossSessionMessagingSmoke.ts
+bun scripts/crossSessionMessagingSmoke.ts
 npx tsc --noEmit
 npm run tui:check
 ```

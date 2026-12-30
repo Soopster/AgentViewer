@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 
 // `brumby git-hook` — adds `Agent-Session: <agent>:<id>` to commits made
 // from inside an agent's shell, so a commit can be traced back to its session.

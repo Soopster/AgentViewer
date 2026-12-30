@@ -193,7 +193,7 @@ execFileSync('mkdir', ['-p', bin])
 const record = path.join(scratch, 'codex-call.json')
 writeFileSync(
   path.join(bin, 'codex'),
-  `#!/usr/bin/env node
+  `#!/usr/bin/env bun
 const fs = require('fs')
 const args = process.argv.slice(2)
 const out = args[args.indexOf('-o') + 1]

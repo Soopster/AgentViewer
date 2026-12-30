@@ -16,7 +16,7 @@
 //      resume that reader causes itself.
 //
 // Runs against your real local Copilot sessions and SKIPs when there are none
-// or the CLI is unavailable — the same contract as npm run adapters:smoke.
+// or the CLI is unavailable — the same contract as bun run adapters:smoke.
 
 import assert from 'node:assert/strict'
 import { copilotAdapter } from '../lib/adapters/copilot'

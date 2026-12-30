@@ -306,7 +306,7 @@ function main() {
   const output = {
     schemaVersion: 1,
     benchmark: 'opentui-transcript-pipeline',
-    invocation: 'npm run tui:perf',
+    invocation: 'bun run tui:perf',
     generatedAt: new Date().toISOString(),
     environment: {
       runtime: 'bun',

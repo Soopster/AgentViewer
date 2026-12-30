@@ -25,31 +25,29 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-npm install                    # install dependencies (uses both npm and bun.lock; Bun 1.5 or later runs both the web server and the terminal app)
-npm run dev                    # Next.js dev server (http://localhost:3000)
-npm run build                  # production Next.js build
-npm run start                  # serve production build
-npm run tui                    # primary OpenTUI terminal app (requires Bun on PATH)
-npm run tui:dev                # OpenTUI with --watch
-npm run tui:check              # type-check OpenTUI surface (`bun check` with tsconfig.opentui.json)
-npm run tui:navperf            # session-navigation latency against your real local sessions
-npm run tui:inputperf          # per-keystroke render cost for each navigation surface
-npm run tui:streamperf         # CPU and render cost while a turn streams (reply, subagent, tool input)
-npm run tui:ink                # legacy Ink TUI
+bun install                    # install dependencies (Bun 1.5 or later runs everything here)
+bun run dev                    # Next.js dev server (http://localhost:3000)
+bun run build                  # production Next.js build
+bun run start                  # serve production build
+bun run tui                    # primary OpenTUI terminal app (requires Bun on PATH)
+bun run tui:dev                # OpenTUI with --watch
+bun run tui:check              # type-check OpenTUI surface (`bun check` with tsconfig.opentui.json)
+bun run tui:navperf            # session-navigation latency against your real local sessions
+bun run tui:inputperf          # per-keystroke render cost for each navigation surface
+bun run tui:streamperf         # CPU and render cost while a turn streams (reply, subagent, tool input)
 bun fmt                        # format the code (settings in bunfig.toml, exclusions in .prettierignore); --check to only look
 ```
 
-Three lockfiles coexist: `package-lock.json` (npm, primary), `bun.lock` (Bun, used by `npm run tui`), and `pnpm-lock.yaml` (pnpm, optional). `pnpm-workspace.yaml` only declares pnpm `allowBuilds` policy — this is **not** a workspace/monorepo. Keep all three lockfiles in sync when bumping dependencies.
+Three lockfiles coexist: `bun.lock` (the one used here and in CI), `package-lock.json` and `pnpm-lock.yaml` (for people who install with those). `pnpm-workspace.yaml` holds pnpm's policy and overrides — this is **not** a workspace/monorepo. **After changing any dependency run `bun run lockfiles:sync`**: npm resolves and the other two take its versions over, so all three hold the same packages. `bun run lockfiles` checks that, and CI runs it. All three refuse a release under 7 days old (`.npmrc`, `bunfig.toml`, `pnpm-workspace.yaml`); keep those the same, since a different rule is what made them drift.
 
-There is no test runner. `npm run lint` (`bun lint`, bug-only rules in `.oxlintrc.json`), `npm run knip` (unused files, unused or undeclared packages; `knip.jsonc`) and type-checking are the verification steps. The first two take about a second each. A promise nobody awaits is a lint error: show its failure, or write `void` when it handles its own. A file started by path rather than imported needs an entry in `knip.jsonc`.
+There is no test runner. `bun run lint` (`bun lint`, bug-only rules in `.oxlintrc.json`), `bun run knip` (unused files, unused or undeclared packages; `knip.jsonc`) and type-checking are the verification steps. The first two take about a second each. A promise nobody awaits is a lint error: show its failure, or write `void` when it handles its own. A file started by path rather than imported needs an entry in `knip.jsonc`.
 
-- Web/Next.js: `npm run check` (`bun check`, uses `tsconfig.json`)
-- OpenTUI: `npm run tui:check` (uses `tsconfig.opentui.json` with `jsxImportSource: "@opentui/react"`)
-- Legacy Ink TUI: `tsconfig.tui.json` covers `tui/**` + `lib/**`
+- Web/Next.js: `bun run check` (`bun check`, uses `tsconfig.json`)
+- OpenTUI: `bun run tui:check` (uses `tsconfig.opentui.json` with `jsxImportSource: "@opentui/react"`)
 
-`bin/brumby.mjs` is the published `npx @soopster/brumby` entrypoint; new flags and modes belong there.
+`bin/brumby.mjs` is the published `bunx @soopster/brumby` entrypoint; new flags and modes belong there.
 
-Verification after a change: `npm run lint` and `npm run knip`, then `npm run check` (web) and/or `npm run tui:check` (OpenTUI). There is no test runner, but there are smoke suites: `npm run composer:smoke` (fast, no network), `npm run routes:smoke` (asserts the remote-access scope table covers every API route), `npm run adapters:smoke` (drives every provider's read path against your real local sessions; providers with no local sessions report SKIP), and `npm run tui:smoke` (slow, spawns real CLIs).
+Verification after a change: `bun run lint` and `bun run knip`, then `bun run check` (web) and/or `bun run tui:check` (OpenTUI). There is no test runner, but there are smoke suites: `bun run composer:smoke` (fast, no network), `bun run routes:smoke` (asserts the remote-access scope table covers every API route), `bun run adapters:smoke` (drives every provider's read path against your real local sessions; providers with no local sessions report SKIP), and `bun run tui:smoke` (slow, spawns real CLIs).
 
 ## Feature notes: read the one for your area first
 
@@ -97,14 +95,14 @@ One UI, in a browser (Next.js 16, React 19) and in a terminal (OpenTUI under Bun
 
 - **Reads** go `lib/sessionReads.ts` → `lib/adapters/registry.ts` → one stateless adapter per provider. **Turns** go `lib/sessionBackend.ts` → `lib/extensions/providers/<id>/runtime.ts`. Mappers (`lib/<provider>Mapper.ts`) turn provider events into `SessionMessage` (`lib/types.ts`), and `lib/threading.ts` groups those into the blocks both UIs draw.
 - **Web**: routes in `app/api/`, page in `app/page.tsx`, timeline in `components/MessageView.tsx`, cards in `components/MessageItem.tsx`.
-- **Terminal**: `tui/opentui/` (primary; heavy work in `*Worker.ts` with a `*WorkerClient.ts`), and the legacy Ink app in `tui/App.tsx`. Both read through `lib/tui/service.ts` and format cards with `tui/format.ts`. A change in `lib/` reaches web and terminal alike.
+- **Terminal**: `tui/opentui/`, with heavy work in `*Worker.ts` behind a `*WorkerClient.ts`. It reads through `lib/tui/service.ts` and formats cards with `tui/format.ts`. A change in `lib/` reaches web and terminal alike.
 - **Plugins**: features live in `plugins/<id>/` behind a manifest and lazy loaders; see the `brumby-plugins` skill.
 - **Local state** is in `.brumby-data/` (gitignored). Never commit it, and do not expect it on first run. Files there that hold credentials are written 0600 by temp-and-rename.
 
 ## Rules that apply everywhere
 
 Reading files
-- Search for the symbol first and read a 100-200 line window. Files over 1,000 lines include `components/MessageItem.tsx`, `components/MessageView.tsx`, `components/SessionList.tsx`, `plugins/editor/tui/EditorPopover.tsx`, `plugins/git/{tui,web}/GitPopover.tsx`, `lib/agentCoordination.ts`, `lib/sessionPersistence.ts`, `lib/extensions/providers/claude/runtime.ts`, `tui/format.ts`, `tui/App.tsx` and `app/globals.css`.
+- Search for the symbol first and read a 100-200 line window. Files over 1,000 lines include `components/MessageItem.tsx`, `components/MessageView.tsx`, `components/SessionList.tsx`, `plugins/editor/tui/EditorPopover.tsx`, `plugins/git/{tui,web}/GitPopover.tsx`, `lib/agentCoordination.ts`, `lib/sessionPersistence.ts`, `lib/extensions/providers/claude/runtime.ts`, `tui/format.ts` and `app/globals.css`.
 - Never read `package-lock.json`, `pnpm-lock.yaml` or `bun.lock`; grep them for the package name.
 
 Providers and reads
