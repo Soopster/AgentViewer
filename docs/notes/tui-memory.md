@@ -21,12 +21,20 @@ report theirs beside it (80-95MB at work, none of it held while idle except the 
 - **Buffers are freed where they are finished with, not at the next collection** (`transfer(0)`, `SourcePagePool.install`).
 - **A picture is decoded at the size it is shown** (`thumbnail.ts`). `<image>` keeps every pixel it decodes: 8MB for a screenshot, 33MB for a 4K one.
   They are read one at a time, and not at all once their card is gone: eight at once took the app from 47 to 58MB.
+  Never ask `imageInfo` for a size here: it decodes a JPEG whole to answer (6ms, +14MB, seen only by a 4ms sampler).
+  `Bun.Image` (1.5) reads a size from the header, and shrinks on another thread: 4-7MB for a JPEG where the renderer's `NativeImage` took 13-33, 7-11MB for a PNG against 9-14, in a third of the time.
 - **`forceMiniVMMode` is what leaves room** (`TUI_ENGINE_ENV`). It costs ~15ms on a session change.
 - **Bun before 1.4.2 kept ~0.2MB of every worker that ended.** The launcher says so (`oldBunWarning`).
 - **Measured** with `phys_footprint` every 20ms, 290x75, every plugin on, 40 real sessions of up to 23MB. Peaks: 250-400 session switches 45-46MB, 3,000-4,000
   rows streamed into a session 43-44, 30 tabs in four or six panes 49-50, all 84 plugin screens in four runs, each over the windows of the last, 44-50 (Git with
   104 changed files is the 50). Resting: 36-42. No run climbed. **Four panes and Git are at the line**: weigh what is added to either.
   `memoryCeilingSmoke.ts` pins the order and the helper, not the total.
+
+### Options of Bun 1.5 that were measured and left out
+
+On a 276MB session, app process: `trim` changes nothing while `allowCodeFromDisk` is on, which mods need. `functionSource: false` saves 40MB of file and
+costs 0.5MB of memory. `aotOrder` cannot record on macOS. `smol` workers: no difference. The engine settings still pay: without `forceMiniVMMode` the app
+is 5MB larger, without the three compiler ones 1-2MB.
 
 ### The worker process
 

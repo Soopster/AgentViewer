@@ -86,7 +86,7 @@ menus. After any theme change run `npm run mobile:themes`, which updates the pho
 
 ## Verify
 
-1. `npx tsc --noEmit` and `npm run tui:check`.
+1. `npm run check` and `npm run tui:check`.
 2. `bun run scripts/themeRegistrySmoke.ts` (registry, mod parser, menu order,
    pack toggling). For a mod: `brumby mods check <path> --json`.
 3. Web: run `npm run dev`, pick the theme in the theme menu, and look at the

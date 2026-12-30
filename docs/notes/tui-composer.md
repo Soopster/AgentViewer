@@ -1,5 +1,9 @@
 # Terminal composer and turns
 
+**Pasting asks Bun for a picture first** (`clipboardPicture.ts`, `Bun.Image.fromClipboard`, macOS and Windows), read in the helper process because a copied
+screenshot is tens of MB decoded. It used to ask `osascript`, `swift`, `pngpaste` and `osascript` again before the text, and Swift ran into its own 10s limit:
+every paste of plain text took 10.2s. Now ~60ms, nearly all of it one `osascript` that looks for a file copied in Finder.
+
 ## Composer turns: live overlay, reconcile, and parity
 
 A turn renders from the live stream, then hands over to the persisted transcript

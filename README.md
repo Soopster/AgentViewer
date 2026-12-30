@@ -410,7 +410,7 @@ npm run desktop:dev  # Tauri desktop shell
 There is no unit-test runner; verification is type-checking plus smoke suites:
 
 ```bash
-npx tsc --noEmit            # web and shared code
+npm run check               # web and shared code
 npm run tui:check           # OpenTUI
 npm run composer:smoke      # fast, no network
 npm run security:smoke      # pairing, remote scopes, plugin permissions and native guards

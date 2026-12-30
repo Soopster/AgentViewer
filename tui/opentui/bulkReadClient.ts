@@ -4,6 +4,7 @@ import { createBulkReadQueue } from '../../lib/bulkReadQueue'
 import type { BulkReadReply, BulkReadRequest } from '../../lib/bulkReadServer'
 import { installClaudeBulkRunner } from '../../lib/claudeBulkRunner'
 import { readPluginSettings } from '../../lib/plugins/enablement'
+import type { ClipboardPicture } from './clipboardPicture'
 import type { HelperJob } from './bulkReadProcess'
 import type { PrepareRequest } from './threadingWorker'
 import type { Thumbnail, ThumbnailRequest } from './thumbnail'
@@ -38,7 +39,7 @@ const queue = createBulkReadQueue<HelperJob>(({ reply, exit }) => {
   })
   child.unref()
   return { send: request => child.send(request), stop: () => child.kill() }
-}, ({ name, input }) => name === 'prepare' ? input.session.sessionId : name === 'thumbnail' ? undefined : (input as { sessionId?: string }).sessionId)
+}, ({ name, input }) => name === 'prepare' ? input.session.sessionId : name === 'thumbnail' || name === 'clipboard' ? undefined : (input as { sessionId?: string }).sessionId)
 
 const available = Boolean(runtime) && process.env.BRUMBY_TUI_BULK_READS !== '0' && process.env[BULK_READ_HELPER] !== '1'
 export function installBulkReadHelper(): void {
@@ -55,4 +56,10 @@ export async function prepareElsewhere(input: PrepareRequest): Promise<boolean> 
 export async function thumbnailElsewhere(input: ThumbnailRequest): Promise<Thumbnail | undefined> {
   if (!available) return undefined
   return (await queue({ name: 'thumbnail', input }))?.value as Thumbnail | undefined
+}
+
+/** Null where the clipboard holds no picture, undefined where there is no helper. */
+export async function clipboardPictureElsewhere(): Promise<ClipboardPicture | null | undefined> {
+  if (!available) return undefined
+  return (await queue({ name: 'clipboard', input: null }))?.value as ClipboardPicture | null | undefined
 }

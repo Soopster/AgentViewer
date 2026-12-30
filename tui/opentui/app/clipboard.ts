@@ -5,6 +5,7 @@ import { release, tmpdir } from 'node:os'
 import { isAbsolute, resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { TuiTranscriptCard } from '../../format'
+import { readPastedPicture } from '../clipboardPicture'
 import { pastedImageDisplayName } from './composerInput'
 import { NATIVE_OSC_ENABLED } from './timing'
 import type { ClipboardImage } from './types'
@@ -124,132 +125,30 @@ export async function readClipboardText(): Promise<string> {
   throw lastError ?? new Error('No clipboard command available')
 }
 
-async function readMacClipboardImageWithAppleScript(): Promise<ClipboardImage | null> {
-  const tmpfile = join(tmpdir(), `brumby-clipboard-${process.pid}.png`)
+/** A picture file copied in Finder, which puts its address on the clipboard and not the picture. */
+async function readMacClipboardFile(): Promise<ClipboardImage | null> {
   try {
-    await runClipboardCommand('osascript', [
+    const output = await runClipboardCommand('osascript', [
+      '-l',
+      'JavaScript',
       '-e',
-      'set imageData to the clipboard as "PNGf"',
-      '-e',
-      `set fileRef to open for access POSIX file ${appleScriptStringLiteral(tmpfile)} with write permission`,
-      '-e',
-      'set eof fileRef to 0',
-      '-e',
-      'write imageData to fileRef',
-      '-e',
-      'close access fileRef',
+      "ObjC.import('AppKit'); const pb=$.NSPasteboard.generalPasteboard; const urls=pb.readObjectsForClassesOptions($[$.NSURL.class], null); if (!urls || urls.count === 0) $.exit(2); for (let i=0; i<urls.count; i++) console.log(ObjC.unwrap(urls.objectAtIndex(i).absoluteString));",
     ], 3500)
-    const data = await readFile(tmpfile, 'base64')
-    if (!data) return null
-    return {
-      data,
-      mimeType: 'image/png',
-      displayName: pastedImageDisplayName('image/png'),
+    for (const path of parseFileUrlList(output.toString('utf8'))) {
+      const mimeType = clipboardImageMimeTypeForPath(path)
+      if (!mimeType) continue
+      return { data: await readFile(path, 'base64'), mimeType, displayName: path.split('/').pop() || pastedImageDisplayName(mimeType) }
     }
-  } catch {
-    return null
-  } finally {
-    await rm(tmpfile, { force: true }).catch(() => { })
-  }
+  } catch { /* No files on the clipboard. */ }
+  return null
 }
 
-async function readMacClipboardImageWithSwift(): Promise<ClipboardImage | null> {
-  const script = `
-import AppKit
-import Foundation
-
-func emit(_ mimeType: String, _ data: Data) -> Never {
-  print(mimeType)
-  print(data.base64EncodedString())
-  exit(0)
-}
-
-func emitImage(_ image: NSImage) -> Never? {
-  guard let tiff = image.tiffRepresentation,
-        let rep = NSBitmapImageRep(data: tiff),
-        let png = rep.representation(using: .png, properties: [:]) else {
-    return nil
-  }
-  emit("image/png", png)
-}
-
-let pasteboard = NSPasteboard.general
-
-if let png = pasteboard.data(forType: .png), !png.isEmpty {
-  emit("image/png", png)
-}
-
-if let tiff = pasteboard.data(forType: .tiff),
-   let rep = NSBitmapImageRep(data: tiff),
-   let png = rep.representation(using: .png, properties: [:]) {
-  emit("image/png", png)
-}
-
-if let image = NSImage(pasteboard: pasteboard) {
-  _ = emitImage(image)
-}
-
-if let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL] {
-  for url in urls where url.isFileURL {
-    let ext = url.pathExtension.lowercased()
-    let mimeType: String?
-    switch ext {
-    case "png": mimeType = "image/png"
-    case "jpg", "jpeg": mimeType = "image/jpeg"
-    case "gif": mimeType = "image/gif"
-    case "webp": mimeType = "image/webp"
-    default: mimeType = nil
-    }
-    if let mimeType, let data = try? Data(contentsOf: url), !data.isEmpty {
-      emit(mimeType, data)
-    }
-  }
-}
-
-exit(2)
-`
-
-  try {
-    const output = await runClipboardCommand('swift', ['-e', script], 10000)
-    const lines = output.toString('utf8').trim().split(/\r?\n/)
-    const mimeType = lines.shift()?.trim()
-    const data = lines.join('').trim()
-    if (!mimeType?.startsWith('image/') || !data) return null
-    return {
-      data,
-      mimeType,
-      displayName: pastedImageDisplayName(mimeType),
-    }
-  } catch {
-    return null
-  }
-}
 export async function readClipboardImage(): Promise<ClipboardImage | null> {
-  const platform = process.platform
-  const windowsClipboard = platform === 'win32' || isWslRuntime()
-  if (platform === 'darwin') {
-    const appleScriptImage = await readMacClipboardImageWithAppleScript()
-    if (appleScriptImage) return appleScriptImage
-
-    const swiftImage = await readMacClipboardImageWithSwift()
-    if (swiftImage) return swiftImage
-  }
-  const candidates: Array<{ command: string; args: string[]; mimeType: string; base64Output?: boolean} > = platform === 'darwin'
-    ? [
-      { command: 'pngpaste', args: ['-'], mimeType: 'image/png' },
-      {
-        command: 'osascript',
-        args: [
-          '-l',
-          'JavaScript',
-          '-e',
-          "ObjC.import('AppKit'); const pb=$.NSPasteboard.generalPasteboard; let data=pb.dataForType($.NSPasteboardTypePNG) || pb.dataForType('public.png'); if (!data) { const tiff=pb.dataForType($.NSPasteboardTypeTIFF) || pb.dataForType('public.tiff'); if (tiff) { const rep=$.NSBitmapImageRep.imageRepWithData(tiff); if (rep) data=rep.representationUsingTypeProperties(4, $.NSDictionary.dictionary); } } if (!data) $.exit(2); console.log(ObjC.unwrap(data.base64EncodedStringWithOptions(0)));",
-        ],
-        mimeType: 'image/png',
-        base64Output: true,
-      },
-    ]
-    : windowsClipboard
+  // Bun answers this itself on macOS and Windows. Asking four programs in turn made pasting text take ten seconds.
+  const pasted = await readPastedPicture()
+  if (pasted) return { data: Buffer.from(pasted.bytes).toString('base64'), mimeType: pasted.mimeType, displayName: pastedImageDisplayName(pasted.mimeType) }
+  if (process.platform === 'darwin') return readMacClipboardFile()
+  const candidates: Array<{ command: string; args: string[]; mimeType: string; base64Output?: boolean }> = process.platform === 'win32' || isWslRuntime()
       ? [{
         command: 'powershell.exe',
         args: [
@@ -282,29 +181,6 @@ export async function readClipboardImage(): Promise<ClipboardImage | null> {
       }
     } catch {
       // Try the next clipboard backend/format.
-    }
-  }
-
-  if (platform === 'darwin') {
-    try {
-      const output = await runClipboardCommand('osascript', [
-        '-l',
-        'JavaScript',
-        '-e',
-        "ObjC.import('AppKit'); const pb=$.NSPasteboard.generalPasteboard; const urls=pb.readObjectsForClassesOptions($[$.NSURL.class], null); if (!urls || urls.count === 0) $.exit(2); for (let i=0; i<urls.count; i++) console.log(ObjC.unwrap(urls.objectAtIndex(i).absoluteString));",
-      ], 3500)
-      for (const path of parseFileUrlList(output.toString('utf8'))) {
-        const mimeType = clipboardImageMimeTypeForPath(path)
-        if (!mimeType) continue
-        const data = await readFile(path, 'base64')
-        return {
-          data,
-          mimeType,
-          displayName: path.split('/').pop() || pastedImageDisplayName(mimeType),
-        }
-      }
-    } catch {
-      // Clipboard does not contain image file URLs.
     }
   }
 
