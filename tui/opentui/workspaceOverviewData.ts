@@ -8,6 +8,7 @@ import type { WorkspaceRuntime, SpacesController } from './spacesStore'
 import { shortPath } from '../../lib/spaces/list'
 import { spaceLabels } from '../../lib/spaces/labels'
 import { WINDOW_PLACES } from './windowPlaces'
+import { WEB_SPACE_KEYS, normalizeWebTabs } from '../../lib/spaces/web'
 import type { ShelvedWindow } from './workspaceWindowShelf'
 
 export type OverviewWindow = {
@@ -34,6 +35,8 @@ export type OverviewNode = {
   shelved?: boolean
   hidden?: boolean
   current?: boolean
+  /** Sessions a workspace has open on the web. */
+  onWeb?: number
   children: OverviewNode[]
 }
 export type OverviewRow = OverviewNode & { depth: number; parent?: string; matched: boolean }
@@ -58,6 +61,7 @@ const OVERVIEW_FIELDS = [
   'workspaceHasSession',
   'windowZoom',
   'shelvedWindowKeys',
+  WEB_SPACE_KEYS.tabs,
 ] as const
 export function subscribeWorkspaceOverview(controller: SpacesController, listener: () => void): () => void {
   let active = true,
@@ -163,7 +167,8 @@ export function workspaceOverview(controller: SpacesController): OverviewNode[] 
         spaceId: space.id,
         workspaceId: workspace.id,
         target: window.key,
-        children: tab ? [] : (window.tabs ?? []).map((tab) => node(tab, true)),
+        // The tab in front is the window itself.
+        children: tab ? [] : (window.tabs ?? []).filter((tab) => tab.key !== window.key).map((tab) => node(tab, true)),
       })
       const shelf: OverviewNode | null = shelvedKeys.length
         ? {
@@ -184,12 +189,14 @@ export function workspaceOverview(controller: SpacesController): OverviewNode[] 
             })),
           }
         : null
+      const onWeb = normalizeWebTabs(runtime.get(WEB_SPACE_KEYS.tabs, [] as unknown[], true))?.length ?? 0
       return {
         id: `workspace:${workspace.id}`,
+        onWeb,
         current: workspace.id === controller.activeWorkspace()?.id,
         title: `${controller.getAttention(workspace.id) || ''} ${workspace.name}`.trim(),
         name: workspace.name,
-        detail: `${windows.length ? `${windows.length} window${windows.length === 1 ? '' : 's'}` : 'empty'}${shelvedKeys.length ? ` · ${shelvedKeys.length} shelved` : ''}`,
+        detail: `${windows.length ? `${windows.length} window${windows.length === 1 ? '' : 's'}` : 'empty'}${shelvedKeys.length ? ` · ${shelvedKeys.length} shelved` : ''}${onWeb ? ` · ${onWeb} on the web` : ''}`,
         spaceId: space.id,
         workspaceId: workspace.id,
         children: [...windows.map((window) => node(window)), ...(shelf ? [shelf] : [])],

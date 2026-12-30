@@ -3,6 +3,9 @@
 // making a space or workspace says what it will do before it does it.
 import React from 'react'
 import assert from 'node:assert/strict'
+import { fitText, textWidth } from './textLayout'
+import { stackedPlaces } from './windowPlaces'
+import { firstAsked, tileHeading } from '../../lib/spaces/cards'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -119,6 +122,26 @@ const manager = (extra: Partial<React.ComponentProps<typeof SpacesManager>> = {}
 )
 try {
   {
+    // Text is cut and padded by the columns it takes, or one Chinese title moves everything after it on its row.
+    for (const [text, width] of [
+      ['修复登录页面的问题', 10],
+      ['修复登录', 10],
+      ['● plain', 10],
+      ['日', 1],
+    ] as const)
+      assert.equal(textWidth(fitText(text, width)), width, text)
+    const places = ['a', 'b', 'c'].map((key, index) => ({ key, left: index / 3, top: 0, right: (index + 1) / 3, bottom: 1 }))
+    const stack = stackedPlaces(places, (key) => (key === 'a' ? 2 : 1))
+    assert(stack.every((place) => place.right - place.left === 1) && stack[0]!.bottom === 0.5 && Math.abs(stack[2]!.bottom - 1) < 1e-9)
+    const long = 'Look at the parser and tell me which of the two is faster on large files'
+    assert.equal(firstAsked(long, long, 30), long, 'a title that is cut short is given in full')
+    assert.equal(firstAsked('Fix it', 'Fix it', 30), '', 'one that fits is not said twice')
+    assert.equal(firstAsked('Fix the <b>login</b> page', 'Login', 30), 'Fix the login page')
+    assert.deepEqual(tileHeading('api', '1', 1, 1), { space: 'api', name: null })
+    assert.deepEqual(tileHeading('api', '2', 3, 1), { space: null, name: 'Workspace 2' })
+    assert.deepEqual(tileHeading('api · work/', 'Payments', 2, 4), { space: 'api · work', name: 'Payments' })
+  }
+  {
     // A few spaces, as most people have: the window is no bigger than what it holds.
     const few = new SpacesController(folder('few'))
     few.addSpace(folder('few'))
@@ -135,6 +158,10 @@ try {
         summary,
       })),
     )
+    held.set('windowStacks', [['claude:few-0', 'claude:few-3']])
+    few.runtime(second!.workspaces[0]!).set('web:tabs', [{ sessionId: 'w1' }, { sessionId: 'w2' }])
+    few.setAttention(second!.workspaces[0]!.id, '?')
+    let managed = ''
     held.set('windowOverviewPlaces', [
       { key: 'claude:few-0', left: 0, top: 0, right: 0.6, bottom: 1 },
       { key: 'claude:few-1', left: 0.6, top: 0, right: 1, bottom: 0.5 },
@@ -170,6 +197,9 @@ try {
         theme={DARK_THEME}
         width={140}
         height={40}
+        onManage={(id) => {
+          managed = id
+        }}
         onPick={() => {}}
         onClose={() => {}}
         onKeyHandlerReady={(next) => {
@@ -184,6 +214,10 @@ try {
     assert(left!.x < right!.x && left!.y === right!.y && below!.x === right!.x && below!.y > right!.y, 'windows are drawn where they are')
     assert(map.find(`overview-node:${busy.id}:window:claude:few-4`)!.y > below!.y, 'one that is not on the screen is listed under them')
     assert(map.find(`overview-node:workspace:${second!.workspaces[0]!.id}`), 'every workspace has a tile')
+    assert(!map.find(`overview-node:${busy.id}:tab:claude:few-0`), 'the tab in front is its window, not a second line')
+    assert(map.find(`overview-node:${busy.id}:tab:claude:few-3`), 'the tab behind it is listed')
+    assert.match(map.screen(), /Nothing open here · 2 on the web/)
+    assert.match(map.screen(), /1 needs you/)
     // Down goes through a workspace's windows and on to the workspace below, left and right to its neighbours.
     const said = () =>
       map
@@ -197,8 +231,13 @@ try {
     await map.key('left')
     assert.match(said(), /empty/)
     await map.key('right')
-    assert.match(said(), /5 windows/)
+    assert.match(said(), /4 windows/)
+    await map.key('e', { sequence: 'e' })
+    assert.equal(managed, busy.id, 'E manages the workspace chosen')
     await map.key('/', { sequence: '/' })
+    const from = said()
+    await map.key('left')
+    assert.notEqual(said(), from, 'the arrows still go between workspaces while searching')
     for (const letter of 'greet') await map.key(letter, { sequence: letter })
     assert.match(said(), /Greeting/, 'a search is on the window it found')
     assert(!map.find(`overview-node:workspace:${second!.workspaces[0]!.id}`), 'and leaves the other workspaces out')

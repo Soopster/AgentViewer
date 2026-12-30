@@ -17,6 +17,8 @@ export type WebWorkspace = {
   id: string
   name: string
   web: WebWorkspaceState
+  /** Sessions open in the terminal app's half of it. */
+  terminal: WebWorkspaceTab[]
   /** What closing it would discard in the terminal app (drafts, queued prompts, unsaved buffers). */
   closeWarnings: string[]
 }
@@ -44,6 +46,12 @@ export function webWorkspaceState(values: Record<string, unknown>): WebWorkspace
     location: normalizeWebLocation(values[WEB_SPACE_KEYS.location]) ?? { kind: 'empty' },
     scope: values[WEB_SPACE_KEYS.scope] === 'all' || values[WEB_SPACE_KEYS.scope] === 'project' ? (values[WEB_SPACE_KEYS.scope] as 'all' | 'project') : null,
   }
+}
+
+/** The sessions the terminal app has open in a workspace, the one being read first, from its own stored values. */
+export function terminalSessions(values: Record<string, unknown>): WebWorkspaceTab[] {
+  const open = Array.isArray(values.openTabSessions) ? values.openTabSessions : []
+  return normalizeWebTabs(values.readerSession ? [values.readerSession, ...open] : open) ?? []
 }
 
 export function normalizeWebTabs(value: unknown): WebWorkspaceTab[] | null {

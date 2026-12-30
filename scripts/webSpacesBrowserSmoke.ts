@@ -2,7 +2,7 @@
 // (run with bun, which loads the route's TypeScript): the workspace bar swaps the tabs,
 // a reload restores them, and the manager's keys add, rename, reorder and close.
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -233,8 +233,11 @@ try {
   await page.keyboard.press('ArrowRight')
   assert.deepEqual(await chosenIn(), [])
   assert.match((await overview.locator('[aria-selected="true"]').textContent()) ?? '', /other/, 'right goes to the next workspace')
-  await overview.getByRole('textbox').fill('s3')
+  await overview.getByRole('combobox').fill('s3')
   assert.equal(await overview.getByRole('option').count(), 1)
+  await page.keyboard.press('Escape')
+  assert.equal(await overview.getByRole('option').count(), 2, 'Escape gives up the search first')
+  await overview.getByRole('combobox').fill('s3')
   await page.keyboard.press('Enter')
   await overview.waitFor({ state: 'detached' })
   await shows('s2,s3,s4', 'claude:s3')
@@ -245,6 +248,38 @@ try {
   await page.getByTestId('workspace-overview').click()
   await overview.getByRole('button', { name: 'New workspace' }).click()
   await page.getByRole('dialog', { name: 'New workspace' }).waitFor()
+  await page.keyboard.press('Escape')
+  await manager.waitFor({ state: 'detached' })
+
+  // What the terminal app has open in a workspace is listed too, and opens here. It is written as that app writes it.
+  const file = path.join(project, '.brumby-data', 'spaces.json')
+  const state = JSON.parse(readFileSync(file, 'utf8'))
+  const other = state.spaces.find((space: { cwd: string }) => space.cwd.endsWith('other')).workspaces[0]
+  const terminal = Array.from({ length: 6 }, (_, at) => ({ sessionId: `t${at + 1}`, provider: 'codex', summary: `Terminal t${at + 1}` }))
+  other.values = { ...other.values, openTabSessions: terminal }
+  writeFileSync(file, JSON.stringify(state))
+  await page.reload()
+  await page.getByTestId('workspace-overview').click()
+  const elsewhere = overview.getByRole('option').filter({ hasText: 'other' })
+  await elsewhere.getByText('in the terminal app').waitFor()
+  assert.equal(await elsewhere.locator('.spaces-session').count(), 3)
+  assert.match((await elsewhere.locator('.overview-front').textContent()) ?? '', /Terminal t1/, 'what it reads there is in front')
+  await shot('overview-terminal')
+  await page.setViewportSize({ width: 390, height: 780 })
+  await shot('overview-phone')
+  const across = await overview.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth)
+  assert.equal(across, 0, 'nothing is wider than a phone')
+  const line = async (name: string) => (await overview.getByRole('button', { name, exact: true }).boundingBox())!.y
+  assert.ok(Math.abs((await line('Close')) - (await line('New workspace'))) < 12, 'the buttons share a line')
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await elsewhere.getByRole('button', { name: '+2 more' }).click()
+  assert.equal(await elsewhere.locator('.spaces-session').count(), 5, 'the rest are one press away')
+  await elsewhere.locator('.spaces-session').filter({ hasText: 'Terminal t5' }).click()
+  await overview.waitFor({ state: 'detached' })
+  await shows('t5', 'codex:t5')
+  await page.getByTestId('workspace-overview').click()
+  await elsewhere.getByRole('button', { name: /^Manage/ }).click()
+  await manager.waitFor()
   await page.keyboard.press('Escape')
   await manager.waitFor({ state: 'detached' })
 

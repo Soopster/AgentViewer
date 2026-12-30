@@ -46,6 +46,8 @@ assert.equal(tui.activeWorkspace()?.id, first.id, 'a Web change never moves the 
 const runtime = tui.runtime(first)
 runtime.get('draft:claude:a', '', true)
 runtime.set('draft:claude:a', 'typed in the terminal')
+runtime.get('openTabSessions', [] as unknown[], true)
+runtime.set('openTabSessions', [{ sessionId: 'in-tui', provider: 'codex', summary: 'In the terminal', lastModified: 1 }])
 tui.rename(home.id, 'Home')
 const tabs = [{ sessionId: 's1', provider: 'claude', cwd: root }]
 assert.equal(
@@ -69,6 +71,7 @@ assert.equal(tui.getSnapshot().spaces[1]!.name, 'Other')
 const web = (await get()).spaces[0].workspaces[0].web
 assert.deepEqual(web.pinned, ['claude:s1'])
 assert.equal(web.scope, 'project')
+assert.deepEqual((await get()).spaces[0].workspaces[0].terminal, [{ sessionId: 'in-tui', provider: 'codex', summary: 'In the terminal' }])
 
 // The timed (async) save merges too.
 assert.equal((await post({ action: 'set-web', workspaceId: first.id, web: { tabs: [] } })).status, 200)

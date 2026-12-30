@@ -2400,6 +2400,10 @@ export function useWorkspaceLayout({
                                             }
                                           : undefined
                                       }
+                                      onManage={(workspaceId) => {
+                                        setWindowSwitcherOpen(false)
+                                        openSpaces(workspaceId)
+                                      }}
                                       onBatchAction={applyOverviewWindowAction}
                                       onPick={pickOverviewNode}
                                       onClose={() => setWindowSwitcherOpen(false)}

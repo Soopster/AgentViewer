@@ -23,6 +23,32 @@ export function cardStep(rows: readonly Row[], columns: number, index: number, d
   return line[Math.min(lines[at]!.indexOf(index), line.length - 1)]!
 }
 
+/**
+ * What a tile is headed: the space only where there are several, and a workspace's own name only where it says something.
+ * A workspace that was never named has a number, which means nothing without a word beside it.
+ */
+export function tileHeading(space: string, workspace: string, siblings: number, spaces: number): { space: string | null; name: string | null } {
+  const numbered = /^\d+$/.test(workspace)
+  // A label that tells two folders apart ends in a slash, and another follows it here.
+  const label = space.replace(/\/$/, '')
+  if (siblings === 1 && numbered) return { space: label, name: null }
+  if (spaces > 1) return { space: label, name: workspace }
+  return { space: null, name: numbered ? `Workspace ${workspace}` : workspace }
+}
+
+/**
+ * What a session was first asked, as one paragraph; '' where its title says all of it. An unnamed session's title is
+ * that same text, so it is left out only when the title fits in `room` characters: cut short, the rest is news.
+ */
+export function firstAsked(firstPrompt: string | undefined, title: string, room: number): string {
+  const text = (firstPrompt ?? '')
+    .slice(0, 600)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[\p{Cc}\s]+/gu, ' ')
+    .trim()
+  return text.length <= room && title.replace(/…$/, '').trim().endsWith(text) ? '' : text
+}
+
 /** Columns that suit an overview of `count` workspaces, before the room there is cuts them down. */
 export const overviewColumns = (count: number): number => (count <= 3 ? Math.max(1, count) : count === 4 ? 2 : count <= 9 ? 3 : 4)
 

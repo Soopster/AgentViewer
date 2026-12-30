@@ -6,6 +6,18 @@ import type { OverviewWindow } from './workspaceOverviewData'
 export type WindowPlace = { key: string; left: number; top: number; right: number; bottom: number }
 export const WINDOW_PLACES = 'windowOverviewPlaces'
 
+/** One above the other, each as tall as what it has to say: `weigh` is its share of the lines. */
+export function stackedPlaces(places: readonly WindowPlace[], weigh: (key: string) => number): WindowPlace[] {
+  const total = places.reduce((sum, place) => sum + weigh(place.key), 0)
+  let top = 0
+  return places.map(({ key }) => {
+    const bottom = top + weigh(key) / total
+    const place = { key, left: 0, top, right: 1, bottom }
+    top = bottom
+    return place
+  })
+}
+
 /** Columns drawn when neither the screen nor a saved layout says where windows go. */
 const GUESSED = 3
 

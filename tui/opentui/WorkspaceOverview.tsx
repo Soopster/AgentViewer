@@ -4,7 +4,7 @@ import type { TuiThemePalette } from '../theme'
 import { useAppState } from './workspaceContext'
 import type { SpacesController } from './spacesStore'
 import { overviewRows, workspaceOverview, subscribeWorkspaceOverview, type OverviewNode } from './workspaceOverviewData'
-import { overviewStep } from '../../lib/spaces/cards'
+import { overviewStep, type CardDirection } from '../../lib/spaces/cards'
 import { ScrollRows } from './ScrollRows'
 import { shortPath, spacesCount } from '../../lib/spaces/list'
 import { WorkspaceTiles, overviewSelectionKey, tileColumns, tileHeights, tilesOf, tileWidths, windowAbout } from './WorkspaceTiles'
@@ -30,8 +30,11 @@ export function WorkspaceOverview({
   onBatchAction,
   recentOnly,
   onCreate,
+  onManage,
   onKeyHandlerReady,
 }: {
+  /** E: rename, reorder or close the chosen workspace. */
+  onManage?: (workspaceId: string) => void
   /** N: name a new workspace in this space. Shift+N: a new space. */
   onCreate?: (spaceId: string | null) => void
   recentOnly?: boolean
@@ -113,6 +116,7 @@ export function WorkspaceOverview({
   const capacity = Math.max(1, popHeight - 5)
   const titleWidth = Math.floor(inner * 0.6)
   const quiet = sidebarQuietColor(theme)
+  const waiting = state.spaces.flatMap((space) => space.workspaces).filter((workspace) => controller.getAttention(workspace.id) === '?').length
   const chosen = rows[index]
   const chosenSpace = state.spaces.find((space) => space.id === chosen?.spaceId)
   const handleKey = useCallback(
@@ -120,6 +124,21 @@ export function WorkspaceOverview({
       const { rows, index } = live.current
       const row = rows[index]
       const sequence = (key.sequence || key.name).toLowerCase()
+      const step = (name: string): boolean => {
+        const upDown = name === 'up' || name === 'down'
+        if (!upDown && (recent || (name !== 'left' && name !== 'right'))) return false
+        setCursor(
+          upDown && !tiled
+            ? Math.max(0, Math.min(rows.length - 1, index + (name === 'up' ? -1 : 1)))
+            : overviewStep(
+                tiles.map((tile) => tile.rows.length + 1),
+                tiled ? columns : 1,
+                index,
+                name as CardDirection,
+              ),
+        )
+        return true
+      }
       if (menuStep === 'closed' && key.ctrl && (key.name.toLowerCase() === 'w' || sequence === 'w') && row?.target) {
         onMove?.(row)
         return true
@@ -140,10 +159,7 @@ export function WorkspaceOverview({
           setSearchFocused(false)
           return true
         }
-        if (key.name === 'up' || key.name === 'down') {
-          setCursor(Math.max(0, Math.min(rows.length - 1, index + (key.name === 'up' ? -1 : 1))))
-          return true
-        }
+        if (step(key.name)) return true
         if (key.name === 'backspace' || key.name === 'delete') {
           setQuery((value) => value.slice(0, -1))
           setCursor(null)
@@ -257,21 +273,11 @@ export function WorkspaceOverview({
           return true
         }
       }
-      if (key.name === 'tab' || (!tiled && (key.name === 'up' || key.name === 'down'))) {
-        setCursor(Math.max(0, Math.min(rows.length - 1, index + (key.name === 'up' || key.shift ? -1 : 1))))
+      if (key.name === 'tab') {
+        setCursor(Math.max(0, Math.min(rows.length - 1, index + (key.shift ? -1 : 1))))
         return true
       }
-      if ((key.name === 'up' || key.name === 'down' || key.name === 'left' || key.name === 'right') && !recent) {
-        setCursor(
-          overviewStep(
-            tiles.map((tile) => tile.rows.length + 1),
-            tiled ? columns : 1,
-            index,
-            key.name,
-          ),
-        )
-        return true
-      }
+      if (step(key.name)) return true
       if (key.name === 'pageup' || key.name === 'pagedown') {
         const step = key.name === 'pageup' ? -1 : 1
         const at = tiles.findIndex((tile) => tile.id === row?.workspaceId)
@@ -285,6 +291,10 @@ export function WorkspaceOverview({
       }
       if (sequence === 'n' && !key.ctrl && onCreate) {
         onCreate(key.shift || key.sequence === 'N' ? null : (row?.spaceId ?? null))
+        return true
+      }
+      if (sequence === 'e' && !key.ctrl && onManage && row?.workspaceId) {
+        onManage(row.workspaceId)
         return true
       }
       if (key.name === 'return') {
@@ -303,6 +313,7 @@ export function WorkspaceOverview({
       columns,
       recent,
       onCreate,
+      onManage,
       onClose,
       onPick,
       onMove,
@@ -354,6 +365,11 @@ export function WorkspaceOverview({
           {menuStep === 'closed' ? (recent ? 'Recent windows' : 'Workspace overview') : 'Window actions · preview'}
         </text>
         <box flexGrow={1} />
+        {menuStep === 'closed' && !recent && waiting ? (
+          <text id="overview-waiting" marginRight={2} fg={theme.amber} wrapMode="none" selectable={false}>
+            {waiting === 1 ? '1 needs you' : `${waiting} need you`}
+          </text>
+        ) : null}
         {menuStep === 'closed' && !recent && inner >= 60 ? (
           <text fg={quiet} wrapMode="none">
             {selectedTargets.size ? `${selectedTargets.size} marked` : spacesCount(state.spaces)}
@@ -500,7 +516,7 @@ export function WorkspaceOverview({
               ? 'Enter restore · ←→ workspace · ↑↓ window · / search · Esc close'
               : chosen?.target
                 ? 'Enter open · Space mark · A actions · S shelf · Ctrl+W move · ←→ workspace · ↑↓ window · / search · Esc close'
-                : `Enter open · ←→ workspace · ↑↓ window · ${onCreate ? 'N new workspace · Shift+N new space · ' : ''}A actions · S shelf · U restore · / search · Esc close`
+                : `Enter open · ←→ workspace · ↑↓ window · ${onCreate ? 'N new workspace · Shift+N new space · ' : ''}${onManage ? 'E manage · ' : ''}A actions · S shelf · U restore · / search · Esc close`
             : '↑↓ choose · Enter preview/apply · Esc back'
         }
         theme={theme}

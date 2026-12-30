@@ -13,7 +13,7 @@ import {
   type SpacesState,
 } from '@/lib/spaces/state'
 import { workspaceCloseWarnings } from '@/lib/spaces/labels'
-import { webStateToValues, webWorkspaceState, type SpacesAction, type WebSpacesSnapshot } from '@/lib/spaces/web'
+import { terminalSessions, webStateToValues, webWorkspaceState, type SpacesAction, type WebSpacesSnapshot } from '@/lib/spaces/web'
 
 // Spaces and workspaces, shared with the terminal app (.brumby-data/spaces.json).
 // Which one is active stays per app: the Web keeps its own in the browser and never
@@ -33,6 +33,7 @@ function snapshot(state: SpacesState, warning: string | null): WebSpacesSnapshot
         id: workspace.id,
         name: workspace.name,
         web: webWorkspaceState(workspace.values),
+        terminal: terminalSessions(workspace.values),
         closeWarnings: workspaceCloseWarnings(workspace.name, workspace.values),
       })),
     })),

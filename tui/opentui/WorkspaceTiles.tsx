@@ -4,15 +4,17 @@ import { TextAttributes, type MouseEvent, type ScrollBoxRenderable } from '@open
 import type { TuiThemePalette } from '../theme'
 import { sessionProviderLabel } from './app/pickers'
 import { sidebarQuietColor } from './app/SidebarChrome'
-import { overviewColumns, shownAround } from '../../lib/spaces/cards'
+import { firstAsked, overviewColumns, shownAround, tileHeading } from '../../lib/spaces/cards'
 import { mixHexColor } from './app/transcriptStyle'
 import type { SpacesController } from './spacesStore'
-import { fitText } from './textLayout'
-import { windowPlaces, type WindowPlace } from './windowPlaces'
+import { fitText, textWidth } from './textLayout'
+import { stackedPlaces, windowPlaces, type WindowPlace } from './windowPlaces'
 import type { OverviewNode, OverviewRow } from './workspaceOverviewData'
 
 const GAP = 2
-const MIN_TILE = 38
+const MIN_TILE = 36
+/** A window narrower than this cannot show what it is, so a tile with one stacks its windows instead. */
+const READABLE = 20
 const MAX_TILE = 72
 /** Lines a tile gives to windows that are not on the screen: hidden, too many to fit, or shelved. */
 const LISTED = 4
@@ -25,9 +27,7 @@ const EMPTY = 5
 export type Tile = {
   id: string
   node: OverviewNode
-  space: string
-  /** Its space has others, so its own name matters. */
-  named: boolean
+  heading: ReturnType<typeof tileHeading>
   from: number
   rows: OverviewRow[]
   places: WindowPlace[]
@@ -38,18 +38,6 @@ export type Tile = {
 export const overviewSelectionKey = (node: OverviewNode) => `${node.workspaceId ?? ''}\u0000${node.target ?? ''}`
 /** Who runs a window's session. */
 export const windowAbout = (node: OverviewNode): string => (node.session ? sessionProviderLabel(node.session) : '')
-
-/** What a session was first asked, as one plain paragraph; '' where its title already says so. */
-function asked(node: OverviewNode): string {
-  const text = (node.session?.firstPrompt ?? '')
-    .slice(0, 600)
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/[\p{Cc}\s]+/gu, ' ')
-    .trim()
-  return node.title.replace(/…$/, '').endsWith(text.slice(0, 24)) || (text.startsWith(node.title.replace(/…$/, '')) && text.length < node.title.length + 8)
-    ? ''
-    : text
-}
 
 /** The workspaces `rows` name; `null` is all of them. */
 export function tilesOf(controller: SpacesController, nodes: readonly OverviewNode[], rows: readonly OverviewRow[] | null): Tile[] {
@@ -73,8 +61,7 @@ export function tilesOf(controller: SpacesController, nodes: readonly OverviewNo
         {
           id: node.workspaceId!,
           node,
-          space: space.title,
-          named: space.children.length > 1 || !/^\d+$/.test(node.name ?? ''),
+          heading: tileHeading(space.title, node.name ?? '', space.children.length, nodes.length),
           from,
           rows: own,
           places,
@@ -140,7 +127,7 @@ function Line({
 }) {
   const sign = marked ? '✓ ' : mark ? `${mark} ` : ''
   // What it is goes at the end of the line, where the title leaves room.
-  const note = about && title.length + sign.length + about.length + 4 <= width ? about : ''
+  const note = about && textWidth(title) + sign.length + about.length + 4 <= width ? about : ''
   return (
     <box
       id={id}
@@ -189,9 +176,13 @@ const WorkspaceTile = memo(function WorkspaceTile({
   marked: ReadonlySet<string>
   onPress: Press
 }) {
-  const { node, places, listed } = tile
+  const { node, listed } = tile
   const quiet = sidebarQuietColor(theme)
   const inner = width - 4
+  const stacked = tile.places.some((place) => (place.right - place.left) * inner < READABLE)
+  const places = stacked
+    ? stackedPlaces(tile.places, (key) => 2 + Math.min(2, node.children.find((child) => child.target === key)?.children.length ?? 0))
+    : tile.places
   const listLines = Math.min(LISTED, listed.length)
   const mapHeight = height - FRAME - listLines
   const matched = new Set(tile.rows.map((row) => row.id))
@@ -214,8 +205,9 @@ const WorkspaceTile = memo(function WorkspaceTile({
   const over = listed.length > LISTED
   const mark = node.title.slice(0, Math.max(0, node.title.length - (node.name?.length ?? 0))).trim()
   const state = node.current ? 'here' : mark === '?' ? 'needs you' : mark === '●' ? 'new reply' : ''
-  const space = fitText(tile.space, Math.max(4, Math.floor((inner - state.length - 2) * (tile.named ? 0.6 : 1)))).trimEnd()
-  const name = tile.named ? fitText(node.name ?? '', Math.max(3, inner - space.length - state.length - 5)).trimEnd() : ''
+  const { heading } = tile
+  const space = fitText(heading.space ?? '', Math.max(4, Math.floor((inner - state.length - 2) * (heading.name ? 0.6 : 1)))).trimEnd()
+  const name = fitText(heading.name ?? '', Math.max(3, inner - (space ? textWidth(space) + 3 : 0) - state.length - 2)).trimEnd()
   return (
     <box
       id={`overview-node:${node.id}`}
@@ -227,18 +219,22 @@ const WorkspaceTile = memo(function WorkspaceTile({
       paddingX={1}
       border
       borderStyle={chosen ? 'heavy' : 'rounded'}
-      borderColor={chosen ? theme.cyan : (mixHexColor(theme.text, theme.surface, 0.25) ?? theme.border)}
+      borderColor={chosen ? theme.cyan : mark === '?' ? theme.amber : (mixHexColor(theme.text, theme.surface, 0.25) ?? theme.border)}
       onMouseDown={(event) => onPress(node, event)}
     >
       <box height={1} flexShrink={0} flexDirection="row">
-        <text fg={tile.named ? theme.muted : theme.text} attributes={tile.named ? TextAttributes.NONE : TextAttributes.BOLD} wrapMode="none" selectable={false}>
-          {space}
-        </text>
+        {space ? (
+          <text fg={name ? theme.muted : theme.text} attributes={name ? TextAttributes.NONE : TextAttributes.BOLD} wrapMode="none" selectable={false}>
+            {space}
+          </text>
+        ) : null}
         {name ? (
           <>
-            <text fg={quiet} wrapMode="none" selectable={false}>
-              {' / '}
-            </text>
+            {space ? (
+              <text fg={quiet} wrapMode="none" selectable={false}>
+                {' / '}
+              </text>
+            ) : null}
             <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none" selectable={false}>
               {name}
             </text>
@@ -253,7 +249,7 @@ const WorkspaceTile = memo(function WorkspaceTile({
         {places.length === 0 ? (
           <box width={inner} height={mapHeight} alignItems="center" justifyContent="center">
             <text fg={quiet} wrapMode="none" selectable={false}>
-              {listed.length ? 'No window on the screen' : 'Nothing open'}
+              {listed.length ? 'No window on the screen' : node.onWeb ? `Nothing open here · ${node.onWeb} on the web` : 'Nothing open'}
             </text>
           </box>
         ) : null}
@@ -264,13 +260,15 @@ const WorkspaceTile = memo(function WorkspaceTile({
           const left = Math.round(place.left * inner)
           const top = Math.round(place.top * mapHeight)
           const wide = Math.max(6, Math.round(place.right * inner) - left - (place.right < 0.99 ? 1 : 0))
-          const tall = Math.max(1, Math.round(place.bottom * mapHeight) - top - (place.bottom < 0.99 ? 1 : 0))
+          const tall = Math.max(1, Math.round(place.bottom * mapHeight) - top - (place.bottom < 0.99 && !stacked ? 1 : 0))
           const inside = chosen?.id === window.id || window.children.some((tab) => tab.id === chosen?.id)
           const tabs = window.children
-          const about = [windowAbout(window), tabs.length ? `${tabs.length} tabs` : ''].filter(Boolean).join(' · ')
-          const room = tall - 1 - (about && tall > 1 + tabs.length ? 1 : 0)
+          const about = [windowAbout(window), tabs.length ? `${tabs.length + 1} tabs` : ''].filter(Boolean).join(' · ')
+          // Stacked, who runs it goes at the end of its title's line.
+          const own = about && !stacked && tall > 1 + tabs.length
+          const room = tall - 1 - (own ? 1 : 0)
           const spare = room - tabs.length
-          const question = asked(window)
+          const question = firstAsked(window.session?.firstPrompt, window.title, wide - 2 - (stacked ? about.length + 2 : 0))
           return (
             <box
               key={place.key}
@@ -284,14 +282,14 @@ const WorkspaceTile = memo(function WorkspaceTile({
               backgroundColor={inside ? theme.surface3 : theme.surface2}
               onMouseDown={(event) => onPress(window, event)}
             >
-              {line(window, wide, { background: inside ? theme.border : theme.surface3 })}
-              {about && tall > 1 + tabs.length ? (
+              {line(window, wide, { background: inside ? theme.border : theme.surface3, about: stacked ? about : '' })}
+              {own ? (
                 <text fg={quiet} height={1} flexShrink={0} wrapMode="none" selectable={false}>
                   {` ${fitText(about, wide - 1)}`}
                 </text>
               ) : null}
-              {question && spare > 1 ? (
-                <box height={spare - 1} flexShrink={0} marginTop={1} paddingX={1} overflow="hidden">
+              {question && spare > (stacked ? 0 : 1) ? (
+                <box height={stacked ? spare : spare - 1} flexShrink={0} marginTop={stacked ? 0 : 1} paddingX={1} overflow="hidden">
                   <text fg={theme.muted} wrapMode="word" selectable={false}>
                     {question}
                   </text>

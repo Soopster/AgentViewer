@@ -448,8 +448,40 @@ input + .spaces-footer {
   min-height: 150px;
   padding: 9px 12px 10px;
 }
+.overview-tile[data-waiting]:not([aria-selected='true']) {
+  border-color: var(--amber);
+}
+.overview-waiting {
+  font-size: 12px;
+  color: var(--amber);
+  white-space: nowrap;
+}
+.overview-label {
+  padding: 5px 0 1px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.overview-more {
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+.overview-more:hover {
+  color: var(--text);
+}
+.overview-tile .spaces-name:not([data-quiet]) {
+  flex: 0 1 auto;
+  max-width: 70%;
+}
+.overview-borrowed {
+  font-weight: 400;
+  color: var(--text-3);
+}
+/* The space gives way first: its workspaces are told apart by their own names. */
 .overview-tile .spaces-name[data-quiet] {
-  flex-shrink: 1;
+  flex: 0 1000 auto;
+  min-width: 0;
   font-weight: 400;
   color: var(--text-3);
 }
@@ -528,6 +560,14 @@ input + .spaces-footer {
   color: inherit !important;
 }
 @media (max-width: 640px) {
+  /* The name, what there is to press, and the search on a line of its own. */
+  .spaces-dialog[data-size='overview'] .spaces-header h2 {
+    flex: 1;
+  }
+  .spaces-dialog[data-size='overview'] .spaces-count,
+  .overview-new-label {
+    display: none;
+  }
   .spaces-dialog[data-size='overview'] .spaces-header {
     flex-wrap: wrap;
   }
@@ -535,5 +575,11 @@ input + .spaces-footer {
     order: 1;
     flex-basis: 100%;
     max-width: none;
+  }
+}
+/* Keys are no use to a finger. */
+@media (hover: none), (max-width: 640px) {
+  .spaces-dialog[data-size='overview'] .spaces-hint {
+    display: none;
   }
 }

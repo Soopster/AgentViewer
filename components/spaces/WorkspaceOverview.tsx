@@ -4,14 +4,14 @@
  * Every workspace at once, as the terminal app's overview (tui/opentui/WorkspaceOverview.tsx): a tile
  * each, with the session it shows in front and its other tabs under it.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { PanelsTopLeft, Plus, X } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { MoreHorizontal, PanelsTopLeft, Plus, X } from 'lucide-react'
 import { liveStateKey, type SidebarLiveState } from '@/lib/sessionSidebarModel'
 import { LEGACY_SESSION_PROVIDER } from '@/lib/extensions/providers/catalog'
 import { brumbySessionKey } from '@/components/brumby-navigation/model'
 import { sessionIdentityKey } from '@/lib/sessionIdentity'
 import { pathBasename } from '@/lib/projectPaths'
-import { overviewColumns, overviewStep, shownAround, type CardDirection } from '@/lib/spaces/cards'
+import { overviewColumns, firstAsked, overviewStep, shownAround, tileHeading, type CardDirection } from '@/lib/spaces/cards'
 import { spaceLabels } from '@/lib/spaces/labels'
 import { NEW_SPACE_ID, newWorkspaceIn, shortPath, spacesCount, spacesRows } from '@/lib/spaces/list'
 import type { WebSpace, WebWorkspace, WebWorkspaceTab } from '@/lib/spaces/web'
@@ -28,16 +28,11 @@ type Tile = {
   front: WebWorkspaceTab | null
   project: string | null
   others: WebWorkspaceTab[]
+  /** Open in the terminal app and not here. */
+  terminal: WebWorkspaceTab[]
+  /** The one in front is open in the terminal app. */
+  borrowed: boolean
   stops: WebWorkspaceTab[]
-}
-
-/** What the session was first asked, unless its title already says so. */
-function asked(tab: WebWorkspaceTab): string {
-  const text = (tab.firstPrompt ?? '')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-  return text === titleOf(tab).trim() ? '' : text
 }
 
 export function WorkspaceOverview({
@@ -61,22 +56,30 @@ export function WorkspaceOverview({
   const [query, setQuery] = useState('')
   /** Unmoved, the choice is where you are, or what a search found. */
   const [cursor, setCursor] = useState<number | null>(null)
+  /** Workspaces whose whole list is shown. */
+  const [whole, setWhole] = useState<ReadonlySet<string>>(new Set())
   const inputRef = useRef<HTMLInputElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const activeId = spaces.activeWorkspace?.id ?? null
   const labels = useMemo(() => spaceLabels(spaces.spaces), [spaces.spaces])
   const tiles = useMemo<Tile[]>(() => {
     const tabsOf = (workspace: { id: string }) => (workspace.id === activeId ? activeTabs : (workspace as WebWorkspace).web.tabs)
-    const contents = (workspace: { id: string }) => tabsOf(workspace).map(titleOf).join(' ')
+    const contents = (workspace: { id: string }) => [...tabsOf(workspace), ...(workspace as WebWorkspace).terminal].map(titleOf).join(' ')
     return spacesRows(spaces.spaces, query, false, contents).flatMap(({ space, workspace }) => {
       if (!workspace) return []
       const tabs = tabsOf(workspace)
       const { location } = workspace.web
       const shown = workspace.id === activeId ? activeKey : location.kind === 'session' ? location.key : null
-      const front = tabs.find((tab) => brumbySessionKey(tab) === shown) ?? null
+      const here = new Set(tabs.map((tab) => brumbySessionKey(tab)))
+      const listed = [...new Map(workspace.terminal.map((tab) => [brumbySessionKey(tab), tab])).entries()].flatMap(([key, tab]) => (here.has(key) ? [] : [tab]))
+      const inFront = tabs.find((tab) => brumbySessionKey(tab) === shown) ?? null
+      const project = !inFront && workspace.id !== activeId && location.kind === 'project' ? pathBasename(location.dir) : null
+      // Used only in the terminal app, it shows what is open there rather than an empty tile.
+      const borrowed = !tabs.length && !project && listed.length > 0
+      const front = borrowed ? listed[0]! : inFront
       const others = tabs.filter((tab) => tab !== front)
-      const project = !front && workspace.id !== activeId && location.kind === 'project' ? pathBasename(location.dir) : null
-      return [{ space, workspace, front, project, others, stops: front ? [front, ...others] : others }]
+      const terminal = borrowed ? listed.slice(1) : listed
+      return [{ space, workspace, front, project, others, terminal, borrowed, stops: [...(front ? [front] : []), ...others, ...terminal] }]
     })
   }, [spaces.spaces, activeId, activeTabs, activeKey, query])
   const stops = useMemo(
@@ -89,9 +92,15 @@ export function WorkspaceOverview({
     : stops.findIndex(({ tile }) => tile.workspace.id === activeId)
   const index = Math.min(cursor ?? Math.max(0, found), Math.max(0, stops.length - 1))
   const chosen = stops[index]
+  const before = useRef<Element | null>(null)
   useEffect(() => {
+    before.current = document.activeElement
     inputRef.current?.focus()
   }, [])
+  const leave = () => {
+    onClose()
+    if (before.current instanceof HTMLElement) before.current.focus()
+  }
   useEffect(() => {
     gridRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [chosen?.tile.workspace.id])
@@ -106,7 +115,10 @@ export function WorkspaceOverview({
     const inSearch = event.target === inputRef.current
     const arrows: Record<string, CardDirection> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
     const direction = event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ? undefined : arrows[key]
-    if (key === 'Escape') onClose()
+    if (key === 'Escape' && query) {
+      setQuery('')
+      setCursor(null)
+    } else if (key === 'Escape') leave()
     else if (key === 'Enter' && inSearch && chosen) open(chosen.tile, chosen.tab)
     // With text in the search, left and right move in it.
     else if (direction && !(query && (direction === 'left' || direction === 'right'))) {
@@ -124,13 +136,15 @@ export function WorkspaceOverview({
     event.preventDefault()
     event.stopPropagation()
   }
+  const statesOf = (tile: Tile) => tile.stops.map((tab) => live?.get(liveStateKey(tab)))
+  const waiting = tiles.filter((tile) => statesOf(tile).includes('needs-input')).length
   const count = spaces.spaces.reduce((sum, space) => sum + space.workspaces.length, 0)
   return (
     <div
       className="spaces-backdrop"
       data-size="overview"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        if (event.target === event.currentTarget) leave()
       }}
     >
       <div
@@ -147,10 +161,15 @@ export function WorkspaceOverview({
           <PanelsTopLeft size={15} aria-hidden />
           <h2>Workspace overview</h2>
           <span className="spaces-count">{spacesCount(spaces.spaces)}</span>
+          {waiting ? <span className="overview-waiting">{waiting === 1 ? '1 needs you' : `${waiting} need you`}</span> : null}
           <input
             ref={inputRef}
             className="spaces-search"
             value={query}
+            role="combobox"
+            aria-expanded
+            aria-controls="overview-grid"
+            aria-activedescendant={chosen ? `overview-tile-${chosen.tile.workspace.id}` : undefined}
             aria-label="Search workspaces and sessions"
             placeholder="Search workspaces and sessions…"
             onChange={(event) => {
@@ -162,39 +181,43 @@ export function WorkspaceOverview({
             <button
               type="button"
               className="spaces-button"
+              aria-label="New workspace"
               onClick={() => {
                 const space = chosen?.tile.space.id ?? spaces.activeSpace?.id
                 onManage({ initialId: space ? newWorkspaceIn(space) : NEW_SPACE_ID })
               }}
             >
               <Plus size={13} aria-hidden />
-              New workspace
+              <span className="overview-new-label">New workspace</span>
             </button>
           ) : null}
           <button type="button" className="spaces-button" onClick={() => onManage({})}>
             Manage
           </button>
-          <button type="button" className="spaces-icon" aria-label="Close" onClick={onClose}>
+          <button type="button" className="spaces-icon" aria-label="Close" onClick={leave}>
             <X size={15} aria-hidden />
           </button>
         </header>
         <div className="spaces-list scrollbar-thin">
           {tiles.length === 0 ? <div className="spaces-note">No matching workspaces or sessions</div> : null}
-          <div ref={gridRef} role="listbox" aria-label="Workspaces" className="overview-grid">
+          <div ref={gridRef} id="overview-grid" role="listbox" aria-label="Workspaces" className="overview-grid">
             {tiles.map((tile) => {
-              const { space, workspace, front, project, others } = tile
+              const { space, workspace, front, project, others, terminal, borrowed } = tile
               const on = chosen?.tile === tile
-              const states = tile.stops.map((tab) => live?.get(liveStateKey(tab)))
+              const states = statesOf(tile)
               const said = states.includes('needs-input') ? 'Needs you' : states.includes('running') ? 'Running' : ''
-              const named = space.workspaces.length > 1 || !/^\d+$/.test(workspace.name)
-              const over = others.length > LISTED
-              const shown = shownAround(others, over ? LISTED - 1 : LISTED, on && chosen.tab ? others.indexOf(chosen.tab) : -1)
+              const heading = tileHeading(labels.get(space.id) ?? space.name, workspace.name, space.workspaces.length, spaces.spaces.length)
+              const list = [...others, ...terminal]
+              const over = list.length > LISTED && !whole.has(workspace.id)
+              const shown = over ? shownAround(list, LISTED - 1, on && chosen.tab ? list.indexOf(chosen.tab) : -1) : list
               return (
                 <div
                   key={workspace.id}
+                  id={`overview-tile-${workspace.id}`}
                   role="option"
                   aria-selected={on}
                   aria-current={workspace.id === activeId || undefined}
+                  data-waiting={said === 'Needs you' || undefined}
                   data-testid={`overview-tile:${workspace.id}`}
                   className="spaces-card overview-tile"
                   title={shortPath(space.cwd)}
@@ -205,10 +228,12 @@ export function WorkspaceOverview({
                   }}
                 >
                   <div className="spaces-card-title">
-                    <span className="spaces-name" data-quiet={named || undefined}>
-                      {labels.get(space.id) ?? space.name}
-                    </span>
-                    {named ? <span className="spaces-name">{workspace.name}</span> : null}
+                    {heading.space ? (
+                      <span className="spaces-name" data-quiet={heading.name ? true : undefined}>
+                        {heading.space}
+                      </span>
+                    ) : null}
+                    {heading.name ? <span className="spaces-name">{heading.name}</span> : null}
                     <span className="spaces-gap" />
                     {said ? (
                       <span className="spaces-state" style={{ color: badgeColor(said === 'Needs you' ? '?' : '●') }}>
@@ -216,6 +241,15 @@ export function WorkspaceOverview({
                       </span>
                     ) : null}
                     {workspace.id === activeId ? <span className="spaces-here">Here</span> : null}
+                    <button
+                      type="button"
+                      className="spaces-icon"
+                      aria-label={`Manage ${heading.name ?? heading.space}`}
+                      title="Rename, move or close"
+                      onClick={() => onManage({ initialId: workspace.id })}
+                    >
+                      <MoreHorizontal size={14} aria-hidden />
+                    </button>
                   </div>
                   {front ? (
                     <button type="button" className="overview-front" data-chosen={(on && chosen.tab === front) || undefined} onClick={() => open(tile, front)}>
@@ -226,23 +260,27 @@ export function WorkspaceOverview({
                       <span className="overview-front-body">
                         <span className="overview-provider" style={{ color: providerChipStyle(front.provider ?? LEGACY_SESSION_PROVIDER).color }}>
                           {providerLabel(front.provider ?? LEGACY_SESSION_PROVIDER)}
+                          {borrowed ? <span className="overview-borrowed"> · in the terminal app</span> : null}
                         </span>
-                        <span className="overview-asked">{asked(front)}</span>
+                        <span className="overview-asked">{firstAsked(front.firstPrompt, titleOf(front), 36)}</span>
                       </span>
                     </button>
                   ) : (
-                    <div className="overview-empty">{project ? `Project ${project}` : others.length ? 'No session in front' : 'Nothing open yet'}</div>
+                    <div className="overview-empty">{project ? `Project ${project}` : others.length ? 'No session in front' : 'Nothing open'}</div>
                   )}
-                  {shown.map((tab) => (
-                    <SessionLine
-                      key={sessionIdentityKey(tab)}
-                      tab={tab}
-                      state={live?.get(liveStateKey(tab))}
-                      chosen={on && chosen.tab === tab}
-                      onOpen={() => open(tile, tab)}
-                    />
+                  {shown.map((tab, at) => (
+                    <Fragment key={sessionIdentityKey(tab)}>
+                      {!borrowed && terminal.includes(tab) && !terminal.includes(shown[at - 1]!) ? (
+                        <span className="overview-label">In the terminal app</span>
+                      ) : null}
+                      <SessionLine tab={tab} state={live?.get(liveStateKey(tab))} chosen={on && chosen.tab === tab} onOpen={() => open(tile, tab)} />
+                    </Fragment>
                   ))}
-                  {over ? <span className="spaces-more">+{others.length - shown.length} more</span> : null}
+                  {over ? (
+                    <button type="button" className="spaces-more overview-more" onClick={() => setWhole((ids) => new Set(ids).add(workspace.id))}>
+                      +{list.length - shown.length} more
+                    </button>
+                  ) : null}
                 </div>
               )
             })}
