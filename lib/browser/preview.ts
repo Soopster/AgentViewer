@@ -2,6 +2,32 @@ import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import type { Browser, Page } from 'playwright-core'
 
+// Text, not a function: a compiled server may not keep the source of its functions, and the page would be sent `[native code]`.
+const PICK = `({ x, y }) => {
+  const el = document.elementFromPoint(x, y)
+  if (!el) return null
+  const parts = []
+  for (let n = el; n; n = n.parentElement) {
+    if (n.id) {
+      parts.unshift('#' + CSS.escape(n.id))
+      break
+    }
+    const index = n.parentElement ? Array.from(n.parentElement.children).indexOf(n) + 1 : 1
+    parts.unshift(n.localName + ':nth-child(' + index + ')')
+  }
+  const rect = el.getBoundingClientRect()
+  return {
+    selector: parts.join(' > ').slice(0, 512),
+    text: (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 300),
+    x: rect.x,
+    y: rect.y,
+    width: rect.width,
+    height: rect.height,
+  }
+}`
+
+type Picked = { selector: string; text: string; x: number; y: number; width: number; height: number }
+
 export type Action = {
   op: string
   url?: string
@@ -80,31 +106,7 @@ async function act(page: Page, origin: string, a: Action) {
       return { result: bounded(await page.webmcp.callTool(content(a.name, 256), (a.input ?? {}) as Record<string, never>), 16000) }
     case 'pick':
       return {
-        element: await page.evaluate(
-          ({ x, y }) => {
-            const el = document.elementFromPoint(x, y)
-            if (!el) return null
-            const parts: string[] = []
-            for (let n: Element | null = el; n; n = n.parentElement) {
-              if (n.id) {
-                parts.unshift('#' + CSS.escape(n.id))
-                break
-              }
-              const index = n.parentElement ? Array.from(n.parentElement.children).indexOf(n) + 1 : 1
-              parts.unshift(n.localName + ':nth-child(' + index + ')')
-            }
-            const rect = el.getBoundingClientRect()
-            return {
-              selector: parts.join(' > ').slice(0, 512),
-              text: (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 300),
-              x: rect.x,
-              y: rect.y,
-              width: rect.width,
-              height: rect.height,
-            }
-          },
-          { x: point(a.x), y: point(a.y) },
-        ),
+        element: await page.evaluate<Picked | null>(`(${PICK})(${JSON.stringify({ x: point(a.x), y: point(a.y) })})`),
       }
     case 'frame':
       return { image: (await page.screenshot({ type: 'jpeg', quality: 78, timeout: 3000 })).toString('base64') }

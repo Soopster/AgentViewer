@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
     ]
   },
   outputFileTracingIncludes: {
+    // Read by path when Playwright starts, which the tracing does not see.
+    '/api/browser': ['./node_modules/playwright-core/browsers.json'],
     '/api/proof': ['./lib/proof/*.mjs'],
     // Code Graph loads its grammar wasm by path at run time.
     '/api/code-graph': ['./tui/tree-sitter-assets/{typescript,typescriptreact,javascript,csharp,python,go,rust}/*.wasm'],

@@ -1,5 +1,6 @@
 'use client'
 
+import { shownImageUrl } from '@/lib/web/wireMessages'
 import { hasReasoningContent } from '@/lib/reasoningDisplay'
 import { labelPromptImages } from '@/lib/promptAttachments'
 import { useCodeSeen } from '@/lib/comprehension/useCodeSeen'
@@ -5075,6 +5076,35 @@ function GenericResultSection({ raw, isError = false, note }: { raw: string; isE
   )
 }
 
+/** A picture of the transcript, sent at the size it is shown here. The original opens in a tab of its own. */
+function TranscriptPicture({ src, radius }: { src: string; radius: number }) {
+  const shown = shownImageUrl(src)
+  const picture = (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={shown}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      style={{ maxWidth: '100%', maxHeight: 480, display: 'block', borderRadius: radius, border: '1px solid var(--border)' }}
+    />
+  )
+  return shown === src ? (
+    picture
+  ) : (
+    <a
+      href={src}
+      target="_blank"
+      rel="noreferrer"
+      title="Open the original"
+      aria-label="Open the original picture"
+      style={{ display: 'inline-block', maxWidth: '100%' }}
+    >
+      {picture}
+    </a>
+  )
+}
+
 function ImageResultSection({ block }: { block: ImageBlock }) {
   let src = ''
   let mediaType = ''
@@ -5097,14 +5127,7 @@ function ImageResultSection({ block }: { block: ImageBlock }) {
 
   return (
     <div style={{ borderTop: '1px solid var(--border)', background: 'var(--bg)', padding: 12 }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        style={{ maxWidth: '100%', maxHeight: 480, display: 'block', borderRadius: 4, border: '1px solid var(--border)' }}
-      />
+      <TranscriptPicture src={src} radius={4} />
       <div style={{ marginTop: 4, fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-3)' }}>
         {[mediaType, w && h ? `${w} × ${h}` : null].filter(Boolean).join(' · ')}
       </div>
@@ -5280,14 +5303,7 @@ function InsightCard({ content }: { content: string }) {
 function DataImageBlock({ src, mediaType }: { src: string; mediaType: string }) {
   return (
     <div style={{ margin: '8px 0 12px' }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        style={{ maxWidth: '100%', maxHeight: 480, display: 'block', borderRadius: 6, border: '1px solid var(--border)' }}
-      />
+      <TranscriptPicture src={src} radius={6} />
       <div style={{ marginTop: 4, fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-3)' }}>{mediaType}</div>
     </div>
   )

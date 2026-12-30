@@ -34,7 +34,8 @@ assert.equal(slimForWire(message, wireMedia('s 1', new URLSearchParams('media=re
 
 const threaded = buildThreadedMessages([{ ...sent, message: { role: 'user', content: [content[2]] } } as unknown as SessionMessage])
 const html = renderToStaticMarkup(<MessageItem message={threaded[0]!} />)
-assert.ok(html.includes(`src="${url.replaceAll('&', '&amp;')}"`), 'the card shows the referenced image')
+assert.ok(html.includes(`src="${`${url}&size=shown`.replaceAll('&', '&amp;')}"`), 'the card shows the referenced image at its own size')
+assert.ok(html.includes(`href="${url.replaceAll('&', '&amp;')}"`), 'and the original is a click away')
 
 const before = globalThis.fetch
 globalThis.fetch = async () => new Response(Buffer.from(data, 'base64'))

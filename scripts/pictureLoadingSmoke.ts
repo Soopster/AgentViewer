@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { globSync, readFileSync } from 'node:fs'
 import type { SessionMessage } from '../lib/types'
+import { shownImage } from '../lib/web/shownImages'
 import { transcriptImage } from '../lib/web/transcriptImages'
 import { imageKey } from '../lib/web/wireMessages'
 import { takeClipboardPicture } from '../tui/opentui/clipboardPicture'
@@ -33,6 +34,26 @@ for (const before of ['c', null]) {
   assert.ok(await ask('u1', 'AAAA'))
   assert.equal(reads, 1, 'each picture read the transcript again')
   assert.equal(await ask('u1', 'CCCC'), undefined)
+}
+
+// The web's card gets a picture no larger than it can show, and one that cannot be shrunk or would stop moving as it is.
+{
+  type Made = {
+    png(): Made
+    resize(width: number, height: number, options: { fit: 'fill' }): Made
+    metadata(): Promise<{ width: number; height: number }>
+    bytes(): Promise<Uint8Array<ArrayBuffer>>
+  }
+  const Image = (globalThis as unknown as { Bun: { Image: new (from: Uint8Array) => Made } }).Bun.Image
+  const icon = new Uint8Array(readFileSync(new URL('../app/icon.png', import.meta.url)))
+  const large = { bytes: await new Image(icon).resize(3000, 2000, { fit: 'fill' }).png().bytes(), mediaType: 'image/png' }
+  const shown = await shownImage(large)
+  assert.equal(shown.mediaType, large.bytes[25] === 2 ? 'image/jpeg' : 'image/webp', 'only WebP keeps what is see-through')
+  assert.ok(shown.bytes.length < large.bytes.length / 2)
+  assert.deepEqual(await new Image(shown.bytes).metadata().then(({ width, height }) => [width, height]), [1440, 960])
+  const ordinary = { bytes: await new Image(icon).resize(1300, 900, { fit: 'fill' }).png().bytes(), mediaType: 'image/png' }
+  const broken = { bytes: new Uint8Array(100_000), mediaType: 'image/png' }
+  for (const same of [broken, ordinary, { ...large, mediaType: 'image/gif' }]) assert.equal(await shownImage(same), same)
 }
 
 // `sources` is read when a picture is, so a getter sees which are.

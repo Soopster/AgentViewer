@@ -134,6 +134,10 @@ entry and five of Next's files are changed to look there first. `BRUMBY_WEB_PROG
 - Pages and routes each have their own copy of the page loader. With only one changed, every route worked and every page failed.
 - **The built server keeps its data in the folder it is started from** (`BRUMBY_LAUNCH_DIR`, set by `bin/brumby.mjs`), as the terminal app does. Next's `server.js` goes to its own folder, so `bun run start` had
   its own spaces in `.next/standalone/.brumby-data` and every build erased them. Brumby's own files are found through `appRoot()` (`lib/appRoot.ts`), never `process.cwd()`. The desktop app sets no launch folder.
+- **It keeps no source of its functions** (`functionSource: false`: 245 to 196MB, no change in speed or memory), nor does the desktop app's. `String(fn)` is then `[native code]`, so what a browser page is to run is text: picking an element in the browser preview
+  failed in the desktop app for passing Playwright a function. `trim` saves nothing while `allowCodeFromDisk` is on.
+- A file a package reads by path is not traced: the browser preview could not open in any build until `browsers.json` was named in `next.config.ts`. `bun run dev` has all of `node_modules`, so try such a feature in a build.
+- Measure it through `bin/brumby.mjs`: started by hand with its engine settings, it takes them for the user's own and passes them to its helpers, and a long transcript took 4.2s instead of 1.
 - It is compiled from a copy that is then deleted: Bun does not start a worker from a file on disk that was also compiled in.
 - `process.execPath` is set to Bun first thing, or each script the server or an SDK starts would be a second web server.
 - **Nothing of the web app needs Node.** Checked by putting a `node` first on PATH that logs who calls it: over every route the only callers were the user's
@@ -179,6 +183,8 @@ It is a **sliding view** (`HistoryView` in `lib/earlierHistory.ts`, shared by bo
 follows it (`before`), and only `STRETCHES_SHOWN` are held. The parts nearest the end are put away, a `history_gap` row stands for them, and "Load later" brings them back.
 Reading everything from there to now took the web's responses from 0.9 to 4.6MB and the tab from 250 to 490MB in eight steps. Three things to keep:
 - **Pictures are kept for their route** (`lib/web/transcriptImages.ts`, 24MB, a minute), the newest part's too. Each is asked for by address as its row shows, and finding one again is a pass over the whole file: 69 passes in one walk.
+- **A card asks for its picture at the size it shows** (`&size=shown`, `lib/web/shownImages.ts`), and a click opens the original. Only one with far more pixels than the card is made smaller: a 4K screenshot is 6.6MB in the tab
+  instead of 33 and shows as soon, but 24 ordinary ones took 589ms instead of 152. JPEG is made in a third of the time of WebP, which is for what is see-through.
 - **The reader's place**: `heldTimelineScrollAnchor` (web) and `readerCardsMoved` (terminal, whose mounted window is held by position) keep the row at the top edge. When that row is the gap, what took its place goes there.
 - Do not measure a tab through Playwright: its recording of responses stays in the tab's memory and reads as a leak (565MB against 210). Drive it over plain CDP without `Network.enable`.
 The command must

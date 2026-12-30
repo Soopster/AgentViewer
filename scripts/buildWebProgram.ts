@@ -266,7 +266,14 @@ export async function buildWebProgram(): Promise<boolean> {
         target: 'bun',
         // Next's development server, which is not in the standalone build, is asked for but never reached.
         throw: false,
-        compile: { outfile: program, aot: true, allowCodeFromDisk: true, ...(process.platform === 'win32' ? { windows: { title: 'Brumby' } } : {}) },
+        // A fifth of the file, and it reads no slower. Code sent to a browser has to be text (lib/browser/preview.ts).
+        compile: {
+          outfile: program,
+          aot: true,
+          functionSource: false,
+          allowCodeFromDisk: true,
+          ...(process.platform === 'win32' ? { windows: { title: 'Brumby' } } : {}),
+        },
         plugins: [plugin],
       }),
     )

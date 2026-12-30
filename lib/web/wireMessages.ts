@@ -17,6 +17,11 @@ export function imageKey(data: string): string {
   return compactStableFingerprint(data)
 }
 
+/** The address of a transcript's image at the size a card shows it; any other address as it is. */
+export function shownImageUrl(url: string): string {
+  return /^\/api\/sessions\/[^/]+\/messages\/[^/]+\/image\?/.test(url) ? `${url}&size=shown` : url
+}
+
 /** Every image a message carries, tool results included. */
 export function messageImages(content: unknown): Array<{ data: string; mediaType: string }> {
   if (!Array.isArray(content)) return []
