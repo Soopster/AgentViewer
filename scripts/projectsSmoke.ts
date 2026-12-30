@@ -224,6 +224,16 @@ assert.equal(await permission('stranger', 'mcp__brumby-projects__projects_start_
   const own = `--session claude:${lead}`,
     call = `${projectsCommand()} start-thread ${own} --title 'A b' --task 'It; is $fine\nhere'`
   assert.equal(await run(call), 'allow')
+  {
+    const { projectCommandWords } = await import('../lib/projects/context')
+    const words = (command: string) =>
+      projectCommandWords(`${command} project list-threads ${own}`, { provider: 'claude', sessionId: lead }, ['list-threads'], {
+        BRUMBY_BIN: '/x/brumby.mjs',
+      } as never)
+    assert.ok(words('bun /x/brumby.mjs'), 'the app runs on Bun, and so does its command')
+    assert.ok(words('node /x/brumby.mjs'), 'as a session was told before')
+    assert.equal(words('node /y/brumby.mjs'), null)
+  }
   assert.equal(await run(`/bin/zsh -lc ${JSON.stringify(`${projectsCommand()} list-threads ${own}`)}`), 'allow', 'as Codex reports a command')
   for (const bad of [
     `${call}; rm -rf x`,

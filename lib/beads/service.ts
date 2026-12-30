@@ -2,6 +2,7 @@
 // outside it (GitHub gates, new chats, Coordinator teams). The send path and the
 // Coordinator load only when something is started.
 
+import { launcherCommand } from '../launcherCommand'
 import { applyTeamTasks, epicPlaybook } from './coordinate'
 import { distillFormula } from './formulas'
 import { primeText, beadDetail, indexBeads, type Bead } from './model'
@@ -239,8 +240,7 @@ export async function checkGates(cwd: string): Promise<BeadsMutation> {
 
 /** How an agent runs the tracker from its shell. */
 export function beadsCommand(env: NodeJS.ProcessEnv = process.env): string {
-  const entry = env.BRUMBY_BIN
-  return entry ? `node ${/^[\w./:-]+$/.test(entry) ? entry : JSON.stringify(entry)} beads` : 'brumby beads'
+  return launcherCommand('beads', env)
 }
 
 export const nativeBeads: PluginBeadsService = {

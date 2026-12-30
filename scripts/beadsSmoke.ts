@@ -182,7 +182,7 @@ assert.throws(() => cli('nonsense'))
 // The transcript reads a board call however the launcher is spelled, and nothing else.
 const { detectBeadActivities } = await import('../lib/beads/activity')
 assert.deepEqual(
-  detectBeadActivities('Bash', { command: 'node /x/bin/brumby.mjs beads claim bd-a1b2 --as claude' }, 'Claimed bd-a1b2').map((item) => [item.verb, item.id]),
+  detectBeadActivities('Bash', { command: 'bun /x/bin/brumby.mjs beads claim bd-a1b2 --as claude' }, 'Claimed bd-a1b2').map((item) => [item.verb, item.id]),
   [['Claimed', 'bd-a1b2']],
 )
 assert.equal(detectBeadActivities('Bash', { command: 'brumby beads create "Fix it" --priority 1' }, 'Created bd-9f9f: Fix it')[0]!.id, 'bd-9f9f')

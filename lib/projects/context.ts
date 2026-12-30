@@ -1,4 +1,5 @@
 // What a project's sessions are told: the coordinator its role, board and reports, a thread its task.
+import { launcherCommand } from '../launcherCommand'
 import { describeThread, threadGroup, type Project, type ProjectReport, type ProjectThread } from './model'
 
 export const PROJECT_CONTEXT_TAG = 'brumby_project'
@@ -22,8 +23,7 @@ export function pickUpMessage(from: { provider: string; sessionId: string; title
 }
 
 export function projectsCommand(env: NodeJS.ProcessEnv = process.env): string {
-  const entry = env.BRUMBY_BIN
-  return entry ? `node ${/^[\w./:-]+$/.test(entry) ? entry : JSON.stringify(entry)} project` : 'brumby project'
+  return launcherCommand('project', env)
 }
 
 const WORD = `(?:[\\w./:@=+,%-]+|'[^']*'|"[^"$\`\\\\!]*")`
@@ -38,7 +38,8 @@ export function projectCommandWords(
   env: NodeJS.ProcessEnv = process.env,
 ): string[] | null {
   const prefix = `${projectsCommand(env)} `,
-    text = command.trim()
+    // As sessions were told before it was run by Bun.
+    text = command.trim().replace(/^node (?=\S)/, 'bun ')
   if (!text.startsWith(prefix) || !new RegExp(`^${WORD}(?: +${WORD})*$`).test(text.slice(prefix.length))) return null
   const words: string[] = text.slice(prefix.length).match(new RegExp(WORD, 'g')) ?? []
   const own = words.indexOf('--session')

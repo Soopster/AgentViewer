@@ -55,6 +55,8 @@ const nextConfig: NextConfig = {
     // 'auto' was seen to stay at 1.6GB.
     turbopackFileSystemCacheForDev: true,
     turbopackMemoryEviction: 'full',
+    // Styles and loaders run in threads of Bun. By default Turbopack starts `node` for them.
+    turbopackPluginRuntimeStrategy: 'workerThreads',
     // Source maps that packages ship with their own files.
     turbopackInputSourceMaps: false,
     // Server source maps cost about 270 MiB of dev server memory. Set the

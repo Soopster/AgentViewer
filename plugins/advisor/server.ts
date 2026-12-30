@@ -1,10 +1,10 @@
+import { launcherCommand } from '../../lib/launcherCommand'
 import { PLUGIN_API_VERSION } from '../../lib/plugins/types'
 import type { PluginBehaviorModule, PluginToolHandler } from '../../lib/plugins/behavior'
 
 /** How an agent runs the CLI from its shell. */
 const advisorCommand = (env: NodeJS.ProcessEnv = process.env) => {
-  const entry = env.BRUMBY_BIN
-  return entry ? `node ${/^[\w./:-]+$/.test(entry) ? entry : JSON.stringify(entry)} advisor` : 'brumby advisor'
+  return launcherCommand('advisor', env)
 }
 
 const advisor = () => import('../../lib/advisor/service').then((module) => module.nativeAdvisor())

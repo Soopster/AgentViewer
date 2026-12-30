@@ -134,6 +134,10 @@ entry and five of Next's files are changed to look there first. `BRUMBY_WEB_PROG
 - Pages and routes each have their own copy of the page loader. With only one changed, every route worked and every page failed.
 - It is compiled from a copy that is then deleted: Bun does not start a worker from a file on disk that was also compiled in.
 - `process.execPath` is set to Bun first thing, or each script the server or an SDK starts would be a second web server.
+- **Nothing of the web app needs Node.** Checked by putting a `node` first on PATH that logs who calls it: over every route the only callers were the user's
+  own Claude hooks and MCP servers. In development Turbopack starts `node` for PostCSS
+  and loaders unless `turbopackPluginRuntimeStrategy` is `workerThreads`, which also saves ~200MB. Not `bun --bun` there: every agent and terminal would get Bun as its `node`. Commands an agent is told to run come from `launcherCommand` (`lib/launcherCommand.ts`), never a written-out `node`. Node is
+  still there for the published `npx` launcher, which hands over to Bun, and for `--legacy`.
 
 **A browser on this machine is sent uncompressed responses** (`lib/peerGuard.ts` drops its `Accept-Encoding`): gzip there costs CPU and saves nothing.
 Remote and forwarded callers still get it; a plain SSH port forward looks local, so use `ssh -C`.
