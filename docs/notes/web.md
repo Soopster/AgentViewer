@@ -137,6 +137,7 @@ entry and five of Next's files are changed to look there first. `BRUMBY_WEB_PROG
 - **It keeps no source of its functions** (`functionSource: false`: 245 to 196MB, no change in speed or memory), nor does the desktop app's. `String(fn)` is then `[native code]`, so what a browser page is to run is text: picking an element in the browser preview
   failed in the desktop app for passing Playwright a function. `trim` saves nothing while `allowCodeFromDisk` is on.
 - A file a package reads by path is not traced: the browser preview could not open in any build until `browsers.json` was named in `next.config.ts`. `bun run dev` has all of `node_modules`, so try such a feature in a build.
+- `--production` runs only a finished build. It used to fall back to `next start`, which during a build failed on whichever file was not written yet (`preview-props.json`).
 - Measure it through `bin/brumby.mjs`: started by hand with its engine settings, it takes them for the user's own and passes them to its helpers, and a long transcript took 4.2s instead of 1.
 - It is compiled from a copy that is then deleted: Bun does not start a worker from a file on disk that was also compiled in.
 - `process.execPath` is set to Bun first thing, or each script the server or an SDK starts would be a second web server.

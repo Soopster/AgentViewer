@@ -271,7 +271,7 @@ Options:
   -p, --port <port>    Use a custom port in web mode
   --ahp-port <port>    AHP WebSocket port in web mode (default: web port + 1)
   --no-ahp             Disable the default AHP Coordinator sidecar
-  --production         Run a built Next.js app with \`next start\`
+  --production         Run the built web app (\`bun run build\` makes it)
   --host <address>     Bind address in web mode (default: 127.0.0.1)
   --scope <scope>      Pairing scope for \`pair\`: full (default) or read-only
   --app                Make \`pair\`'s code open the phone app instead of a browser
@@ -757,18 +757,22 @@ Run \`brumby coord <subcommand> --help\` for subcommand-specific options.`)
     console.error(outdated)
     process.exit(1)
   }
+  if (production && !existsSync(standaloneServer)) {
+    console.error('There is no finished build of the web app. Run: bun run build\nIf a build is running now, wait for it to end and start this again.')
+    process.exit(1)
+  }
   const program = production ? webProgram(path.dirname(standaloneServer)) : null
   // Compiling pages is what the development server does, and the engine settings are for doing little of that.
   const env = withTuiAllocatorEnv(process.env, program ? program.engine : production ? workingEngineEnv(BUN) : {})
   let serverArgs
 
-  if (production && existsSync(standaloneServer)) {
+  if (production) {
     serverArgs = [standaloneServer, ...forwarded]
     // It keeps its data where it was started, as the terminal app does, and not in the build, which the next one replaces.
     Object.assign(env, { PORT: webPort, HOSTNAME: hostname, BRUMBY_LAUNCH_DIR: process.cwd() })
   } else {
     const nextBin = fileURLToPath(new URL('../node_modules/next/dist/bin/next', import.meta.url))
-    serverArgs = [nextBin, production ? 'start' : 'dev', '--hostname', hostname, '--port', webPort, ...forwarded]
+    serverArgs = [nextBin, 'dev', '--hostname', hostname, '--port', webPort, ...forwarded]
   }
 
   if (!noAhp && process.env.BRUMBY_COORD_TRANSPORT?.trim().toLowerCase() !== 'http') {
