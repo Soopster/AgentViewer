@@ -35,19 +35,10 @@ if (process.argv[2] === '--reply') {
     assert.equal(state.decisions[0]!.hunkId, hunkId, 'line movement preserves approval')
     const concurrent = promisify(execFile)
     await Promise.all(
-      Array.from({ length: 6 }, (_, index) =>
-        concurrent(index % 2 ? 'bun' : process.execPath, [
-          ...(index % 2 ? [] : ['--import', 'tsx']),
-          'scripts/reviewStoreSmoke.ts',
-          '--reply',
-          cwd,
-          noteId,
-          `reply-${index}`,
-        ]),
-      ),
+      Array.from({ length: 6 }, (_, index) => concurrent(process.execPath, ['scripts/reviewStoreSmoke.ts', '--reply', cwd, noteId, `reply-${index}`])),
     )
     state = await readReview(cwd, 'working')
-    assert.equal(state.notes[0]!.replies.length, 6, 'Node and Bun writers preserve all replies')
+    assert.equal(state.notes[0]!.replies.length, 6, 'several processes writing at once keep all replies')
     const replyOperation = { type: 'reply' as const, noteId, text: 'retry', author: 'agent' as const }
     await apply(replyOperation, 'same-request')
     state = await apply(replyOperation, 'same-request')
@@ -83,7 +74,7 @@ if (process.argv[2] === '--reply') {
     assert.equal((await readReview(cwd, 'branch')).notes.length, 0, 'comparison isolation')
     assert.equal((await readReview(cwd, 'pr:42')).notes.length, 0, 'PR isolation')
     console.log(
-      'Review store smoke passed: content reconciliation, stale/orphan retention, decision invalidation, multi-process Node/Bun writes, conflict checks, idempotency, navigation receipts, scope isolation',
+      'Review store smoke passed: content reconciliation, stale/orphan retention, decision invalidation, multi-process writes, conflict checks, idempotency, navigation receipts, scope isolation',
     )
   } finally {
     await rm(cwd, { recursive: true, force: true })

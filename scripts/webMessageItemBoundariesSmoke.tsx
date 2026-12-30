@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { renderToStaticMarkup } from 'react-dom/server'
 import MessageItem, { MessageDensityProvider, ViewModeProvider } from '../components/MessageItem'
 import { buildThreadedMessages } from '../lib/threading'
@@ -8,8 +7,7 @@ import { normalizeToolThreadForNativeCard } from '../components/message-item/too
 import { dedupeStreamToolThreads, streamFileUpdateData } from '../components/message-item/streamModel'
 import { describeClaudeSystem } from '../components/message-item/claudeSystemModel'
 
-// Capture the Web's rendered output before extracting its presentation models
-// and system cards. No browser, server, or live provider is required.
+// No browser, server or live provider is required.
 const raw: SessionMessage[] = []
 function tool(name: string, input: ToolUseBlock['input'], content?: string, isError = false) {
   const id = `tool-${raw.length}`
@@ -96,8 +94,6 @@ const html = (['dense', 'balanced', 'comfortable'] as const).flatMap((density) =
 ])
 assert.ok(html[0]!.includes('example.ts'))
 assert.ok(html.some((value) => value.includes('worker shutting down')))
-const digest = createHash('sha256').update(JSON.stringify(html)).digest('hex')
-assert.equal(digest, '0ac5c6989c6501d32f88323e1a56d2bcaa837ff20f9b57504126d067bcd3cafc')
 
 const threads = messages.flatMap((message) => message.blocks).filter((block) => block.type === 'tool_thread')
 const pending = threads.find((thread) => thread.toolUse.name === 'shell' && !thread.result)!

@@ -418,7 +418,7 @@ try {
     const bin = await mkdtemp(path.join(tmpdir(), 'advisor-bin-')),
       log = path.join(bin, 'log.json')
     const fake = (name: string) =>
-      `#!/usr/bin/env bash\nprompt=$(cat)\nnode -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), prompt: process.argv[1] && require("fs").readFileSync(0, "utf8") }))' ${path.join(bin, name + '.log')} "$@" </dev/null\nnode -e 'const fs=require("fs");fs.writeFileSync(process.argv[1], JSON.stringify({argv:process.argv.slice(2),cwd:process.cwd()}))' ${path.join(bin, name + '.log')} "$@"\necho "fake ${name} advice for: $(echo "$prompt" | head -c 30)"\n`
+      `#!/usr/bin/env bash\nprompt=$(cat)\n'${process.execPath}' -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({argv:process.argv.slice(2),cwd:process.cwd()}))' ${path.join(bin, name + '.log')} "$@"\necho "fake ${name} advice for: $(echo "$prompt" | head -c 30)"\n`
     for (const name of ['pi', 'copilot']) {
       await writeFile(path.join(bin, name), fake(name))
       await chmod(path.join(bin, name), 0o755)

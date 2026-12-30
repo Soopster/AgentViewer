@@ -244,7 +244,8 @@ assert(
 assert(!claims.output.includes('FLAG line'))
 
 // Through the real launcher.
-const ce = (args: string[], input = '') => spawnSync('node', [path.join(source, 'bin/brumby.mjs'), 'ce', ...args], { cwd: repo, encoding: 'utf8', input })
+const ce = (args: string[], input = '') =>
+  spawnSync(process.execPath, [path.join(source, 'bin/brumby.mjs'), 'ce', ...args], { cwd: repo, encoding: 'utf8', input })
 const ok = ce(['validate-frontmatter', 'docs/solutions/bug/albums.md'])
 assert(ok.status === 0 && ok.stdout.startsWith('OK: '), ok.stderr)
 write('bad.md', '---\ntitle: a #b\n---\n')

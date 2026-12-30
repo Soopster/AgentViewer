@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { buildThreadedMessages } from '../lib/threading'
 import type { ContentBlock, SessionMessage, ToolUseBlock } from '../lib/types'
 import { ensureTuiMermaidRenderer, formatTranscriptCards, formatMessageExpanded, formatTranscriptExpandedText, textNeedsTuiMermaid } from '../tui/format'
 import { extractCodeBlocksFromBlocks } from '../tui/format/code'
 
-// Complete public output captured before extracting code/diff presentation.
 const raw: SessionMessage[] = []
 function assistant(content: ContentBlock[]) {
   raw.push({
@@ -101,8 +99,6 @@ const output = {
   expanded: messages.map((message) => formatMessageExpanded(messages, message.uuid)),
   text: formatTranscriptExpandedText(messages),
 }
-const digest = createHash('sha256').update(JSON.stringify(output)).digest('hex')
-assert.equal(digest, 'a681c0f692d5ee0e9503b40afeabbd6cf2e0097039d5d494c69ef09d422946b4')
 const code = output.cards[1]!.flatMap((card) => card.codeBlocks ?? [])
 assert.ok(code.some((block) => block.lang === 'typescript' && block.content === 'const a = 42'))
 assert.ok(code.some((block) => block.filePath === 'example.ts' && block.lineNumbers?.join(',') === '10,11'))

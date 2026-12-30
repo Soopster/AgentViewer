@@ -79,3 +79,47 @@ Open the screen in a **real repository with a large change**, not an empty folde
 18, 18 and 20MB in this one. Read `ri_phys_footprint` of the app every 20ms (peaks last 100ms), and restart in the same folder: a pinned window is
 restored and pays at launch. All 84 screens, 104 changed files, 290x75: peaks of 40-50MB, Git review 49-50, editor 42, messaging 41.
 Browser, all plugins on: +2MB of page memory after 40 session switches; server +4MB.
+
+## Where a contribution goes
+
+New app functionality should be implemented through the plugin system. Read
+`.agents/skills/brumby-plugins/SKILL.md` for authoring and customization.
+Web and OpenTUI share manifests, enablement, identities, domain logic and behavior
+contracts; renderer adapters remain separate. The shell owns layout, focus,
+session identity, command dispatch and runtime lifetimes. Plugins own feature
+presentation, scoped state and behavior through declared services/contributions.
+Do not add feature-specific root state, renderer switches or palette callbacks
+when a plugin contribution can own them. If the API lacks a capability, extend
+a narrow shared host seam and consume it from the plugin in both renderers.
+Current shared server hooks live in `lib/plugins/behavior.ts`, with static lazy
+registration in `lib/plugins/serverBehaviors.ts`.
+Executable command contracts live in `lib/plugins/commands.ts`; application
+observers live in `lib/plugins/application.ts`. Their static renderer loader
+lists are `components/shell/{pluginCommands,applicationPlugins}.ts` and
+`tui/opentui/shell/{pluginCommands,applicationPlugins}.ts`. Prefer these shared
+contributions over root-owned action implementations or hidden plugin views.
+Composer accessories use `lib/plugins/composer.ts` and the two renderer
+`composerPlugins.ts` loader lists. Keep feature polling, modal state and keys in
+the accessory; the host owns bounded rows, target lifetime and send capabilities.
+Session runtime controls use the shared `lib/plugins/diagnostics.ts` service
+contract, with HTTP and native adapters. Plugin views own when those reads run.
+Web dashboard contributions use `lib/plugins/dashboard.ts` and manifest
+`dashboards`/command `webDashboard` metadata. Register pages through those
+contributions instead of adding sidebar callbacks or dashboard rendering cases.
+Cross-session messaging uses `lib/plugins/messaging.ts`; deliver by qualified
+address, preserving provider-instance identity.
+Playbook management uses `lib/plugins/playbooks.ts`; repository-scoped plugin
+surfaces capture their opening cwd and own editor state and cancellation.
+Run setup uses `lib/plugins/runLaunch.ts` and the Coordination plugin
+`new-workflow` surface. Plugins own form state/keys; host adapters register
+accepted sessions and watchers without selection-changing late callbacks.
+Persistent plugin UI uses `widgets` (`lib/plugins/widgetHost.ts`, loader lists
+`components/shell/widgetPlugins.ts` and `tui/opentui/shell/widgetPlugins.ts`).
+Settled-turn behavior uses the `afterTurn` hook. ⌃K chords come from a command's
+`tuiChord`; only window commands stay in `tui/opentui/shortcutKeys.ts`.
+Every Web dashboard tab (including the default run dashboard) is a plugin
+dashboard. Users' own mods load from `~/.config/brumby/plugins`
+(`lib/plugins/localPlugins.ts`), never from a project directory. A mod with a
+`provider` export is an agent backend: an instance of the `mod` provider
+(`lib/modProvider.ts`). Mod views are data drawn by the bundled `mod-views`
+plugin (`lib/plugins/modViews.ts`).

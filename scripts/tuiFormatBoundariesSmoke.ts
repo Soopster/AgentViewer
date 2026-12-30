@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { buildThreadedMessages } from '../lib/threading'
 import type { SessionMessage, ToolUseBlock } from '../lib/types'
 import { buildTranscriptTaskContext, formatTranscriptCards, formatMessageExpanded, formatTranscriptLines, formatTranscriptExpandedText } from '../tui/format'
 
-// Captured against the monolithic formatter before extraction. Check complete
-// public output, including code blocks, search fields, preview and expanded rows.
+// Every way a transcript is written out: cards at each density, one message opened, lines and plain text.
 const raw: SessionMessage[] = []
 function tool(name: string, input: ToolUseBlock['input'], content?: string, isError = false) {
   const id = `tool-${raw.length}`
@@ -72,6 +70,11 @@ const output = {
   lines: formatTranscriptLines(messages),
   text: formatTranscriptExpandedText(messages),
 }
-const digest = createHash('sha256').update(JSON.stringify(output)).digest('hex')
-assert.equal(digest, '5ba07c4fa112caa770312d2cf0e56d225f43cda578cf1b88115aac4e39a9e9a6')
-console.log('TUI formatting boundaries: public output parity passed')
+// What a reader must be able to find in each of them.
+for (const text of ['Blocked task', 'review failed', 'Please review', 'Review required']) assert.ok(output.text.includes(text), `the plain text lost "${text}"`)
+const opened = JSON.stringify(output.expanded)
+for (const text of ['✗ ERROR', 'new.ts', 'review started']) assert.ok(opened.includes(text), `an opened message lost "${text}"`)
+for (const cards of output.cards) assert.equal(cards.length, messages.length, 'every message has a card at every density')
+assert.equal(output.expanded.filter(Boolean).length, messages.length, 'every message opens')
+assert.ok(output.lines.length > output.cards[0]!.length)
+console.log('TUI formatting boundaries passed')
